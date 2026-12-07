@@ -42,14 +42,16 @@ export default function TermsOfServicePage() {
 
       <section className="space-y-2 text-muted-foreground">
         <h2 className="text-base font-medium text-foreground">
-          2. Google Drive &amp; External Archive Destinations
+          2. Google Drive, Google APIs Terms &amp; Acceptable Use
         </h2>
         <p>
           Connecting Google Drive (via the limited <code>drive.file</code> OAuth scope), Discord,
-          Telegram, or custom HTTP webhooks is optional. Before running permanent storage or
-          database cleanup actions in <strong>{APP_PUBLIC_INFO.APP_NAME}</strong>, organizers must
-          confirm that exported ZIP, Excel, and JSON backups have been safely delivered and verified
-          at their destination.
+          Telegram, or custom HTTP webhooks is optional. Organizers must comply with the Google APIs
+          Terms of Service and must never use <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> for
+          unlawful surveillance, non-consensual recording, or harmful synthetic media such as
+          AI-generated Non-Consensual Intimate Imagery (NCII). Before running permanent storage or
+          database cleanup actions, organizers must confirm that exported ZIP, Excel, and JSON
+          backups have been safely delivered and verified at their destination.
         </p>
       </section>
 

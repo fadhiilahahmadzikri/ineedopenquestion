@@ -10,8 +10,9 @@ describe('HomePage OAuth Verification Compliance', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: APP_PUBLIC_INFO.APP_NAME }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/voice-first research interviews/i)).toBeInTheDocument();
+    expect(screen.getByText(/audio-only qualitative interview/i)).toBeInTheDocument();
     expect(screen.getAllByText(/drive\.file/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Non-Consensual Intimate Imagery/i)).toBeInTheDocument();
 
     const privacyLinks = screen.getAllByRole('link', { name: /Privacy Policy/i });
     expect(privacyLinks.some((el) => el.getAttribute('href') === PAGE_ROUTES.PRIVACY)).toBe(true);
