@@ -12,6 +12,7 @@ export {
   archiveDestinationsRelations,
   archivePlatformEnum,
   branchPolarityEnum,
+  dbBackupRuns,
   inputMethodEnum,
   interviewArchiveDestinations,
   interviewArchiveDestinationsRelations,

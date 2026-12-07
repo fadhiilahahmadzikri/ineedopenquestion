@@ -8,7 +8,10 @@ export const PAGE_ROUTES = {
   ADMIN_SESSIONS: '/admin/sessions',
   ADMIN_WEBHOOKS: '/admin/webhooks',
   ADMIN_ARCHIVE: '/admin/archive',
+  ADMIN_SYSTEM: '/admin/system',
   ADMIN_LOGIN: '/admin/login',
+  PRIVACY: '/privacy',
+  TERMS: '/terms',
   ADMIN_INTERVIEW: (interviewId: string) => `/admin/interviews/${encodeURIComponent(interviewId)}`,
   ADMIN_SESSION: (sessionId: string) => `/admin/sessions/${encodeURIComponent(sessionId)}`,
   VOICE_LAB: '/lab/voice',
@@ -51,6 +54,12 @@ export const API_ROUTES = {
   ADMIN_ARCHIVE_TELEGRAM_DISCOVER: '/api/admin/archive/telegram/discover',
   ADMIN_ARCHIVE_BATCHES: '/api/admin/archive/batches',
   ADMIN_ARCHIVE_PURGE: '/api/admin/archive/purge',
+  ADMIN_ARCHIVE_PURGE_SESSIONS: '/api/admin/archive/purge-sessions',
+  ADMIN_ARCHIVE_GDRIVE_AUTH: '/api/admin/archive/google-drive/auth',
+  ADMIN_ARCHIVE_GDRIVE_CALLBACK: '/api/admin/archive/google-drive/callback',
+  ADMIN_SYSTEM_STATUS: '/api/admin/system/status',
+  ADMIN_SYSTEM_KEEPALIVE_PING: '/api/admin/system/keepalive/ping',
+  BACKUP_REPORT: '/api/backup/report',
   PUBLIC_QUESTION_AUDIO: (slug: string, questionId: string) =>
     `/api/media/question-audio?slug=${encodeURIComponent(slug)}&questionId=${encodeURIComponent(questionId)}`,
   ADMIN_QUESTION_AUDIO_PREVIEW: (url: string) =>

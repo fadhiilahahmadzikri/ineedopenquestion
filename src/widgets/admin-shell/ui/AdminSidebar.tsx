@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  ActivityIcon,
   BellRingIcon,
   ClipboardListIcon,
   HardDriveIcon,
@@ -50,6 +51,12 @@ const NAV_ITEMS = [
     href: PAGE_ROUTES.ADMIN_WEBHOOKS,
     icon: BellRingIcon,
     isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_WEBHOOKS),
+  },
+  {
+    label: 'Pemantauan Sistem',
+    href: PAGE_ROUTES.ADMIN_SYSTEM,
+    icon: ActivityIcon,
+    isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_SYSTEM),
   },
 ] as const;
 

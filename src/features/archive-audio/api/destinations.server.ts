@@ -15,6 +15,7 @@ import {
   assertSafeExternalUrl,
   maskDiscordWebhookUrl,
   maskGenericWebhookUrl,
+  maskGoogleDriveTarget,
   maskTelegramTarget,
   parseDiscordWebhookUrl,
 } from './url-guard.server';
@@ -132,6 +133,76 @@ export async function createDestinationUseCase(
 
   if (!created) {
     return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Failed to create destination.', 500));
+  }
+  return ok(mapMasked(created));
+}
+
+export async function upsertGoogleDriveDestinationUseCase(input: {
+  adminUserId: string;
+  name: string;
+  folderName: string;
+  folderId: string;
+  refreshToken: string;
+  accountEmail?: string;
+  reconnectDestinationId?: string;
+}): Promise<Result<MaskedDestination, AppError>> {
+  const config: ArchiveDestinationConfig = {
+    platform: 'google_drive',
+    refreshToken: input.refreshToken,
+    folderId: input.folderId,
+    folderName: input.folderName,
+    ...(input.accountEmail ? { accountEmail: input.accountEmail } : {}),
+  };
+  const encryptedConfig = encryptArchiveSecret(JSON.stringify(config));
+  const maskedTarget = maskGoogleDriveTarget(input.folderName, input.accountEmail);
+  const db = getDb();
+
+  if (input.reconnectDestinationId) {
+    const existingRows = await listDecryptedDestinationsByIds([input.reconnectDestinationId]);
+    const prev = existingRows[0];
+    if (!prev || prev.config.platform !== 'google_drive') {
+      return err(
+        appError(ERROR_CODES.VALIDATION_ERROR, 'Saluran Google Drive tidak ditemukan.', 404),
+      );
+    }
+    const nextConfig: ArchiveDestinationConfig = {
+      platform: 'google_drive',
+      refreshToken: input.refreshToken,
+      folderId: input.folderId || prev.config.folderId,
+      folderName: input.folderName || prev.config.folderName,
+      accountEmail: input.accountEmail ?? prev.config.accountEmail,
+    };
+    const [updated] = await db
+      .update(archiveDestinations)
+      .set({
+        encryptedConfig: encryptArchiveSecret(JSON.stringify(nextConfig)),
+        maskedTarget: maskGoogleDriveTarget(nextConfig.folderName, nextConfig.accountEmail),
+        isEnabled: true,
+        updatedAt: new Date(),
+      })
+      .where(eq(archiveDestinations.id, input.reconnectDestinationId))
+      .returning();
+
+    if (!updated) {
+      return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Gagal memperbarui Google Drive.', 500));
+    }
+    return ok(mapMasked(updated));
+  }
+
+  const [created] = await db
+    .insert(archiveDestinations)
+    .values({
+      name: input.name,
+      platform: 'google_drive',
+      encryptedConfig,
+      maskedTarget,
+      isEnabled: true,
+      createdBy: input.adminUserId,
+    })
+    .returning();
+
+  if (!created) {
+    return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Gagal menyimpan saluran Google Drive.', 500));
   }
   return ok(mapMasked(created));
 }

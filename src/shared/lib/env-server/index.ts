@@ -29,6 +29,9 @@ const serverEnvSchema = z.object({
   ALERT_WEBHOOK_URL: z.url().optional(),
   ARCHIVE_DISCORD_WEBHOOK_URL: z.url().optional(),
   ARCHIVE_TELEGRAM_BOT_TOKEN: z.string().optional(),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
+  BACKUP_REPORT_SECRET: z.string().min(16).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -47,6 +50,9 @@ export function getServerEnv(): ServerEnv {
     ALERT_WEBHOOK_URL: process.env.ALERT_WEBHOOK_URL || undefined,
     ARCHIVE_DISCORD_WEBHOOK_URL: process.env.ARCHIVE_DISCORD_WEBHOOK_URL || undefined,
     ARCHIVE_TELEGRAM_BOT_TOKEN: process.env.ARCHIVE_TELEGRAM_BOT_TOKEN || undefined,
+    GOOGLE_OAUTH_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID || undefined,
+    GOOGLE_OAUTH_CLIENT_SECRET: process.env.GOOGLE_OAUTH_CLIENT_SECRET || undefined,
+    BACKUP_REPORT_SECRET: process.env.BACKUP_REPORT_SECRET || undefined,
   });
   return cachedServerEnv;
 }

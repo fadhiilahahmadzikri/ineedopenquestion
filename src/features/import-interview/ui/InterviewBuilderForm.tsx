@@ -33,7 +33,7 @@ import { QuestionListEditor } from './QuestionListEditor';
 export interface SelectableWebhookDestination {
   id: string;
   name: string;
-  platform: 'discord_webhook' | 'telegram_bot' | 'generic_webhook';
+  platform: 'discord_webhook' | 'telegram_bot' | 'generic_webhook' | 'google_drive';
   maskedTarget: string;
   isEnabled: boolean;
 }

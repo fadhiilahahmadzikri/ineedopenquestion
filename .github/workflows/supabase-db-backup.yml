@@ -1,0 +1,96 @@
+name: supabase-db-backup
+
+on:
+  schedule:
+    # 19:17 UTC = 02:17 WIB. Avoids top-of-hour scheduler delays.
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: 'Run restore drill into throwaway Postgres'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-db-backup
+  cancel-in-progress: false
+
+env:
+  PG_MAJOR: '17'
+  RCLONE_VERSION: 'v1.68.2'
+  DRIVE_REMOTE: 'gdrive:supabase-backups'
+  EXPECTED_TABLES: 'interviews interview_sessions answers keepalive'
+  MIN_DUMP_BYTES: '10000'
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: backup
+
+    services:
+      drill-db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: drill
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decide restore drill schedule
+        run: |
+          if [ "${{ inputs.drill }}" = "true" ] || [ "$(date -u +%u)" = "7" ]; then
+            echo "RUN_DRILL=true" >> "$GITHUB_ENV"
+          else
+            echo "RUN_DRILL=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install backup tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" age zip unzip jq
+          curl -fsSL -o rclone.zip "https://downloads.rclone.org/${RCLONE_VERSION}/rclone-${RCLONE_VERSION}-linux-amd64.zip"
+          unzip -q rclone.zip
+          sudo install -m 0755 rclone-*-linux-amd64/rclone /usr/local/bin/rclone
+          rm -rf rclone.zip rclone-*-linux-amd64
+
+      - name: Configure rclone
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/rclone"
+          printf '%s\n' "$RCLONE_CONF" > "$RUNNER_TEMP/rclone/rclone.conf"
+          chmod 600 "$RUNNER_TEMP/rclone/rclone.conf"
+          echo "RCLONE_CONFIG=$RUNNER_TEMP/rclone/rclone.conf" >> "$GITHUB_ENV"
+
+      - name: Run Postgres dump, encrypt, upload, and drill
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+          DRILL_DB_URL: postgresql://postgres:drill@localhost:5432/postgres
+        run: bash scripts/backup/backup.sh
+
+      - name: Report backup status to dashboard
+        if: always()
+        env:
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+          REPORT_SECRET: ${{ secrets.BACKUP_REPORT_SECRET }}
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+          JOB_STATUS: ${{ job.status }}
+        run: bash scripts/backup/report.sh
+
+      - name: Cleanup temp artifacts
+        if: always()
+        run: rm -rf out "$RUNNER_TEMP/rclone"

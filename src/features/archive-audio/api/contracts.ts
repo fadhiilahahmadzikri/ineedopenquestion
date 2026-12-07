@@ -54,3 +54,13 @@ export const runArchiveBatchSchema = z
   });
 
 export type RunArchiveBatchInput = z.infer<typeof runArchiveBatchSchema>;
+
+export const purgeBackedUpSessionsSchema = z.strictObject({
+  confirm: z.literal(true, {
+    error: 'Centang konfirmasi penghapusan permanen terlebih dahulu.',
+  }),
+  interviewIds: z.array(z.uuid()).max(50).optional(),
+  olderThanDays: z.number().int().min(0).max(3650).optional(),
+});
+
+export type PurgeBackedUpSessionsInput = z.infer<typeof purgeBackedUpSessionsSchema>;

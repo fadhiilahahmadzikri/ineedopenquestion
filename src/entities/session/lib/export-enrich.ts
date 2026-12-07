@@ -46,12 +46,12 @@ export function buildAudioArchiveFilePath(input: {
   audioMime: string | null;
 }): string {
   const slug = sanitizeSegment(input.interviewSlug || 'wawancara');
-  const sessionShort = sanitizeSegment(input.sessionId.slice(0, 8));
+  const sessionSegment = sanitizeSegment(input.sessionId);
   const paddedNo = String(Math.max(1, input.questionNumber)).padStart(2, '0');
   const safeQId = sanitizeSegment(input.questionId);
-  const answerShort = sanitizeSegment(input.answerId.slice(0, 8));
+  const answerSegment = sanitizeSegment(input.answerId);
   const ext = extensionForMime(input.audioMime ?? 'audio/webm');
-  return `audio/${slug}/${sessionShort}/${paddedNo}-${safeQId}__${answerShort}.${ext}`;
+  return `audio/${slug}/${sessionSegment}/${paddedNo}-${safeQId}__${answerSegment}.${ext}`;
 }
 
 export function resolveExportAnswersWithDefinition(

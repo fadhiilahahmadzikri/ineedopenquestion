@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowLeftIcon, ChevronRightIcon, SearchIcon } from 'lucide-react';
 import { ApiHttpError } from '@/shared/api';
-import { ARCHIVE_LIMITS } from '@/shared/config';
+import { API_ROUTES, ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel, formatTelegramChatTypeLabel } from '@/shared/i18n';
 import { formatBytes } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
@@ -50,6 +50,11 @@ const PLATFORM_OPTIONS: Array<{
     title: 'Webhook Custom',
     description: 'Kirim request HTTP multipart ke server atau aplikasi Anda sendiri.',
   },
+  {
+    id: 'google_drive',
+    title: 'Google Drive',
+    description: 'Simpan arsip ZIP & audio ke folder Google Drive Anda via Google OAuth.',
+  },
 ];
 
 export function AddDestinationDialog({
@@ -71,6 +76,7 @@ export function AddDestinationDialog({
 
   const [genericUrl, setGenericUrl] = useState('');
   const [genericAuthHeader, setGenericAuthHeader] = useState('');
+  const [driveFolderName, setDriveFolderName] = useState('open-question-backup');
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -87,6 +93,7 @@ export function AddDestinationDialog({
     setTelegramManualMode(false);
     setGenericUrl('');
     setGenericAuthHeader('');
+    setDriveFolderName('open-question-backup');
     setErrorMsg(null);
   }
 
@@ -124,7 +131,7 @@ export function AddDestinationDialog({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!selectedPlatform) return;
+    if (!selectedPlatform || selectedPlatform === 'google_drive') return;
 
     setSubmitting(true);
     setErrorMsg(null);
@@ -207,7 +214,20 @@ export function AddDestinationDialog({
             </div>
           </>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form
+            action={
+              selectedPlatform === 'google_drive'
+                ? API_ROUTES.ADMIN_ARCHIVE_GDRIVE_AUTH
+                : undefined
+            }
+            method={selectedPlatform === 'google_drive' ? 'get' : undefined}
+            onSubmit={
+              selectedPlatform === 'google_drive'
+                ? () => setSubmitting(true)
+                : handleSubmit
+            }
+            className="flex flex-col gap-4"
+          >
             <DialogHeader>
               <div className="flex items-center gap-2">
                 <Button
@@ -244,13 +264,16 @@ export function AddDestinationDialog({
               <FieldLabel htmlFor="modal-dest-name">Label di Aplikasi</FieldLabel>
               <Input
                 id="modal-dest-name"
+                name="name"
                 required
                 placeholder={
                   selectedPlatform === 'discord_webhook'
                     ? 'Contoh: Backup Discord Tim Riset'
                     : selectedPlatform === 'telegram_bot'
                       ? 'Contoh: Telegram Arsip Klinik'
-                      : 'Contoh: Server Backup Internal'
+                      : selectedPlatform === 'google_drive'
+                        ? 'Contoh: Google Drive Arsip'
+                        : 'Contoh: Server Backup Internal'
                 }
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -428,13 +451,33 @@ export function AddDestinationDialog({
               </>
             ) : null}
 
+            {selectedPlatform === 'google_drive' ? (
+              <Field>
+                <FieldLabel htmlFor="modal-gdrive-folder">Nama Folder di Google Drive</FieldLabel>
+                <Input
+                  id="modal-gdrive-folder"
+                  name="folderName"
+                  required
+                  placeholder="open-question-backup"
+                  value={driveFolderName}
+                  onChange={(e) => setDriveFolderName(e.target.value)}
+                />
+                <FieldDescription>
+                  Folder dibuat otomatis di Google Drive Anda. Izin hanya sebatas file yang dibuat
+                  oleh aplikasi ini (<code>drive.file</code>), sehingga file Drive lain tetap aman.
+                </FieldDescription>
+              </Field>
+            ) : null}
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => handleCloseChange(false)}>
                 Batal
               </Button>
               <Button type="submit" disabled={submitting || !telegramReady}>
                 {submitting ? <Spinner data-icon="inline-start" /> : null}
-                Simpan Saluran
+                {selectedPlatform === 'google_drive'
+                  ? 'Hubungkan dengan Google'
+                  : 'Simpan Saluran'}
               </Button>
             </DialogFooter>
           </form>

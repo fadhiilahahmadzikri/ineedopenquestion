@@ -1,9 +1,14 @@
 import 'server-only';
 import { desc, eq } from 'drizzle-orm';
-import type { AudioStorageStats, UnarchivedAudioCandidate } from '@/entities/answer';
+import type {
+  AudioStorageStats,
+  SupabaseDatabaseQuotaStats,
+  UnarchivedAudioCandidate,
+} from '@/entities/answer';
 import {
   countPendingBackupForDestinations,
   getAudioStorageStats,
+  getSupabaseDatabaseQuotaStats,
   listAnswersForSessionIds,
   listPurgeableArchivedAudio,
   listUnarchivedAudioCandidates,
@@ -132,14 +137,16 @@ export async function listArchiveBatches(limit = 30): Promise<ArchiveBatchSummar
 
 export async function getArchiveOverviewUseCase(): Promise<{
   stats: AudioStorageStats;
+  dbStats: SupabaseDatabaseQuotaStats;
   destinations: MaskedDestination[];
   batches: ArchiveBatchSummary[];
   interviews: AdminInterviewSummary[];
   interviewLinks: InterviewDestinationLink[];
   pendingCounts: Record<string, { files: number; bytes: number }>;
 }> {
-  const [stats, destinations, batches, interviews, interviewLinks] = await Promise.all([
+  const [stats, dbStats, destinations, batches, interviews, interviewLinks] = await Promise.all([
     getAudioStorageStats(),
+    getSupabaseDatabaseQuotaStats(),
     listMaskedDestinations(),
     listArchiveBatches(),
     listInterviewsForAdmin(),
@@ -161,7 +168,7 @@ export async function getArchiveOverviewUseCase(): Promise<{
     })),
   );
 
-  return { stats, destinations, batches, interviews, interviewLinks, pendingCounts };
+  return { stats, dbStats, destinations, batches, interviews, interviewLinks, pendingCounts };
 }
 
 function resolveTargetInterviewIds(input: RunArchiveBatchInput): string[] | undefined {

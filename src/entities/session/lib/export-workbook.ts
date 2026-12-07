@@ -178,6 +178,7 @@ export function buildStructuredExportJson(
     totalAnswers,
     sessions: sessions.map((session) => ({
       sessionId: session.sessionId,
+      interviewId: session.interviewId,
       interviewTitle: session.interviewTitle,
       interviewSlug: session.interviewSlug,
       respondentName: session.respondentName,

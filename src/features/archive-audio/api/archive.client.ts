@@ -7,12 +7,12 @@ import type {
   DiscoveredTelegramChat,
   MaskedDestination,
 } from '../model/types';
-import type { CreateDestinationInput, RunArchiveBatchInput } from './contracts';
+import type { CreateDestinationInput, PurgeBackedUpSessionsInput, RunArchiveBatchInput } from './contracts';
 
 const maskedDestinationSchema: z.ZodType<MaskedDestination> = z.object({
   id: z.string(),
   name: z.string(),
-  platform: z.enum(['discord_webhook', 'telegram_bot', 'generic_webhook']),
+  platform: z.enum(['discord_webhook', 'telegram_bot', 'generic_webhook', 'google_drive']),
   maskedTarget: z.string(),
   isEnabled: z.boolean(),
   createdAt: z.string(),
@@ -31,6 +31,21 @@ const storageStatsSchema = z.object({
   archivedStillInStorageBytes: z.number(),
 });
 
+const dbQuotaStatsSchema = z.object({
+  databaseBytes: z.number(),
+  quotaBytes: z.number(),
+  tableSizes: z.array(
+    z.object({
+      tableName: z.string(),
+      totalBytes: z.number(),
+      rowEstimate: z.number(),
+    }),
+  ),
+  purgeableBackedUpSessionsCount: z.number(),
+  purgeableBackedUpAnswersCount: z.number(),
+  purgeableBackedUpAudioPathsCount: z.number(),
+});
+
 const batchSummarySchema: z.ZodType<ArchiveBatchSummary> = z.object({
   id: z.string(),
   interviewId: z.string().nullable(),
@@ -47,6 +62,7 @@ const batchSummarySchema: z.ZodType<ArchiveBatchSummary> = z.object({
 
 const overviewResponseSchema = z.object({
   stats: storageStatsSchema,
+  dbStats: dbQuotaStatsSchema,
   destinations: z.array(maskedDestinationSchema),
   batches: z.array(batchSummarySchema),
   interviews: z.array(
@@ -106,6 +122,14 @@ const batchRunResultSchema: z.ZodType<ArchiveBatchRunResult> = z.object({
 const purgeResponseSchema = z.object({
   deletedCount: z.number(),
   stats: storageStatsSchema,
+});
+
+const purgeSessionsResponseSchema = z.object({
+  deletedSessions: z.number(),
+  deletedAnswers: z.number(),
+  deletedAudioFiles: z.number(),
+  stats: storageStatsSchema,
+  dbStats: dbQuotaStatsSchema,
 });
 
 export type ArchiveOverviewData = z.infer<typeof overviewResponseSchema>;
@@ -180,6 +204,15 @@ export async function purgeArchivedStorageClient(): Promise<{
 }> {
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_PURGE, purgeResponseSchema, {
     method: 'POST',
+  });
+}
+
+export async function purgeBackedUpSessionsClient(
+  input: PurgeBackedUpSessionsInput,
+): Promise<z.infer<typeof purgeSessionsResponseSchema>> {
+  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_PURGE_SESSIONS, purgeSessionsResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
   });
 }
 

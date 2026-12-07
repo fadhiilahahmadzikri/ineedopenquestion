@@ -1,0 +1,91 @@
+import 'server-only';
+import { NextResponse, type NextRequest } from 'next/server';
+import {
+  beginGoogleDriveOAuthUseCase,
+  completeGoogleDriveOAuthUseCase,
+  GDRIVE_OAUTH_STATE_COOKIE,
+} from '@/features/archive-audio/server';
+import { PAGE_ROUTES } from '@/shared/config';
+import { getRequestId, problemResponse, requireAdminRoute } from '../_lib/handler';
+
+function redirectToWebhooks(request: NextRequest, params: Record<string, string>) {
+  const url = new URL(PAGE_ROUTES.ADMIN_WEBHOOKS, request.nextUrl.origin);
+  for (const [k, v] of Object.entries(params)) {
+    url.searchParams.set(k, v);
+  }
+  return NextResponse.redirect(url);
+}
+
+export async function adminGoogleDriveAuthHandler(request: NextRequest) {
+  const requestId = getRequestId(request);
+  const admin = await requireAdminRoute(request);
+  if (!admin.ok) return problemResponse(admin.error, requestId);
+
+  const search = request.nextUrl.searchParams;
+  const started = await beginGoogleDriveOAuthUseCase({
+    requestOrigin: request.nextUrl.origin,
+    adminUserId: admin.value.userId,
+    name: search.get('name') ?? undefined,
+    folderName: search.get('folderName') ?? undefined,
+    reconnectDestinationId: search.get('reconnectDestinationId') ?? undefined,
+  });
+
+  if (!started.ok) {
+    return redirectToWebhooks(request, {
+      gdrive: 'error',
+      reason: started.error.message,
+    });
+  }
+
+  const response = NextResponse.redirect(started.value.authUrl);
+  response.cookies.set(GDRIVE_OAUTH_STATE_COOKIE, started.value.signedCookieValue, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: request.nextUrl.protocol === 'https:',
+    path: '/api/admin/archive/google-drive',
+    maxAge: 600,
+  });
+  return response;
+}
+
+export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
+  const admin = await requireAdminRoute(request);
+  if (!admin.ok) {
+    return NextResponse.redirect(new URL(PAGE_ROUTES.ADMIN_LOGIN, request.nextUrl.origin));
+  }
+
+  const search = request.nextUrl.searchParams;
+  const oauthError = search.get('error');
+  if (oauthError) {
+    const res = redirectToWebhooks(request, {
+      gdrive: 'error',
+      reason: `Otorisasi Google dibatalkan (${oauthError}).`,
+    });
+    res.cookies.delete(GDRIVE_OAUTH_STATE_COOKIE);
+    return res;
+  }
+
+  const code = search.get('code') ?? '';
+  const stateParam = search.get('state') ?? '';
+  const cookieValue = request.cookies.get(GDRIVE_OAUTH_STATE_COOKIE)?.value;
+
+  const completed = await completeGoogleDriveOAuthUseCase({
+    adminUserId: admin.value.userId,
+    code,
+    stateParam,
+    signedCookieValue: cookieValue,
+  });
+
+  const response = completed.ok
+    ? redirectToWebhooks(request, {
+        gdrive: 'connected',
+        name: completed.value.destinationName,
+      })
+    : redirectToWebhooks(request, {
+        gdrive: 'error',
+        reason: completed.error.message,
+      });
+
+  response.cookies.delete(GDRIVE_OAUTH_STATE_COOKIE);
+  return response;
+}

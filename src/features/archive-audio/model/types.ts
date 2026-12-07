@@ -1,4 +1,8 @@
-export type ArchivePlatform = 'discord_webhook' | 'telegram_bot' | 'generic_webhook';
+export type ArchivePlatform =
+  | 'discord_webhook'
+  | 'telegram_bot'
+  | 'generic_webhook'
+  | 'google_drive';
 
 export type ArchiveBatchStatus = 'sending' | 'sent' | 'completed' | 'failed';
 
@@ -18,6 +22,13 @@ export type ArchiveDestinationConfig =
       platform: 'generic_webhook';
       url: string;
       authHeader?: string;
+    }
+  | {
+      platform: 'google_drive';
+      refreshToken: string;
+      folderId: string;
+      folderName: string;
+      accountEmail?: string;
     };
 
 export interface MaskedDestination {

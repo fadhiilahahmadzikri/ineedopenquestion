@@ -2,6 +2,8 @@ import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   purgeAlreadyArchivedStorageUseCase,
+  purgeBackedUpSessionsSchema,
+  purgeBackedUpSessionsUseCase,
   runArchiveBatchSchema,
   runAudioArchiveBatchUseCase,
 } from '@/features/archive-audio/server';
@@ -32,5 +34,17 @@ export async function adminArchivePurgeHandler(request: NextRequest) {
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const summary = await purgeAlreadyArchivedStorageUseCase();
+  return NextResponse.json(summary);
+}
+
+export async function adminArchivePurgeSessionsHandler(request: NextRequest) {
+  const requestId = getRequestId(request);
+  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  if (!admin.ok) return problemResponse(admin.error, requestId);
+
+  const parsed = await parseJsonBody(request, purgeBackedUpSessionsSchema);
+  if (!parsed.ok) return problemResponse(parsed.error, requestId);
+
+  const summary = await purgeBackedUpSessionsUseCase(parsed.value);
   return NextResponse.json(summary);
 }

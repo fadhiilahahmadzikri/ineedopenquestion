@@ -5,10 +5,11 @@ import {
   BellRingIcon,
   CloudUploadIcon,
   MoreVerticalIcon,
+  RefreshCwIcon,
   SquareIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { ARCHIVE_LIMITS } from '@/shared/config';
+import { API_ROUTES, ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { cn, formatBytes } from '@/shared/lib/utils';
 import {
@@ -173,6 +174,19 @@ export function DestinationRow({
                 <BellRingIcon aria-hidden="true" />
                 Tes kirim
               </DropdownMenuItem>
+              {destination.platform === 'google_drive' ? (
+                <DropdownMenuItem
+                  disabled={busy || isBackingUp}
+                  render={
+                    <a
+                      href={`${API_ROUTES.ADMIN_ARCHIVE_GDRIVE_AUTH}?reconnectDestinationId=${encodeURIComponent(destination.id)}`}
+                    />
+                  }
+                >
+                  <RefreshCwIcon aria-hidden="true" />
+                  Hubungkan ulang Google
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"

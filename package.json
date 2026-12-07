@@ -26,7 +26,8 @@
     "interview:validate": "bun scripts/validate-interview.ts",
     "interview:publish": "bun scripts/publish-interview.ts",
     "admin:create": "bun scripts/create-admin.ts",
-    "schema:json": "bun scripts/generate-json-schema.ts"
+    "schema:json": "bun scripts/generate-json-schema.ts",
+    "archive:merge": "bun scripts/merge-archive-zips.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

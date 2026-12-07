@@ -32,6 +32,21 @@ export interface AudioStorageStats {
   archivedStillInStorageBytes: number;
 }
 
+export interface SupabaseTableSizeEntry {
+  tableName: string;
+  totalBytes: number;
+  rowEstimate: number;
+}
+
+export interface SupabaseDatabaseQuotaStats {
+  databaseBytes: number;
+  quotaBytes: number;
+  tableSizes: SupabaseTableSizeEntry[];
+  purgeableBackedUpSessionsCount: number;
+  purgeableBackedUpAnswersCount: number;
+  purgeableBackedUpAudioPathsCount: number;
+}
+
 export interface UnarchivedAudioCandidate {
   answerId: string;
   sessionId: string;

@@ -35,12 +35,13 @@ const ARCHIVE_STATUS_LABELS: Record<'sending' | 'sent' | 'completed' | 'failed',
 };
 
 const ARCHIVE_PLATFORM_LABELS: Record<
-  'discord_webhook' | 'telegram_bot' | 'generic_webhook',
+  'discord_webhook' | 'telegram_bot' | 'generic_webhook' | 'google_drive',
   string
 > = {
   discord_webhook: 'Discord Webhook',
   telegram_bot: 'Bot Telegram',
   generic_webhook: 'Webhook Custom',
+  google_drive: 'Google Drive',
 };
 
 const TELEGRAM_CHAT_TYPE_LABELS: Record<

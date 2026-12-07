@@ -1,5 +1,12 @@
 export { buildExportExcelBlob, buildExportExcelBytes } from './lib/export-xlsx';
 export {
+  mergeArchiveZips,
+  type MergeArchiveBatchSummary,
+  type MergeArchiveInput,
+  type MergeArchiveReport,
+  type MergeArchiveResult,
+} from './lib/archive-merge';
+export {
   buildAudioArchiveFilePath,
   hydrateExportSessions,
   resolveExportAnswersWithDefinition,

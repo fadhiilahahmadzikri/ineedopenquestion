@@ -4,6 +4,8 @@ export type {
   AudioStorageStats,
   InputMethod,
   ReviewAnswerItem,
+  SupabaseDatabaseQuotaStats,
+  SupabaseTableSizeEntry,
   TranscriptSource,
   UnarchivedAudioCandidate,
 } from './model/types';

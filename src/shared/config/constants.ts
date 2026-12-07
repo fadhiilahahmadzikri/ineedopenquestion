@@ -60,7 +60,11 @@ export const MIME_TYPES = {
 } as const;
 
 export const ARCHIVE_LIMITS = {
-  FREE_STORAGE_QUOTA_BYTES: 1024 * 1024 * 1024, // 1 GiB Supabase Free Plan ceiling reference
+  FREE_STORAGE_QUOTA_BYTES: 1024 * 1024 * 1024, // 1 GiB Supabase Storage Free Plan ceiling
+  FREE_DB_QUOTA_BYTES: 500 * 1024 * 1024, // 500 MiB Supabase Postgres Free Plan ceiling
+  QUOTA_WARN_PCT: 80,
+  QUOTA_CRITICAL_PCT: 95,
+  KEEPALIVE_STALE_HOURS: 36,
   BATCH_MAX_FILES: 50,
   BATCH_MAX_RAW_BYTES: 24 * 1024 * 1024,
   AUDIO_DOWNLOAD_CONCURRENCY: 6,
@@ -71,6 +75,7 @@ export const ARCHIVE_LIMITS = {
     discord_webhook: { maxPartBytes: 9 * 1024 * 1024 },
     telegram_bot: { maxPartBytes: 40 * 1024 * 1024 },
     generic_webhook: { maxPartBytes: 15 * 1024 * 1024 },
+    google_drive: { maxPartBytes: 24 * 1024 * 1024 },
   },
 } as const;
 
@@ -82,11 +87,17 @@ export const ARCHIVE_EXTERNAL_HOSTS = {
     'canary.discord.com',
   ] as const,
   TELEGRAM_API_BASE: 'https://api.telegram.org' as const,
+  GOOGLE_AUTH_URL: 'https://accounts.google.com/o/oauth2/v2/auth' as const,
+  GOOGLE_OAUTH_TOKEN_URL: 'https://oauth2.googleapis.com/token' as const,
+  GOOGLE_DRIVE_API_BASE: 'https://www.googleapis.com/drive/v3' as const,
+  GOOGLE_DRIVE_UPLOAD_URL: 'https://www.googleapis.com/upload/drive/v3/files' as const,
+  GOOGLE_DRIVE_SCOPE: 'https://www.googleapis.com/auth/drive.file' as const,
 } as const;
 
 export const ARCHIVE_BRAND_LOGOS = {
   discord_webhook: '/brands/discord.svg',
   telegram_bot: '/brands/telegram.svg',
+  google_drive: '/brands/gdrive.svg',
 } as const;
 
 export const QUESTION_AUDIO_CONFIG = {

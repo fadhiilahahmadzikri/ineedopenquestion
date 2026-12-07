@@ -34,6 +34,7 @@ export const archivePlatformEnum = pgEnum('archive_platform', [
   'discord_webhook',
   'telegram_bot',
   'generic_webhook',
+  'google_drive',
 ]);
 export const archiveBatchStatusEnum = pgEnum('archive_batch_status', [
   'sending',
@@ -195,6 +196,35 @@ export const keepalive = pgTable(
     pingCount: bigint('ping_count', { mode: 'number' }).notNull().default(0),
   },
   (table) => [check('keepalive_id_singleton_chk', sql`${table.id} = 1`)],
+);
+
+export const dbBackupRuns = pgTable(
+  'db_backup_runs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    runId: text('run_id').notNull().unique(),
+    status: text('status').notNull(),
+    stage: text('stage').notNull(),
+    errorMessage: text('error_message'),
+    warnings: text('warnings'),
+    fileName: text('file_name'),
+    sha256: text('sha256'),
+    dbSizeBytes: bigint('db_size_bytes', { mode: 'number' }),
+    dumpBytes: bigint('dump_bytes', { mode: 'number' }),
+    encryptedBytes: bigint('encrypted_bytes', { mode: 'number' }),
+    driveBackupBytes: bigint('drive_backup_bytes', { mode: 'number' }),
+    driveFreeBytes: bigint('drive_free_bytes', { mode: 'number' }),
+    drillPassed: boolean('drill_passed'),
+    runUrl: text('run_url'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
+    durationSeconds: integer('duration_seconds').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('db_backup_runs_finished_idx').on(table.finishedAt),
+    check('db_backup_runs_status_chk', sql`${table.status} in ('success', 'failed')`),
+  ],
 );
 
 export const interviewArchiveDestinations = pgTable(

@@ -11,6 +11,8 @@ import {
 } from '../api/archive.client';
 import { ArchiveBatchDialog } from './ArchiveBatchDialog';
 import { ArchiveBatchHistory } from './ArchiveBatchHistory';
+import { ArchiveMergeDialog } from './ArchiveMergeDialog';
+import { PurgeBackedUpSessionsDialog } from './PurgeBackedUpSessionsDialog';
 import { StorageUsageCard } from './StorageUsageCard';
 
 export function AdminArchiveConsole({
@@ -20,6 +22,8 @@ export function AdminArchiveConsole({
 }) {
   const [overview, setOverview] = useState<ArchiveOverviewData>(initialOverview);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
+  const [mergeModalOpen, setMergeModalOpen] = useState(false);
+  const [purgeSessionsModalOpen, setPurgeSessionsModalOpen] = useState(false);
   const [purging, setPurging] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -73,10 +77,13 @@ export function AdminArchiveConsole({
 
       <StorageUsageCard
         stats={overview.stats}
+        dbStats={overview.dbStats}
         hasEnabledDestination={hasEnabledDestination}
         purging={purging}
         onOpenArchiveModal={() => setArchiveModalOpen(true)}
         onPurgeAlreadyArchived={() => void handlePurgeArchived()}
+        onOpenPurgeSessions={() => setPurgeSessionsModalOpen(true)}
+        onOpenMergeModal={() => setMergeModalOpen(true)}
       />
 
       {overview.batches.length > 0 ? <ArchiveBatchHistory batches={overview.batches} /> : null}
@@ -90,6 +97,15 @@ export function AdminArchiveConsole({
         interviewLinks={overview.interviewLinks}
         onBatchFinished={refreshOverview}
       />
+
+      <PurgeBackedUpSessionsDialog
+        open={purgeSessionsModalOpen}
+        onOpenChange={setPurgeSessionsModalOpen}
+        dbStats={overview.dbStats}
+        onPurged={refreshOverview}
+      />
+
+      <ArchiveMergeDialog open={mergeModalOpen} onOpenChange={setMergeModalOpen} />
     </div>
   );
 }

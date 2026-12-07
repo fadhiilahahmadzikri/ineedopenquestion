@@ -9,11 +9,22 @@ import { ArchiveBatchRunner } from './ArchiveBatchRunner';
 import { DestinationRow } from './DestinationRow';
 import { StorageUsageCard } from './StorageUsageCard';
 
+const SAMPLE_DB_STATS = {
+  databaseBytes: 12_000_000,
+  quotaBytes: 500 * 1024 * 1024,
+  tableSizes: [{ tableName: 'answers', totalBytes: 2_000_000, rowEstimate: 42 }],
+  purgeableBackedUpSessionsCount: 2,
+  purgeableBackedUpAnswersCount: 6,
+  purgeableBackedUpAudioPathsCount: 1,
+};
+
 describe('Archive and Webhooks refined UI', () => {
   it('renders clean StorageUsageCard stats and archive triggers', async () => {
     const user = userEvent.setup();
     const onOpenArchiveModal = vi.fn();
     const onPurgeAlreadyArchived = vi.fn();
+    const onOpenPurgeSessions = vi.fn();
+    const onOpenMergeModal = vi.fn();
 
     render(
       <StorageUsageCard
@@ -29,16 +40,26 @@ describe('Archive and Webhooks refined UI', () => {
           archivedStillInStorageCount: 1,
           archivedStillInStorageBytes: 512,
         }}
+        dbStats={SAMPLE_DB_STATS}
         hasEnabledDestination
         purging={false}
         onOpenArchiveModal={onOpenArchiveModal}
         onPurgeAlreadyArchived={onPurgeAlreadyArchived}
+        onOpenPurgeSessions={onOpenPurgeSessions}
+        onOpenMergeModal={onOpenMergeModal}
       />,
     );
 
-    expect(screen.getByText('Kapasitas Penyimpanan Audio')).toBeInTheDocument();
+    expect(screen.getByText('Kapasitas Supabase Storage (interview-audio)')).toBeInTheDocument();
+    expect(screen.getByText('Kapasitas Supabase Postgres Database')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Arsipkan Rekaman \(2\)/i }));
     expect(onOpenArchiveModal).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /Gabungkan ZIP Bagian/i }));
+    expect(onOpenMergeModal).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /Purge Sesi Ter-backup \(2\)/i }));
+    expect(onOpenPurgeSessions).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: /Bersihkan 1 File Terarsip/i }));
     expect(onPurgeAlreadyArchived).toHaveBeenCalledTimes(1);
@@ -139,10 +160,13 @@ describe('Archive and Webhooks refined UI', () => {
             archivedStillInStorageCount: 0,
             archivedStillInStorageBytes: 0,
           }}
+          dbStats={SAMPLE_DB_STATS}
           hasEnabledDestination
           purging={false}
           onOpenArchiveModal={onOpenArchiveModal}
           onPurgeAlreadyArchived={vi.fn()}
+          onOpenPurgeSessions={vi.fn()}
+          onOpenMergeModal={vi.fn()}
         />
         <DestinationRow
           destination={{
@@ -266,6 +290,7 @@ describe('Archive and Webhooks refined UI', () => {
                 archivedStillInStorageCount: 0,
                 archivedStillInStorageBytes: 0,
               },
+              dbStats: SAMPLE_DB_STATS,
               destinations: [],
               batches: [],
               interviews: [],
@@ -313,5 +338,34 @@ describe('Archive and Webhooks refined UI', () => {
 
     expect(screen.getByText(/Sertakan sesi sedang mengisi \(1 file\)/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Kirim Backup \(1 Paket\)/i })).toBeEnabled();
+  });
+
+  it('shows Hubungkan ulang Google option inside MoreVert menu for google_drive destinations', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <DestinationRow
+          destination={{
+            id: 'dest-gd-1',
+            name: 'Google Drive Klinik',
+            platform: 'google_drive',
+            maskedTarget: 'Folder: open-question-backup',
+            isEnabled: true,
+            createdAt: '2026-12-07T08:00:00.000Z',
+          }}
+          interviews={[]}
+          interviewLinks={[]}
+          busy={false}
+          onToggleEnabled={vi.fn()}
+          onToggleInterviewLink={vi.fn()}
+          onTest={vi.fn()}
+          onBackup={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu saluran Google Drive Klinik' }));
+    expect(await screen.findByText('Hubungkan ulang Google')).toBeInTheDocument();
   });
 });

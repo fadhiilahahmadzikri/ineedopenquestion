@@ -7,6 +7,12 @@ export {
   markAnswersAudioArchivedTx,
 } from './api/answer-archive.repo.server';
 export {
+  deleteBackedUpSessionsTx,
+  getSupabaseDatabaseQuotaStats,
+  listPurgeableBackedUpSessions,
+  type PurgeableSessionCandidate,
+} from './api/answer-purge.repo.server';
+export {
   commitAnswerTx,
   findAnswerAudioRecord,
   listActiveAnswers,

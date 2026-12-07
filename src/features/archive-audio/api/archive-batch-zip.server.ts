@@ -103,6 +103,10 @@ export async function buildArchiveZipPayloads(input: {
       items: manifestItems,
     };
 
+    const batchShort = input.batchId.slice(0, 8);
+    const partLabel = `${batchShort}-part-${String(partNumber).padStart(2, '0')}-of-${String(totalParts).padStart(2, '0')}`;
+    const partDir = `parts/${partLabel}`;
+
     const xlsxBytes = await buildExportExcelBytes(sessionsForPart);
     const structuredJson = buildStructuredExportJson(sessionsForPart, {
       batchId: input.batchId,
@@ -112,17 +116,17 @@ export async function buildArchiveZipPayloads(input: {
 
     const entries: ZipEntryInput[] = [
       {
-        name: EXPORT_CONFIG.XLSX_FILENAME,
+        name: `${partDir}/${EXPORT_CONFIG.XLSX_FILENAME}`,
         data: xlsxBytes,
         compress: true,
       },
       {
-        name: EXPORT_CONFIG.JSON_FILENAME,
+        name: `${partDir}/${EXPORT_CONFIG.JSON_FILENAME}`,
         data: new TextEncoder().encode(structuredJson),
         compress: true,
       },
       {
-        name: 'manifest.json',
+        name: `${partDir}/manifest.json`,
         data: new TextEncoder().encode(JSON.stringify(metadataJson, null, 2)),
         compress: true,
       },
@@ -137,7 +141,7 @@ export async function buildArchiveZipPayloads(input: {
     const zipBytes = buildZipArchive(entries);
     const rawBytesInPart = group.reduce((s, g) => s + g.sizeBytes, 0);
     const slugs = [...new Set(group.map((g) => g.candidate.interviewSlug))].join(', ');
-    const filename = `open-question-archive-${input.batchId.slice(0, 8)}-part-${String(partNumber).padStart(2, '0')}-of-${String(totalParts).padStart(2, '0')}.zip`;
+    const filename = `open-question-archive-${partLabel}.zip`;
 
     const summaryText = [
       `Archive Batch \`${input.batchId.slice(0, 8)}\` (${partNumber}/${totalParts})`,

@@ -50,3 +50,8 @@ export function maskTelegramTarget(chatId: string, threadId?: number): string {
 export function maskGenericWebhookUrl(url: URL): string {
   return `https://${url.hostname}${url.pathname.slice(0, 24)}${url.pathname.length > 24 ? '…' : ''}`;
 }
+
+export function maskGoogleDriveTarget(folderName: string, accountEmail?: string): string {
+  const cleanFolder = folderName.trim() || 'open-question-backup';
+  return accountEmail ? `Drive: ${cleanFolder} (${accountEmail})` : `Drive: ${cleanFolder}`;
+}

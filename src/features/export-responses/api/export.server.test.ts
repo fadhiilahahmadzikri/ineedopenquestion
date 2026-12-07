@@ -118,7 +118,7 @@ describe('buildExportSessionsPage', () => {
     expect(exportedSession.answers[0]).toMatchObject({
       questionNumber: 1,
       questionPrompt: 'Boleh saya tahu nama Bapak atau Ibu?',
-      audioFile: 'audio/survei-klinik/11111111/01-p1__aaaaaaaa.webm',
+      audioFile: `audio/survei-klinik/${sessionId}/01-p1__${answer1Id}.webm`,
       audioStreamUrl: `/api/admin/sessions/${sessionId}/answers/${answer1Id}/audio`,
     });
     expect(exportedSession.answers[1]).toMatchObject({

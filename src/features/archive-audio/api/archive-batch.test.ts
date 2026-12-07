@@ -57,6 +57,10 @@ const countPendingSpy = vi
   .mockImplementation(async (dests: Array<{ id: string }>) =>
     Object.fromEntries(dests.map((d) => [d.id, { files: 0, bytes: 0 }])),
   );
+const listPurgeableSessionsSpy = vi.fn().mockResolvedValue([]);
+const deletePurgeableSessionsTxSpy = vi
+  .fn()
+  .mockResolvedValue({ deletedSessions: 0, deletedAnswers: 0 });
 
 vi.mock('@/entities/answer/server', () => ({
   getAudioStorageStats: vi.fn().mockResolvedValue({
@@ -71,10 +75,20 @@ vi.mock('@/entities/answer/server', () => ({
     archivedStillInStorageCount: 0,
     archivedStillInStorageBytes: 0,
   }),
+  getSupabaseDatabaseQuotaStats: vi.fn().mockResolvedValue({
+    databaseBytes: 12_000_000,
+    quotaBytes: 500 * 1024 * 1024,
+    tableSizes: [],
+    purgeableBackedUpSessionsCount: 0,
+    purgeableBackedUpAnswersCount: 0,
+    purgeableBackedUpAudioPathsCount: 0,
+  }),
   countPendingBackupForDestinations: (...args: unknown[]) =>
     countPendingSpy(...(args as [Array<{ id: string }>])),
   listUnarchivedAudioCandidates: (...args: unknown[]) => listCandidatesSpy(...args),
   listPurgeableArchivedAudio: vi.fn().mockResolvedValue([]),
+  listPurgeableBackedUpSessions: (...args: unknown[]) => listPurgeableSessionsSpy(...args),
+  deleteBackedUpSessionsTx: (...args: unknown[]) => deletePurgeableSessionsTxSpy(...args),
   listAnswersForSessionIds: vi.fn().mockResolvedValue(new Map()),
   markAnswersAudioArchivedTx: (...args: unknown[]) => markArchivedSpy(...args),
 }));
@@ -128,7 +142,8 @@ vi.mock('@/shared/lib/db', () => ({
 
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { runAudioArchiveBatchUseCase } from './archive-batch.server';
-import { runArchiveBatchSchema } from './contracts';
+import { purgeBackedUpSessionsUseCase } from './archive-purge.server';
+import { purgeBackedUpSessionsSchema, runArchiveBatchSchema } from './contracts';
 
 describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
   beforeEach(() => {
@@ -136,6 +151,8 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     markArchivedSpy.mockClear();
     listCandidatesSpy.mockClear();
     countPendingSpy.mockClear();
+    listPurgeableSessionsSpy.mockClear();
+    deletePurgeableSessionsTxSpy.mockClear();
   });
 
   const loadSessionsForExport = vi.fn().mockResolvedValue([
@@ -165,7 +182,8 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
           audioArchivedAt: null,
           audioStreamUrl: '/api/admin/sessions/s1/answers/a1/audio',
           audioDownloadUrl: '/api/admin/sessions/s1/answers/a1/audio?download=1',
-          audioFile: 'audio/patient-journey/00000000/01-P1__00000000.webm',
+          audioFile:
+            'audio/patient-journey/00000000-0000-4000-8000-0000000000s1/01-P1__00000000-0000-4000-8000-0000000000a1.webm',
           supersededAt: null,
           supersededReason: null,
           createdAt: '2026-12-07T00:00:00.000Z',
@@ -270,8 +288,11 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
           sendZipPart: async (part) => {
             expect(part.zipBytes.length).toBeGreaterThan(22);
             const unpacked = unzipSync(part.zipBytes);
-            sentZipFileNames.push(Object.keys(unpacked));
-            const jsonText = new TextDecoder().decode(unpacked['jawaban-wawancara.json']);
+            const keys = Object.keys(unpacked);
+            sentZipFileNames.push(keys);
+            const jsonKey = keys.find((k) => k.endsWith('/jawaban-wawancara.json'));
+            expect(jsonKey).toBeTruthy();
+            const jsonText = new TextDecoder().decode(unpacked[jsonKey!]);
             expect(jsonText).toContain('Apakah puas?');
             sentTo.push(`${cfg.platform}:${part.filename}`);
           },
@@ -279,12 +300,13 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       },
     );
 
+    const partPrefix = `parts/${mockState.batchRowId.slice(0, 8)}-part-01-of-01`;
     expect(sentZipFileNames[0]).toEqual(
       expect.arrayContaining([
-        'jawaban-wawancara.xlsx',
-        'jawaban-wawancara.json',
-        'manifest.json',
-        'audio/patient-journey/00000000/01-P1__00000000.webm',
+        `${partPrefix}/jawaban-wawancara.xlsx`,
+        `${partPrefix}/jawaban-wawancara.json`,
+        `${partPrefix}/manifest.json`,
+        'audio/patient-journey/00000000-0000-4000-8000-0000000000s1/01-P1__00000000-0000-4000-8000-0000000000a1.webm',
       ]),
     );
 
@@ -406,5 +428,36 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       expect(res.value.remainingFiles).toBe(3);
       expect(res.value.remainingBytes).toBe(1500);
     }
+  });
+
+  it('requires confirm=true for purgeBackedUpSessions and deletes storage before DB rows', async () => {
+    expect(purgeBackedUpSessionsSchema.safeParse({ confirm: false }).success).toBe(false);
+
+    const callOrder: string[] = [];
+    listPurgeableSessionsSpy.mockResolvedValueOnce([
+      {
+        sessionId: '00000000-0000-4000-8000-0000000000s9',
+        audioPaths: ['i1/s9/a1.webm'],
+        answerCount: 2,
+      },
+    ]);
+    deletePurgeableSessionsTxSpy.mockImplementationOnce(async () => {
+      callOrder.push('db');
+      return { deletedSessions: 1, deletedAnswers: 2 };
+    });
+
+    const res = await purgeBackedUpSessionsUseCase(
+      { confirm: true },
+      {
+        removeAudio: async (paths) => {
+          callOrder.push(`storage:${paths.join(',')}`);
+        },
+      },
+    );
+
+    expect(callOrder).toEqual(['storage:i1/s9/a1.webm', 'db']);
+    expect(res.deletedSessions).toBe(1);
+    expect(res.deletedAnswers).toBe(2);
+    expect(res.deletedAudioFiles).toBe(1);
   });
 });

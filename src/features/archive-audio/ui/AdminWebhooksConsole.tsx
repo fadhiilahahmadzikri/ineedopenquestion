@@ -1,20 +1,23 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { fetchArchiveOverviewClient, type ArchiveOverviewData } from '../api/archive.client';
+import { useWebhookBackup } from '../model/webhook-backup-provider';
 import { AddDestinationDialog } from './AddDestinationDialog';
 import { DestinationManager } from './DestinationManager';
+import { PostBackupCleanupDialog } from './PostBackupCleanupDialog';
 
 export function AdminWebhooksConsole({
   initialOverview,
 }: {
   initialOverview: ArchiveOverviewData;
 }) {
+  const { lastCompletedBackup, dismissLastCompletedBackup } = useWebhookBackup();
   const [overview, setOverview] = useState<ArchiveOverviewData>(initialOverview);
   const [addOpen, setAddOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -31,6 +34,27 @@ export function AdminWebhooksConsole({
     }
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('gdrive');
+    if (!status) return;
+
+    const cleanUrl = window.location.pathname;
+    if (status === 'connected') {
+      const label = params.get('name');
+      toast.success(
+        label
+          ? `Google Drive "${label}" berhasil dihubungkan.`
+          : 'Google Drive berhasil dihubungkan.',
+      );
+      window.history.replaceState(null, '', cleanUrl);
+    } else if (status === 'error') {
+      const reason = params.get('reason') ?? 'Otorisasi Google Drive gagal.';
+      toast.error(reason);
+      window.history.replaceState(null, '', cleanUrl);
+    }
+  }, []);
+
   async function handleCreated(message: string) {
     toast.success(message);
     await refreshOverview();
@@ -42,8 +66,8 @@ export function AdminWebhooksConsole({
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Integrasi Webhook</h1>
           <p className="text-sm text-muted-foreground">
-            Tambahkan saluran Discord, Bot Telegram, atau HTTP lalu pilih wawancara dan klik Backup
-            langsung di baris saluran.
+            Tambahkan saluran Discord, Bot Telegram, Google Drive, atau HTTP lalu pilih wawancara
+            dan klik Backup langsung di baris saluran.
           </p>
         </div>
 
@@ -72,6 +96,12 @@ export function AdminWebhooksConsole({
         open={addOpen}
         onOpenChange={setAddOpen}
         onCreated={handleCreated}
+      />
+
+      <PostBackupCleanupDialog
+        event={lastCompletedBackup}
+        onDismiss={dismissLastCompletedBackup}
+        onCleaned={refreshOverview}
       />
     </div>
   );

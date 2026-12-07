@@ -24,6 +24,15 @@ export interface WebhookBackupJobState {
   errorMessage: string | null;
 }
 
+export interface LastCompletedBackupEvent {
+  destinationId: string;
+  destinationName: string;
+  linkedInterviewIds: string[];
+  processedFiles: number;
+  batchesSent: number;
+  completedAt: string;
+}
+
 export interface StartDestinationBackupInput {
   destinationId: string;
   destinationName: string;
@@ -33,6 +42,8 @@ export interface StartDestinationBackupInput {
 
 interface WebhookBackupContextValue {
   jobsByDestinationId: Record<string, WebhookBackupJobState>;
+  lastCompletedBackup: LastCompletedBackupEvent | null;
+  dismissLastCompletedBackup: () => void;
   startDestinationBackup: (input: StartDestinationBackupInput) => void;
   cancelDestinationBackup: (destinationId: string) => void;
   registerRefreshCallback: (cb: () => Promise<void>) => () => void;
@@ -47,6 +58,9 @@ export function WebhookBackupProvider({ children }: { children: ReactNode }) {
   const [jobsByDestinationId, setJobsByDestinationId] = useState<
     Record<string, WebhookBackupJobState>
   >({});
+  const [lastCompletedBackup, setLastCompletedBackup] = useState<LastCompletedBackupEvent | null>(
+    null,
+  );
   const controllersRef = useRef<Map<string, AbortController>>(new Map());
   const clearTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const refreshCallbacksRef = useRef<Set<() => Promise<void>>>(new Set());
@@ -107,6 +121,10 @@ export function WebhookBackupProvider({ children }: { children: ReactNode }) {
       }
       timers.clear();
     };
+  }, []);
+
+  const dismissLastCompletedBackup = useCallback(() => {
+    setLastCompletedBackup(null);
   }, []);
 
   const registerRefreshCallback = useCallback((cb: () => Promise<void>) => {
@@ -211,6 +229,14 @@ export function WebhookBackupProvider({ children }: { children: ReactNode }) {
             },
           }));
           toast.success(`Backup "${destinationName}" selesai (${processedFiles} file terkirim).`);
+          setLastCompletedBackup({
+            destinationId,
+            destinationName,
+            linkedInterviewIds,
+            processedFiles,
+            batchesSent,
+            completedAt: new Date().toISOString(),
+          });
           await notifyRefreshCallbacks();
           scheduleJobCleanup(destinationId, COMPLETED_BAR_CLEAR_DELAY_MS);
         } catch (error) {
@@ -252,6 +278,8 @@ export function WebhookBackupProvider({ children }: { children: ReactNode }) {
     <WebhookBackupContext.Provider
       value={{
         jobsByDestinationId,
+        lastCompletedBackup,
+        dismissLastCompletedBackup,
         startDestinationBackup,
         cancelDestinationBackup,
         registerRefreshCallback,
