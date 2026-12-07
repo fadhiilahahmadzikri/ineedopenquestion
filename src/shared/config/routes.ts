@@ -4,6 +4,7 @@ export const PAGE_ROUTES = {
   INTERVIEW_RUN: (slug: string) => `/i/${encodeURIComponent(slug)}/run`,
   INTERVIEW_DONE: (slug: string) => `/i/${encodeURIComponent(slug)}/done`,
   ADMIN_HOME: '/admin',
+  ADMIN_ARCHIVE: '/admin/archive',
   ADMIN_LOGIN: '/admin/login',
   ADMIN_INTERVIEW: (interviewId: string) => `/admin/interviews/${encodeURIComponent(interviewId)}`,
   ADMIN_SESSION: (sessionId: string) => `/admin/sessions/${encodeURIComponent(sessionId)}`,
@@ -27,5 +28,14 @@ export const API_ROUTES = {
   ADMIN_INTERVIEWS_PUBLISH: '/api/admin/interviews/publish',
   ADMIN_SESSION_DELETE: (sessionId: string) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}`,
+  ADMIN_ARCHIVE_OVERVIEW: '/api/admin/archive/overview',
+  ADMIN_ARCHIVE_DESTINATIONS: '/api/admin/archive/destinations',
+  ADMIN_ARCHIVE_DESTINATION: (destinationId: string) =>
+    `/api/admin/archive/destinations/${encodeURIComponent(destinationId)}`,
+  ADMIN_ARCHIVE_DESTINATION_TEST: (destinationId: string) =>
+    `/api/admin/archive/destinations/${encodeURIComponent(destinationId)}/test`,
+  ADMIN_ARCHIVE_TELEGRAM_DISCOVER: '/api/admin/archive/telegram/discover',
+  ADMIN_ARCHIVE_BATCHES: '/api/admin/archive/batches',
+  ADMIN_ARCHIVE_PURGE: '/api/admin/archive/purge',
   CRON_RETENTION: '/api/cron/retention',
 } as const;

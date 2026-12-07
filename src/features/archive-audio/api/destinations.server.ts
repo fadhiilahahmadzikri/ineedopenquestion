@@ -1,0 +1,189 @@
+import 'server-only';
+import { asc, eq, inArray } from 'drizzle-orm';
+import { decryptArchiveSecret, encryptArchiveSecret } from '@/shared/lib/crypto';
+import { archiveDestinations, getDb } from '@/shared/lib/db';
+import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
+import { err, ok, type Result } from '@/shared/lib/result';
+import type { ArchiveDestinationConfig, MaskedDestination } from '../model/types';
+import type { CreateDestinationInput } from './contracts';
+import { createArchiveTransport } from './transports/transport-factory';
+import {
+  assertSafeExternalUrl,
+  maskDiscordWebhookUrl,
+  maskGenericWebhookUrl,
+  maskTelegramTarget,
+  parseDiscordWebhookUrl,
+} from './url-guard.server';
+
+export interface DecryptedDestination {
+  id: string;
+  name: string;
+  config: ArchiveDestinationConfig;
+  isEnabled: boolean;
+}
+
+function mapMasked(row: typeof archiveDestinations.$inferSelect): MaskedDestination {
+  return {
+    id: row.id,
+    name: row.name,
+    platform: row.platform,
+    maskedTarget: row.maskedTarget,
+    isEnabled: row.isEnabled,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function listMaskedDestinations(): Promise<MaskedDestination[]> {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(archiveDestinations)
+    .orderBy(asc(archiveDestinations.createdAt));
+
+  return rows.map(mapMasked);
+}
+
+export async function listDecryptedDestinationsByIds(
+  ids: string[],
+): Promise<DecryptedDestination[]> {
+  if (ids.length === 0) return [];
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(archiveDestinations)
+    .where(inArray(archiveDestinations.id, ids));
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    config: JSON.parse(decryptArchiveSecret(row.encryptedConfig)) as ArchiveDestinationConfig,
+    isEnabled: row.isEnabled,
+  }));
+}
+
+async function prepareDestinationPayload(input: CreateDestinationInput): Promise<
+  Result<{ config: ArchiveDestinationConfig; maskedTarget: string }, AppError>
+> {
+  if (input.platform === 'discord_webhook') {
+    const parsed = parseDiscordWebhookUrl(input.webhookUrl);
+    if (!parsed.ok) return parsed;
+    const safeRes = await assertSafeExternalUrl(parsed.value.toString());
+    if (!safeRes.ok) return safeRes;
+
+    return ok({
+      config: {
+        platform: 'discord_webhook',
+        webhookUrl: safeRes.value.toString(),
+        ...(input.username ? { username: input.username } : {}),
+      },
+      maskedTarget: maskDiscordWebhookUrl(safeRes.value),
+    });
+  }
+
+  if (input.platform === 'telegram_bot') {
+    return ok({
+      config: {
+        platform: 'telegram_bot',
+        botToken: input.botToken,
+        chatId: input.chatId,
+        ...(input.threadId ? { threadId: input.threadId } : {}),
+      },
+      maskedTarget: maskTelegramTarget(input.chatId, input.threadId),
+    });
+  }
+
+  const safeGeneric = await assertSafeExternalUrl(input.url);
+  if (!safeGeneric.ok) return safeGeneric;
+
+  return ok({
+    config: {
+      platform: 'generic_webhook',
+      url: safeGeneric.value.toString(),
+      ...(input.authHeader ? { authHeader: input.authHeader } : {}),
+    },
+    maskedTarget: maskGenericWebhookUrl(safeGeneric.value),
+  });
+}
+
+export async function createDestinationUseCase(
+  adminUserId: string,
+  input: CreateDestinationInput,
+): Promise<Result<MaskedDestination, AppError>> {
+  const prepared = await prepareDestinationPayload(input);
+  if (!prepared.ok) return prepared;
+
+  const encryptedConfig = encryptArchiveSecret(JSON.stringify(prepared.value.config));
+  const db = getDb();
+  const [created] = await db
+    .insert(archiveDestinations)
+    .values({
+      name: input.name,
+      platform: input.platform,
+      encryptedConfig,
+      maskedTarget: prepared.value.maskedTarget,
+      isEnabled: true,
+      createdBy: adminUserId,
+    })
+    .returning();
+
+  if (!created) {
+    return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Failed to create destination.', 500));
+  }
+  return ok(mapMasked(created));
+}
+
+export async function updateDestinationEnabledUseCase(
+  destinationId: string,
+  isEnabled: boolean,
+): Promise<Result<MaskedDestination, AppError>> {
+  const db = getDb();
+  const [updated] = await db
+    .update(archiveDestinations)
+    .set({ isEnabled, updatedAt: new Date() })
+    .where(eq(archiveDestinations.id, destinationId))
+    .returning();
+
+  if (!updated) {
+    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Destination not found.', 404));
+  }
+  return ok(mapMasked(updated));
+}
+
+export async function deleteDestinationUseCase(
+  destinationId: string,
+): Promise<Result<void, AppError>> {
+  const db = getDb();
+  const deleted = await db
+    .delete(archiveDestinations)
+    .where(eq(archiveDestinations.id, destinationId))
+    .returning({ id: archiveDestinations.id });
+
+  if (deleted.length === 0) {
+    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Destination not found.', 404));
+  }
+  return ok(undefined);
+}
+
+export async function testDestinationConnectionUseCase(
+  destinationId: string,
+): Promise<Result<void, AppError>> {
+  const items = await listDecryptedDestinationsByIds([destinationId]);
+  const target = items[0];
+  if (!target) {
+    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Destination not found.', 404));
+  }
+
+  try {
+    const transport = createArchiveTransport(target.config);
+    await transport.sendTestPing();
+    return ok(undefined);
+  } catch (error) {
+    return err(
+      appError(
+        ERROR_CODES.ARCHIVE_DELIVERY_FAILED,
+        error instanceof Error ? error.message : 'Test webhook failed.',
+        502,
+      ),
+    );
+  }
+}

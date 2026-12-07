@@ -97,6 +97,7 @@ export const idDictionary: TranslationDictionary = {
     rate_limited: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.',
     bad_origin: 'Permintaan ditolak karena asal tidak valid.',
     validation_error: 'Data yang dikirim tidak valid.',
+    archive_delivery_failed: 'Pengiriman arsip ZIP ke webhook gagal; file audio di server tidak dihapus.',
     internal_error: 'Terjadi kesalahan pada server. Silakan coba lagi.',
   },
 };

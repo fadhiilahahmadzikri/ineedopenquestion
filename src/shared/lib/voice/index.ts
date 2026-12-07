@@ -4,10 +4,7 @@ export {
   type CaptureResult,
   type CaptureSessionCallbacks,
 } from './capture-session';
-export {
-  isSpeechEngineAvailable,
-  registerSpeechEngineForTest,
-} from './engine-registry';
+export { isSpeechEngineAvailable } from './engine-registry';
 export type { CaptureStrategy, DegradeReason } from './errors';
 export { baseMime, extensionForMime, pickRecorderMime } from './mime';
 export {

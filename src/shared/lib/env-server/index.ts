@@ -26,6 +26,9 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_ENABLE_VOICE_LAB: z.enum(['0', '1']).default('0'),
   NEXT_PUBLIC_E2E: z.enum(['0', '1']).default('0'),
   SENTRY_DSN: z.string().optional(),
+  ALERT_WEBHOOK_URL: z.url().optional(),
+  ARCHIVE_DISCORD_WEBHOOK_URL: z.url().optional(),
+  ARCHIVE_TELEGRAM_BOT_TOKEN: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -41,6 +44,9 @@ export function getServerEnv(): ServerEnv {
     CLAUDE_COOKIE: process.env.CLAUDE_COOKIE || undefined,
     DATABASE_DIRECT_URL: process.env.DATABASE_DIRECT_URL || undefined,
     SENTRY_DSN: process.env.SENTRY_DSN || undefined,
+    ALERT_WEBHOOK_URL: process.env.ALERT_WEBHOOK_URL || undefined,
+    ARCHIVE_DISCORD_WEBHOOK_URL: process.env.ARCHIVE_DISCORD_WEBHOOK_URL || undefined,
+    ARCHIVE_TELEGRAM_BOT_TOKEN: process.env.ARCHIVE_TELEGRAM_BOT_TOKEN || undefined,
   });
   return cachedServerEnv;
 }

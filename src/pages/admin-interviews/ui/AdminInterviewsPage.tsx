@@ -1,9 +1,11 @@
 import Link from 'next/link';
-import { DownloadIcon } from 'lucide-react';
+import { ArchiveIcon, DownloadIcon } from 'lucide-react';
+import { getAudioStorageStats } from '@/entities/answer/server';
 import { listInterviewsForAdmin } from '@/entities/interview/server';
 import { listSessionsForAdmin } from '@/entities/session/server';
 import { ImportInterviewForm } from '@/features/import-interview';
 import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
+import { formatBytes } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -17,9 +19,10 @@ import {
 } from '@/shared/ui/table';
 
 export async function AdminInterviewsPage() {
-  const [interviews, sessions] = await Promise.all([
+  const [interviews, sessions, storageStats] = await Promise.all([
     listInterviewsForAdmin(),
     listSessionsForAdmin({ limit: 30 }),
+    getAudioStorageStats(),
   ]);
 
   return (
@@ -52,6 +55,33 @@ export async function AdminInterviewsPage() {
           </Button>
         </div>
       </div>
+
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+          <div className="flex items-center gap-3 text-sm">
+            <ArchiveIcon className="size-4 text-muted-foreground" />
+            <span>
+              Audio tersimpan di Supabase Storage:{' '}
+              <strong>
+                {storageStats.storedFileCount} file ({formatBytes(storageStats.storedTotalBytes)})
+              </strong>{' '}
+              · Siap diarsipkan:{' '}
+              <strong>
+                {storageStats.unarchivedCompletedCount} file (
+                {formatBytes(storageStats.unarchivedCompletedBytes)})
+              </strong>
+            </span>
+          </div>
+          <Button
+            render={<Link href={PAGE_ROUTES.ADMIN_ARCHIVE} />}
+            nativeButton={false}
+            variant="secondary"
+            size="sm"
+          >
+            Kelola Backup Webhook &amp; Purge
+          </Button>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

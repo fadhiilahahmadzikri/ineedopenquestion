@@ -1,14 +1,7 @@
 import 'server-only';
 import { listAllAnswersForSession } from '@/entities/answer/server';
 import { listSessionsForAdmin } from '@/entities/session/server';
-
-function escapeCsvCell(value: unknown): string {
-  const str = value === null || value === undefined ? '' : String(value);
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
+import { escapeCsvCell } from '@/shared/lib/utils';
 
 export interface ExportRow {
   sessionId: string;
@@ -24,6 +17,7 @@ export interface ExportRow {
   transcript: string | null;
   transcriptSource: string;
   audioDurationMs: number | null;
+  audioArchivedAt: string | null;
   supersededAt: string | null;
   supersededReason: string | null;
 }
@@ -59,6 +53,7 @@ export async function buildExportData(options: {
         transcript: a.transcript,
         transcriptSource: a.transcriptSource,
         audioDurationMs: a.audioDurationMs,
+        audioArchivedAt: a.audioArchivedAt,
         supersededAt: a.supersededAt,
         supersededReason: a.supersededReason,
       });
@@ -83,6 +78,7 @@ export function formatExportCsv(rows: ExportRow[]): string {
     'transcript',
     'transcriptSource',
     'audioDurationMs',
+    'audioArchivedAt',
     'supersededAt',
     'supersededReason',
   ];
@@ -104,6 +100,7 @@ export function formatExportCsv(rows: ExportRow[]): string {
         r.transcript,
         r.transcriptSource,
         r.audioDurationMs,
+        r.audioArchivedAt,
         r.supersededAt,
         r.supersededReason,
       ]

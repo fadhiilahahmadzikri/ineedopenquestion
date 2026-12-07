@@ -23,10 +23,7 @@ export {
   qidSchema,
   questionSchema,
   type BinaryQuestion,
-  type Branch,
-  type EndQuestion,
   type InterviewDefinition,
-  type OpenQuestion,
   type Question,
   type SupportedInterviewLocale,
 } from './model/schema';

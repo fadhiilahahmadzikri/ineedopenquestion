@@ -1,0 +1,36 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "app/**/page.tsx",
+    "app/**/layout.tsx",
+    "app/**/route.ts",
+    "app/**/error.tsx",
+    "app/**/global-error.tsx",
+    "app/**/not-found.tsx",
+    "scripts/*.ts"
+  ],
+  "project": [
+    "app/**/*.{ts,tsx}",
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.ts",
+    "tests/**/*.ts"
+  ],
+  "ignore": [
+    "src/shared/ui/**"
+  ],
+  "ignoreDependencies": [
+    "@feature-sliced/steiger-plugin",
+    "@types/dom-speech-recognition",
+    "prettier-plugin-tailwindcss",
+    "shadcn",
+    "tailwindcss",
+    "tsx",
+    "tw-animate-css"
+  ],
+  "ignoreIssues": {
+    "src/**/{index,index.server,server}.ts": ["exports", "types"],
+    "src/shared/lib/db/schema.ts": ["exports"],
+    "src/shared/i18n/dictionary.ts": ["types"]
+  },
+  "ignoreExportsUsedInFile": true
+}

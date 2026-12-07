@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -8,6 +9,7 @@ import {
   pgEnum,
   pgTable,
   real,
+  smallint,
   text,
   timestamp,
   unique,
@@ -29,6 +31,17 @@ export const transcriptSourceEnum = pgEnum('transcript_source', [
   'none',
 ]);
 export const branchPolarityEnum = pgEnum('branch_polarity', ['positive', 'negative']);
+export const archivePlatformEnum = pgEnum('archive_platform', [
+  'discord_webhook',
+  'telegram_bot',
+  'generic_webhook',
+]);
+export const archiveBatchStatusEnum = pgEnum('archive_batch_status', [
+  'sending',
+  'sent',
+  'completed',
+  'failed',
+]);
 
 export const interviews = pgTable(
   'interviews',
@@ -90,6 +103,41 @@ export const interviewSessions = pgTable(
   ],
 );
 
+export const archiveDestinations = pgTable('archive_destinations', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  platform: archivePlatformEnum('platform').notNull(),
+  encryptedConfig: text('encrypted_config').notNull(),
+  maskedTarget: text('masked_target').notNull(),
+  isEnabled: boolean('is_enabled').notNull().default(true),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const archiveBatches = pgTable(
+  'archive_batches',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    interviewId: uuid('interview_id').references(() => interviews.id, { onDelete: 'set null' }),
+    destinationIds: uuid('destination_ids').array().notNull(),
+    status: archiveBatchStatusEnum('status').notNull().default('sending'),
+    fileCount: integer('file_count').notNull().default(0),
+    totalAudioBytes: bigint('total_audio_bytes', { mode: 'number' }).notNull().default(0),
+    zipPartCount: integer('zip_part_count').notNull().default(0),
+    deletedFromStorage: boolean('deleted_from_storage').notNull().default(false),
+    errorMessage: text('error_message'),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => [
+    check('archive_batches_file_count_nonneg_chk', sql`${table.fileCount} >= 0`),
+    check('archive_batches_bytes_nonneg_chk', sql`${table.totalAudioBytes} >= 0`),
+    check('archive_batches_parts_nonneg_chk', sql`${table.zipPartCount} >= 0`),
+  ],
+);
+
 export const answers = pgTable(
   'answers',
   {
@@ -112,6 +160,10 @@ export const answers = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     supersededAt: timestamp('superseded_at', { withTimezone: true }),
     supersededReason: text('superseded_reason'),
+    audioArchivedAt: timestamp('audio_archived_at', { withTimezone: true }),
+    audioArchiveBatchId: uuid('audio_archive_batch_id').references(() => archiveBatches.id, {
+      onDelete: 'set null',
+    }),
   },
   (table) => [
     uniqueIndex('answers_one_active_per_question')
@@ -154,6 +206,16 @@ export const appAdmins = pgTable('app_admins', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const keepalive = pgTable(
+  'keepalive',
+  {
+    id: smallint('id').primaryKey().default(1),
+    lastPingAt: timestamp('last_ping_at', { withTimezone: true }).notNull().defaultNow(),
+    pingCount: bigint('ping_count', { mode: 'number' }).notNull().default(0),
+  },
+  (table) => [check('keepalive_id_singleton_chk', sql`${table.id} = 1`)],
+);
+
 export const interviewsRelations = relations(interviews, ({ many, one }) => ({
   versions: many(interviewVersions),
   publishedVersion: one(interviewVersions, {
@@ -184,6 +246,18 @@ export const answersRelations = relations(answers, ({ one }) => ({
     fields: [answers.sessionId],
     references: [interviewSessions.id],
   }),
+  archiveBatch: one(archiveBatches, {
+    fields: [answers.audioArchiveBatchId],
+    references: [archiveBatches.id],
+  }),
+}));
+
+export const archiveBatchesRelations = relations(archiveBatches, ({ one, many }) => ({
+  interview: one(interviews, {
+    fields: [archiveBatches.interviewId],
+    references: [interviews.id],
+  }),
+  archivedAnswers: many(answers),
 }));
 
 export const sessionEventsRelations = relations(sessionEvents, ({ one }) => ({

@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs"],
+  "ignorePatterns": [
+    ".next/**",
+    "out/**",
+    "build/**",
+    "prd/**",
+    "src/shared/api/supabase/database.types.ts",
+    "src/shared/testing/**"
+  ],
+  "rules": {
+    "nextjs/no-img-element": "off"
+  }
+}

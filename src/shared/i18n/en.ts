@@ -96,6 +96,7 @@ export const enDictionary: TranslationDictionary = {
     rate_limited: 'Too many requests. Please wait a moment and try again.',
     bad_origin: 'Request origin is not allowed.',
     validation_error: 'Invalid request payload.',
+    archive_delivery_failed: 'ZIP archive delivery failed; audio files in storage were kept intact.',
     internal_error: 'Something went wrong on the server. Please try again.',
   },
 };

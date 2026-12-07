@@ -1,8 +1,13 @@
-export { getDb, type AppDatabase } from './client';
+export { getDb } from './client';
 export {
   answers,
   answersRelations,
   appAdmins,
+  archiveBatches,
+  archiveBatchesRelations,
+  archiveBatchStatusEnum,
+  archiveDestinations,
+  archivePlatformEnum,
   branchPolarityEnum,
   inputMethodEnum,
   interviews,
@@ -12,6 +17,7 @@ export {
   interviewStatusEnum,
   interviewVersions,
   interviewVersionsRelations,
+  keepalive,
   sessionEvents,
   sessionEventsRelations,
   sessionStatusEnum,

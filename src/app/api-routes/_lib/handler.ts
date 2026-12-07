@@ -6,7 +6,6 @@ import { readSessionCookieForId, type SessionWithVersion } from '@/entities/sess
 import { requireAdminServer, type AuthenticatedAdmin } from '@/features/admin-auth/server';
 import { HTTP_HEADERS } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
-import { serverLogger } from '@/shared/lib/logger';
 import { rateLimiter, type RateLimitRule } from '@/shared/lib/rate-limit';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { checkMutationOrigin } from './origin-check';
@@ -112,12 +111,4 @@ export async function requireAdminRoute(
     if (!originRes.ok) return originRes;
   }
   return requireAdminServer();
-}
-
-export function logRouteError(requestId: string, route: string, error: unknown): void {
-  serverLogger.error('Unhandled route error', {
-    requestId,
-    route,
-    error: error instanceof Error ? error.message : String(error),
-  });
 }

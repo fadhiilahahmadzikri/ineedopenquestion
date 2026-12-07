@@ -69,10 +69,7 @@ export const interviewSchema = z.strictObject({
   questions: z.array(questionSchema).min(2),
 });
 
-export type Branch = z.infer<typeof branchSchema>;
-export type OpenQuestion = z.infer<typeof openQuestionSchema>;
 export type BinaryQuestion = z.infer<typeof binaryQuestionSchema>;
-export type EndQuestion = z.infer<typeof endQuestionSchema>;
 export type Question = z.infer<typeof questionSchema>;
 export type InterviewDefinition = z.infer<typeof interviewSchema>;
 export type SupportedInterviewLocale = InterviewDefinition['locale'];

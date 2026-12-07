@@ -42,13 +42,15 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
     context,
   }) => {
     test.setTimeout(60_000);
-    await page.goto(SAMPLE_INTERVIEW_URL);
+    await page.goto(SAMPLE_INTERVIEW_URL, { waitUntil: 'networkidle' });
 
     await expect(page.getByText('Sebelum kita mulai')).toBeVisible();
     const startBtn = page.getByRole('button', { name: 'Mulai' });
     await expect(startBtn).toBeDisabled();
 
-    await page.getByRole('checkbox').click();
+    const consentCheckbox = page.getByRole('checkbox');
+    await consentCheckbox.click();
+    await expect(consentCheckbox).toHaveAttribute('aria-checked', 'true');
     await expect(startBtn).toBeEnabled();
     await startBtn.click();
 
@@ -130,7 +132,12 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
     const res = await page.request.get('/api/admin/export?format=json');
     expect([401, 403]).toContain(res.status());
 
+    const archiveRes = await page.request.get('/api/admin/archive/overview');
+    expect([401, 403]).toContain(archiveRes.status());
+
     await page.goto('/admin');
+    await page.waitForURL('**/admin/login');
+    await page.goto('/admin/archive');
     await page.waitForURL('**/admin/login');
     await expect(page.getByText('Admin Sign In')).toBeVisible();
   });

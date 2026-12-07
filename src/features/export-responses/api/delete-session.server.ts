@@ -9,24 +9,11 @@ import {
 } from '@/entities/session/server';
 import { AUDIO_BUCKET_NAME, AUDIO_ORPHAN_MIN_AGE_HOURS } from '@/shared/config';
 import { serverLogger } from '@/shared/lib/logger';
-import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
-
-async function removeStorageObjects(paths: string[]): Promise<void> {
-  if (paths.length === 0) return;
-  const supabase = getSupabaseSecretClient();
-  const batchSize = 100;
-  for (let i = 0; i < paths.length; i += batchSize) {
-    const slice = paths.slice(i, i + batchSize);
-    const { error } = await supabase.storage.from(AUDIO_BUCKET_NAME).remove(slice);
-    if (error) {
-      throw new Error(`Storage removal failed: ${error.message}`);
-    }
-  }
-}
+import { getSupabaseSecretClient, removeBucketObjects } from '@/shared/lib/supabase-server';
 
 export async function deleteSessionAndAudioUseCase(sessionId: string): Promise<void> {
   const paths = await listAudioPathsForSession(sessionId);
-  await removeStorageObjects(paths);
+  await removeBucketObjects(AUDIO_BUCKET_NAME, paths);
   await deleteSessionRow(sessionId);
 }
 
@@ -36,7 +23,7 @@ export async function runRetentionCleanupUseCase(): Promise<{
 }> {
   const expired = await findExpiredSessionsForRetention();
   for (const item of expired) {
-    await removeStorageObjects(item.audioPaths);
+    await removeBucketObjects(AUDIO_BUCKET_NAME, item.audioPaths);
     await deleteSessionRow(item.sessionId);
   }
 
@@ -73,7 +60,7 @@ export async function runRetentionCleanupUseCase(): Promise<{
     }
   }
 
-  await removeStorageObjects(orphanPaths);
+  await removeBucketObjects(AUDIO_BUCKET_NAME, orphanPaths);
   serverLogger.info('Retention job finished', {
     deletedSessions: expired.length,
     deletedOrphanObjects: orphanPaths.length,

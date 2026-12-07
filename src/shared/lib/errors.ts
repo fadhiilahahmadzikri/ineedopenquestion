@@ -18,6 +18,7 @@ export const ERROR_CODES = {
   RATE_LIMITED: 'rate_limited',
   BAD_ORIGIN: 'bad_origin',
   VALIDATION_ERROR: 'validation_error',
+  ARCHIVE_DELIVERY_FAILED: 'archive_delivery_failed',
   INTERNAL_ERROR: 'internal_error',
 } as const;
 

@@ -1,6 +1,63 @@
 import 'server-only';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  timingSafeEqual,
+} from 'node:crypto';
 import { getServerEnv } from '@/shared/lib/env-server';
+
+const ARCHIVE_CRYPTO_INFO = Buffer.from('open-question:archive-secrets:v1', 'utf8');
+const ARCHIVE_CRYPTO_VERSION = 'v1';
+
+function deriveArchiveKey(): Buffer {
+  const { SESSION_TOKEN_PEPPER } = getServerEnv();
+  const key = hkdfSync(
+    'sha256',
+    Buffer.from(SESSION_TOKEN_PEPPER, 'utf8'),
+    Buffer.alloc(0),
+    ARCHIVE_CRYPTO_INFO,
+    32,
+  );
+  return Buffer.from(key);
+}
+
+export function encryptArchiveSecret(plaintext: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', deriveArchiveKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return [
+    ARCHIVE_CRYPTO_VERSION,
+    iv.toString('base64url'),
+    tag.toString('base64url'),
+    encrypted.toString('base64url'),
+  ].join('.');
+}
+
+export function decryptArchiveSecret(encoded: string): string {
+  const parts = encoded.split('.');
+  if (parts.length !== 4 || parts[0] !== ARCHIVE_CRYPTO_VERSION) {
+    throw new Error('Unsupported encrypted archive secret format.');
+  }
+  const [, ivB64, tagB64, dataB64] = parts;
+  if (!ivB64 || !tagB64 || !dataB64) {
+    throw new Error('Malformed encrypted archive secret.');
+  }
+  const decipher = createDecipheriv(
+    'aes-256-gcm',
+    deriveArchiveKey(),
+    Buffer.from(ivB64, 'base64url'),
+  );
+  decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(dataB64, 'base64url')),
+    decipher.final(),
+  ]);
+  return decrypted.toString('utf8');
+}
 
 export function generateSessionSecret(): string {
   return randomBytes(32).toString('base64url');

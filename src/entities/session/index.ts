@@ -1,2 +1,2 @@
-export type { SessionStatus, SessionSummary } from './model/types';
+export type { SessionStatus } from './model/types';
 export { SessionProgress } from './ui/SessionProgress';

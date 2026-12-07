@@ -1,0 +1,63 @@
+name: supabase-keepalive
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          set -euo pipefail
+
+          headers=(-H "apikey: ${SUPABASE_KEY}" -H "Content-Type: application/json")
+          if [[ "${SUPABASE_KEY}" == eyJ* ]]; then
+            headers+=(-H "Authorization: Bearer ${SUPABASE_KEY}")
+          fi
+
+          response=$(curl --silent --show-error --fail-with-body \
+            --max-time 30 --retry 4 --retry-delay 15 --retry-all-errors \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/keepalive_ping" \
+            "${headers[@]}" \
+            -d '{}')
+
+          if [[ -z "${response}" || "${response}" == "null" ]]; then
+            echo "heartbeat row missing or empty response"
+            exit 1
+          fi
+
+          echo "ping ok: ${response}"
+
+      - name: Notify on failure
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -n "${ALERT_WEBHOOK_URL}" ]; then
+            curl --silent --max-time 15 -X POST \
+              -H "Content-Type: application/json" \
+              -d "{\"content\":\"Supabase keepalive failed in ${GITHUB_REPOSITORY}, run ${GITHUB_RUN_ID}\"}" \
+              "${ALERT_WEBHOOK_URL}"
+          fi
+
+      - name: Reset schedule timer
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable supabase-keepalive.yml --repo "${GITHUB_REPOSITORY}"

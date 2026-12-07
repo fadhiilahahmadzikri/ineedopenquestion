@@ -51,6 +51,31 @@ export const HTTP_HEADERS = {
 export const MIME_TYPES = {
   JSON: 'application/json',
   CSV: 'text/csv; charset=utf-8',
+  ZIP: 'application/zip',
+} as const;
+
+export const ARCHIVE_LIMITS = {
+  FREE_STORAGE_QUOTA_BYTES: 1024 * 1024 * 1024, // 1 GiB Supabase Free Plan ceiling reference
+  BATCH_MAX_FILES: 50,
+  BATCH_MAX_RAW_BYTES: 24 * 1024 * 1024,
+  FETCH_TIMEOUT_MS: 30_000,
+  MAX_RETRY_ATTEMPTS: 2,
+  TEST_PING_TEXT: 'open-question Archive Webhook connection test OK.',
+  PLATFORMS: {
+    discord_webhook: { maxPartBytes: 9 * 1024 * 1024 },
+    telegram_bot: { maxPartBytes: 40 * 1024 * 1024 },
+    generic_webhook: { maxPartBytes: 15 * 1024 * 1024 },
+  },
+} as const;
+
+export const ARCHIVE_EXTERNAL_HOSTS = {
+  DISCORD_HOSTS: [
+    'discord.com',
+    'discordapp.com',
+    'ptb.discord.com',
+    'canary.discord.com',
+  ] as const,
+  TELEGRAM_API_BASE: 'https://api.telegram.org' as const,
 } as const;
 
 export const RATE_LIMIT_WINDOWS = {

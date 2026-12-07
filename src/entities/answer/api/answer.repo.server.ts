@@ -1,14 +1,23 @@
 import 'server-only';
-import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Polarity } from '@/entities/interview/@x/answer';
-import { answers, getDb, interviewSessions } from '@/shared/lib/db';
+import {
+  answers,
+  getDb,
+  interviews,
+  interviewSessions,
+  interviewVersions,
+  sessionEvents,
+} from '@/shared/lib/db';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type {
   ActiveAnswerRecord,
   AnswerAttemptRecord,
+  AudioStorageStats,
   InputMethod,
   TranscriptSource,
+  UnarchivedAudioCandidate,
 } from '../model/types';
 
 function mapRowToActive(row: typeof answers.$inferSelect): ActiveAnswerRecord {
@@ -24,6 +33,7 @@ function mapRowToActive(row: typeof answers.$inferSelect): ActiveAnswerRecord {
     audioMime: row.audioMime,
     audioDurationMs: row.audioDurationMs,
     audioSizeBytes: row.audioSizeBytes,
+    audioArchivedAt: row.audioArchivedAt ? row.audioArchivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -180,5 +190,180 @@ export async function commitAnswerTx(
       .where(eq(interviewSessions.id, input.sessionId));
 
     return ok({ deduplicated: false });
+  });
+}
+
+export async function getAudioStorageStats(interviewId?: string): Promise<AudioStorageStats> {
+  const db = getDb();
+  const baseConds = [isNotNull(answers.audioPath)];
+  if (interviewId) {
+    baseConds.push(eq(interviews.id, interviewId));
+  }
+
+  const [row] = await db
+    .select({
+      storedFileCount: sql<number>`count(*)::int`,
+      storedTotalBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}), 0)::bigint`,
+      unarchivedCompletedCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'completed')::int`,
+      unarchivedCompletedBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'completed'), 0)::bigint`,
+      unarchivedAbandonedCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'abandoned')::int`,
+      unarchivedAbandonedBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'abandoned'), 0)::bigint`,
+      unarchivedInProgressCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'in_progress')::int`,
+      unarchivedInProgressBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'in_progress'), 0)::bigint`,
+      archivedStillInStorageCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is not null)::int`,
+      archivedStillInStorageBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is not null), 0)::bigint`,
+    })
+    .from(answers)
+    .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+    .innerJoin(interviewVersions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
+    .innerJoin(interviews, eq(interviewVersions.interviewId, interviews.id))
+    .where(and(...baseConds));
+
+  return {
+    storedFileCount: Number(row?.storedFileCount ?? 0),
+    storedTotalBytes: Number(row?.storedTotalBytes ?? 0),
+    unarchivedCompletedCount: Number(row?.unarchivedCompletedCount ?? 0),
+    unarchivedCompletedBytes: Number(row?.unarchivedCompletedBytes ?? 0),
+    unarchivedAbandonedCount: Number(row?.unarchivedAbandonedCount ?? 0),
+    unarchivedAbandonedBytes: Number(row?.unarchivedAbandonedBytes ?? 0),
+    unarchivedInProgressCount: Number(row?.unarchivedInProgressCount ?? 0),
+    unarchivedInProgressBytes: Number(row?.unarchivedInProgressBytes ?? 0),
+    archivedStillInStorageCount: Number(row?.archivedStillInStorageCount ?? 0),
+    archivedStillInStorageBytes: Number(row?.archivedStillInStorageBytes ?? 0),
+  };
+}
+
+export async function listUnarchivedAudioCandidates(options: {
+  interviewId?: string;
+  includeAbandoned: boolean;
+  includeSuperseded: boolean;
+  limit: number;
+}): Promise<UnarchivedAudioCandidate[]> {
+  const db = getDb();
+  const statuses: Array<'completed' | 'abandoned'> = options.includeAbandoned
+    ? ['completed', 'abandoned']
+    : ['completed'];
+
+  const conditions = [
+    isNotNull(answers.audioPath),
+    isNull(answers.audioArchivedAt),
+    inArray(interviewSessions.status, statuses),
+  ];
+
+  if (options.interviewId) {
+    conditions.push(eq(interviews.id, options.interviewId));
+  }
+  if (!options.includeSuperseded) {
+    conditions.push(isNull(answers.supersededAt));
+  }
+
+  const rows = await db
+    .select({
+      answerId: answers.id,
+      sessionId: interviewSessions.id,
+      sessionStatus: interviewSessions.status,
+      interviewId: interviews.id,
+      interviewSlug: interviews.slug,
+      interviewVersion: interviewVersions.version,
+      definition: interviewVersions.definition,
+      questionId: answers.questionId,
+      inputMethod: answers.inputMethod,
+      polarity: answers.polarity,
+      transcript: answers.transcript,
+      transcriptSource: answers.transcriptSource,
+      audioPath: answers.audioPath,
+      audioMime: answers.audioMime,
+      audioDurationMs: answers.audioDurationMs,
+      audioSizeBytes: answers.audioSizeBytes,
+      supersededAt: answers.supersededAt,
+      createdAt: answers.createdAt,
+    })
+    .from(answers)
+    .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+    .innerJoin(interviewVersions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
+    .innerJoin(interviews, eq(interviewVersions.interviewId, interviews.id))
+    .where(and(...conditions))
+    .orderBy(asc(answers.createdAt))
+    .limit(options.limit);
+
+  return rows
+    .filter((r): r is typeof r & { audioPath: string } => Boolean(r.audioPath))
+    .map((r) => ({
+      answerId: r.answerId,
+      sessionId: r.sessionId,
+      sessionStatus: r.sessionStatus,
+      interviewId: r.interviewId,
+      interviewSlug: r.interviewSlug,
+      interviewVersion: r.interviewVersion,
+      definition: r.definition,
+      questionId: r.questionId,
+      inputMethod: r.inputMethod,
+      polarity: r.polarity,
+      transcript: r.transcript,
+      transcriptSource: r.transcriptSource,
+      audioPath: r.audioPath,
+      audioMime: r.audioMime ?? 'audio/webm',
+      audioDurationMs: r.audioDurationMs,
+      audioSizeBytes: Number(r.audioSizeBytes ?? 0),
+      supersededAt: r.supersededAt ? r.supersededAt.toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+    }));
+}
+
+export async function listPurgeableArchivedAudio(limit = 500): Promise<
+  Array<{ answerId: string; sessionId: string; audioPath: string }>
+> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      answerId: answers.id,
+      sessionId: answers.sessionId,
+      audioPath: answers.audioPath,
+    })
+    .from(answers)
+    .where(and(isNotNull(answers.audioPath), isNotNull(answers.audioArchivedAt)))
+    .orderBy(asc(answers.createdAt))
+    .limit(limit);
+
+  return rows.filter((r): r is typeof r & { audioPath: string } => Boolean(r.audioPath));
+}
+
+export async function markAnswersAudioArchivedTx(input: {
+  batchId: string | null;
+  answerIds: string[];
+  clearAudioPath: boolean;
+  sessionEventsToLog: Array<{
+    sessionId: string;
+    fileCount: number;
+    freedBytes: number;
+  }>;
+}): Promise<void> {
+  if (input.answerIds.length === 0) return;
+  const db = getDb();
+  const now = new Date();
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(answers)
+      .set({
+        audioArchivedAt: now,
+        ...(input.batchId ? { audioArchiveBatchId: input.batchId } : {}),
+        ...(input.clearAudioPath ? { audioPath: null } : {}),
+      })
+      .where(inArray(answers.id, input.answerIds));
+
+    if (input.sessionEventsToLog.length > 0) {
+      await tx.insert(sessionEvents).values(
+        input.sessionEventsToLog.map((ev) => ({
+          sessionId: ev.sessionId,
+          type: input.clearAudioPath ? 'audio.archived_purged' : 'audio.archived_backup',
+          payload: {
+            batchId: input.batchId,
+            fileCount: ev.fileCount,
+            freedBytes: ev.freedBytes,
+          },
+        })),
+      );
+    }
   });
 }

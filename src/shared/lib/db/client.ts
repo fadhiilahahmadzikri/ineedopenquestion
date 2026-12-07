@@ -24,5 +24,3 @@ function getPgClient() {
 export function getDb() {
   return drizzle(getPgClient(), { schema });
 }
-
-export type AppDatabase = ReturnType<typeof getDb>;

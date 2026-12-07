@@ -15,6 +15,41 @@ export interface ActiveAnswerRecord {
   audioMime: string | null;
   audioDurationMs: number | null;
   audioSizeBytes: number | null;
+  audioArchivedAt: string | null;
+  createdAt: string;
+}
+
+export interface AudioStorageStats {
+  storedFileCount: number;
+  storedTotalBytes: number;
+  unarchivedCompletedCount: number;
+  unarchivedCompletedBytes: number;
+  unarchivedAbandonedCount: number;
+  unarchivedAbandonedBytes: number;
+  unarchivedInProgressCount: number;
+  unarchivedInProgressBytes: number;
+  archivedStillInStorageCount: number;
+  archivedStillInStorageBytes: number;
+}
+
+export interface UnarchivedAudioCandidate {
+  answerId: string;
+  sessionId: string;
+  sessionStatus: 'in_progress' | 'completed' | 'abandoned';
+  interviewId: string;
+  interviewSlug: string;
+  interviewVersion: number;
+  definition: Record<string, unknown>;
+  questionId: string;
+  inputMethod: InputMethod;
+  polarity: Polarity | null;
+  transcript: string | null;
+  transcriptSource: TranscriptSource;
+  audioPath: string;
+  audioMime: string;
+  audioDurationMs: number | null;
+  audioSizeBytes: number;
+  supersededAt: string | null;
   createdAt: string;
 }
 

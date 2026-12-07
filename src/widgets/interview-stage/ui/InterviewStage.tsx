@@ -134,6 +134,7 @@ export function InterviewStage({
         audioMime: pending.mime || null,
         audioDurationMs: pending.durationMs,
         audioSizeBytes: pending.audioSizeBytes ?? pending.blob?.size ?? null,
+        audioArchivedAt: null,
         createdAt: new Date().toISOString(),
       };
 
@@ -296,6 +297,7 @@ export function InterviewStage({
       audioMime: null,
       audioDurationMs: null,
       audioSizeBytes: null,
+      audioArchivedAt: null,
       createdAt: new Date().toISOString(),
     };
     onCommitAnswer(nextRecord, new Set());

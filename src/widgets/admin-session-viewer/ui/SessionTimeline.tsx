@@ -47,6 +47,11 @@ export function SessionTimeline({
                     {a.supersededAt ? `superseded (${a.supersededReason})` : 'active'}
                   </Badge>
                   {a.polarity ? <Badge variant="secondary">{a.polarity}</Badge> : null}
+                  {a.audioArchivedAt ? (
+                    <Badge variant="outline">
+                      {a.audioPath ? 'audio archived' : 'audio purged (archived)'}
+                    </Badge>
+                  ) : null}
                   <Badge variant="outline">{a.transcriptSource}</Badge>
                 </div>
               </div>
@@ -76,6 +81,11 @@ export function SessionTimeline({
                     Load Audio Player
                   </button>
                 )
+              ) : a.audioArchivedAt ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Audio telah diarsipkan ke webhook pada{' '}
+                  {new Date(a.audioArchivedAt).toLocaleString()} dan dibersihkan dari Storage.
+                </p>
               ) : null}
             </CardContent>
           </Card>

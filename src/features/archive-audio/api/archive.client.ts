@@ -1,0 +1,171 @@
+import { z } from 'zod';
+import { fetchJson } from '@/shared/api';
+import { API_ROUTES } from '@/shared/config';
+import type {
+  ArchiveBatchRunResult,
+  ArchiveBatchSummary,
+  ArchivePlatform,
+  DiscoveredTelegramChat,
+  MaskedDestination,
+} from '../model/types';
+import type { CreateDestinationInput, RunArchiveBatchInput } from './contracts';
+
+const maskedDestinationSchema: z.ZodType<MaskedDestination> = z.object({
+  id: z.string(),
+  name: z.string(),
+  platform: z.enum(['discord_webhook', 'telegram_bot', 'generic_webhook']),
+  maskedTarget: z.string(),
+  isEnabled: z.boolean(),
+  createdAt: z.string(),
+});
+
+const storageStatsSchema = z.object({
+  storedFileCount: z.number(),
+  storedTotalBytes: z.number(),
+  unarchivedCompletedCount: z.number(),
+  unarchivedCompletedBytes: z.number(),
+  unarchivedAbandonedCount: z.number(),
+  unarchivedAbandonedBytes: z.number(),
+  unarchivedInProgressCount: z.number(),
+  unarchivedInProgressBytes: z.number(),
+  archivedStillInStorageCount: z.number(),
+  archivedStillInStorageBytes: z.number(),
+});
+
+const batchSummarySchema: z.ZodType<ArchiveBatchSummary> = z.object({
+  id: z.string(),
+  interviewId: z.string().nullable(),
+  destinationIds: z.array(z.string()),
+  status: z.enum(['sending', 'sent', 'completed', 'failed']),
+  fileCount: z.number(),
+  totalAudioBytes: z.number(),
+  zipPartCount: z.number(),
+  deletedFromStorage: z.boolean(),
+  errorMessage: z.string().nullable(),
+  createdAt: z.string(),
+  completedAt: z.string().nullable(),
+});
+
+const overviewResponseSchema = z.object({
+  stats: storageStatsSchema,
+  destinations: z.array(maskedDestinationSchema),
+  batches: z.array(batchSummarySchema),
+  interviews: z.array(
+    z.object({
+      id: z.string(),
+      slug: z.string(),
+      title: z.string(),
+      status: z.enum(['draft', 'published', 'archived']),
+      publishedVersion: z.number().nullable(),
+      sessionCount: z.number(),
+      completedCount: z.number(),
+    }),
+  ),
+});
+
+const discoverTelegramResponseSchema = z.object({
+  chats: z.array(
+    z.object({
+      chatId: z.string(),
+      chatType: z.enum(['private', 'group', 'supergroup', 'channel', 'unknown']),
+      title: z.string(),
+      username: z.string().nullable(),
+      threadId: z.number().nullable(),
+    }),
+  ),
+});
+
+const batchRunResultSchema: z.ZodType<ArchiveBatchRunResult> = z.object({
+  batchId: z.string(),
+  archivedCount: z.number(),
+  deletedCount: z.number(),
+  freedBytes: z.number(),
+  partsSent: z.number(),
+  missingFromStorageCount: z.number(),
+  remainingFiles: z.number(),
+  remainingBytes: z.number(),
+});
+
+const purgeResponseSchema = z.object({
+  deletedCount: z.number(),
+  stats: storageStatsSchema,
+});
+
+export type ArchiveOverviewData = z.infer<typeof overviewResponseSchema>;
+
+export const ARCHIVE_PLATFORM_LABELS: Record<ArchivePlatform, string> = {
+  discord_webhook: 'Discord Webhook',
+  telegram_bot: 'Telegram Bot',
+  generic_webhook: 'Webhook HTTP Lainnya',
+};
+
+export async function fetchArchiveOverviewClient(): Promise<ArchiveOverviewData> {
+  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_OVERVIEW, overviewResponseSchema, {
+    method: 'GET',
+  });
+}
+
+export async function createDestinationClient(
+  input: CreateDestinationInput,
+): Promise<MaskedDestination> {
+  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_DESTINATIONS, maskedDestinationSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function toggleDestinationClient(
+  destinationId: string,
+  isEnabled: boolean,
+): Promise<MaskedDestination> {
+  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_DESTINATION(destinationId), maskedDestinationSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ isEnabled }),
+  });
+}
+
+export async function deleteDestinationClient(destinationId: string): Promise<void> {
+  await fetchJson(API_ROUTES.ADMIN_ARCHIVE_DESTINATION(destinationId), z.undefined(), {
+    method: 'DELETE',
+  });
+}
+
+export async function testDestinationClient(destinationId: string): Promise<void> {
+  await fetchJson(
+    API_ROUTES.ADMIN_ARCHIVE_DESTINATION_TEST(destinationId),
+    z.object({ ok: z.literal(true) }),
+    { method: 'POST' },
+  );
+}
+
+export async function discoverTelegramChatsClient(
+  botToken: string,
+): Promise<DiscoveredTelegramChat[]> {
+  const res = await fetchJson(
+    API_ROUTES.ADMIN_ARCHIVE_TELEGRAM_DISCOVER,
+    discoverTelegramResponseSchema,
+    {
+      method: 'POST',
+      body: JSON.stringify({ botToken }),
+    },
+  );
+  return res.chats;
+}
+
+export async function runArchiveBatchClient(
+  input: RunArchiveBatchInput,
+): Promise<ArchiveBatchRunResult> {
+  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_BATCHES, batchRunResultSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function purgeArchivedStorageClient(): Promise<{
+  deletedCount: number;
+  stats: z.infer<typeof storageStatsSchema>;
+}> {
+  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_PURGE, purgeResponseSchema, {
+    method: 'POST',
+  });
+}
