@@ -28,8 +28,14 @@ interface StageDrawerOverlaysProps {
   caption: string;
   silenceHint: boolean;
   degraded: boolean;
-  hasDraft: boolean;
-  draftTranscript: string | null;
+  hasConfirmContent: boolean;
+  confirmTitle?: string;
+  confirmTranscript: string | null;
+  confirmEmptyTranscriptText?: string;
+  confirmPolarity: Polarity | null;
+  confirmPolarityLabel: string | null;
+  confirmAudioSrc?: string | null;
+  confirmAudioDurationMs?: number | null;
   branchDialogCount: number | null;
   onFinishRecording: () => void;
   onCancelRecording: () => void;
@@ -53,8 +59,14 @@ export function StageDrawerOverlays({
   caption,
   silenceHint,
   degraded,
-  hasDraft,
-  draftTranscript,
+  hasConfirmContent,
+  confirmTitle,
+  confirmTranscript,
+  confirmEmptyTranscriptText,
+  confirmPolarity,
+  confirmPolarityLabel,
+  confirmAudioSrc,
+  confirmAudioDurationMs,
   branchDialogCount,
   onFinishRecording,
   onCancelRecording,
@@ -120,12 +132,16 @@ export function StageDrawerOverlays({
           />
         ) : null}
 
-        {mode === 'confirming' && hasDraft ? (
+        {mode === 'confirming' && hasConfirmContent ? (
           <ConfirmAnswer
             locale={locale}
-            transcript={draftTranscript}
-            polarity={null}
-            polarityLabel={null}
+            title={confirmTitle}
+            transcript={confirmTranscript}
+            emptyTranscriptText={confirmEmptyTranscriptText}
+            polarity={confirmPolarity}
+            polarityLabel={confirmPolarityLabel}
+            audioSrc={confirmAudioSrc}
+            audioDurationMs={confirmAudioDurationMs}
             onKeep={onKeepDraft}
             onChange={onChangeDraft}
           />

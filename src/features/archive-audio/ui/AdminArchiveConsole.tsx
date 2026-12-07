@@ -1,10 +1,28 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  ActivityIcon,
+  ArchiveIcon,
+  BellRingIcon,
+  CombineIcon,
+  MoreVerticalIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
+import { PAGE_ROUTES } from '@/shared/config';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { Button } from '@/shared/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
   fetchArchiveOverviewClient,
   purgeArchivedStorageClient,
@@ -67,14 +85,71 @@ export function AdminArchiveConsole({
   }
 
   const hasEnabledDestination = overview.destinations.some((d) => d.isEnabled);
+  const readyArchiveCount =
+    overview.stats.unarchivedCompletedCount + overview.stats.unarchivedAbandonedCount;
+  const totalUnarchivedCount = readyArchiveCount + overview.stats.unarchivedInProgressCount;
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Penyimpanan &amp; Arsip Audio</h1>
-        <p className="text-sm text-muted-foreground">
-          Pantau kapasitas penyimpanan suara dan kirim paket arsip ke webhook tujuan.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">Penyimpanan &amp; Arsip Audio</h1>
+          <p className="text-sm text-muted-foreground">
+            Pantau kuota Supabase, kelola pembersihan ter-backup, dan jalankan utilitas arsip.
+          </p>
+        </div>
+
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="shrink-0 max-md:size-11 md:size-9"
+                      aria-label="Menu utilitas penyimpanan dan arsip"
+                    />
+                  }
+                />
+              }
+            >
+              <MoreVerticalIcon className="size-4" aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>Utilitas penyimpanan &amp; arsip</TooltipContent>
+          </Tooltip>
+
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuItem
+              disabled={!hasEnabledDestination || totalUnarchivedCount === 0}
+              onClick={() => setArchiveModalOpen(true)}
+            >
+              <ArchiveIcon aria-hidden="true" />
+              {readyArchiveCount > 0
+                ? `Backup & Arsipkan Rekaman (${readyArchiveCount})`
+                : overview.stats.unarchivedInProgressCount > 0
+                  ? `Backup Rekaman Berjalan (${overview.stats.unarchivedInProgressCount})`
+                  : 'Backup & Arsipkan Rekaman'}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setMergeModalOpen(true)}>
+              <CombineIcon aria-hidden="true" />
+              Gabungkan ZIP Bagian
+            </DropdownMenuItem>
+
+            <DropdownMenuSeparator />
+
+            <DropdownMenuItem render={<Link href={PAGE_ROUTES.ADMIN_WEBHOOKS} />}>
+              <BellRingIcon aria-hidden="true" />
+              {hasEnabledDestination ? 'Saluran Webhook' : 'Hubungkan Saluran Webhook'}
+            </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={PAGE_ROUTES.ADMIN_SYSTEM} />}>
+              <ActivityIcon aria-hidden="true" />
+              Pemantauan Sistem &amp; Keepalive
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {errorMsg ? (
@@ -86,12 +161,9 @@ export function AdminArchiveConsole({
       <StorageUsageCard
         stats={overview.stats}
         dbStats={overview.dbStats}
-        hasEnabledDestination={hasEnabledDestination}
         purging={purging}
-        onOpenArchiveModal={() => setArchiveModalOpen(true)}
         onPurgeAlreadyArchived={() => void handlePurgeArchived()}
         onOpenPurgeSessions={() => setPurgeSessionsModalOpen(true)}
-        onOpenMergeModal={() => setMergeModalOpen(true)}
       />
 
       {overview.batches.length > 0 ? <ArchiveBatchHistory batches={overview.batches} /> : null}

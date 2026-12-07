@@ -26,6 +26,8 @@ export const API_ROUTES = {
   SESSION_TRANSCRIBE: (sessionId: string) =>
     `/api/sessions/${encodeURIComponent(sessionId)}/transcribe`,
   SESSION_ANSWERS: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/answers`,
+  SESSION_ANSWER_AUDIO: (sessionId: string, answerId: string) =>
+    `/api/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/audio`,
   SESSION_REVIEW: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/review`,
   SESSION_COMPLETE: (sessionId: string) =>
     `/api/sessions/${encodeURIComponent(sessionId)}/complete`,

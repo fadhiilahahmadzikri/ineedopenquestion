@@ -72,6 +72,10 @@ export function InterviewRunClient({
   const activeQuestionId =
     targetQuestion && targetQuestion.type !== 'end' ? targetQuestion.id : flow.currentId;
 
+  const existingAnswer = targetQuestion
+    ? (answers.find((a) => a.questionId === targetQuestion.id) ?? null)
+    : null;
+
   const activeAudioSrc =
     targetQuestion && targetQuestion.type !== 'end'
       ? (questionAudioMap[targetQuestion.id] ?? null)
@@ -80,6 +84,7 @@ export function InterviewRunClient({
   const promptAudio = usePromptAudio({
     src: activeAudioSrc,
     questionId: activeQuestionId,
+    autoPlay: existingAnswer === null,
     onAutoEnded: () => {
       stageRef.current?.openAfterPromptAudio();
     },
@@ -258,6 +263,7 @@ export function InterviewRunClient({
         definition={definition}
         targetQuestion={targetQuestion}
         activeForFlow={activeForFlow}
+        existingAnswer={existingAnswer}
         isEditing={editingQuestionId !== null}
         outboxPendingCount={outbox.pendingCount}
         outboxFailedCount={outbox.failedCount}

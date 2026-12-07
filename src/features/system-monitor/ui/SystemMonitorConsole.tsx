@@ -6,13 +6,13 @@ import {
   ActivityIcon,
   AlertTriangleIcon,
   CheckCircle2Icon,
-  DatabaseIcon,
   ExternalLinkIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
   XCircleIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { SupabaseQuotaKpiGrid } from '@/entities/answer';
 import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS, PAGE_ROUTES } from '@/shared/config';
@@ -21,7 +21,6 @@ import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
-import { Progress } from '@/shared/ui/progress';
 import { Spinner } from '@/shared/ui/spinner';
 import {
   fetchSystemMonitorOverviewClient,
@@ -73,16 +72,6 @@ export function SystemMonitorConsole({
     }
   }
 
-  const storagePct = Math.min(
-    100,
-    Math.round(
-      (overview.storage.storedTotalBytes / ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES) * 1000,
-    ) / 10,
-  );
-  const dbPct = Math.min(
-    100,
-    Math.round((overview.database.databaseBytes / overview.database.quotaBytes) * 1000) / 10,
-  );
   const latestBackup = overview.backupRuns[0] ?? null;
   const latestBackupStale = latestBackup?.stale ?? false;
 
@@ -177,60 +166,7 @@ export function SystemMonitorConsole({
           </Button>
         }
       >
-        <GroupedList>
-          <GroupedListItem className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-foreground">Supabase Storage (interview-audio)</span>
-              <span className="font-mono text-muted-foreground">
-                {formatBytes(overview.storage.storedTotalBytes)} /{' '}
-                {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)} ({storagePct}%)
-              </span>
-            </div>
-            <Progress value={storagePct} aria-label={`Supabase Storage ${storagePct}%`} />
-          </GroupedListItem>
-
-          <GroupedListItem className="space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                <DatabaseIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                Supabase Postgres Database
-              </span>
-              <span className="font-mono text-muted-foreground">
-                {formatBytes(overview.database.databaseBytes)} /{' '}
-                {formatBytes(overview.database.quotaBytes)} ({dbPct}%)
-              </span>
-            </div>
-            <Progress value={dbPct} aria-label={`Supabase Postgres ${dbPct}%`} />
-
-            <p className="text-xs text-muted-foreground">
-              Data aplikasi (<code>public</code>):{' '}
-              <strong className="font-medium text-foreground">
-                {formatBytes(overview.database.publicSchemaBytes)}
-              </strong>{' '}
-              · Sistem PostgreSQL/Supabase:{' '}
-              <strong className="font-medium text-foreground">
-                {formatBytes(overview.database.systemOverheadBytes)}
-              </strong>{' '}
-              (tidak berkurang saat purge)
-            </p>
-
-            {overview.database.tableSizes.length > 0 ? (
-              <div className="grid gap-1.5 pt-1 text-xs text-muted-foreground sm:grid-cols-2">
-                {overview.database.tableSizes.map((tbl) => (
-                  <div
-                    key={tbl.tableName}
-                    className="flex items-center justify-between rounded-md bg-muted/40 px-2.5 py-1.5 font-mono"
-                  >
-                    <span className="truncate">{tbl.tableName}</span>
-                    <span>
-                      {formatBytes(tbl.totalBytes)} ({tbl.rowEstimate} baris)
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </GroupedListItem>
-        </GroupedList>
+        <SupabaseQuotaKpiGrid stats={overview.storage} dbStats={overview.database} />
       </GroupedSection>
 
       <GroupedSection

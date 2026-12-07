@@ -15,6 +15,7 @@ export { transcribeUploadedAudio, uploadAnswerAudio } from './api/upload.client'
 export {
   enqueueOutboxAnswer,
   flushOutbox,
+  getOutboxAnswerAudioBlob,
   retryFailedOutbox,
   type OutboxEntry,
 } from './model/outbox';

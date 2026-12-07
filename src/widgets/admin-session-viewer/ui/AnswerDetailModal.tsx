@@ -1,0 +1,149 @@
+'use client';
+
+import { DownloadIcon, PauseIcon, PlayIcon } from 'lucide-react';
+import type { SessionAnswerItem } from '@/features/export-responses';
+import {
+  formatInputMethodLabel,
+  formatSupersededReasonLabel,
+  formatTranscriptSourceLabel,
+} from '@/shared/i18n';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { WaveformScrubTimeline, type TrackDecodeStatus } from './WaveformScrubTimeline';
+
+interface AnswerDetailModalProps {
+  item: SessionAnswerItem | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trackStatus: TrackDecodeStatus;
+  waveformPeaks: number[] | null;
+  isCurrentTrack: boolean;
+  isPlaying: boolean;
+  currentTime: number;
+  durationSeconds: number;
+  onEnsureLoaded: () => void;
+  onTogglePlay: () => void;
+  onSeekRatio: (ratio: number) => void;
+}
+
+export function AnswerDetailModal({
+  item,
+  open,
+  onOpenChange,
+  trackStatus,
+  waveformPeaks,
+  isCurrentTrack,
+  isPlaying,
+  currentTime,
+  durationSeconds,
+  onEnsureLoaded,
+  onTogglePlay,
+  onSeekRatio,
+}: AnswerDetailModalProps) {
+  if (!item) return null;
+
+  const hasAudio = Boolean(item.audioStreamUrl);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <div className="flex flex-wrap items-center gap-2 pr-6">
+            <Badge variant="outline">#{item.questionNumber}</Badge>
+            <span className="text-xs text-muted-foreground">
+              {new Date(item.createdAt).toLocaleString('id-ID')}
+            </span>
+            {item.polarityLabel ? <Badge variant="subtle">{item.polarityLabel}</Badge> : null}
+            {item.supersededAt ? (
+              <Badge variant="subtle">
+                Diganti ({formatSupersededReasonLabel(item.supersededReason ?? 'replaced')})
+              </Badge>
+            ) : null}
+          </div>
+          <DialogTitle className="pt-1 text-base leading-snug">{item.questionPrompt}</DialogTitle>
+          <DialogDescription>
+            {formatInputMethodLabel(item.inputMethod)} ·{' '}
+            {formatTranscriptSourceLabel(item.transcriptSource)}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="max-h-[42dvh] overflow-y-auto rounded-xl border border-border/60 bg-muted/25 p-4">
+            <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+              {item.transcript && item.transcript.trim().length > 0 ? (
+                `“${item.transcript}”`
+              ) : (
+                <span className="text-muted-foreground">(Belum ada transkrip teks)</span>
+              )}
+            </p>
+          </div>
+
+          {hasAudio ? (
+            <div className="space-y-2 rounded-xl border border-border/60 bg-card p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onTogglePlay}
+                  aria-label={
+                    isPlaying
+                      ? `Jeda audio modal jawaban #${item.questionNumber}`
+                      : `Putar audio modal jawaban #${item.questionNumber}`
+                  }
+                >
+                  {isPlaying ? (
+                    <PauseIcon data-icon="inline-start" aria-hidden="true" />
+                  ) : (
+                    <PlayIcon data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  {isPlaying ? 'Jeda' : 'Putar'}
+                </Button>
+
+                {item.audioDownloadUrl ? (
+                  <Button
+                    render={<a href={item.audioDownloadUrl} download="" />}
+                    nativeButton={false}
+                    variant="outline"
+                    size="sm"
+                  >
+                    <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+                    Unduh Audio
+                  </Button>
+                ) : null}
+              </div>
+
+              <WaveformScrubTimeline
+                status={trackStatus}
+                peaks={waveformPeaks}
+                currentTime={isCurrentTrack ? currentTime : 0}
+                duration={durationSeconds}
+                onEnsureLoaded={onEnsureLoaded}
+                onSeekRatio={onSeekRatio}
+              />
+            </div>
+          ) : item.audioArchivedAt ? (
+            <p className="text-xs text-muted-foreground">
+              Rekaman suara telah dikirim ke arsip pada{' '}
+              {new Date(item.audioArchivedAt).toLocaleString('id-ID')} dan dibersihkan dari
+              penyimpanan.
+            </p>
+          ) : null}
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            Tutup
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

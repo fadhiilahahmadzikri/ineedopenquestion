@@ -234,7 +234,7 @@ export function AddDestinationDialog({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="-ml-2 h-7 px-2"
+                  className="-ml-2 px-2"
                   onClick={() => {
                     setSelectedPlatform(null);
                     setErrorMsg(null);

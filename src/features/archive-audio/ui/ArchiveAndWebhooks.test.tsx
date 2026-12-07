@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { notifySessionPurgeOutcome, notifyStoragePurgeOutcome } from '../lib/purge-feedback';
 import { WebhookBackupProvider } from '../model/webhook-backup-provider';
+import { AdminArchiveConsole } from './AdminArchiveConsole';
 import { AdminWebhooksConsole } from './AdminWebhooksConsole';
 import { ArchiveBatchHistory } from './ArchiveBatchHistory';
 import { ArchiveBatchRunner } from './ArchiveBatchRunner';
@@ -25,53 +26,68 @@ const SAMPLE_DB_STATS = {
 };
 
 describe('Archive and Webhooks refined UI', () => {
-  it('renders clean StorageUsageCard stats and archive triggers', async () => {
+  it('renders 2-grid Supabase KPIs with logo, 4-grid status KPIs, and moves archive tooling into header MoreVert menu', async () => {
     const user = userEvent.setup();
-    const onOpenArchiveModal = vi.fn();
-    const onPurgeAlreadyArchived = vi.fn();
-    const onOpenPurgeSessions = vi.fn();
-    const onOpenMergeModal = vi.fn();
 
-    render(
-      <StorageUsageCard
-        stats={{
-          storedFileCount: 3,
-          storedTotalBytes: 2048,
-          unarchivedCompletedCount: 2,
-          unarchivedCompletedBytes: 1536,
-          unarchivedAbandonedCount: 0,
-          unarchivedAbandonedBytes: 0,
-          unarchivedInProgressCount: 0,
-          unarchivedInProgressBytes: 0,
-          archivedStillInStorageCount: 1,
-          archivedStillInStorageBytes: 512,
-        }}
-        dbStats={SAMPLE_DB_STATS}
-        hasEnabledDestination
-        purging={false}
-        onOpenArchiveModal={onOpenArchiveModal}
-        onPurgeAlreadyArchived={onPurgeAlreadyArchived}
-        onOpenPurgeSessions={onOpenPurgeSessions}
-        onOpenMergeModal={onOpenMergeModal}
-      />,
+    const { container } = render(
+      <TooltipProvider>
+        <AdminArchiveConsole
+          initialOverview={{
+            stats: {
+              storedFileCount: 3,
+              storedTotalBytes: 2048,
+              unarchivedCompletedCount: 2,
+              unarchivedCompletedBytes: 1536,
+              unarchivedAbandonedCount: 0,
+              unarchivedAbandonedBytes: 0,
+              unarchivedInProgressCount: 0,
+              unarchivedInProgressBytes: 0,
+              archivedStillInStorageCount: 1,
+              archivedStillInStorageBytes: 512,
+            },
+            dbStats: SAMPLE_DB_STATS,
+            destinations: [
+              {
+                id: 'dest-1',
+                name: 'Google Drive Klinik',
+                platform: 'google_drive',
+                maskedTarget: 'Folder: open-question-backup',
+                isEnabled: true,
+                createdAt: '2026-12-07T08:00:00.000Z',
+              },
+            ],
+            batches: [],
+            interviews: [],
+            interviewLinks: [],
+            pendingCounts: {},
+          }}
+        />
+      </TooltipProvider>,
     );
 
-    expect(screen.getByText('Kapasitas Supabase Storage (interview-audio)')).toBeInTheDocument();
+    expect(screen.getByText('Ringkasan Kuota Supabase')).toBeInTheDocument();
+    expect(screen.getByText('Kapasitas Supabase Storage')).toBeInTheDocument();
     expect(screen.getByText('Kapasitas Supabase Postgres Database')).toBeInTheDocument();
-    expect(screen.getByText(/Data aplikasi/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sistem PostgreSQL\/Supabase/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 sesi aktif dilindungi/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Arsipkan Rekaman \(2\)/i }));
-    expect(onOpenArchiveModal).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll('img[src="/brands/supabase.svg"]')).toHaveLength(2);
 
-    await user.click(screen.getByRole('button', { name: /Gabungkan ZIP Bagian/i }));
-    expect(onOpenMergeModal).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Total File Audio')).toBeInTheDocument();
+    expect(screen.getByText('Siap Diarsipkan')).toBeInTheDocument();
+    expect(screen.getByText('Sudah Terarsip')).toBeInTheDocument();
+    expect(screen.getByText('Siap Di-purge (DB)')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Purge Sesi Ter-backup \(2\)/i }));
-    expect(onOpenPurgeSessions).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('button', { name: /Gabungkan ZIP Bagian/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Bersihkan 1 File Terarsip/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Purge Sesi Ter-backup \(2\)/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Bersihkan 1 File Terarsip/i }));
-    expect(onPurgeAlreadyArchived).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Menu utilitas penyimpanan dan arsip' }));
+    expect(await screen.findByText(/Backup & Arsipkan Rekaman \(2\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Pemantauan Sistem & Keepalive')).toBeInTheDocument();
+
+    await user.click(screen.getByText('Gabungkan ZIP Bagian'));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tutup' }));
   });
 
   it('renders flat ArchiveBatchHistory rows without table wrappers', () => {
@@ -147,9 +163,8 @@ describe('Archive and Webhooks refined UI', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
-  it('omits extra interview pills beside selector, triggers Backup & Batalkan via MoreVert, and renders bottom-border progress bar', async () => {
+  it('renders StorageUsageCard cleanup actions without tooling buttons and DestinationRow MoreVert menus', async () => {
     const user = userEvent.setup();
-    const onOpenArchiveModal = vi.fn();
     const onToggleInterviewLink = vi.fn();
     const onBackup = vi.fn();
     const onCancelBackup = vi.fn();
@@ -170,12 +185,9 @@ describe('Archive and Webhooks refined UI', () => {
             archivedStillInStorageBytes: 0,
           }}
           dbStats={SAMPLE_DB_STATS}
-          hasEnabledDestination
           purging={false}
-          onOpenArchiveModal={onOpenArchiveModal}
           onPurgeAlreadyArchived={vi.fn()}
           onOpenPurgeSessions={vi.fn()}
-          onOpenMergeModal={vi.fn()}
         />
         <DestinationRow
           destination={{
@@ -260,9 +272,6 @@ describe('Archive and Webhooks refined UI', () => {
     expect(screen.queryByText(/Wawancara terhubung:/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Pengalaman Pasien')).not.toBeInTheDocument();
     expect(screen.getByText('4 file siap backup')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /Backup Rekaman Berjalan \(1\)/i }));
-    expect(onOpenArchiveModal).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: 'Cakupan wawancara' }));
     await user.click(await screen.findByText('Pengalaman Pasien'));

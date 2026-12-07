@@ -56,4 +56,42 @@ describe('ConfirmAnswer', () => {
     expect(screen.getByRole('button', { name: 'Ringkas' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ganti jawaban' })).toBeInTheDocument();
   });
+
+  it('plays and stops recorded audio when audioSrc is provided', async () => {
+    const user = userEvent.setup();
+    const playSpy = vi.fn().mockResolvedValue(undefined);
+    const pauseSpy = vi.fn();
+
+    vi.spyOn(window, 'Audio').mockImplementation(function MockAudio() {
+      return {
+        preload: 'auto',
+        currentTime: 0,
+        duration: 15,
+        addEventListener: vi.fn(),
+        play: playSpy,
+        pause: pauseSpy,
+      } as unknown as HTMLAudioElement;
+    });
+
+    render(
+      <ConfirmAnswer
+        locale="id-ID"
+        transcript="Jawaban saya sudah lengkap"
+        polarity={null}
+        polarityLabel={null}
+        audioSrc="/api/sessions/s1/answers/a1/audio"
+        audioDurationMs={15_000}
+        onKeep={vi.fn()}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('00:00 / 00:15')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Putar' }));
+    expect(playSpy).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Hentikan' }));
+    expect(pauseSpy).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
 });

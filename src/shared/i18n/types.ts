@@ -52,6 +52,11 @@ export interface TranslationDictionary {
   binaryPositive: string;
   binaryNegative: string;
   confirmTitle: string;
+  savedAnswerTitle: string;
+  savedAnswerBadge: string;
+  reviewSavedAnswer: string;
+  skippedAnswerNote: string;
+  audioPlaybackError: string;
   keepIt: string;
   changeIt: string;
   previousQuestion: string;

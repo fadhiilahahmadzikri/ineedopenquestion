@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AdminLivePresenceProvider } from '@/entities/session';
 import { WebhookBackupProvider } from '@/features/archive-audio';
 import { ExportJobsProvider, ExportJobsTray } from '@/features/export-responses';
+import { APP_PUBLIC_INFO } from '@/shared/config';
 import { Separator } from '@/shared/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/shared/ui/sidebar';
 import { TooltipProvider } from '@/shared/ui/tooltip';
@@ -26,7 +27,7 @@ export function AdminShell({
                   <SidebarTrigger />
                   <Separator orientation="vertical" className="h-4" />
                   <span className="text-sm font-medium text-muted-foreground">
-                    Platform Wawancara Suara
+                    {APP_PUBLIC_INFO.APP_NAME}
                   </span>
                 </header>
                 <div className="flex w-full flex-1 flex-col gap-6 px-6 py-6">{children}</div>

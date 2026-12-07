@@ -20,6 +20,7 @@ import {
   EmptyTitle,
 } from '@/shared/ui/empty';
 import { GroupedList } from '@/shared/ui/grouped-list';
+import { AnswerDetailModal } from './AnswerDetailModal';
 import { AnswerRecordCard } from './AnswerRecordCard';
 import type { TrackDecodeStatus } from './WaveformScrubTimeline';
 
@@ -66,6 +67,7 @@ export function SessionTimeline({
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [pausedOffsetByTrack, setPausedOffsetByTrack] = useState<Record<string, number>>({});
+  const [detailAnswerId, setDetailAnswerId] = useState<string | null>(null);
 
   const ensureAudioGraph = useCallback((): {
     ctx: AudioContext;
@@ -411,38 +413,85 @@ export function SessionTimeline({
     );
   }
 
-  return (
-    <GroupedList>
-      {items.map((item) => {
-        const isCurrentTrack = currentTrackId === item.id;
-        const meta = trackMetaById[item.id];
-        const fallbackDuration =
-          item.audioDurationMs !== null && item.audioDurationMs > 0 ? item.audioDurationMs / 1000 : 0;
-        const trackDuration = meta?.duration ?? fallbackDuration;
-        const trackTime = isCurrentTrack ? currentTime : (pausedOffsetByTrack[item.id] ?? 0);
+  const detailItem = detailAnswerId ? (items.find((i) => i.id === detailAnswerId) ?? null) : null;
+  const detailMeta = detailItem ? trackMetaById[detailItem.id] : undefined;
+  const detailIsCurrent = detailItem ? currentTrackId === detailItem.id : false;
+  const detailFallbackDuration =
+    detailItem && detailItem.audioDurationMs !== null && detailItem.audioDurationMs > 0
+      ? detailItem.audioDurationMs / 1000
+      : 0;
+  const detailDuration = detailMeta?.duration ?? detailFallbackDuration;
+  const detailTime = detailItem
+    ? detailIsCurrent
+      ? currentTime
+      : (pausedOffsetByTrack[detailItem.id] ?? 0)
+    : 0;
 
-        return (
-          <AnswerRecordCard
-            key={item.id}
-            item={item}
-            trackStatus={meta?.status ?? (item.audioStreamUrl ? 'idle' : 'ready')}
-            waveformPeaks={meta?.peaks ?? null}
-            isCurrentTrack={isCurrentTrack}
-            isPlaying={isCurrentTrack && isPlaying}
-            currentTime={trackTime}
-            durationSeconds={trackDuration}
-            audioSource={isCurrentTrack ? ambientSource : null}
-            onVisible={() => {
-              void ensureTrackDecoded(item, 'normal').catch(() => {});
-            }}
-            onEnsureLoaded={() => {
-              void ensureTrackDecoded(item, 'high').catch(() => {});
-            }}
-            onTogglePlay={() => void handleTogglePlay(item)}
-            onSeekRatio={(ratio) => void handleSeekRatio(item, ratio)}
-          />
-        );
-      })}
-    </GroupedList>
+  return (
+    <>
+      <GroupedList>
+        {items.map((item) => {
+          const isCurrentTrack = currentTrackId === item.id;
+          const meta = trackMetaById[item.id];
+          const fallbackDuration =
+            item.audioDurationMs !== null && item.audioDurationMs > 0 ? item.audioDurationMs / 1000 : 0;
+          const trackDuration = meta?.duration ?? fallbackDuration;
+          const trackTime = isCurrentTrack ? currentTime : (pausedOffsetByTrack[item.id] ?? 0);
+
+          return (
+            <AnswerRecordCard
+              key={item.id}
+              item={item}
+              trackStatus={meta?.status ?? (item.audioStreamUrl ? 'idle' : 'ready')}
+              waveformPeaks={meta?.peaks ?? null}
+              isCurrentTrack={isCurrentTrack}
+              isPlaying={isCurrentTrack && isPlaying}
+              currentTime={trackTime}
+              durationSeconds={trackDuration}
+              audioSource={isCurrentTrack ? ambientSource : null}
+              onVisible={() => {
+                void ensureTrackDecoded(item, 'normal').catch(() => {});
+              }}
+              onEnsureLoaded={() => {
+                void ensureTrackDecoded(item, 'high').catch(() => {});
+              }}
+              onTogglePlay={() => void handleTogglePlay(item)}
+              onSeekRatio={(ratio) => void handleSeekRatio(item, ratio)}
+              onOpenDetail={() => {
+                setDetailAnswerId(item.id);
+                if (item.audioStreamUrl) {
+                  void ensureTrackDecoded(item, 'high').catch(() => {});
+                }
+              }}
+            />
+          );
+        })}
+      </GroupedList>
+
+      <AnswerDetailModal
+        item={detailItem}
+        open={detailItem !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setDetailAnswerId(null);
+        }}
+        trackStatus={detailMeta?.status ?? (detailItem?.audioStreamUrl ? 'idle' : 'ready')}
+        waveformPeaks={detailMeta?.peaks ?? null}
+        isCurrentTrack={detailIsCurrent}
+        isPlaying={detailIsCurrent && isPlaying}
+        currentTime={detailTime}
+        durationSeconds={detailDuration}
+        onEnsureLoaded={() => {
+          if (detailItem?.audioStreamUrl) {
+            void ensureTrackDecoded(detailItem, 'high').catch(() => {});
+          }
+        }}
+        onTogglePlay={() => {
+          if (detailItem) void handleTogglePlay(detailItem);
+        }}
+        onSeekRatio={(ratio) => {
+          if (detailItem) void handleSeekRatio(detailItem, ratio);
+        }}
+      />
+    </>
   );
 }

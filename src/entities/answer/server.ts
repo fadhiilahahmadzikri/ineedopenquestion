@@ -12,6 +12,7 @@ export {
   listPurgeableBackedUpSessions,
   type PurgeableSessionCandidate,
 } from './api/answer-purge.repo.server';
+export { streamAnswerAudioFromStorage } from './api/answer-audio-stream.server';
 export {
   commitAnswerTx,
   findAnswerAudioRecord,

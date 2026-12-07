@@ -6,10 +6,16 @@ import { ambientAudioSource, attachAudioElementAnalyser } from '@/shared/lib/voi
 interface UsePromptAudioOptions {
   src: string | null | undefined;
   questionId: string;
+  autoPlay?: boolean;
   onAutoEnded: () => void;
 }
 
-export function usePromptAudio({ src, questionId, onAutoEnded }: UsePromptAudioOptions) {
+export function usePromptAudio({
+  src,
+  questionId,
+  autoPlay = true,
+  onAutoEnded,
+}: UsePromptAudioOptions) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const autoEndedFiredRef = useRef(false);
@@ -86,11 +92,13 @@ export function usePromptAudio({ src, questionId, onAutoEnded }: UsePromptAudioO
     window.addEventListener('pointerdown', handleUnlockGesture, { passive: true });
     window.addEventListener('keydown', handleUnlockGesture, { passive: true });
 
-    el.play().catch(() => {
-      ambientAudioSource.clear(analyserRef.current);
-      setIsPlaying(false);
-      setPlaybackBlocked(true);
-    });
+    if (autoPlay) {
+      el.play().catch(() => {
+        ambientAudioSource.clear(analyserRef.current);
+        setIsPlaying(false);
+        setPlaybackBlocked(true);
+      });
+    }
 
     return () => {
       el.removeEventListener('play', handlePlay);
@@ -108,7 +116,7 @@ export function usePromptAudio({ src, questionId, onAutoEnded }: UsePromptAudioO
       setIsPlaying(false);
       setPlaybackBlocked(false);
     };
-  }, [questionId, src]);
+  }, [autoPlay, questionId, src]);
 
   const toggleOrReplay = useCallback(() => {
     const el = audioRef.current;

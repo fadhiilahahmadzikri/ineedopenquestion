@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -9,10 +10,9 @@ import {
   HardDriveIcon,
   LogOutIcon,
   MessageSquareTextIcon,
-  MicIcon,
 } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/shared/api';
-import { PAGE_ROUTES } from '@/shared/config';
+import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 import {
   Sidebar,
   SidebarContent,
@@ -75,11 +75,19 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string | null }) {
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border px-3 py-0">
         <Link href={PAGE_ROUTES.ADMIN_HOME} className="flex items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-            <MicIcon className="size-4" />
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#141824] ring-1 ring-white/10">
+            <Image
+              src="/images/ghost-mascot.png"
+              alt={APP_PUBLIC_INFO.APP_NAME}
+              width={1280}
+              height={1229}
+              className="size-6 object-contain"
+            />
           </div>
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-            <span className="truncate text-sm font-semibold">Studio Wawancara</span>
+            <span className="truncate text-sm font-semibold tracking-tight">
+              {APP_PUBLIC_INFO.APP_NAME}
+            </span>
             <span className="truncate text-xs text-muted-foreground">Panel Pengelola</span>
           </div>
         </Link>

@@ -79,4 +79,36 @@ describe('usePromptAudio', () => {
     });
     expect(playSpy).toHaveBeenCalledTimes(2);
   });
+
+  it('skips autoplay when autoPlay is false while keeping manual speaker replay ready', () => {
+    const playSpy = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(window, 'Audio').mockImplementation(function MockAudio() {
+      const instance = {
+        preload: 'auto',
+        paused: true,
+        currentTime: 0,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        play: playSpy,
+        pause: vi.fn(),
+      };
+      return instance as unknown as HTMLAudioElement;
+    });
+
+    const { result } = renderHook(() =>
+      usePromptAudio({
+        src: '/api/media/question-audio?slug=uji&questionId=p1',
+        questionId: 'p1',
+        autoPlay: false,
+        onAutoEnded: vi.fn(),
+      }),
+    );
+
+    expect(playSpy).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.toggleOrReplay();
+    });
+    expect(playSpy).toHaveBeenCalledTimes(1);
+  });
 });

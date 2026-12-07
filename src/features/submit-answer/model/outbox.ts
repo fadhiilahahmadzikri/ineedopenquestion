@@ -66,6 +66,15 @@ function notify(sessionId: string, entries: OutboxEntry[]) {
   for (const cb of subs) cb(entries);
 }
 
+export async function getOutboxAnswerAudioBlob(
+  sessionId: string,
+  answerId: string,
+): Promise<Blob | null> {
+  const entries = await readQueue(sessionId);
+  const match = entries.find((e) => e.answerId === answerId);
+  return match?.audioBlob ?? null;
+}
+
 export function subscribeOutbox(sessionId: string, cb: OutboxListener): () => void {
   let setForSession = listeners.get(sessionId);
   if (!setForSession) {

@@ -356,11 +356,12 @@ export function ArchiveBatchRunner({
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Button
           type="button"
+          size="sm"
           disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
           onClick={() => void executeBatches(false)}
         >
           {running && !autoRunning ? (
-            <Spinner className="size-4" />
+            <Spinner className="size-3.5" />
           ) : (
             <PlayIcon data-icon="inline-start" aria-hidden="true" />
           )}
@@ -369,12 +370,13 @@ export function ArchiveBatchRunner({
 
         <Button
           type="button"
+          size="sm"
           variant="secondary"
           disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
           onClick={() => void executeBatches(true)}
         >
           {autoRunning ? (
-            <Spinner className="size-4" />
+            <Spinner className="size-3.5" />
           ) : (
             <ArchiveIcon data-icon="inline-start" aria-hidden="true" />
           )}

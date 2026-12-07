@@ -281,4 +281,38 @@ describe('SessionAnswersBrowser', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('Menampilkan 1 dari 2 jawaban')).toBeInTheDocument();
   });
+
+  it('clamps card transcripts to two uniform lines and opens detail modal with full transcript and synced waveform', async () => {
+    const longTranscript =
+      'Pelayanan dokter dan perawat sangat ramah, antrean tertib, dan seluruh penjelasan mudah dipahami dari awal sampai selesai.';
+    const longItem: SessionAnswerItem = {
+      ...ANSWERS[0]!,
+      transcript: longTranscript,
+    };
+
+    renderWithProviders({ totalCount: 1, items: [longItem] });
+
+    const cardParagraph = screen.getByText(`“${longTranscript}”`);
+    expect(cardParagraph.className).toContain('line-clamp-2');
+    expect(cardParagraph.className).toContain('min-h-[2.85rem]');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat detail jawaban #1' }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Putar audio modal jawaban #1' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Putar audio modal jawaban #1' }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Jeda audio modal jawaban #1' }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
 });

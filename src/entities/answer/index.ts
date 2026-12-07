@@ -10,3 +10,4 @@ export type {
   UnarchivedAudioCandidate,
 } from './model/types';
 export { AnswerSummary } from './ui/AnswerSummary';
+export { SupabaseQuotaKpiGrid } from './ui/SupabaseQuotaKpiGrid';

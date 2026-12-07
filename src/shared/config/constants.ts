@@ -7,6 +7,12 @@ export const APP_PUBLIC_INFO = {
   GITHUB_REPO_URL: 'https://github.com/fadhiilahahmadzikri/ineedopenquestion' as const,
   SUPPORT_EMAIL: 'maganghealthcare666@gmail.com' as const,
   LEGAL_EFFECTIVE_DATE: '2026-12-07' as const,
+  OG_IMAGE_PATH: '/og-image.png' as const,
+  OG_IMAGE_WIDTH: 1200 as const,
+  OG_IMAGE_HEIGHT: 675 as const,
+  OG_IMAGE_ALT: 'open-question: Open-source voice interview and response archival web application' as const,
+  META_DESCRIPTION:
+    'open-question is an open-source voice interview and response archival web application with consent tracking, transcripts, Excel/JSON/ZIP exports, and optional Google Drive archive backup.' as const,
 } as const;
 
 export const AUDIO_BUCKET_NAME = 'interview-audio' as const;
@@ -113,6 +119,7 @@ export const ARCHIVE_BRAND_LOGOS = {
   discord_webhook: '/brands/discord.svg',
   telegram_bot: '/brands/telegram.svg',
   google_drive: '/brands/gdrive.svg',
+  supabase: '/brands/supabase.svg',
 } as const;
 
 export const QUESTION_AUDIO_CONFIG = {

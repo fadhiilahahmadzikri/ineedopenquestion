@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { DownloadIcon, PauseIcon, PlayIcon } from 'lucide-react';
+import { ChevronRightIcon, DownloadIcon, PauseIcon, PlayIcon } from 'lucide-react';
 import type { SessionAnswerItem } from '@/features/export-responses';
 import { formatSupersededReasonLabel } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -26,6 +26,7 @@ interface AnswerRecordCardProps {
   onEnsureLoaded: () => void;
   onTogglePlay: () => void;
   onSeekRatio: (ratio: number) => void;
+  onOpenDetail: () => void;
 }
 
 export function AnswerRecordCard({
@@ -41,6 +42,7 @@ export function AnswerRecordCard({
   onEnsureLoaded,
   onTogglePlay,
   onSeekRatio,
+  onOpenDetail,
 }: AnswerRecordCardProps) {
   const hasAudio = Boolean(item.audioStreamUrl);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -159,13 +161,27 @@ export function AnswerRecordCard({
           ) : null}
         </div>
 
-        <p className="text-sm leading-relaxed text-foreground/95">
-          {item.transcript && item.transcript.length > 0 ? (
-            `“${item.transcript}”`
-          ) : (
-            <span className="text-muted-foreground">(Belum ada transkrip teks)</span>
-          )}
-        </p>
+        <div className="flex items-start justify-between gap-2">
+          <p className="line-clamp-2 min-h-[2.85rem] flex-1 text-sm leading-relaxed text-foreground/95">
+            {item.transcript && item.transcript.length > 0 ? (
+              `“${item.transcript}”`
+            ) : (
+              <span className="text-muted-foreground">(Belum ada transkrip teks)</span>
+            )}
+          </p>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onOpenDetail}
+            aria-label={`Lihat detail jawaban #${item.questionNumber}`}
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+          >
+            Detail
+            <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
+          </Button>
+        </div>
 
         {hasAudio ? (
           <WaveformScrubTimeline
