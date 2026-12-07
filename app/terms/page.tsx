@@ -12,7 +12,7 @@ export default function TermsOfServicePage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-6 py-12 text-sm leading-relaxed text-foreground">
       <header className="space-y-2 border-b border-border/60 pb-5">
-        <p className="font-mono text-xs text-muted-foreground">
+        <p className="font-mono text-xs break-all text-muted-foreground">
           {APP_PUBLIC_INFO.APP_NAME} · {APP_PUBLIC_INFO.CANONICAL_ORIGIN}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">

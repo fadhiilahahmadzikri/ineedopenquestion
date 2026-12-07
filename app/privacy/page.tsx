@@ -12,9 +12,9 @@ export default function PrivacyPolicyPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-7 px-6 py-12 text-sm leading-relaxed text-foreground">
       <header className="space-y-2 border-b border-border/60 pb-5">
-        <p className="font-mono text-xs text-muted-foreground">
-          {APP_PUBLIC_INFO.APP_NAME} · {APP_PUBLIC_INFO.CANONICAL_ORIGIN}
-        </p>
+          <p className="font-mono text-xs break-all text-muted-foreground">
+            {APP_PUBLIC_INFO.APP_NAME} · {APP_PUBLIC_INFO.CANONICAL_ORIGIN}
+          </p>
         <h1 className="text-2xl font-semibold tracking-tight">
           Privacy Policy: {APP_PUBLIC_INFO.APP_NAME}
         </h1>
@@ -35,10 +35,10 @@ export default function PrivacyPolicyPage() {
           1. Overview, Scope &amp; Data Controller
         </h2>
         <p>
-          <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or
-          &ldquo;the Service&rdquo;), accessible at{' '}
-          <code>{APP_PUBLIC_INFO.CANONICAL_ORIGIN}</code>, is a structured audio-interview and
-          archival platform. This Privacy Policy describes what personal data we collect from
+            <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or
+            &ldquo;the Service&rdquo;), accessible at{' '}
+            <code className="break-all">{APP_PUBLIC_INFO.CANONICAL_ORIGIN}</code>, is a structured
+            audio-interview and archival platform. This Privacy Policy describes what personal data we collect from
           interview participants and administrators, how we use and protect that data, how optional
           Google Drive backups work, and how you can exercise deletion and revocation rights.
         </p>
@@ -142,8 +142,9 @@ export default function PrivacyPolicyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <strong>Google User Data Accessed:</strong> We request only the non-broad scope{' '}
-            <code>https://www.googleapis.com/auth/drive.file</code>. We do not request access to
-            Google profile contacts, Gmail, Calendar, or broad Drive read/write scopes.
+            <code className="break-all">https://www.googleapis.com/auth/drive.file</code>. We do not
+            request access to Google profile contacts, Gmail, Calendar, or broad Drive read/write
+            scopes.
           </li>
           <li>
             <strong>How Google User Data Is Used:</strong> The authorized token is used exclusively
