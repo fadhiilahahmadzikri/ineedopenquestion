@@ -13,7 +13,12 @@ export {
   type FlowState,
   type Polarity,
 } from './model/flow';
-export { computeProgress, shortestRemaining, type ProgressSnapshot } from './model/progress';
+export {
+  computeProgress,
+  estimateInterviewMinutes,
+  shortestRemaining,
+  type ProgressSnapshot,
+} from './model/progress';
 export {
   binaryQuestionSchema,
   branchSchema,

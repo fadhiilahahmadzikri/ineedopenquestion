@@ -112,3 +112,10 @@ export async function requireAdminRoute(
   }
   return requireAdminServer();
 }
+
+const routeUuidSchema = z.uuid();
+
+export function parseUuidParam(raw: string): string | null {
+  const res = routeUuidSchema.safeParse(raw);
+  return res.success ? res.data : null;
+}

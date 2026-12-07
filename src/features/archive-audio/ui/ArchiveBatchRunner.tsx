@@ -5,6 +5,7 @@ import { ArchiveIcon, PlayIcon, SquareIcon } from 'lucide-react';
 import type { AudioStorageStats } from '@/entities/answer';
 import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
+import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { formatBytes } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -19,17 +20,14 @@ import {
   SelectValue,
 } from '@/shared/ui/select';
 import { Spinner } from '@/shared/ui/spinner';
-import {
-  ARCHIVE_PLATFORM_LABELS,
-  runArchiveBatchClient,
-  type ArchiveOverviewData,
-} from '../api/archive.client';
+import { runArchiveBatchClient, type ArchiveOverviewData } from '../api/archive.client';
 import type { ArchiveBatchRunResult, MaskedDestination } from '../model/types';
 
 interface ArchiveBatchRunnerProps {
   stats: AudioStorageStats;
   interviews: ArchiveOverviewData['interviews'];
   destinations: MaskedDestination[];
+  interviewLinks: ArchiveOverviewData['interviewLinks'];
   onBatchFinished: () => Promise<void>;
 }
 
@@ -39,6 +37,7 @@ export function ArchiveBatchRunner({
   stats,
   interviews,
   destinations,
+  interviewLinks,
   onBatchFinished,
 }: ArchiveBatchRunnerProps) {
   const enabledDestinations = destinations.filter((d) => d.isEnabled);
@@ -62,6 +61,23 @@ export function ArchiveBatchRunner({
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  function handleSelectInterview(nextId: string | null) {
+    if (!nextId) return;
+    setSelectedInterviewId(nextId);
+
+    if (nextId === ALL_INTERVIEWS_VALUE) {
+      setSelectedDestIds(enabledDestinations.map((d) => d.id));
+      return;
+    }
+
+    const linkedIds = new Set(
+      interviewLinks
+        .filter((link) => link.interviewId === nextId && link.isActive)
+        .map((link) => link.destinationId),
+    );
+    setSelectedDestIds(enabledDestinations.filter((d) => linkedIds.has(d.id)).map((d) => d.id));
+  }
+
   function toggleDestinationId(id: string, checked: boolean) {
     setSelectedDestIds((prev) =>
       checked ? [...new Set([...prev, id])] : prev.filter((item) => item !== id),
@@ -72,9 +88,14 @@ export function ArchiveBatchRunner({
     enabledDestinations.some((d) => d.id === id),
   );
 
+  const selectedInterviewLabel =
+    selectedInterviewId === ALL_INTERVIEWS_VALUE
+      ? 'Semua Wawancara'
+      : (interviews.find((item) => item.id === selectedInterviewId)?.title ?? 'Pilih wawancara');
+
   async function executeBatches(autoLoop: boolean) {
     if (effectiveSelectedDestIds.length === 0) {
-      setErrorMsg('Pilih minimal 1 destinasi webhook yang aktif.');
+      setErrorMsg('Pilih minimal 1 saluran webhook yang aktif.');
       return;
     }
 
@@ -115,7 +136,12 @@ export function ArchiveBatchRunner({
 
         await onBatchFinished();
 
-        if (!autoLoop || stopRequestedRef.current || res.remainingFiles === 0 || res.archivedCount === 0) {
+        if (
+          !autoLoop ||
+          stopRequestedRef.current ||
+          res.remainingFiles === 0 ||
+          res.archivedCount === 0
+        ) {
           break;
         }
       }
@@ -123,7 +149,7 @@ export function ArchiveBatchRunner({
       setErrorMsg(
         error instanceof ApiHttpError
           ? error.message
-          : 'Eksekusi batch gagal. File yang belum terkirim tetap aman di Supabase Storage.',
+          : 'Pengiriman paket gagal. Rekaman yang belum terkirim tetap aman tersimpan.',
       );
       await onBatchFinished();
     } finally {
@@ -141,12 +167,12 @@ export function ArchiveBatchRunner({
       <CardHeader>
         <div className="flex items-center gap-2">
           <ArchiveIcon className="size-4 text-muted-foreground" />
-          <CardTitle className="text-base">Batch Bulk Archive (ZIP → Webhook → Purge)</CardTitle>
+          <CardTitle className="text-base">Kirim &amp; Bersihkan Audio</CardTitle>
         </div>
         <CardDescription>
-          Setiap batch memproses maksimal {ARCHIVE_LIMITS.BATCH_MAX_FILES} file atau{' '}
-          {formatBytes(ARCHIVE_LIMITS.BATCH_MAX_RAW_BYTES)} audio agar aman dari timeout server. Audio
-          hanya dihapus setelah seluruh bagian .zip terkonfirmasi diterima webhook.
+          Setiap pengiriman memproses maksimal {ARCHIVE_LIMITS.BATCH_MAX_FILES} rekaman atau{' '}
+          {formatBytes(ARCHIVE_LIMITS.BATCH_MAX_RAW_BYTES)} sekaligus. File asli hanya dihapus
+          setelah seluruh bagian ZIP terbukti diterima oleh saluran tujuan.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
@@ -159,10 +185,10 @@ export function ArchiveBatchRunner({
         {summary ? (
           <Alert>
             <AlertDescription>
-              Selesai {summary.batchesRun} batch: <strong>{summary.archivedFiles} file</strong>{' '}
-              diarsipkan ({summary.lastResult.partsSent} part ZIP),{' '}
-              <strong>{summary.deletedFiles} file</strong> dihapus dari Storage (
-              {formatBytes(summary.freedBytes)} dibebaskan). Tersisa{' '}
+              Selesai {summary.batchesRun} paket: <strong>{summary.archivedFiles} file</strong>{' '}
+              diarsipkan ({summary.lastResult.partsSent} bagian ZIP),{' '}
+              <strong>{summary.deletedFiles} file</strong> dibersihkan (
+              {formatBytes(summary.freedBytes)} ruang dihemat). Tersisa{' '}
               <strong>{summary.lastResult.remainingFiles} file</strong> (
               {formatBytes(summary.lastResult.remainingBytes)}).
             </AlertDescription>
@@ -171,21 +197,16 @@ export function ArchiveBatchRunner({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field>
-            <FieldLabel>Filter Wawancara</FieldLabel>
-            <Select
-              value={selectedInterviewId}
-              onValueChange={(value) => {
-                if (value) setSelectedInterviewId(value);
-              }}
-            >
+            <FieldLabel>Pilih Wawancara</FieldLabel>
+            <Select value={selectedInterviewId} onValueChange={handleSelectInterview}>
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Pilih wawancara" />
+                <SelectValue placeholder="Pilih wawancara">{selectedInterviewLabel}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL_INTERVIEWS_VALUE}>Semua Wawancara</SelectItem>
                 {interviews.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
-                    {item.title} ({item.slug})
+                    {item.title}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -193,10 +214,10 @@ export function ArchiveBatchRunner({
           </Field>
 
           <Field>
-            <FieldLabel>Destinasi Pengiriman</FieldLabel>
+            <FieldLabel>Tujuan Pengiriman</FieldLabel>
             {enabledDestinations.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Belum ada destinasi aktif. Tambahkan atau aktifkan di bagian atas.
+                Belum ada saluran aktif. Tambahkan di menu Integrasi Webhook.
               </p>
             ) : (
               <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
@@ -211,7 +232,7 @@ export function ArchiveBatchRunner({
                     />
                     <span>{dest.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      ({ARCHIVE_PLATFORM_LABELS[dest.platform]})
+                      ({formatArchivePlatformLabel(dest.platform)})
                     </span>
                   </label>
                 ))}
@@ -227,7 +248,7 @@ export function ArchiveBatchRunner({
               disabled={running}
               onCheckedChange={(c) => setIncludeSuperseded(c === true)}
             />
-            <span>Sertakan audio take lama (revisi &ldquo;Ya, ubah&rdquo; / cabang lama)</span>
+            <span>Sertakan rekaman lama sebelum jawaban diubah narasumber</span>
           </label>
           <label className="flex items-center gap-2.5">
             <Checkbox
@@ -236,7 +257,7 @@ export function ArchiveBatchRunner({
               onCheckedChange={(c) => setIncludeAbandoned(c === true)}
             />
             <span>
-              Sertakan sesi <code>abandoned</code> ({stats.unarchivedAbandonedCount} file)
+              Sertakan wawancara yang tidak dilanjutkan ({stats.unarchivedAbandonedCount} file)
             </span>
           </label>
           <label className="flex items-center gap-2.5 font-medium">
@@ -245,7 +266,7 @@ export function ArchiveBatchRunner({
               disabled={running}
               onCheckedChange={(c) => setDeleteAfterSend(c === true)}
             />
-            <span>Otomatis hapus file audio di Supabase Storage setelah ZIP sukses terkirim</span>
+            <span>Otomatis hapus file audio setelah paket ZIP sukses terkirim</span>
           </label>
         </div>
 
@@ -260,7 +281,7 @@ export function ArchiveBatchRunner({
             ) : (
               <PlayIcon data-icon="inline-start" />
             )}
-            Kirim 1 Batch Sekarang
+            Kirim 1 Paket Sekarang
           </Button>
 
           <Button
@@ -270,7 +291,7 @@ export function ArchiveBatchRunner({
             onClick={() => void executeBatches(true)}
           >
             {autoRunning ? <Spinner className="size-4" /> : <ArchiveIcon data-icon="inline-start" />}
-            Auto-Kirim Semua Batch
+            Kirim Semua Secara Otomatis
           </Button>
 
           {autoRunning ? (
@@ -283,7 +304,7 @@ export function ArchiveBatchRunner({
               }}
             >
               <SquareIcon data-icon="inline-start" />
-              Hentikan Setelah Batch Ini
+              Hentikan Setelah Paket Ini
             </Button>
           ) : null}
         </div>

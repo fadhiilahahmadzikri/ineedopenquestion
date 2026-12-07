@@ -27,14 +27,14 @@ export function AdminLoginForm() {
       const supabase = createSupabaseBrowserClient();
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        setErrorMsg(error.message);
+        setErrorMsg('Email atau kata sandi tidak cocok.');
         setSubmitting(false);
         return;
       }
       router.push(PAGE_ROUTES.ADMIN_HOME);
       router.refresh();
     } catch {
-      setErrorMsg('Login failed.');
+      setErrorMsg('Gagal masuk. Periksa kembali koneksi Anda.');
       setSubmitting(false);
     }
   }
@@ -42,8 +42,8 @@ export function AdminLoginForm() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>Admin Sign In</CardTitle>
-        <CardDescription>Allowlisted reviewer access only.</CardDescription>
+        <CardTitle>Masuk Admin</CardTitle>
+        <CardDescription>Khusus pengelola wawancara terdaftar.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -60,7 +60,7 @@ export function AdminLoginForm() {
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="admin-password">Password</FieldLabel>
+              <FieldLabel htmlFor="admin-password">Kata Sandi</FieldLabel>
               <Input
                 id="admin-password"
                 type="password"
@@ -78,7 +78,7 @@ export function AdminLoginForm() {
           ) : null}
           <Button type="submit" disabled={submitting} className="h-10 w-full">
             {submitting ? <Spinner data-icon="inline-start" /> : null}
-            Sign In
+            Masuk
           </Button>
         </form>
       </CardContent>

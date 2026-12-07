@@ -31,15 +31,16 @@ export function StorageUsageCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <HardDriveIcon className="size-4 text-muted-foreground" />
-            <CardTitle className="text-base">Supabase Storage (interview-audio)</CardTitle>
+            <CardTitle className="text-base">Kapasitas Penyimpanan Audio</CardTitle>
           </div>
           <span className="font-mono text-xs text-muted-foreground">
-            {formatBytes(stats.storedTotalBytes)} / {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)} ({quotaPct}%)
+            {formatBytes(stats.storedTotalBytes)} /{' '}
+            {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)} ({quotaPct}%)
           </span>
         </div>
         <CardDescription>
-          File audio fisik berada di Supabase Storage (limit Free Plan 1 GB). Transkrip tersimpan
-          aman di Postgres dan tetap utuh saat audio dihapus.
+          Batas penyimpanan gratis adalah 1 GB. Transkrip teks jawaban tetap aman tersimpan selamanya
+          meskipun rekaman suara dihapus setelah diarsipkan.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -47,25 +48,25 @@ export function StorageUsageCard({
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">Total di Storage</p>
+            <p className="text-xs text-muted-foreground">Total Tersimpan</p>
             <p className="mt-1 text-sm font-semibold">
               {stats.storedFileCount} file ({formatBytes(stats.storedTotalBytes)})
             </p>
           </div>
           <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">Siap Arsip (Completed)</p>
+            <p className="text-xs text-muted-foreground">Siap Diarsip (Selesai)</p>
             <p className="mt-1 text-sm font-semibold">
               {stats.unarchivedCompletedCount} file ({formatBytes(stats.unarchivedCompletedBytes)})
             </p>
           </div>
           <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">Abandoned</p>
+            <p className="text-xs text-muted-foreground">Tidak Dilanjutkan</p>
             <p className="mt-1 text-sm font-semibold">
               {stats.unarchivedAbandonedCount} file ({formatBytes(stats.unarchivedAbandonedBytes)})
             </p>
           </div>
           <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">In Progress / Lainnya</p>
+            <p className="text-xs text-muted-foreground">Sedang Berjalan</p>
             <p className="mt-1 text-sm font-semibold">
               {stats.unarchivedInProgressCount} file ({formatBytes(stats.unarchivedInProgressBytes)})
             </p>
@@ -75,9 +76,12 @@ export function StorageUsageCard({
         {stats.archivedStillInStorageCount > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
             <div className="text-xs text-muted-foreground">
-              Ada <span className="font-medium text-foreground">{stats.archivedStillInStorageCount}</span>{' '}
-              file ({formatBytes(stats.archivedStillInStorageBytes)}) yang sudah pernah diarsipkan
-              tetapi masih tersimpan di Storage.
+              Ada{' '}
+              <span className="font-medium text-foreground">
+                {stats.archivedStillInStorageCount}
+              </span>{' '}
+              file ({formatBytes(stats.archivedStillInStorageBytes)}) yang sudah pernah dikirim ke
+              arsip tetapi masih menempati ruang penyimpanan.
             </div>
             <Button
               type="button"

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatArchiveStatusLabel } from '@/shared/i18n';
 import { formatBytes } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -17,12 +18,12 @@ export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Riwayat Batch Arsip</CardTitle>
+        <CardTitle className="text-base">Riwayat Pengiriman Arsip</CardTitle>
       </CardHeader>
       <CardContent>
         {batches.length === 0 ? (
           <p className="py-4 text-center text-xs text-muted-foreground">
-            Belum ada batch pengarsipan yang dijalankan.
+            Belum ada paket arsip yang dikirim.
           </p>
         ) : (
           <Table>
@@ -30,10 +31,10 @@ export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[
               <TableRow>
                 <TableHead>Waktu</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>File Audio</TableHead>
+                <TableHead>Jumlah Audio</TableHead>
                 <TableHead>Ukuran</TableHead>
-                <TableHead>Part ZIP</TableHead>
-                <TableHead>Storage Dihapus</TableHead>
+                <TableHead>Bagian ZIP</TableHead>
+                <TableHead>Audio Dihapus</TableHead>
                 <TableHead>Catatan</TableHead>
               </TableRow>
             </TableHeader>
@@ -41,7 +42,7 @@ export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[
               {batches.map((b) => (
                 <TableRow key={b.id}>
                   <TableCell className="text-xs text-muted-foreground">
-                    {new Date(b.createdAt).toLocaleString()}
+                    {new Date(b.createdAt).toLocaleString('id-ID')}
                   </TableCell>
                   <TableCell>
                     <Badge
@@ -53,7 +54,7 @@ export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[
                             : 'secondary'
                       }
                     >
-                      {b.status}
+                      {formatArchiveStatusLabel(b.status)}
                     </Badge>
                   </TableCell>
                   <TableCell>{b.fileCount}</TableCell>

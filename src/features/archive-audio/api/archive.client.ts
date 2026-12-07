@@ -4,7 +4,6 @@ import { API_ROUTES } from '@/shared/config';
 import type {
   ArchiveBatchRunResult,
   ArchiveBatchSummary,
-  ArchivePlatform,
   DiscoveredTelegramChat,
   MaskedDestination,
 } from '../model/types';
@@ -55,10 +54,22 @@ const overviewResponseSchema = z.object({
       id: z.string(),
       slug: z.string(),
       title: z.string(),
+      description: z.string().nullable(),
       status: z.enum(['draft', 'published', 'archived']),
       publishedVersion: z.number().nullable(),
+      questionCount: z.number(),
+      estimatedMinutes: z.number(),
       sessionCount: z.number(),
       completedCount: z.number(),
+      activeWebhookCount: z.number(),
+      updatedAt: z.string(),
+    }),
+  ),
+  interviewLinks: z.array(
+    z.object({
+      interviewId: z.string(),
+      destinationId: z.string(),
+      isActive: z.boolean(),
     }),
   ),
 });
@@ -92,12 +103,6 @@ const purgeResponseSchema = z.object({
 });
 
 export type ArchiveOverviewData = z.infer<typeof overviewResponseSchema>;
-
-export const ARCHIVE_PLATFORM_LABELS: Record<ArchivePlatform, string> = {
-  discord_webhook: 'Discord Webhook',
-  telegram_bot: 'Telegram Bot',
-  generic_webhook: 'Webhook HTTP Lainnya',
-};
 
 export async function fetchArchiveOverviewClient(): Promise<ArchiveOverviewData> {
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_OVERVIEW, overviewResponseSchema, {
@@ -168,4 +173,19 @@ export async function purgeArchivedStorageClient(): Promise<{
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_PURGE, purgeResponseSchema, {
     method: 'POST',
   });
+}
+
+export async function toggleInterviewDestinationClient(
+  interviewId: string,
+  destinationId: string,
+  isActive: boolean,
+): Promise<{ interviewId: string; destinationId: string; isActive: boolean }> {
+  return fetchJson(
+    API_ROUTES.ADMIN_INTERVIEW_DESTINATIONS(interviewId),
+    z.object({ interviewId: z.string(), destinationId: z.string(), isActive: z.boolean() }),
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ destinationId, isActive }),
+    },
+  );
 }

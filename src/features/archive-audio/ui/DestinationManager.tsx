@@ -1,39 +1,47 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { BellRingIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import { PlusIcon, SearchIcon } from 'lucide-react';
 import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
+import { formatTelegramChatTypeLabel } from '@/shared/i18n';
 import { formatBytes } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
-import { Checkbox } from '@/shared/ui/checkbox';
 import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import {
-  ARCHIVE_PLATFORM_LABELS,
   createDestinationClient,
   deleteDestinationClient,
   discoverTelegramChatsClient,
   testDestinationClient,
   toggleDestinationClient,
+  toggleInterviewDestinationClient,
+  type ArchiveOverviewData,
 } from '../api/archive.client';
 import type {
   ArchivePlatform,
   DiscoveredTelegramChat,
   MaskedDestination,
 } from '../model/types';
+import { DestinationRow } from './DestinationRow';
 
 interface DestinationManagerProps {
   destinations: MaskedDestination[];
+  interviews?: ArchiveOverviewData['interviews'];
+  interviewLinks?: ArchiveOverviewData['interviewLinks'];
   onRefresh: () => Promise<void>;
 }
 
-export function DestinationManager({ destinations, onRefresh }: DestinationManagerProps) {
+export function DestinationManager({
+  destinations,
+  interviews = [],
+  interviewLinks = [],
+  onRefresh,
+}: DestinationManagerProps) {
   const [platform, setPlatform] = useState<ArchivePlatform>('discord_webhook');
   const [name, setName] = useState('');
   const [discordUrl, setDiscordUrl] = useState('');
@@ -65,7 +73,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
     } catch (error) {
       setFeedback({
         kind: 'err',
-        text: error instanceof ApiHttpError ? error.message : 'Gagal mendeteksi Chat ID Telegram.',
+        text: error instanceof ApiHttpError ? error.message : 'Gagal mendeteksi grup atau chat Telegram.',
       });
     } finally {
       setDiscovering(false);
@@ -112,7 +120,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
         setGenericAuthHeader('');
       }
       setName('');
-      setFeedback({ kind: 'ok', text: 'Destinasi webhook tersimpan dengan enkripsi.' });
+      setFeedback({ kind: 'ok', text: 'Destinasi webhook tersimpan dengan aman.' });
       await onRefresh();
     } catch (error) {
       setFeedback({
@@ -140,6 +148,29 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
     }
   }
 
+  async function handleToggleInterviewLink(
+    destId: string,
+    interviewId: string,
+    isActive: boolean,
+  ) {
+    setBusyId(destId);
+    setFeedback(null);
+    try {
+      await toggleInterviewDestinationClient(interviewId, destId, isActive);
+      await onRefresh();
+    } catch (error) {
+      setFeedback({
+        kind: 'err',
+        text:
+          error instanceof ApiHttpError
+            ? error.message
+            : 'Gagal mengubah hubungan webhook dengan wawancara.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleTest(dest: MaskedDestination) {
     setBusyId(dest.id);
     setFeedback(null);
@@ -149,7 +180,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
     } catch (error) {
       setFeedback({
         kind: 'err',
-        text: error instanceof ApiHttpError ? error.message : `Tes webhook "${dest.name}" gagal.`,
+        text: error instanceof ApiHttpError ? error.message : `Coba kirim ke "${dest.name}" gagal.`,
       });
     } finally {
       setBusyId(null);
@@ -176,10 +207,10 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Destinasi Webhook Multi-Platform</CardTitle>
+        <CardTitle className="text-base">Saluran Tujuan Pengiriman</CardTitle>
         <CardDescription>
-          Tambahkan satu atau beberapa channel Discord, Bot Telegram, atau Webhook HTTP lain. Semua
-          kredensial dienkripsi di database dan otomatis memecah ZIP sesuai limit platform.
+          Tambahkan beberapa channel Discord, Bot Telegram, atau Webhook HTTP sesuai kebutuhan, lalu
+          nyalakan untuk wawancara tertentu menggunakan sakelar di setiap saluran.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -190,67 +221,31 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
         ) : null}
 
         {destinations.length > 0 ? (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {destinations.map((dest) => (
-              <div
+              <DestinationRow
                 key={dest.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
-              >
-                <div className="flex items-center gap-3">
-                  <Checkbox
-                    checked={dest.isEnabled}
-                    disabled={busyId === dest.id}
-                    onCheckedChange={(checked) => void handleToggle(dest, checked === true)}
-                  />
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{dest.name}</span>
-                      <Badge variant="secondary">{ARCHIVE_PLATFORM_LABELS[dest.platform]}</Badge>
-                      <Badge variant="outline">
-                        Max ZIP {formatBytes(ARCHIVE_LIMITS.PLATFORMS[dest.platform].maxPartBytes)}
-                      </Badge>
-                    </div>
-                    <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                      {dest.maskedTarget}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busyId === dest.id}
-                    onClick={() => void handleTest(dest)}
-                  >
-                    {busyId === dest.id ? (
-                      <Spinner className="size-3.5" />
-                    ) : (
-                      <BellRingIcon data-icon="inline-start" />
-                    )}
-                    Test Ping
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={busyId === dest.id}
-                    onClick={() => void handleDelete(dest)}
-                  >
-                    <Trash2Icon className="size-4 text-destructive" />
-                  </Button>
-                </div>
-              </div>
+                destination={dest}
+                interviews={interviews}
+                interviewLinks={interviewLinks}
+                busy={busyId === dest.id}
+                onToggleEnabled={(enabled) => void handleToggle(dest, enabled)}
+                onToggleInterviewLink={(interviewId, isActive) =>
+                  void handleToggleInterviewLink(dest.id, interviewId, isActive)
+                }
+                onTest={() => void handleTest(dest)}
+                onDelete={() => void handleDelete(dest)}
+              />
             ))}
           </div>
         ) : (
           <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-            Belum ada destinasi webhook tersimpan. Tambahkan di bawah ini.
+            Belum ada saluran webhook tersimpan. Tambahkan di bawah ini.
           </p>
         )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-lg border border-border p-4">
-          <p className="text-sm font-medium">Tambah Destinasi Baru</p>
+          <p className="text-sm font-medium">Tambah Saluran Baru</p>
 
           <Tabs
             value={platform}
@@ -266,17 +261,17 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
           >
             <TabsList>
               <TabsTrigger value="discord_webhook">Discord Webhook</TabsTrigger>
-              <TabsTrigger value="telegram_bot">Telegram Bot</TabsTrigger>
+              <TabsTrigger value="telegram_bot">Bot Telegram</TabsTrigger>
               <TabsTrigger value="generic_webhook">Webhook Custom</TabsTrigger>
             </TabsList>
 
             <div className="pt-4">
               <Field>
-                <FieldLabel htmlFor="dest-name">Label Destinasi</FieldLabel>
+                <FieldLabel htmlFor="dest-name">Nama Saluran</FieldLabel>
                 <Input
                   id="dest-name"
                   required
-                  placeholder="Contoh: Discord Riset Klinik"
+                  placeholder="Contoh: Discord Tim Riset"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -285,7 +280,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
 
             <TabsContent value="discord_webhook" className="flex flex-col gap-3 pt-3">
               <Field>
-                <FieldLabel htmlFor="discord-url">Discord Webhook URL</FieldLabel>
+                <FieldLabel htmlFor="discord-url">Alamat Webhook Discord</FieldLabel>
                 <Input
                   id="discord-url"
                   type="url"
@@ -295,15 +290,16 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
                   onChange={(e) => setDiscordUrl(e.target.value)}
                 />
                 <FieldDescription>
-                  Buka Channel Discord → Edit Channel → Integrations → Webhooks → Copy URL. ZIP
-                  dipecah aman maks {formatBytes(ARCHIVE_LIMITS.PLATFORMS.discord_webhook.maxPartBytes)}.
+                  Buka Channel Discord → Edit Channel → Integrations → Webhooks → Salin URL. File
+                  ZIP dipecah otomatis maksimal{' '}
+                  {formatBytes(ARCHIVE_LIMITS.PLATFORMS.discord_webhook.maxPartBytes)} per bagian.
                 </FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="discord-username">Nama Pengirim Opsional</FieldLabel>
+                <FieldLabel htmlFor="discord-username">Nama Pengirim (Opsional)</FieldLabel>
                 <Input
                   id="discord-username"
-                  placeholder="open-question Archive"
+                  placeholder="Arsip Wawancara"
                   value={discordUsername}
                   onChange={(e) => setDiscordUsername(e.target.value)}
                 />
@@ -312,7 +308,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
 
             <TabsContent value="telegram_bot" className="flex flex-col gap-3 pt-3">
               <Field>
-                <FieldLabel htmlFor="tg-token">Bot Token (dari @BotFather)</FieldLabel>
+                <FieldLabel htmlFor="tg-token">Token Bot (dari @BotFather)</FieldLabel>
                 <Input
                   id="tg-token"
                   type="password"
@@ -336,7 +332,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
                   ) : (
                     <SearchIcon data-icon="inline-start" />
                   )}
-                  Deteksi Chat ID Otomatis
+                  Deteksi Tujuan Otomatis
                 </Button>
                 <span className="text-xs text-muted-foreground">
                   Kirim /start atau pesan tes ke bot atau grup Telegram dulu, lalu klik deteksi.
@@ -345,7 +341,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
 
               {discoveredChats.length > 0 ? (
                 <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
-                  <p className="text-xs font-medium">Chat terdeteksi (klik untuk memilih):</p>
+                  <p className="text-xs font-medium">Tujuan terdeteksi (klik untuk memilih):</p>
                   <div className="flex flex-wrap gap-2">
                     {discoveredChats.map((chat) => (
                       <Button
@@ -358,7 +354,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
                           setTelegramThreadId(chat.threadId ? String(chat.threadId) : '');
                         }}
                       >
-                        {chat.title} ({chat.chatType} · {chat.chatId}
+                        {chat.title} ({formatTelegramChatTypeLabel(chat.chatType)} · {chat.chatId}
                         {chat.threadId ? ` #${chat.threadId}` : ''})
                       </Button>
                     ))}
@@ -368,7 +364,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="tg-chat-id">Chat ID Tujuan</FieldLabel>
+                  <FieldLabel htmlFor="tg-chat-id">ID Chat / Grup Tujuan</FieldLabel>
                   <Input
                     id="tg-chat-id"
                     required={platform === 'telegram_bot'}
@@ -378,25 +374,25 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="tg-thread-id">Topic / Thread ID (Opsional)</FieldLabel>
+                  <FieldLabel htmlFor="tg-thread-id">ID Topik Forum (Opsional)</FieldLabel>
                   <Input
                     id="tg-thread-id"
                     inputMode="numeric"
-                    placeholder="Kosongkan jika bukan forum"
+                    placeholder="Kosongkan jika bukan grup topik"
                     value={telegramThreadId}
                     onChange={(e) => setTelegramThreadId(e.target.value)}
                   />
                 </Field>
               </div>
               <p className="text-xs text-muted-foreground">
-                Batas aman ZIP Telegram Bot adalah{' '}
-                {formatBytes(ARCHIVE_LIMITS.PLATFORMS.telegram_bot.maxPartBytes)} per dokumen.
+                Batas file Telegram Bot adalah{' '}
+                {formatBytes(ARCHIVE_LIMITS.PLATFORMS.telegram_bot.maxPartBytes)} per kiriman.
               </p>
             </TabsContent>
 
             <TabsContent value="generic_webhook" className="flex flex-col gap-3 pt-3">
               <Field>
-                <FieldLabel htmlFor="generic-url">HTTPS Webhook Endpoint</FieldLabel>
+                <FieldLabel htmlFor="generic-url">Alamat Webhook Custom</FieldLabel>
                 <Input
                   id="generic-url"
                   type="url"
@@ -406,12 +402,11 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
                   onChange={(e) => setGenericUrl(e.target.value)}
                 />
                 <FieldDescription>
-                  Menerima HTTP POST multipart/form-data berisi field `file` (.zip) dan `metadata`
-                  JSON.
+                  Sistem akan mengirim file ZIP rekaman beserta ringkasan jawaban ke alamat ini.
                 </FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="generic-auth">Authorization Header Opsional</FieldLabel>
+                <FieldLabel htmlFor="generic-auth">Kunci Otorisasi (Opsional)</FieldLabel>
                 <Input
                   id="generic-auth"
                   type="password"
@@ -426,7 +421,7 @@ export function DestinationManager({ destinations, onRefresh }: DestinationManag
           <div className="flex justify-end pt-1">
             <Button type="submit" size="sm" disabled={submitting}>
               {submitting ? <Spinner className="size-3.5" /> : <PlusIcon data-icon="inline-start" />}
-              Simpan Destinasi
+              Simpan Saluran
             </Button>
           </div>
         </form>

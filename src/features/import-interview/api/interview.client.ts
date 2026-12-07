@@ -1,0 +1,40 @@
+import { z } from 'zod';
+import { fetchJson } from '@/shared/api';
+import { API_ROUTES } from '@/shared/config';
+
+const publishResponseSchema = z.object({
+  interviewId: z.string(),
+  version: z.number(),
+  unchanged: z.boolean(),
+});
+
+const statusResponseSchema = z.object({
+  id: z.string(),
+  status: z.enum(['published', 'archived']),
+});
+
+export async function publishInterviewClient(input: {
+  definition: unknown;
+  destinationIds?: string[];
+}): Promise<z.infer<typeof publishResponseSchema>> {
+  return fetchJson(API_ROUTES.ADMIN_INTERVIEWS_PUBLISH, publishResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateInterviewStatusClient(
+  interviewId: string,
+  status: 'published' | 'archived',
+): Promise<z.infer<typeof statusResponseSchema>> {
+  return fetchJson(API_ROUTES.ADMIN_INTERVIEW_STATUS(interviewId), statusResponseSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function deleteInterviewClient(interviewId: string): Promise<void> {
+  await fetchJson(API_ROUTES.ADMIN_INTERVIEW_DELETE(interviewId), z.undefined(), {
+    method: 'DELETE',
+  });
+}

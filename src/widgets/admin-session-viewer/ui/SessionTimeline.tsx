@@ -4,6 +4,13 @@ import { useState } from 'react';
 import { Volume2Icon } from 'lucide-react';
 import type { AnswerAttemptRecord } from '@/entities/answer';
 import type { InterviewDefinition } from '@/entities/interview';
+import {
+  formatDurationHuman,
+  formatInputMethodLabel,
+  formatPolarityLabel,
+  formatSupersededReasonLabel,
+  formatTranscriptSourceLabel,
+} from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 
@@ -25,7 +32,7 @@ export function SessionTimeline({
     return (
       <Card>
         <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          No answers recorded in this session yet.
+          Belum ada jawaban pada sesi wawancara ini.
         </CardContent>
       </Card>
     );
@@ -33,39 +40,44 @@ export function SessionTimeline({
 
   return (
     <div className="flex flex-col gap-3">
-      {attempts.map((a) => {
+      {attempts.map((a, index) => {
         const q = questionById.get(a.questionId);
+        const promptText = q && q.type !== 'end' ? q.prompt : `Pertanyaan ${index + 1}`;
         return (
           <Card key={a.id} className={a.supersededAt ? 'opacity-70' : undefined}>
             <CardHeader className="gap-1.5 pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-sm font-medium">
-                  [{a.questionId}] {q && q.type !== 'end' ? q.prompt : a.questionId}
-                </CardTitle>
+                <CardTitle className="text-sm font-medium">{promptText}</CardTitle>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant={a.supersededAt ? 'outline' : 'default'}>
-                    {a.supersededAt ? `superseded (${a.supersededReason})` : 'active'}
+                    {a.supersededAt
+                      ? `Jawaban Lama (${formatSupersededReasonLabel(a.supersededReason ?? 'replaced')})`
+                      : 'Jawaban Utama'}
                   </Badge>
-                  {a.polarity ? <Badge variant="secondary">{a.polarity}</Badge> : null}
+                  {a.polarity ? (
+                    <Badge variant="secondary">{formatPolarityLabel(a.polarity)}</Badge>
+                  ) : null}
                   {a.audioArchivedAt ? (
                     <Badge variant="outline">
-                      {a.audioPath ? 'audio archived' : 'audio purged (archived)'}
+                      {a.audioPath ? 'Audio Terarsip' : 'Audio Dihapus (Sudah Diarsip)'}
                     </Badge>
                   ) : null}
-                  <Badge variant="outline">{a.transcriptSource}</Badge>
+                  <Badge variant="outline">{formatTranscriptSourceLabel(a.transcriptSource)}</Badge>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <p className="text-sm text-foreground">
-                {a.transcript && a.transcript.length > 0 ? `“${a.transcript}”` : '(no transcript)'}
+                {a.transcript && a.transcript.length > 0
+                  ? `“${a.transcript}”`
+                  : '(Belum ada transkrip teks)'}
               </p>
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                <span>method: {a.inputMethod}</span>
+                <span>Cara jawab: {formatInputMethodLabel(a.inputMethod)}</span>
                 {a.audioDurationMs !== null ? (
-                  <span>duration: {(a.audioDurationMs / 1000).toFixed(1)}s</span>
+                  <span>Durasi: {formatDurationHuman(a.audioDurationMs)}</span>
                 ) : null}
-                <span>at: {new Date(a.createdAt).toLocaleString()}</span>
+                <span>Direkam: {new Date(a.createdAt).toLocaleString('id-ID')}</span>
               </div>
 
               {a.signedAudioUrl ? (
@@ -78,13 +90,14 @@ export function SessionTimeline({
                     className="mt-1 inline-flex w-fit items-center gap-1.5 text-xs font-medium text-foreground underline underline-offset-4"
                   >
                     <Volume2Icon className="size-3.5" />
-                    Load Audio Player
+                    Putar Rekaman Suara
                   </button>
                 )
               ) : a.audioArchivedAt ? (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Audio telah diarsipkan ke webhook pada{' '}
-                  {new Date(a.audioArchivedAt).toLocaleString()} dan dibersihkan dari Storage.
+                  Rekaman suara telah dikirim ke arsip pada{' '}
+                  {new Date(a.audioArchivedAt).toLocaleString('id-ID')} dan dibersihkan dari
+                  penyimpanan.
                 </p>
               ) : null}
             </CardContent>

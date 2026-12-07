@@ -4,6 +4,9 @@ export const PAGE_ROUTES = {
   INTERVIEW_RUN: (slug: string) => `/i/${encodeURIComponent(slug)}/run`,
   INTERVIEW_DONE: (slug: string) => `/i/${encodeURIComponent(slug)}/done`,
   ADMIN_HOME: '/admin',
+  ADMIN_INTERVIEW_NEW: '/admin/interviews/new',
+  ADMIN_SESSIONS: '/admin/sessions',
+  ADMIN_WEBHOOKS: '/admin/webhooks',
   ADMIN_ARCHIVE: '/admin/archive',
   ADMIN_LOGIN: '/admin/login',
   ADMIN_INTERVIEW: (interviewId: string) => `/admin/interviews/${encodeURIComponent(interviewId)}`,
@@ -26,6 +29,12 @@ export const API_ROUTES = {
   SESSION_EVENTS: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/events`,
   ADMIN_EXPORT: '/api/admin/export',
   ADMIN_INTERVIEWS_PUBLISH: '/api/admin/interviews/publish',
+  ADMIN_INTERVIEW_STATUS: (interviewId: string) =>
+    `/api/admin/interviews/${encodeURIComponent(interviewId)}/status`,
+  ADMIN_INTERVIEW_DELETE: (interviewId: string) =>
+    `/api/admin/interviews/${encodeURIComponent(interviewId)}`,
+  ADMIN_INTERVIEW_DESTINATIONS: (interviewId: string) =>
+    `/api/admin/interviews/${encodeURIComponent(interviewId)}/destinations`,
   ADMIN_SESSION_DELETE: (sessionId: string) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}`,
   ADMIN_ARCHIVE_OVERVIEW: '/api/admin/archive/overview',

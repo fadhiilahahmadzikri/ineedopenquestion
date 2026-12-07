@@ -1,3 +1,4 @@
+import { DEFAULT_ESTIMATED_SECONDS_PER_QUESTION } from '@/shared/config';
 import { deriveFlow, type ActiveAnswer } from './flow';
 import type { InterviewDefinition } from './schema';
 
@@ -60,4 +61,40 @@ export function computeProgress(
     remainingEstimate: remaining,
     percent: Math.min(99, Math.round((answeredOnPath / totalEstimated) * 100)),
   };
+}
+
+export function estimateInterviewMinutes(
+  def: InterviewDefinition,
+  secondsPerQuestion: number = DEFAULT_ESTIMATED_SECONDS_PER_QUESTION,
+): number {
+  const byId = new Map(def.questions.map((q) => [q.id, q] as const));
+  let shortest = Number.POSITIVE_INFINITY;
+  let longest = 0;
+
+  function dfs(id: string, depth: number, trail: Set<string>) {
+    if (trail.has(id)) return;
+    const question = byId.get(id);
+    if (!question) return;
+    if (question.type === 'end') {
+      shortest = Math.min(shortest, depth);
+      longest = Math.max(longest, depth);
+      return;
+    }
+
+    const nextTrail = new Set(trail);
+    nextTrail.add(id);
+    if (question.type === 'open') {
+      dfs(question.next, depth + 1, nextTrail);
+    } else {
+      dfs(question.positive.next, depth + 1, nextTrail);
+      dfs(question.negative.next, depth + 1, nextTrail);
+    }
+  }
+
+  dfs(def.start, 0, new Set());
+  const avgQuestions = Number.isFinite(shortest)
+    ? (shortest + Math.max(shortest, longest)) / 2
+    : Math.max(1, def.questions.filter((q) => q.type !== 'end').length);
+
+  return Math.max(1, Math.ceil((avgQuestions * secondsPerQuestion) / 60));
 }

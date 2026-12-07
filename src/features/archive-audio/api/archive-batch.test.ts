@@ -77,6 +77,7 @@ vi.mock('@/entities/interview/server', () => ({
 vi.mock('./destinations.server', () => ({
   listMaskedDestinations: vi.fn().mockResolvedValue([]),
   listDecryptedDestinationsByIds: vi.fn().mockImplementation(async () => mockState.destinations),
+  listAllInterviewDestinationLinks: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@/shared/lib/db', () => ({

@@ -28,7 +28,7 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
         method: 'DELETE',
       });
       if (res.ok) {
-        router.push(PAGE_ROUTES.ADMIN_HOME);
+        router.push(PAGE_ROUTES.ADMIN_SESSIONS);
         router.refresh();
       }
     } finally {
@@ -40,19 +40,20 @@ export function DeleteSessionButton({ sessionId }: { sessionId: string }) {
     <AlertDialog>
       <AlertDialogTrigger render={<Button variant="destructive" size="sm" disabled={deleting} />}>
         <Trash2Icon data-icon="inline-start" />
-        Delete Session &amp; Audio
+        Hapus Jawaban &amp; Audio
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete session and audio permanently?</AlertDialogTitle>
+          <AlertDialogTitle>Hapus sesi jawaban dan audio secara permanen?</AlertDialogTitle>
           <AlertDialogDescription>
-            This removes all audio files from private storage and deletes the session rows.
+            Tindakan ini menghapus seluruh rekaman suara serta catatan transkrip untuk sesi ini dari
+            server dan tidak dapat dibatalkan.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>Batal</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={handleDelete}>
-            Delete permanently
+            Hapus Permanen
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -31,7 +31,12 @@ import type {
   MaskedDestination,
 } from '../model/types';
 import type { RunArchiveBatchInput } from './contracts';
-import { listDecryptedDestinationsByIds, listMaskedDestinations } from './destinations.server';
+import {
+  listAllInterviewDestinationLinks,
+  listDecryptedDestinationsByIds,
+  listMaskedDestinations,
+  type InterviewDestinationLink,
+} from './destinations.server';
 import { createArchiveTransport } from './transports/transport-factory';
 import type { ArchiveTransport, ZipPartPayload } from './transports/transport.interface';
 
@@ -139,15 +144,17 @@ export async function getArchiveOverviewUseCase(): Promise<{
   destinations: MaskedDestination[];
   batches: ArchiveBatchSummary[];
   interviews: AdminInterviewSummary[];
+  interviewLinks: InterviewDestinationLink[];
 }> {
-  const [stats, destinations, batches, interviews] = await Promise.all([
+  const [stats, destinations, batches, interviews, interviewLinks] = await Promise.all([
     getAudioStorageStats(),
     listMaskedDestinations(),
     listArchiveBatches(),
     listInterviewsForAdmin(),
+    listAllInterviewDestinationLinks(),
   ]);
 
-  return { stats, destinations, batches, interviews };
+  return { stats, destinations, batches, interviews, interviewLinks };
 }
 
 export async function runAudioArchiveBatchUseCase(

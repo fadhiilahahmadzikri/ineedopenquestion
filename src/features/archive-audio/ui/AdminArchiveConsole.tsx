@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import { ApiHttpError } from '@/shared/api';
+import { PAGE_ROUTES } from '@/shared/config';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import {
   fetchArchiveOverviewClient,
@@ -10,7 +12,6 @@ import {
 } from '../api/archive.client';
 import { ArchiveBatchHistory } from './ArchiveBatchHistory';
 import { ArchiveBatchRunner } from './ArchiveBatchRunner';
-import { DestinationManager } from './DestinationManager';
 import { StorageUsageCard } from './StorageUsageCard';
 
 export function AdminArchiveConsole({
@@ -51,13 +52,15 @@ export function AdminArchiveConsole({
     }
   }
 
+  const hasEnabledDestination = overview.destinations.some((d) => d.isEnabled);
+
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Audio Archive &amp; Webhooks</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Penyimpanan &amp; Arsip Audio</h1>
         <p className="text-sm text-muted-foreground">
-          Kirim batch arsip audio (.zip + transkrip) ke Discord, Telegram, atau Webhook HTTP lain
-          dan bersihkan storage Supabase otomatis tanpa menghilangkan transkrip wawancara.
+          Pantau sisa kapasitas penyimpanan suara dan kirim paket arsip rekaman ke Discord atau
+          Telegram tanpa menghapus hasil transkrip teks.
         </p>
       </div>
 
@@ -67,18 +70,30 @@ export function AdminArchiveConsole({
         </Alert>
       ) : null}
 
+      {!hasEnabledDestination ? (
+        <Alert>
+          <AlertDescription>
+            Belum ada saluran webhook yang aktif. Tambahkan Discord atau Bot Telegram terlebih dahulu
+            di menu{' '}
+            <Link href={PAGE_ROUTES.ADMIN_WEBHOOKS} className="font-medium underline underline-offset-4">
+              Integrasi Webhook
+            </Link>
+            .
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <StorageUsageCard
         stats={overview.stats}
         purging={purging}
         onPurgeAlreadyArchived={() => void handlePurgeArchived()}
       />
 
-      <DestinationManager destinations={overview.destinations} onRefresh={refreshOverview} />
-
       <ArchiveBatchRunner
         stats={overview.stats}
         interviews={overview.interviews}
         destinations={overview.destinations}
+        interviewLinks={overview.interviewLinks}
         onBatchFinished={refreshOverview}
       />
 

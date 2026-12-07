@@ -1,6 +1,5 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
-import { z } from 'zod';
 import {
   createDestinationSchema,
   createDestinationUseCase,
@@ -13,16 +12,10 @@ import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import {
   getRequestId,
   parseJsonBody,
+  parseUuidParam,
   problemResponse,
   requireAdminRoute,
 } from '../_lib/handler';
-
-const uuidParamSchema = z.uuid();
-
-function parseIdParam(raw: string): string | null {
-  const res = uuidParamSchema.safeParse(raw);
-  return res.success ? res.data : null;
-}
 
 export async function adminArchiveCreateDestinationHandler(request: NextRequest) {
   const requestId = getRequestId(request);
@@ -47,7 +40,7 @@ export async function adminArchiveUpdateDestinationHandler(
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { destinationId } = await context.params;
-  const id = parseIdParam(destinationId);
+  const id = parseUuidParam(destinationId);
   if (!id) {
     return problemResponse(
       appError(ERROR_CODES.VALIDATION_ERROR, 'Invalid destination ID.', 400),
@@ -73,7 +66,7 @@ export async function adminArchiveDeleteDestinationHandler(
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { destinationId } = await context.params;
-  const id = parseIdParam(destinationId);
+  const id = parseUuidParam(destinationId);
   if (!id) {
     return problemResponse(
       appError(ERROR_CODES.VALIDATION_ERROR, 'Invalid destination ID.', 400),
@@ -96,7 +89,7 @@ export async function adminArchiveTestDestinationHandler(
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { destinationId } = await context.params;
-  const id = parseIdParam(destinationId);
+  const id = parseUuidParam(destinationId);
   if (!id) {
     return problemResponse(
       appError(ERROR_CODES.VALIDATION_ERROR, 'Invalid destination ID.', 400),

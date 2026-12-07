@@ -10,11 +10,12 @@ export async function publishInterviewUseCase(
   const validated = validateInterview(rawJson);
   if (!validated.ok) {
     return err(
-      appError(ERROR_CODES.VALIDATION_ERROR, 'Interview JSON validation failed.', 422, validated.error),
+      appError(ERROR_CODES.VALIDATION_ERROR, 'Interview validation failed.', 422, validated.error),
     );
   }
 
   const published = await publishInterviewVersion(validated.value.definition);
+
   return ok({
     interviewId: published.interviewId,
     version: published.version,

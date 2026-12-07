@@ -15,8 +15,12 @@ export {
 export {
   createDestinationUseCase,
   deleteDestinationUseCase,
+  listAllInterviewDestinationLinks,
   listMaskedDestinations,
+  replaceInterviewDestinationsUseCase,
   testDestinationConnectionUseCase,
+  toggleInterviewDestinationLinkUseCase,
   updateDestinationEnabledUseCase,
+  type InterviewDestinationLink,
 } from './api/destinations.server';
 export { discoverTelegramChatsUseCase } from './api/telegram-discover.server';

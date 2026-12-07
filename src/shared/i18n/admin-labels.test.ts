@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import {
+  formatArchivePlatformLabel,
+  formatArchiveStatusLabel,
+  formatDurationHuman,
+  formatInputMethodLabel,
+  formatInterviewStatusLabel,
+  formatLocaleLabel,
+  formatPolarityLabel,
+  formatSessionStatusLabel,
+  formatSupersededReasonLabel,
+  formatTelegramChatTypeLabel,
+  formatTranscriptSourceLabel,
+} from './admin-labels';
+
+describe('admin Indonesian label formatters', () => {
+  it('maps technical enums into friendly Indonesian labels without leaking camelCase or snake_case', () => {
+    expect(formatSessionStatusLabel('in_progress')).toBe('Sedang mengisi');
+    expect(formatSessionStatusLabel('completed')).toBe('Selesai');
+    expect(formatSessionStatusLabel('abandoned')).toBe('Tidak dilanjutkan');
+
+    expect(formatInterviewStatusLabel('published')).toBe('Aktif (Publik)');
+    expect(formatInterviewStatusLabel('archived')).toBe('Disembunyikan');
+
+    expect(formatInputMethodLabel('voice')).toBe('Rekaman suara');
+    expect(formatInputMethodLabel('tap')).toBe('Pilihan tombol');
+
+    expect(formatTranscriptSourceLabel('web_speech')).toBe('Suara langsung');
+    expect(formatTranscriptSourceLabel('server_stt')).toBe('Transkrip server');
+
+    expect(formatSupersededReasonLabel('replaced')).toBe('Diubah narasumber');
+    expect(formatArchiveStatusLabel('completed')).toBe('Selesai');
+    expect(formatArchivePlatformLabel('discord_webhook')).toBe('Discord Webhook');
+    expect(formatTelegramChatTypeLabel('supergroup')).toBe('Supergrup');
+    expect(formatPolarityLabel('yes')).toBe('Ya');
+    expect(formatLocaleLabel('id')).toBe('Bahasa Indonesia');
+  });
+
+  it('formats audio millisecond durations into readable Indonesian units', () => {
+    expect(formatDurationHuman(null)).toBe('-');
+    expect(formatDurationHuman(4200)).toBe('4 detik');
+    expect(formatDurationHuman(60_000)).toBe('1 menit');
+    expect(formatDurationHuman(75_000)).toBe('1 menit 15 detik');
+  });
+});

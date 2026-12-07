@@ -162,15 +162,6 @@ export async function listSessionsForAdmin(filters: {
   return rows;
 }
 
-export async function listSessionEventsForAdmin(sessionId: string) {
-  const db = getDb();
-  return db
-    .select()
-    .from(sessionEvents)
-    .where(eq(sessionEvents.sessionId, sessionId))
-    .orderBy(sessionEvents.occurredAt);
-}
-
 export async function deleteSessionRow(sessionId: string): Promise<void> {
   const db = getDb();
   await db.delete(interviewSessions).where(eq(interviewSessions.id, sessionId));

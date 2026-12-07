@@ -1,7 +1,11 @@
 import 'server-only';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { decryptArchiveSecret, encryptArchiveSecret } from '@/shared/lib/crypto';
-import { archiveDestinations, getDb } from '@/shared/lib/db';
+import {
+  archiveDestinations,
+  getDb,
+  interviewArchiveDestinations,
+} from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { ArchiveDestinationConfig, MaskedDestination } from '../model/types';
@@ -186,4 +190,72 @@ export async function testDestinationConnectionUseCase(
       ),
     );
   }
+}
+
+export interface InterviewDestinationLink {
+  interviewId: string;
+  destinationId: string;
+  isActive: boolean;
+}
+
+export async function listAllInterviewDestinationLinks(): Promise<InterviewDestinationLink[]> {
+  const db = getDb();
+  const rows = await db.select().from(interviewArchiveDestinations);
+  return rows.map((r) => ({
+    interviewId: r.interviewId,
+    destinationId: r.destinationId,
+    isActive: r.isActive,
+  }));
+}
+
+export async function replaceInterviewDestinationsUseCase(
+  interviewId: string,
+  destinationIds: string[],
+): Promise<Result<string[], AppError>> {
+  const db = getDb();
+  const uniqueIds = [...new Set(destinationIds)];
+
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(interviewArchiveDestinations)
+      .where(eq(interviewArchiveDestinations.interviewId, interviewId));
+
+    if (uniqueIds.length > 0) {
+      await tx.insert(interviewArchiveDestinations).values(
+        uniqueIds.map((destinationId) => ({
+          interviewId,
+          destinationId,
+          isActive: true,
+        })),
+      );
+    }
+  });
+
+  return ok(uniqueIds);
+}
+
+export async function toggleInterviewDestinationLinkUseCase(
+  interviewId: string,
+  destinationId: string,
+  isActive: boolean,
+): Promise<Result<InterviewDestinationLink, AppError>> {
+  const db = getDb();
+  const now = new Date();
+  await db
+    .insert(interviewArchiveDestinations)
+    .values({
+      interviewId,
+      destinationId,
+      isActive,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [
+        interviewArchiveDestinations.interviewId,
+        interviewArchiveDestinations.destinationId,
+      ],
+      set: { isActive, updatedAt: now },
+    });
+
+  return ok({ interviewId, destinationId, isActive });
 }

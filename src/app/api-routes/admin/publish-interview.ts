@@ -1,6 +1,7 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { replaceInterviewDestinationsUseCase } from '@/features/archive-audio/server';
 import { publishInterviewUseCase } from '@/features/import-interview/server';
 import {
   getRequestId,
@@ -11,6 +12,7 @@ import {
 
 const publishBodySchema = z.strictObject({
   definition: z.unknown(),
+  destinationIds: z.array(z.uuid()).max(20).optional(),
 });
 
 export async function adminPublishInterviewHandler(request: NextRequest) {
@@ -23,6 +25,10 @@ export async function adminPublishInterviewHandler(request: NextRequest) {
 
   const res = await publishInterviewUseCase(parsed.value.definition);
   if (!res.ok) return problemResponse(res.error, requestId);
+
+  if (parsed.value.destinationIds !== undefined) {
+    await replaceInterviewDestinationsUseCase(res.value.interviewId, parsed.value.destinationIds);
+  }
 
   return NextResponse.json(res.value);
 }

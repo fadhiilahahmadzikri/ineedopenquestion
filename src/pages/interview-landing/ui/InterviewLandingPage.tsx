@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { estimateInterviewMinutes } from '@/entities/interview';
 import { getPublishedInterviewBySlug } from '@/entities/interview/server';
 import { readSessionCookieForId } from '@/entities/session/server';
 import { ConsentForm } from '@/features/start-interview';
@@ -30,7 +31,7 @@ export async function InterviewLandingPage({
         slug={def.slug}
         title={def.title}
         description={def.description}
-        estimatedMinutes={def.estimatedMinutes}
+        estimatedMinutes={def.estimatedMinutes ?? estimateInterviewMinutes(def)}
         locale={def.locale}
         consent={def.settings.consent}
         hasExistingSession={hasExistingSession}

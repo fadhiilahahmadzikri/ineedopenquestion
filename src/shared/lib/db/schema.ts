@@ -8,6 +8,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   real,
   smallint,
   text,
@@ -216,8 +217,28 @@ export const keepalive = pgTable(
   (table) => [check('keepalive_id_singleton_chk', sql`${table.id} = 1`)],
 );
 
+export const interviewArchiveDestinations = pgTable(
+  'interview_archive_destinations',
+  {
+    interviewId: uuid('interview_id')
+      .notNull()
+      .references(() => interviews.id, { onDelete: 'cascade' }),
+    destinationId: uuid('destination_id')
+      .notNull()
+      .references(() => archiveDestinations.id, { onDelete: 'cascade' }),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.interviewId, table.destinationId] }),
+    index('interview_archive_dest_dest_idx').on(table.destinationId),
+  ],
+);
+
 export const interviewsRelations = relations(interviews, ({ many, one }) => ({
   versions: many(interviewVersions),
+  destinationLinks: many(interviewArchiveDestinations),
   publishedVersion: one(interviewVersions, {
     fields: [interviews.publishedVersionId],
     references: [interviewVersions.id],
@@ -266,3 +287,21 @@ export const sessionEventsRelations = relations(sessionEvents, ({ one }) => ({
     references: [interviewSessions.id],
   }),
 }));
+
+export const archiveDestinationsRelations = relations(archiveDestinations, ({ many }) => ({
+  interviewLinks: many(interviewArchiveDestinations),
+}));
+
+export const interviewArchiveDestinationsRelations = relations(
+  interviewArchiveDestinations,
+  ({ one }) => ({
+    interview: one(interviews, {
+      fields: [interviewArchiveDestinations.interviewId],
+      references: [interviews.id],
+    }),
+    destination: one(archiveDestinations, {
+      fields: [interviewArchiveDestinations.destinationId],
+      references: [archiveDestinations.id],
+    }),
+  }),
+);

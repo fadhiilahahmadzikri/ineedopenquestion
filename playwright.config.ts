@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const E2E_PORT = 3100;
+const E2E_ORIGIN = `http://localhost:${E2E_PORT}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -8,7 +11,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: E2E_ORIGIN,
     trace: 'on-first-retry',
     ...devices['Pixel 7'],
     permissions: ['microphone'],
@@ -21,13 +24,14 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: 'bun run dev',
-    url: 'http://localhost:3000/api/health',
-    reuseExistingServer: !process.env.CI,
+    command: `bunx next dev -p ${E2E_PORT}`,
+    url: `${E2E_ORIGIN}/api/health`,
+    reuseExistingServer: false,
     env: {
       NEXT_PUBLIC_E2E: '1',
       NEXT_PUBLIC_ENABLE_VOICE_LAB: '1',
       STT_PROVIDER: 'none',
+      NEXT_DIST_DIR: '.next-e2e',
     },
   },
 });

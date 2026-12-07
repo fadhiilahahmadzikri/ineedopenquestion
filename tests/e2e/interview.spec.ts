@@ -137,8 +137,16 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
 
     await page.goto('/admin');
     await page.waitForURL('**/admin/login');
-    await page.goto('/admin/archive');
-    await page.waitForURL('**/admin/login');
-    await expect(page.getByText('Admin Sign In')).toBeVisible();
+    await expect(page.getByText('Masuk Admin')).toBeVisible();
+
+    for (const protectedPath of [
+      '/admin/interviews/new',
+      '/admin/sessions',
+      '/admin/webhooks',
+      '/admin/archive',
+    ]) {
+      await page.goto(protectedPath);
+      await page.waitForURL('**/admin/login');
+    }
   });
 });

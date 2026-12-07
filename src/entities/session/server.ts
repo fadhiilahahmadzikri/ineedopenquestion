@@ -6,7 +6,6 @@ export {
   deleteSessionRow,
   findExpiredSessionsForRetention,
   findSessionWithVersionById,
-  listSessionEventsForAdmin,
   listSessionsForAdmin,
   markSessionCompleted,
   type SessionWithVersion,

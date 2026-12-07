@@ -1,0 +1,123 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  BellRingIcon,
+  ClipboardListIcon,
+  HardDriveIcon,
+  LogOutIcon,
+  MessageSquareTextIcon,
+  MicIcon,
+} from 'lucide-react';
+import { createSupabaseBrowserClient } from '@/shared/api';
+import { PAGE_ROUTES } from '@/shared/config';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@/shared/ui/sidebar';
+
+const NAV_ITEMS = [
+  {
+    label: 'Wawancara',
+    href: PAGE_ROUTES.ADMIN_HOME,
+    icon: ClipboardListIcon,
+    isActive: (pathname: string) =>
+      pathname === PAGE_ROUTES.ADMIN_HOME || pathname.startsWith('/admin/interviews'),
+  },
+  {
+    label: 'Jawaban Masuk',
+    href: PAGE_ROUTES.ADMIN_SESSIONS,
+    icon: MessageSquareTextIcon,
+    isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_SESSIONS),
+  },
+  {
+    label: 'Penyimpanan & Arsip',
+    href: PAGE_ROUTES.ADMIN_ARCHIVE,
+    icon: HardDriveIcon,
+    isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_ARCHIVE),
+  },
+  {
+    label: 'Integrasi Webhook',
+    href: PAGE_ROUTES.ADMIN_WEBHOOKS,
+    icon: BellRingIcon,
+    isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_WEBHOOKS),
+  },
+] as const;
+
+export function AdminSidebar({ adminEmail }: { adminEmail: string | null }) {
+  const pathname = usePathname() ?? PAGE_ROUTES.ADMIN_HOME;
+  const router = useRouter();
+
+  async function handleSignOut() {
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    router.push(PAGE_ROUTES.ADMIN_LOGIN);
+    router.refresh();
+  }
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
+        <Link href={PAGE_ROUTES.ADMIN_HOME} className="flex items-center gap-2.5">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+            <MicIcon className="size-4" />
+          </div>
+          <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-sm font-semibold">Studio Wawancara</span>
+            <span className="truncate text-xs text-muted-foreground">Panel Pengelola</span>
+          </div>
+        </Link>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Menu Utama</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      isActive={item.isActive(pathname)}
+                      tooltip={item.label}
+                      render={<Link href={item.href} />}
+                    >
+                      <Icon />
+                      <span>{item.label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border p-3">
+        {adminEmail ? (
+          <div className="mb-1 truncate px-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+            {adminEmail}
+          </div>
+        ) : null}
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Keluar" onClick={() => void handleSignOut()}>
+              <LogOutIcon />
+              <span>Keluar</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
