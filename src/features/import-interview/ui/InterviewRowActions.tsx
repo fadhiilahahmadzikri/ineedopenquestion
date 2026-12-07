@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckIcon, CopyIcon, Trash2Icon } from 'lucide-react';
+import { CheckIcon, CopyIcon, SlidersHorizontalIcon, Trash2Icon } from 'lucide-react';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import {
@@ -18,6 +19,7 @@ import {
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { deleteInterviewClient, updateInterviewStatusClient } from '../api/interview.client';
 
 interface InterviewRowActionsProps {
@@ -25,6 +27,7 @@ interface InterviewRowActionsProps {
   slug: string;
   status: 'draft' | 'published' | 'archived';
   sessionCount: number;
+  showManageLink?: boolean;
 }
 
 export function InterviewRowActions({
@@ -32,6 +35,7 @@ export function InterviewRowActions({
   slug,
   status,
   sessionCount,
+  showManageLink = true,
 }: InterviewRowActionsProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -69,30 +73,83 @@ export function InterviewRowActions({
     }
   }
 
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex items-center gap-2">
-        <Switch
-          checked={status === 'published'}
-          disabled={busy}
-          onCheckedChange={(checked) => void handleTogglePublish(checked)}
-          title={status === 'published' ? 'Aktif di halaman publik' : 'Disembunyikan'}
-        />
-        <span className="text-xs text-muted-foreground">
-          {status === 'published' ? 'Aktif' : 'Nonaktif'}
-        </span>
-      </div>
+  const isPublished = status === 'published';
 
-      <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyLink()}>
-        {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
-        {copied ? 'Disalin' : 'Salin Tautan'}
-      </Button>
+  return (
+    <div className="flex items-center justify-end gap-1.5">
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex items-center px-1" />}>
+          <Switch
+            checked={isPublished}
+            disabled={busy}
+            aria-label={isPublished ? 'Sembunyikan wawancara' : 'Tayangkan wawancara'}
+            onCheckedChange={(checked) => void handleTogglePublish(checked)}
+          />
+        </TooltipTrigger>
+        <TooltipContent>
+          {isPublished ? 'Tayang di halaman publik (klik untuk sembunyikan)' : 'Disembunyikan (klik untuk tayangkan)'}
+        </TooltipContent>
+      </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="max-md:size-11 md:size-8"
+              aria-label="Salin tautan narasumber"
+              onClick={() => void handleCopyLink()}
+            />
+          }
+        >
+          {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+        </TooltipTrigger>
+        <TooltipContent>{copied ? 'Tautan disalin' : 'Salin tautan narasumber'}</TooltipContent>
+      </Tooltip>
+
+      {showManageLink ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(interviewId)} />}
+                nativeButton={false}
+                variant="ghost"
+                size="icon"
+                className="max-md:size-11 md:size-8"
+                aria-label="Kelola wawancara"
+              />
+            }
+          >
+            <SlidersHorizontalIcon aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>Kelola pertanyaan &amp; jawaban</TooltipContent>
+        </Tooltip>
+      ) : null}
 
       {sessionCount === 0 ? (
         <AlertDialog>
-          <AlertDialogTrigger render={<Button variant="ghost" size="sm" disabled={busy} />}>
-            <Trash2Icon className="size-4 text-destructive" />
-          </AlertDialogTrigger>
+          <Tooltip>
+            <TooltipTrigger render={<span className="inline-flex" />}>
+              <AlertDialogTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="max-md:size-11 md:size-8"
+                    disabled={busy}
+                    aria-label="Hapus wawancara"
+                  />
+                }
+              >
+                <Trash2Icon className="text-destructive" aria-hidden="true" />
+              </AlertDialogTrigger>
+            </TooltipTrigger>
+            <TooltipContent>Hapus wawancara</TooltipContent>
+          </Tooltip>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Hapus wawancara ini?</AlertDialogTitle>

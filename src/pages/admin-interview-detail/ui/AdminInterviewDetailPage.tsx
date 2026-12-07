@@ -1,27 +1,21 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon, DownloadIcon, ExternalLinkIcon } from 'lucide-react';
+import { ArrowLeftIcon, ExternalLinkIcon } from 'lucide-react';
 import { getInterviewByIdForAdmin } from '@/entities/interview/server';
 import { listSessionsForAdmin } from '@/entities/session/server';
 import {
   listAllInterviewDestinationLinks,
   listMaskedDestinations,
 } from '@/features/archive-audio/server';
+import { ExportResponsesPopover } from '@/features/export-responses';
 import { InterviewBuilderForm, InterviewRowActions } from '@/features/import-interview';
-import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
-import { formatInterviewStatusLabel, formatSessionStatusLabel } from '@/shared/i18n';
+import { PAGE_ROUTES } from '@/shared/config';
+import { formatInterviewStatusLabel } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/shared/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
+import { AdminSessionsTable } from '@/widgets/admin-sessions-table';
 
 export async function AdminInterviewDetailPage({
   params,
@@ -74,6 +68,7 @@ export async function AdminInterviewDetailPage({
             slug={interview.slug}
             status={interview.status}
             sessionCount={sessions.length}
+            showManageLink={false}
           />
           {interview.status === 'published' ? (
             <Button
@@ -97,77 +92,16 @@ export async function AdminInterviewDetailPage({
 
         <TabsContent value="responses" className="pt-4">
           <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+            <CardHeader className="flex flex-row items-center justify-between gap-3">
               <CardTitle className="text-base">Daftar Narasumber ({sessions.length})</CardTitle>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  render={
-                    <a href={`${API_ROUTES.ADMIN_EXPORT}?interviewId=${interview.id}&format=csv`} />
-                  }
-                  nativeButton={false}
-                  variant="outline"
-                  size="sm"
-                >
-                  <DownloadIcon data-icon="inline-start" />
-                  Unduh Excel (CSV)
-                </Button>
-                <Button
-                  render={
-                    <a
-                      href={`${API_ROUTES.ADMIN_EXPORT}?interviewId=${interview.id}&format=json`}
-                    />
-                  }
-                  nativeButton={false}
-                  variant="outline"
-                  size="sm"
-                >
-                  <DownloadIcon data-icon="inline-start" />
-                  Unduh Data (JSON)
-                </Button>
-              </div>
+              <ExportResponsesPopover interviewId={interview.id} />
             </CardHeader>
             <CardContent>
-              {sessions.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  Belum ada responden yang mengisi wawancara ini.
-                </p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Jawaban Terisi</TableHead>
-                      <TableHead>Waktu Mulai</TableHead>
-                      <TableHead className="text-right">Aksi</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sessions.map((s) => (
-                      <TableRow key={s.id}>
-                        <TableCell>
-                          <Badge variant={s.status === 'completed' ? 'default' : 'secondary'}>
-                            {formatSessionStatusLabel(s.status)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{s.activeAnswerCount} pertanyaan</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {s.startedAt.toLocaleString('id-ID')}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            render={<Link href={PAGE_ROUTES.ADMIN_SESSION(s.id)} />}
-                            nativeButton={false}
-                            variant="outline"
-                            size="sm"
-                          >
-                            Lihat Jawaban
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+              <AdminSessionsTable
+                sessions={sessions}
+                showInterviewColumn={false}
+                emptyMessage="Belum ada responden yang mengisi wawancara ini."
+              />
             </CardContent>
           </Card>
         </TabsContent>

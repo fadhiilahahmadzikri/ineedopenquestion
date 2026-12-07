@@ -35,12 +35,12 @@ export async function AdminInterviewsPage() {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b border-border/60">
           <CardTitle className="text-base">Semua Proyek ({interviews.length})</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {interviews.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
               <p className="text-sm text-muted-foreground">
                 Belum ada wawancara dibuat. Klik tombol di atas untuk mulai membuat pertanyaan.
               </p>
@@ -58,33 +58,39 @@ export async function AdminInterviewsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Judul Wawancara</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Pertanyaan &amp; Durasi</TableHead>
-                  <TableHead>Webhook</TableHead>
-                  <TableHead>Jawaban</TableHead>
-                  <TableHead className="text-right">Pengaturan</TableHead>
+                  <TableHead className="pl-6">Judul Wawancara</TableHead>
+                  <TableHead className="hidden sm:table-cell">Status</TableHead>
+                  <TableHead className="hidden md:table-cell">Pertanyaan &amp; Durasi</TableHead>
+                  <TableHead className="hidden lg:table-cell">Webhook</TableHead>
+                  <TableHead className="hidden md:table-cell">Jawaban</TableHead>
+                  <TableHead className="sticky right-0 z-10 border-l border-border/60 bg-card pr-6 text-right">
+                    Aksi
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {interviews.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell>
-                      <div className="flex flex-col gap-0.5">
+                    <TableCell className="max-w-sm pl-6">
+                      <div className="flex min-w-0 flex-col gap-0.5">
                         <Link
                           href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
-                          className="font-medium underline-offset-4 hover:underline"
+                          className="truncate font-medium underline-offset-4 hover:underline"
                         >
                           {item.title}
                         </Link>
                         {item.description ? (
-                          <span className="max-w-xs truncate text-xs text-muted-foreground">
+                          <span className="truncate text-xs text-muted-foreground">
                             {item.description}
                           </span>
                         ) : null}
+                        <span className="text-xs text-muted-foreground md:hidden">
+                          {formatInterviewStatusLabel(item.status)} · {item.questionCount} soal · ~
+                          {item.estimatedMinutes} menit · {item.completedCount}/{item.sessionCount}
+                        </span>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant={item.status === 'published' ? 'default' : 'secondary'}>
                           {formatInterviewStatusLabel(item.status)}
@@ -94,34 +100,24 @@ export async function AdminInterviewsPage() {
                         ) : null}
                       </div>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                       {item.questionCount} soal · ~{item.estimatedMinutes} menit
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden lg:table-cell">
                       <Badge variant={item.activeWebhookCount > 0 ? 'secondary' : 'outline'}>
                         {item.activeWebhookCount} aktif
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                       {item.completedCount} selesai / {item.sessionCount} masuk
                     </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-2">
-                        <InterviewRowActions
-                          interviewId={item.id}
-                          slug={item.slug}
-                          status={item.status}
-                          sessionCount={item.sessionCount}
-                        />
-                        <Button
-                          render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)} />}
-                          nativeButton={false}
-                          variant="outline"
-                          size="sm"
-                        >
-                          Kelola
-                        </Button>
-                      </div>
+                    <TableCell className="sticky right-0 z-10 border-l border-border/60 bg-card pr-6 text-right">
+                      <InterviewRowActions
+                        interviewId={item.id}
+                        slug={item.slug}
+                        status={item.status}
+                        sessionCount={item.sessionCount}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

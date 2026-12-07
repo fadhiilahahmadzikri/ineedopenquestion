@@ -34,6 +34,7 @@ import {
   validateBuilderDraftHuman,
   type InterviewBuilderDraft,
 } from '../model/builder';
+import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 import { QuestionListEditor } from './QuestionListEditor';
 
 export interface SelectableWebhookDestination {
@@ -64,9 +65,6 @@ export function InterviewBuilderForm({
   const [slugTouched, setSlugTouched] = useState(Boolean(initialDefinition));
   const [linkedDestIds, setLinkedDestIds] = useState<string[]>(initialLinkedDestinationIds);
 
-  const [rawJson, setRawJson] = useState(() =>
-    initialDefinition ? JSON.stringify(initialDefinition, null, 2) : '',
-  );
   const [activeTab, setActiveTab] = useState<'visual' | 'json'>('visual');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -87,26 +85,20 @@ export function InterviewBuilderForm({
     );
   }
 
-  async function submitVisual(e: FormEvent) {
-    e.preventDefault();
-    const humanErr = validateBuilderDraftHuman(draft);
-    if (humanErr) {
-      setFeedback({ kind: 'err', text: humanErr });
-      return;
-    }
-
+  async function publishDefinition(def: InterviewDefinition) {
     setSubmitting(true);
     setFeedback(null);
     try {
-      const def = builderDraftToDefinition(draft);
+      const payload: InterviewDefinition =
+        lockSlug && initialDefinition ? { ...def, slug: initialDefinition.slug } : def;
       const res = await publishInterviewClient({
-        definition: def,
+        definition: payload,
         destinationIds: linkedDestIds,
       });
       setFeedback({
         kind: 'ok',
         text: res.unchanged
-          ? `Wawancara tersimpan (tidak ada perubahan alur).`
+          ? 'Wawancara tersimpan (tidak ada perubahan alur).'
           : `Wawancara berhasil diterbitkan (versi ${res.version}).`,
       });
       router.push(PAGE_ROUTES.ADMIN_INTERVIEW(res.interviewId));
@@ -121,51 +113,42 @@ export function InterviewBuilderForm({
     }
   }
 
-  async function submitRawJson() {
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const parsed = JSON.parse(rawJson);
-      const res = await publishInterviewClient({
-        definition: parsed,
-        destinationIds: linkedDestIds,
-      });
-      setFeedback({
-        kind: 'ok',
-        text: `Berhasil diterbitkan (versi ${res.version}).`,
-      });
-      router.push(PAGE_ROUTES.ADMIN_INTERVIEW(res.interviewId));
-      router.refresh();
-    } catch (error) {
-      setFeedback({
-        kind: 'err',
-        text:
-          error instanceof ApiHttpError
-            ? error.message
-            : error instanceof Error
-              ? error.message
-              : 'Format teks JSON belum valid.',
-      });
-    } finally {
-      setSubmitting(false);
+  async function submitVisual(e: FormEvent) {
+    e.preventDefault();
+    const humanErr = validateBuilderDraftHuman(draft);
+    if (humanErr) {
+      setFeedback({ kind: 'err', text: humanErr });
+      return;
     }
+
+    await publishDefinition(builderDraftToDefinition(draft));
   }
+
+  function handleLoadJsonToVisual(def: InterviewDefinition) {
+    const nextDraft = definitionToBuilderDraft(def);
+    if (lockSlug && initialDefinition) {
+      nextDraft.slug = initialDefinition.slug;
+    }
+    setDraft(nextDraft);
+    setSlugTouched(true);
+    setActiveTab('visual');
+    setFeedback({ kind: 'ok', text: 'Template JSON dimuat ke Editor Visual. Silakan periksa lalu simpan.' });
+  }
+
+  const initialJsonString = initialDefinition ? JSON.stringify(initialDefinition, null, 2) : '';
 
   return (
     <Tabs
       value={activeTab}
       onValueChange={(v) => {
         if (v === 'visual' || v === 'json') {
-          if (v === 'json' && !rawJson.trim()) {
-            setRawJson(JSON.stringify(builderDraftToDefinition(draft), null, 2));
-          }
           setActiveTab(v);
         }
       }}
     >
       <TabsList>
         <TabsTrigger value="visual">Editor Visual</TabsTrigger>
-        <TabsTrigger value="json">Mode Lanjutan (JSON)</TabsTrigger>
+        <TabsTrigger value="json">Impor JSON (AI)</TabsTrigger>
       </TabsList>
 
       {feedback ? (
@@ -257,6 +240,7 @@ export function InterviewBuilderForm({
                       </span>
                       <Switch
                         checked={draft.durationMode === 'auto'}
+                        aria-label="Hitung durasi otomatis"
                         onCheckedChange={(checked) =>
                           setDraft((prev) => ({
                             ...prev,
@@ -410,6 +394,7 @@ export function InterviewBuilderForm({
                       </div>
                       <Switch
                         checked={linkedDestIds.includes(dest.id)}
+                        aria-label={`Hubungkan ke ${dest.name}`}
                         onCheckedChange={(checked) => toggleLinkedDestination(dest.id, checked)}
                       />
                     </div>
@@ -429,32 +414,12 @@ export function InterviewBuilderForm({
       </TabsContent>
 
       <TabsContent value="json" className="pt-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Mode Lanjutan (Impor JSON)</CardTitle>
-            <CardDescription>
-              Tempel definisi wawancara berformat JSON bila Anda membuatnya secara eksternal.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <textarea
-              rows={14}
-              value={rawJson}
-              onChange={(e) => setRawJson(e.target.value)}
-              placeholder='{"schemaVersion": 1, ...}'
-              className="w-full rounded-lg border border-input bg-background p-3 font-mono text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            />
-            <Button
-              type="button"
-              onClick={() => void submitRawJson()}
-              disabled={!rawJson.trim() || submitting}
-              className="self-start"
-            >
-              {submitting ? <Spinner data-icon="inline-start" /> : null}
-              Simpan &amp; Terbitkan JSON
-            </Button>
-          </CardContent>
-        </Card>
+        <JsonDropzoneImporter
+          initialJson={initialJsonString}
+          submitting={submitting}
+          onLoadToVisual={handleLoadJsonToVisual}
+          onPublishJson={publishDefinition}
+        />
       </TabsContent>
     </Tabs>
   );

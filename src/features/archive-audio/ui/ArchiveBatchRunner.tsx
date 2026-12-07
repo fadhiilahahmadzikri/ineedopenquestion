@@ -7,9 +7,9 @@ import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { formatBytes } from '@/shared/lib/utils';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Field, FieldLabel } from '@/shared/ui/field';
 import {
@@ -163,152 +163,145 @@ export function ArchiveBatchRunner({
     (includeAbandoned && stats.unarchivedAbandonedCount > 0);
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-2">
-          <ArchiveIcon className="size-4 text-muted-foreground" />
-          <CardTitle className="text-base">Kirim &amp; Bersihkan Audio</CardTitle>
+    <div className="flex flex-col gap-4">
+      {errorMsg ? (
+        <Alert variant="destructive">
+          <AlertDescription>{errorMsg}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {summary ? (
+        <Alert>
+          <AlertDescription>
+            Selesai {summary.batchesRun} paket: <strong>{summary.archivedFiles} file</strong>{' '}
+            diarsipkan ({summary.lastResult.partsSent} bagian ZIP),{' '}
+            <strong>{summary.deletedFiles} file</strong> dibersihkan (
+            {formatBytes(summary.freedBytes)} ruang dihemat). Tersisa{' '}
+            <strong>{summary.lastResult.remainingFiles} file</strong>.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <Field>
+        <FieldLabel>Pilih Wawancara</FieldLabel>
+        <Select value={selectedInterviewId} onValueChange={handleSelectInterview}>
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Pilih wawancara">{selectedInterviewLabel}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_INTERVIEWS_VALUE}>Semua Wawancara</SelectItem>
+            {interviews.map((item) => (
+              <SelectItem key={item.id} value={item.id}>
+                {item.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+
+      <Field>
+        <FieldLabel>Tujuan Pengiriman</FieldLabel>
+        <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+          {enabledDestinations.map((dest) => (
+            <label key={dest.id} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={effectiveSelectedDestIds.includes(dest.id)}
+                disabled={running}
+                onCheckedChange={(checked) => toggleDestinationId(dest.id, checked === true)}
+              />
+              <span>{dest.name}</span>
+              <span className="text-xs text-muted-foreground">
+                ({formatArchivePlatformLabel(dest.platform)})
+              </span>
+            </label>
+          ))}
         </div>
-        <CardDescription>
-          Setiap pengiriman memproses maksimal {ARCHIVE_LIMITS.BATCH_MAX_FILES} rekaman atau{' '}
-          {formatBytes(ARCHIVE_LIMITS.BATCH_MAX_RAW_BYTES)} sekaligus. File asli hanya dihapus
-          setelah seluruh bagian ZIP terbukti diterima oleh saluran tujuan.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5">
-        {errorMsg ? (
-          <Alert variant="destructive">
-            <AlertDescription>{errorMsg}</AlertDescription>
-          </Alert>
-        ) : null}
+      </Field>
 
-        {summary ? (
-          <Alert>
-            <AlertDescription>
-              Selesai {summary.batchesRun} paket: <strong>{summary.archivedFiles} file</strong>{' '}
-              diarsipkan ({summary.lastResult.partsSent} bagian ZIP),{' '}
-              <strong>{summary.deletedFiles} file</strong> dibersihkan (
-              {formatBytes(summary.freedBytes)} ruang dihemat). Tersisa{' '}
-              <strong>{summary.lastResult.remainingFiles} file</strong> (
-              {formatBytes(summary.lastResult.remainingBytes)}).
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel>Pilih Wawancara</FieldLabel>
-            <Select value={selectedInterviewId} onValueChange={handleSelectInterview}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Pilih wawancara">{selectedInterviewLabel}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_INTERVIEWS_VALUE}>Semua Wawancara</SelectItem>
-                {interviews.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-
-          <Field>
-            <FieldLabel>Tujuan Pengiriman</FieldLabel>
-            {enabledDestinations.length === 0 ? (
+      <Accordion className="border-t border-border/60 pt-1">
+        <AccordionItem value="advanced-options" className="border-b-0">
+          <AccordionTrigger className="text-xs text-muted-foreground hover:text-foreground">
+            Opsi Pengaturan Tambahan
+          </AccordionTrigger>
+          <AccordionContent>
+            <div className="flex flex-col gap-2.5 pt-2 text-sm">
+              <label className="flex items-center gap-2.5">
+                <Checkbox
+                  checked={includeSuperseded}
+                  disabled={running}
+                  onCheckedChange={(c) => setIncludeSuperseded(c === true)}
+                />
+                <span>Sertakan rekaman lama sebelum jawaban diubah</span>
+              </label>
+              <label className="flex items-center gap-2.5">
+                <Checkbox
+                  checked={includeAbandoned}
+                  disabled={running}
+                  onCheckedChange={(c) => setIncludeAbandoned(c === true)}
+                />
+                <span>
+                  Sertakan wawancara tidak dilanjutkan ({stats.unarchivedAbandonedCount} file)
+                </span>
+              </label>
+              <label className="flex items-center gap-2.5 font-medium">
+                <Checkbox
+                  checked={deleteAfterSend}
+                  disabled={running}
+                  onCheckedChange={(c) => setDeleteAfterSend(c === true)}
+                />
+                <span>Otomatis hapus audio setelah ZIP sukses terkirim</span>
+              </label>
               <p className="text-xs text-muted-foreground">
-                Belum ada saluran aktif. Tambahkan di menu Integrasi Webhook.
+                Maksimal {ARCHIVE_LIMITS.BATCH_MAX_FILES} rekaman (
+                {formatBytes(ARCHIVE_LIMITS.BATCH_MAX_RAW_BYTES)}) per pengiriman.
               </p>
-            ) : (
-              <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-                {enabledDestinations.map((dest) => (
-                  <label key={dest.id} className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={effectiveSelectedDestIds.includes(dest.id)}
-                      disabled={running}
-                      onCheckedChange={(checked) =>
-                        toggleDestinationId(dest.id, checked === true)
-                      }
-                    />
-                    <span>{dest.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      ({formatArchivePlatformLabel(dest.platform)})
-                    </span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </Field>
-        </div>
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
 
-        <div className="flex flex-col gap-2.5 rounded-lg border border-border p-3 text-sm">
-          <label className="flex items-center gap-2.5">
-            <Checkbox
-              checked={includeSuperseded}
-              disabled={running}
-              onCheckedChange={(c) => setIncludeSuperseded(c === true)}
-            />
-            <span>Sertakan rekaman lama sebelum jawaban diubah narasumber</span>
-          </label>
-          <label className="flex items-center gap-2.5">
-            <Checkbox
-              checked={includeAbandoned}
-              disabled={running}
-              onCheckedChange={(c) => setIncludeAbandoned(c === true)}
-            />
-            <span>
-              Sertakan wawancara yang tidak dilanjutkan ({stats.unarchivedAbandonedCount} file)
-            </span>
-          </label>
-          <label className="flex items-center gap-2.5 font-medium">
-            <Checkbox
-              checked={deleteAfterSend}
-              disabled={running}
-              onCheckedChange={(c) => setDeleteAfterSend(c === true)}
-            />
-            <span>Otomatis hapus file audio setelah paket ZIP sukses terkirim</span>
-          </label>
-        </div>
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <Button
+          type="button"
+          disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
+          onClick={() => void executeBatches(false)}
+        >
+          {running && !autoRunning ? (
+            <Spinner className="size-4" />
+          ) : (
+            <PlayIcon data-icon="inline-start" aria-hidden="true" />
+          )}
+          Kirim 1 Paket
+        </Button>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
-            onClick={() => void executeBatches(false)}
-          >
-            {running && !autoRunning ? (
-              <Spinner className="size-4" />
-            ) : (
-              <PlayIcon data-icon="inline-start" />
-            )}
-            Kirim 1 Paket Sekarang
-          </Button>
-
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
-            onClick={() => void executeBatches(true)}
-          >
-            {autoRunning ? <Spinner className="size-4" /> : <ArchiveIcon data-icon="inline-start" />}
-            Kirim Semua Secara Otomatis
-          </Button>
-
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
+          onClick={() => void executeBatches(true)}
+        >
           {autoRunning ? (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                stopRequestedRef.current = true;
-              }}
-            >
-              <SquareIcon data-icon="inline-start" />
-              Hentikan Setelah Paket Ini
-            </Button>
-          ) : null}
-        </div>
-      </CardContent>
-    </Card>
+            <Spinner className="size-4" />
+          ) : (
+            <ArchiveIcon data-icon="inline-start" aria-hidden="true" />
+          )}
+          Kirim Semua Otomatis
+        </Button>
+
+        {autoRunning ? (
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={() => {
+              stopRequestedRef.current = true;
+            }}
+          >
+            <SquareIcon data-icon="inline-start" aria-hidden="true" />
+            Hentikan
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }

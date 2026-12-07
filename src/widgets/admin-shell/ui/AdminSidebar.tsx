@@ -66,7 +66,7 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string | null }) {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
+      <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border px-3 py-0">
         <Link href={PAGE_ROUTES.ADMIN_HOME} className="flex items-center gap-2.5">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
             <MicIcon className="size-4" />

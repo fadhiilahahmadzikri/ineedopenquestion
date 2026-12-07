@@ -138,6 +138,17 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
     await page.goto('/admin');
     await page.waitForURL('**/admin/login');
     await expect(page.getByText('Masuk Admin')).toBeVisible();
+    const loginOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(loginOverflow).toBe(false);
+
+    await page.goto('/');
+    await expect(page.getByText('Pusat Wawancara')).toBeVisible();
+    const homeOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(homeOverflow).toBe(false);
 
     for (const protectedPath of [
       '/admin/interviews/new',

@@ -1,8 +1,9 @@
 'use client';
 
-import { HardDriveIcon, Trash2Icon } from 'lucide-react';
+import Link from 'next/link';
+import { ArchiveIcon, HardDriveIcon, Trash2Icon } from 'lucide-react';
 import type { AudioStorageStats } from '@/entities/answer';
-import { ARCHIVE_LIMITS } from '@/shared/config';
+import { ARCHIVE_LIMITS, PAGE_ROUTES } from '@/shared/config';
 import { formatBytes } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -11,26 +12,31 @@ import { Spinner } from '@/shared/ui/spinner';
 
 interface StorageUsageCardProps {
   stats: AudioStorageStats;
+  hasEnabledDestination: boolean;
   purging: boolean;
+  onOpenArchiveModal: () => void;
   onPurgeAlreadyArchived: () => void;
 }
 
 export function StorageUsageCard({
   stats,
+  hasEnabledDestination,
   purging,
+  onOpenArchiveModal,
   onPurgeAlreadyArchived,
 }: StorageUsageCardProps) {
   const quotaPct = Math.min(
     100,
     Math.round((stats.storedTotalBytes / ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES) * 1000) / 10,
   );
+  const archivableCount = stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount;
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <HardDriveIcon className="size-4 text-muted-foreground" />
+            <HardDriveIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             <CardTitle className="text-base">Kapasitas Penyimpanan Audio</CardTitle>
           </div>
           <span className="font-mono text-xs text-muted-foreground">
@@ -39,62 +45,89 @@ export function StorageUsageCard({
           </span>
         </div>
         <CardDescription>
-          Batas penyimpanan gratis adalah 1 GB. Transkrip teks jawaban tetap aman tersimpan selamanya
-          meskipun rekaman suara dihapus setelah diarsipkan.
+          Batas penyimpanan gratis adalah 1 GB. Transkrip teks tetap aman tersimpan selamanya
+          meski file suara dihapus setelah diarsipkan.
         </CardDescription>
       </CardHeader>
+
       <CardContent className="flex flex-col gap-4">
         <Progress value={quotaPct} />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">Total Tersimpan</p>
-            <p className="mt-1 text-sm font-semibold">
-              {stats.storedFileCount} file ({formatBytes(stats.storedTotalBytes)})
-            </p>
-          </div>
-          <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">Siap Diarsip (Selesai)</p>
-            <p className="mt-1 text-sm font-semibold">
-              {stats.unarchivedCompletedCount} file ({formatBytes(stats.unarchivedCompletedBytes)})
-            </p>
-          </div>
-          <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">Tidak Dilanjutkan</p>
-            <p className="mt-1 text-sm font-semibold">
-              {stats.unarchivedAbandonedCount} file ({formatBytes(stats.unarchivedAbandonedBytes)})
-            </p>
-          </div>
-          <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">Sedang Berjalan</p>
-            <p className="mt-1 text-sm font-semibold">
-              {stats.unarchivedInProgressCount} file ({formatBytes(stats.unarchivedInProgressBytes)})
-            </p>
-          </div>
-        </div>
-
-        {stats.archivedStillInStorageCount > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
-            <div className="text-xs text-muted-foreground">
-              Ada{' '}
-              <span className="font-medium text-foreground">
-                {stats.archivedStillInStorageCount}
-              </span>{' '}
-              file ({formatBytes(stats.archivedStillInStorageBytes)}) yang sudah pernah dikirim ke
-              arsip tetapi masih menempati ruang penyimpanan.
+        {stats.storedFileCount === 0 ? (
+          <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
+            Penyimpanan bersih. Belum ada rekaman suara baru yang perlu diarsipkan.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-muted-foreground">
+              <span>
+                Tersimpan:{' '}
+                <strong className="text-foreground">
+                  {stats.storedFileCount} file ({formatBytes(stats.storedTotalBytes)})
+                </strong>
+              </span>
+              {stats.unarchivedCompletedCount > 0 ? (
+                <span>
+                  Siap diarsip:{' '}
+                  <strong className="text-foreground">
+                    {stats.unarchivedCompletedCount} file (
+                    {formatBytes(stats.unarchivedCompletedBytes)})
+                  </strong>
+                </span>
+              ) : null}
+              {stats.unarchivedAbandonedCount > 0 ? (
+                <span>
+                  Tidak dilanjutkan:{' '}
+                  <strong className="text-foreground">{stats.unarchivedAbandonedCount} file</strong>
+                </span>
+              ) : null}
+              {stats.unarchivedInProgressCount > 0 ? (
+                <span>
+                  Sedang berlangsung:{' '}
+                  <strong className="text-foreground">
+                    {stats.unarchivedInProgressCount} file
+                  </strong>
+                </span>
+              ) : null}
             </div>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={purging}
-              onClick={onPurgeAlreadyArchived}
-            >
-              {purging ? <Spinner className="size-3.5" /> : <Trash2Icon data-icon="inline-start" />}
-              Hapus File yang Sudah Terarsip
-            </Button>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {archivableCount > 0 ? (
+                hasEnabledDestination ? (
+                  <Button type="button" onClick={onOpenArchiveModal}>
+                    <ArchiveIcon data-icon="inline-start" aria-hidden="true" />
+                    Arsipkan Rekaman ({archivableCount})
+                  </Button>
+                ) : (
+                  <Button
+                    render={<Link href={PAGE_ROUTES.ADMIN_WEBHOOKS} />}
+                    nativeButton={false}
+                    variant="outline"
+                  >
+                    Hubungkan Saluran Webhook Terlebih Dahulu
+                  </Button>
+                )
+              ) : null}
+
+              {stats.archivedStillInStorageCount > 0 ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={purging}
+                  onClick={onPurgeAlreadyArchived}
+                >
+                  {purging ? (
+                    <Spinner className="size-3.5" />
+                  ) : (
+                    <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  Bersihkan {stats.archivedStillInStorageCount} File Terarsip
+                </Button>
+              ) : null}
+            </div>
           </div>
-        ) : null}
+        )}
       </CardContent>
     </Card>
   );

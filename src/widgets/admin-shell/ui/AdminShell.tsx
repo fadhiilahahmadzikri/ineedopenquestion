@@ -20,7 +20,7 @@ export function AdminShell({
       <SidebarProvider>
         <AdminSidebar adminEmail={adminEmail} />
         <SidebarInset>
-          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur">
+          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-6">
             <div className="flex items-center gap-2">
               <SidebarTrigger />
               <Separator orientation="vertical" className="h-4" />
@@ -38,9 +38,9 @@ export function AdminShell({
               Halaman Publik
             </Button>
           </header>
-          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6">
+          <div className="flex w-full flex-1 flex-col gap-6 px-6 py-6">
             {children}
-          </main>
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>
