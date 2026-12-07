@@ -87,8 +87,8 @@ export function HomePage() {
               {APP_PUBLIC_INFO.APP_NAME}
             </h1>
             <p className="max-w-xl text-base leading-relaxed text-foreground/90 sm:text-lg">
-              Collect consented voice answers through private links, inspect audio waveforms with
-              transcripts, and export clean archives to your own storage.
+              Collect consented voice answers through shared interview links, inspect audio
+              waveforms with transcripts, and export clean archives to your own storage.
             </p>
             <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
               Built as an audio-only qualitative interview tool for organizers who want clean Excel,

@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 
 export const metadata: Metadata = {
-  title: `Privacy Policy | ${APP_PUBLIC_INFO.APP_NAME}`,
+  title: 'Privacy Policy',
   description: `Comprehensive Privacy Policy, data lifecycle, security controls, and Google API Services User Data disclosure for ${APP_PUBLIC_INFO.APP_NAME}.`,
+  alternates: { canonical: PAGE_ROUTES.PRIVACY },
   robots: { index: true, follow: true },
 };
 

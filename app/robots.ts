@@ -11,5 +11,6 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     host: APP_PUBLIC_INFO.CANONICAL_ORIGIN,
+    sitemap: `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}/sitemap.xml`,
   };
 }
