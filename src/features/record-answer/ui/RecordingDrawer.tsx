@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/shared/i18n';
+import { staggeredToast } from '@/shared/lib/toast';
 import { formatDurationMmSs } from '@/shared/lib/utils';
 import {
   AlertDialog,
@@ -73,6 +74,24 @@ export function RecordingDrawer({
     }
   }, [elapsedMs]);
 
+  useEffect(() => {
+    if (open && activeMode === 'recording' && silenceHint) {
+      staggeredToast.enqueue({
+        id: 'recording-silence',
+        scope: 'recording-context',
+        kind: 'warning',
+        message: t.speakCloser,
+        durationMs: 4500,
+      });
+    }
+    if (!open || activeMode !== 'recording') {
+      staggeredToast.dismissScope('recording-context');
+    }
+    return () => {
+      staggeredToast.dismissScope('recording-context');
+    };
+  }, [activeMode, open, silenceHint, t.speakCloser]);
+
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) return;
     if (mode === 'recording') {
@@ -94,7 +113,7 @@ export function RecordingDrawer({
         modal
         disablePointerDismissal={activeMode === 'recording' || activeMode === 'confirming'}
       >
-        <DrawerContent className="mx-auto max-w-md rounded-t-2xl border-white/10 bg-[#111622] shadow-[0_-12px_48px_rgba(30,64,175,0.22)]">
+        <DrawerContent className="mx-auto max-w-md rounded-t-[28px] border-t border-white/[0.1] bg-[linear-gradient(180deg,#25262D_0%,#1C1D22_40%,#18191E_100%)] shadow-[0_-18px_40px_-14px_rgba(0,0,0,0.75)]">
           <DrawerHeader className="pb-1 pt-2">
             <DrawerTitle className="sr-only">{t.appName}</DrawerTitle>
           </DrawerHeader>
@@ -118,10 +137,6 @@ export function RecordingDrawer({
                   text={caption}
                   placeholder={degraded ? t.listeningFallback : t.listeningNow}
                 />
-
-                {silenceHint ? (
-                  <p className="text-center text-xs text-muted-foreground">{t.speakCloser}</p>
-                ) : null}
               </div>
 
               <DrawerFooter className="gap-2 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

@@ -24,7 +24,7 @@ describe('PolarityPicker', () => {
     );
 
     expect(screen.getByText('Pilih jawaban Anda')).toBeInTheDocument();
-    expect(screen.getByText('Pilih salah satu opsi.')).toBeInTheDocument();
+    expect(screen.queryByText('Pilih salah satu opsi.')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Belum pernah' }));
     expect(onSelect).toHaveBeenCalledWith('negative');

@@ -13,13 +13,8 @@ interface PolarityPickerProps {
 export function PolarityPicker({ locale, question, onSelect }: PolarityPickerProps) {
   const t = useT(locale);
   return (
-    <div className="flex flex-col gap-4 py-2 text-center">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-medium text-foreground">{t.chooseAnswerTitle}</h2>
-        {question.helper ? (
-          <p className="text-sm text-muted-foreground">{question.helper}</p>
-        ) : null}
-      </div>
+    <div className="flex flex-col gap-4 py-2 text-left">
+      <h2 className="text-left text-base font-medium text-foreground">{t.chooseAnswerTitle}</h2>
       <div className="flex flex-col gap-2.5">
         <Button
           type="button"
@@ -33,7 +28,7 @@ export function PolarityPicker({ locale, question, onSelect }: PolarityPickerPro
           type="button"
           size="lg"
           variant="secondary"
-          className="h-12 w-full rounded-xl bg-white/10 text-white hover:bg-white/15"
+          className="h-12 w-full rounded-xl border border-white/[0.08] bg-white/[0.08] text-white hover:bg-white/[0.14]"
           onClick={() => onSelect('negative')}
         >
           {question.negative.label}

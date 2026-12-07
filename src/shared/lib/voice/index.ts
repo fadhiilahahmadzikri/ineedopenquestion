@@ -1,4 +1,12 @@
-export { AudioElementSpectrum } from './audio-element-spectrum';
+export {
+  AmbientAudioSource,
+  FLUID_AMBIENT_LOBES,
+  ambientAudioSource,
+  sampleAnalyserVoiceBands,
+  sampleIdleFluidBands,
+  type AmbientSpectrumFrame,
+} from './ambient-audio-source';
+export { AudioElementSpectrum, attachAudioElementAnalyser } from './audio-element-spectrum';
 export { detectCapabilities, type VoiceCapabilities } from './capabilities';
 export {
   VoiceCaptureSession,

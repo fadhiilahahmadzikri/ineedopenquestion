@@ -16,9 +16,6 @@ export function QuestionCard({ question, skipLabel, onSkip, disabled }: Question
       <h1 className="text-2xl font-medium tracking-tight text-balance text-foreground sm:text-3xl">
         {question.prompt}
       </h1>
-      {question.helper ? (
-        <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">{question.helper}</p>
-      ) : null}
       {question.type === 'open' && question.optional && onSkip && skipLabel ? (
         <Button
           type="button"

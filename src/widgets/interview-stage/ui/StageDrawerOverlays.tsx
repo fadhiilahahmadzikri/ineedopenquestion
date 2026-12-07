@@ -83,7 +83,7 @@ export function StageDrawerOverlays({
         onCancelConfirmed={onCancelRecording}
       >
         {mode === 'ready' && targetQuestion.type === 'open' ? (
-          <div className="flex flex-col gap-3 py-3 text-center">
+          <div className="flex flex-col gap-3 py-3 text-left">
             <p className="text-sm font-medium text-foreground">{t.readyToSpeak}</p>
             <Button
               type="button"

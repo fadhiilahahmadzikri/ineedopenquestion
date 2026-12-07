@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import {
@@ -14,6 +14,7 @@ import { usePromptAudio } from '@/features/play-question-audio';
 import { useOutboxStatus } from '@/features/submit-answer';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
+import { staggeredToast } from '@/shared/lib/toast';
 import { Spinner } from '@/shared/ui/spinner';
 import { AnswerReview } from '@/widgets/answer-review';
 import { InterviewHeader, type VisitedQuestionNavItem } from '@/widgets/interview-header';
@@ -77,6 +78,35 @@ export function InterviewRunClient({
       stageRef.current?.openAfterPromptAudio();
     },
   });
+
+  const helperText =
+    targetQuestion && targetQuestion.type !== 'end' ? targetQuestion.helper?.trim() : undefined;
+
+  useEffect(() => {
+    staggeredToast.dismissScope('question-context');
+    if (!isOnReview && helperText) {
+      staggeredToast.enqueue({
+        id: `helper:${activeQuestionId}`,
+        scope: 'question-context',
+        message: helperText,
+        durationMs: 6500,
+      });
+    }
+    return () => {
+      staggeredToast.dismissScope('question-context');
+    };
+  }, [activeQuestionId, helperText, isOnReview]);
+
+  useEffect(() => {
+    if (!isOnReview && promptAudio.playbackBlocked) {
+      staggeredToast.enqueue({
+        id: `audio-blocked:${activeQuestionId}`,
+        scope: 'question-context',
+        message: t.audioAutoplayBlockedHint,
+        durationMs: 5500,
+      });
+    }
+  }, [activeQuestionId, isOnReview, promptAudio.playbackBlocked, t.audioAutoplayBlockedHint]);
 
   const nonEndPathIds = useMemo(
     () =>

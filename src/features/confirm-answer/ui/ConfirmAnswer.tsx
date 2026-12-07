@@ -50,13 +50,14 @@ export function ConfirmAnswer({
     hasTranscript && (overflows || trimmed.length > CONFIRM_TRANSCRIPT_COLLAPSE_THRESHOLD);
 
   return (
-    <div className="flex flex-col gap-4 py-2">
-      <h2 className="text-center text-base font-medium text-foreground">{t.confirmTitle}</h2>
+    <div className="flex flex-col gap-4 py-2 text-left">
+      <h2 className="text-left text-base font-medium text-foreground">{t.confirmTitle}</h2>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-4">
+      <div className="flex flex-col gap-2 rounded-2xl border border-white/[0.09] bg-[#191A1E]/90 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
         <div
           className={cn(
-            expanded ? 'max-h-[46dvh] overflow-y-auto pr-1 text-left' : 'text-center',
+            'text-left',
+            expanded && 'max-h-[46dvh] overflow-y-auto pr-1',
           )}
         >
           <p
@@ -71,7 +72,7 @@ export function ConfirmAnswer({
         </div>
 
         {isLongTranscript ? (
-          <div className={expanded ? 'flex justify-end pt-1' : 'flex justify-center pt-0.5'}>
+          <div className="flex justify-start pt-0.5">
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
@@ -83,7 +84,7 @@ export function ConfirmAnswer({
         ) : null}
 
         {polarity && polarityLabel ? (
-          <div className="flex justify-center pt-1">
+          <div className="flex justify-start pt-1">
             <Badge variant={polarity === 'positive' ? 'default' : 'secondary'} className="gap-1">
               <span>{t.understoodAs}</span>
               <span>{polarityLabel}</span>
@@ -106,7 +107,7 @@ export function ConfirmAnswer({
           type="button"
           size="lg"
           variant="secondary"
-          className="h-12 w-full rounded-xl bg-white/10 text-white hover:bg-white/15"
+          className="h-12 w-full rounded-xl border border-white/[0.08] bg-white/[0.08] text-white hover:bg-white/[0.14]"
           onClick={onChange}
         >
           {t.changeIt}

@@ -26,6 +26,7 @@ import {
   type CommitAnswerRequest,
 } from '@/features/submit-answer';
 import { useT } from '@/shared/i18n';
+import { staggeredToast } from '@/shared/lib/toast';
 import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -348,9 +349,23 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     }
 
     const showPrimer = recorder.state.matches('primer');
-    const blockedReason = recorder.state.matches('blocked')
+    const rawBlockedReason = recorder.state.matches('blocked')
       ? recorder.state.context.errorReason
       : null;
+    const blockedReason = rawBlockedReason === 'too-short' ? null : rawBlockedReason;
+    const { resetRecord } = recorder;
+
+    useEffect(() => {
+      if (rawBlockedReason !== 'too-short') return;
+      staggeredToast.enqueue({
+        id: 'recording-too-short',
+        scope: 'question-context',
+        kind: 'warning',
+        message: t.nothingHeard,
+        durationMs: 4000,
+      });
+      resetRecord();
+    }, [rawBlockedReason, resetRecord, t.nothingHeard]);
 
     return (
       <>
@@ -431,7 +446,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             <Button
               type="button"
               size="lg"
-              className="mb-2 h-12 w-full max-w-xs rounded-xl bg-white text-slate-950 shadow-[0_0_40px_rgba(37,99,235,0.35)] hover:bg-white/90"
+              className="mb-2 h-12 w-full max-w-xs rounded-xl bg-white text-slate-950 hover:bg-white/90"
               disabled={isDrawerOpen}
               onClick={() => {
                 onStopPromptAudio();
