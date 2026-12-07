@@ -4,7 +4,7 @@ import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 import { HomePage } from './HomePage';
 
 describe('HomePage layout and OAuth compliance', () => {
-  it('renders ghost mascot hero, GitHub beside Admin Sign In in header, English-only copy, and footer legal links only', () => {
+  it('renders ghost mascot hero, GitHub-only header button, explicit purpose/archive docs, and footer legal links', () => {
     render(<HomePage />);
 
     expect(
@@ -14,9 +14,8 @@ describe('HomePage layout and OAuth compliance', () => {
 
     const header = screen.getByRole('banner');
     const headerGithub = within(header).getByRole('button', { name: /GitHub/i });
-    const headerSignIn = within(header).getByRole('button', { name: /Admin Sign In/i });
     expect(headerGithub).toHaveAttribute('href', APP_PUBLIC_INFO.GITHUB_REPO_URL);
-    expect(headerSignIn).toHaveAttribute('href', PAGE_ROUTES.ADMIN_LOGIN);
+    expect(within(header).queryByText(/Admin Sign In|Organizer Sign In/i)).not.toBeInTheDocument();
     expect(within(header).queryByText(/Privacy Policy/i)).not.toBeInTheDocument();
 
     const footer = screen.getByRole('contentinfo');
@@ -28,12 +27,16 @@ describe('HomePage layout and OAuth compliance', () => {
       'href',
       PAGE_ROUTES.TERMS,
     );
+    expect(within(footer).getByRole('link', { name: /Organizer Sign In/i })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.ADMIN_LOGIN,
+    );
     expect(within(footer).getByRole('link', { name: APP_PUBLIC_INFO.SUPPORT_EMAIL })).toHaveAttribute(
       'href',
       `mailto:${APP_PUBLIC_INFO.SUPPORT_EMAIL}`,
     );
 
-    expect(screen.getByText(/audio-only qualitative interview/i)).toBeInTheDocument();
+    expect(screen.getByText(/open-source voice interview and response archival/i)).toBeInTheDocument();
     expect(screen.getAllByText(/drive\.file/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Non-Consensual Intimate Imagery/i)).toBeInTheDocument();
   });
