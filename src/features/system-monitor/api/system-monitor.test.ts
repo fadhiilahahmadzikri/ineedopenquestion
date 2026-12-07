@@ -22,6 +22,7 @@ vi.mock('@/entities/answer/server', () => ({
 vi.mock('@/shared/lib/db', () => ({
   dbBackupRuns: { runId: 'run_id', finishedAt: 'finished_at' },
   keepalive: { id: 'id' },
+  executeKeepalivePing: vi.fn(),
   getDb: () => ({
     insert: () => ({
       values: (vals: Record<string, unknown>) => ({

@@ -2,7 +2,8 @@ name: supabase-keepalive
 
 on:
   schedule:
-    - cron: '23 2 * * *'
+    # 02:23 UTC (09:23 WIB) and 14:23 UTC (21:23 WIB) daily for redundancy.
+    - cron: '23 2,14 * * *'
   workflow_dispatch:
 
 permissions:

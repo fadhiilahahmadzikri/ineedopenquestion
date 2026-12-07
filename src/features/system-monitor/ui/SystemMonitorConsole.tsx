@@ -134,6 +134,9 @@ export function SystemMonitorConsole({
                       </span>{' '}
                       · Usia {overview.keepalive.ageHours} jam lalu
                     </p>
+                    <p className="text-xs text-muted-foreground">
+                      Jadwal otomatis: GitHub Actions (09:23 &amp; 21:23 WIB) · Vercel Cron (02:00 WIB)
+                    </p>
                   </>
                 ) : (
                   <p className="text-muted-foreground">

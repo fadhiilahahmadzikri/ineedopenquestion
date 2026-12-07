@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import { ARCHIVE_LIMITS } from '@/shared/config';
-import { answers, getDb, interviewSessions } from '@/shared/lib/db';
+import { answers, getDb, interviewSessions, sqlUuidList } from '@/shared/lib/db';
 import type { SupabaseDatabaseQuotaStats, SupabaseTableSizeEntry } from '../model/types';
 
 export interface PurgeableSessionCandidate {
@@ -12,7 +12,7 @@ export interface PurgeableSessionCandidate {
 
 function buildLiveProtectionFilter(protectedSessionIds: string[]) {
   return protectedSessionIds.length > 0
-    ? sql`and not (s.id = any(${protectedSessionIds}::uuid[]))`
+    ? sql`and s.id not in (${sqlUuidList(protectedSessionIds)})`
     : sql``;
 }
 
@@ -154,7 +154,7 @@ export async function listPurgeableBackedUpSessions(input?: {
 
   const interviewFilter =
     input?.interviewIds && input.interviewIds.length > 0
-      ? sql`and s.interview_id = any(${input.interviewIds}::uuid[])`
+      ? sql`and s.interview_id in (${sqlUuidList(input.interviewIds)})`
       : sql``;
   const ageFilter =
     typeof input?.olderThanDays === 'number' && input.olderThanDays > 0
@@ -222,7 +222,7 @@ export async function deleteBackedUpSessionsTx(
     const verifiedRows = await tx.execute(sql`
       select s.id as session_id
       from public.interview_sessions s
-      where s.id = any(${sessionIds}::uuid[])
+      where s.id in (${sqlUuidList(sessionIds)})
         and ${safePredicate}
       for update of s
     `);

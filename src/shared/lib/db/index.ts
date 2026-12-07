@@ -1,4 +1,5 @@
 export { getDb } from './client';
+export { executeKeepalivePing, sqlUuidList } from './keepalive';
 export {
   answerDestinationBackups,
   answerDestinationBackupsRelations,

@@ -7,6 +7,7 @@ import {
   interviews,
   interviewSessions,
   sessionEvents,
+  sqlUuidList,
 } from '@/shared/lib/db';
 import type { AudioStorageStats, UnarchivedAudioCandidate } from '../model/types';
 
@@ -28,7 +29,7 @@ export async function getAudioStorageStats(
   const baseConds = [isNotNull(answers.audioPath), ...buildInterviewScopeConditions(interviewScope)];
   const archivedPurgeCondition =
     protectedSessionIds.length > 0
-      ? sql`${answers.audioArchivedAt} is not null and not (${interviewSessions.id} = any(${protectedSessionIds}::uuid[]))`
+      ? sql`${answers.audioArchivedAt} is not null and ${interviewSessions.id} not in (${sqlUuidList(protectedSessionIds)})`
       : sql`${answers.audioArchivedAt} is not null`;
 
   const [row] = await db

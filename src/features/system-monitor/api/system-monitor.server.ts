@@ -1,10 +1,10 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { desc, eq, sql } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { getAudioStorageStats, getSupabaseDatabaseQuotaStats } from '@/entities/answer/server';
 import { listLiveProtectedSessionIdsBestEffort } from '@/entities/session/server';
 import { ARCHIVE_LIMITS } from '@/shared/config';
-import { dbBackupRuns, getDb, keepalive } from '@/shared/lib/db';
+import { dbBackupRuns, executeKeepalivePing, getDb, keepalive } from '@/shared/lib/db';
 import { getServerEnv } from '@/shared/lib/env-server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
@@ -70,8 +70,8 @@ export async function getSystemMonitorOverviewUseCase(): Promise<SystemMonitorOv
 }
 
 export async function pingKeepaliveNowUseCase(): Promise<Result<KeepaliveStatus, AppError>> {
+  await executeKeepalivePing();
   const db = getDb();
-  await db.execute(sql`select public.keepalive_ping()`);
   const rows = await db.select().from(keepalive).where(eq(keepalive.id, 1)).limit(1);
   const kaRow = rows[0];
   if (!kaRow) {
