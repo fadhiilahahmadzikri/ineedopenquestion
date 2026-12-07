@@ -1,0 +1,25 @@
+import { z } from 'zod';
+
+const clientEnvSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.url(),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
+  NEXT_PUBLIC_ENABLE_VOICE_LAB: z.enum(['0', '1']).default('0'),
+  NEXT_PUBLIC_E2E: z.enum(['0', '1']).default('0'),
+  NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
+});
+
+export type ClientEnv = z.infer<typeof clientEnvSchema>;
+
+let cachedClientEnv: ClientEnv | null = null;
+
+export function getClientEnv(): ClientEnv {
+  if (cachedClientEnv) return cachedClientEnv;
+  cachedClientEnv = clientEnvSchema.parse({
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    NEXT_PUBLIC_ENABLE_VOICE_LAB: process.env.NEXT_PUBLIC_ENABLE_VOICE_LAB ?? '0',
+    NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E ?? '0',
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN || undefined,
+  });
+  return cachedClientEnv;
+}

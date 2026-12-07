@@ -1,0 +1,188 @@
+disini contoh dari pertanyaan nya, versi json nya belum ada, tugas kamu lah yang buat
+
+@startuml alur_pertanyaan_wawancara_pasien
+title Alur Pertanyaan Wawancara - Persona Pasien\nWebsite Klinik dan Fitur Janji Temu
+
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 12
+skinparam defaultTextAlignment center
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 11
+skinparam ArrowFontStyle bold
+skinparam activity {
+  BackgroundColor #A9C4EB
+  BorderColor #3B4F73
+  FontColor #000000
+  DiamondBackgroundColor #FFFFFF
+  DiamondBorderColor #3B4F73
+  DiamondFontSize 11
+  StartColor #333333
+  EndColor #333333
+  BarColor #333333
+}
+skinparam partition {
+  BorderColor #3B4F73
+  BackgroundColor #F7F9FC
+  FontStyle bold
+  FontSize 13
+}
+skinparam ConditionEndStyle diamond
+
+start
+
+partition "BAGIAN 1 - Website Klinik" {
+  :P1. Nama;
+  :P2. Pekerjaan / kegiatan\nsehari-hari;
+  :P3. Menurut Bapak/Ibu,\nwebsite itu apa?;
+  :P4. Setuju setiap klinik\nperlu punya website?;
+  #FFD966:P5. Pernah mencari info klinik\nlewat internet sebelum berobat?;
+
+  if () then (PERNAH)
+    :P6. Ceritakan pengalaman\nmencari info klinik;
+  else (BELUM PERNAH)
+    :P7. Cara selama ini mencari\ninfo jadwal & lokasi klinik;
+    :P8. Pendapat jika info itu bisa\ndilihat lewat website di HP;
+  endif
+
+  :P9. Pendapat tentang kejelasan &\nkelengkapan info klinik selama ini;
+  :P10. Beda website dengan\nInstagram / TikTok / WhatsApp;
+  :P11. Seberapa penting website\nbagi sebuah klinik;
+  :P12. Info / layanan yang ingin\ndilihat di website klinik;
+}
+
+partition "BAGIAN 2 - Pengalaman Berobat dan Janji Temu" {
+  #FFD966:P13. Pernah berobat ke\nklinik atau rumah sakit?;
+
+  if () then (BELUM PERNAH)
+    :P14. Alasan belum pernah\nberobat ke klinik / RS;
+    if (Jawaban\ncondong\nenggan?) then (YA)
+      :P15. Kenapa merasa enggan\ndatang ke klinik / RS?;
+    else (TIDAK,\nalasan lain)
+    endif
+  else (PERNAH)
+    :P16. Layanan yang pernah digunakan\ndi klinik / rumah sakit;
+    :P17. Ceritakan langkah-langkah\nmendaftar sampai dilayani;
+    :P18. Hal yang menyulitkan;
+    :P19. Hal yang disukai;
+    #FFD966:P20. Pernah daftar dari rumah atau\npakai web/aplikasi faskes?;
+    if () then (SUDAH)
+      :P21. Pengalaman & keperluan\npemakaian layanan online;
+      (B)
+      detach
+    else (BELUM)
+      :P22. Alasan belum pernah pakai\nweb/aplikasi atau daftar dari rumah;
+    endif
+  endif
+
+  :P23. Pendapat jika daftar berobat\nbisa dari rumah lewat HP;
+  (B)
+  :P24. Cara daftar berobat\nyang ideal;
+  :P25. Tampilan & cara pakai\nweb/HP yang nyaman digunakan;
+}
+
+:P26. Penutup;
+
+stop
+
+legend bottom
+  |= Warna |= Arti |
+  |<#FFD966>| Pertanyaan penentu jalur (bercabang) |
+  |<#A9C4EB>| Pertanyaan biasa |
+  | (B) | Lanjut ke P24 (melewati P22 & P23) |
+endlegend
+@enduml
+@startuml alur_pertanyaan_wawancara_pasien
+title Alur Pertanyaan Wawancara - Persona Pasien\nWebsite Klinik dan Fitur Janji Temu
+
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 12
+skinparam defaultTextAlignment center
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 11
+skinparam ArrowFontStyle bold
+skinparam activity {
+  BackgroundColor #A9C4EB
+  BorderColor #3B4F73
+  FontColor #000000
+  DiamondBackgroundColor #FFFFFF
+  DiamondBorderColor #3B4F73
+  DiamondFontSize 11
+  StartColor #333333
+  EndColor #333333
+  BarColor #333333
+}
+skinparam partition {
+  BorderColor #3B4F73
+  BackgroundColor #F7F9FC
+  FontStyle bold
+  FontSize 13
+}
+skinparam ConditionEndStyle diamond
+
+start
+
+partition "BAGIAN 1 - Website Klinik" {
+  :P1. Nama;
+  :P2. Pekerjaan / kegiatan\nsehari-hari;
+  :P3. Menurut Bapak/Ibu,\nwebsite itu apa?;
+  :P4. Setuju setiap klinik\nperlu punya website?;
+  #FFD966:P5. Pernah mencari info klinik\nlewat internet sebelum berobat?;
+
+  if () then (PERNAH)
+    :P6. Ceritakan pengalaman\nmencari info klinik;
+  else (BELUM PERNAH)
+    :P7. Cara selama ini mencari\ninfo jadwal & lokasi klinik;
+    :P8. Pendapat jika info itu bisa\ndilihat lewat website di HP;
+  endif
+
+  :P9. Pendapat tentang kejelasan &\nkelengkapan info klinik selama ini;
+  :P10. Beda website dengan\nInstagram / TikTok / WhatsApp;
+  :P11. Seberapa penting website\nbagi sebuah klinik;
+  :P12. Info / layanan yang ingin\ndilihat di website klinik;
+}
+
+partition "BAGIAN 2 - Pengalaman Berobat dan Janji Temu" {
+  #FFD966:P13. Pernah berobat ke\nklinik atau rumah sakit?;
+
+  if () then (BELUM PERNAH)
+    :P14. Alasan belum pernah\nberobat ke klinik / RS;
+    if (Jawaban\ncondong\nenggan?) then (YA)
+      :P15. Kenapa merasa enggan\ndatang ke klinik / RS?;
+    else (TIDAK,\nalasan lain)
+    endif
+  else (PERNAH)
+    :P16. Layanan yang pernah digunakan\ndi klinik / rumah sakit;
+    :P17. Ceritakan langkah-langkah\nmendaftar sampai dilayani;
+    :P18. Hal yang menyulitkan;
+    :P19. Hal yang disukai;
+    #FFD966:P20. Pernah daftar dari rumah atau\npakai web/aplikasi faskes?;
+    if () then (SUDAH)
+      :P21. Pengalaman & keperluan\npemakaian layanan online;
+      (B)
+      detach
+    else (BELUM)
+      :P22. Alasan belum pernah pakai\nweb/aplikasi atau daftar dari rumah;
+    endif
+  endif
+
+  :P23. Pendapat jika daftar berobat\nbisa dari rumah lewat HP;
+  (B)
+  :P24. Cara daftar berobat\nyang ideal;
+  :P25. Tampilan & cara pakai\nweb/HP yang nyaman digunakan;
+}
+
+:P26. Penutup;
+
+stop
+
+legend bottom
+  |= Warna |= Arti |
+  |<#FFD966>| Pertanyaan penentu jalur (bercabang) |
+  |<#A9C4EB>| Pertanyaan biasa |
+  | (B) | Lanjut ke P24 (melewati P22 & P23) |
+endlegend
+@enduml

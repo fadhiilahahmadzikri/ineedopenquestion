@@ -1,0 +1,13 @@
+project_id = "wsqluwtgvbyczorkmlmg"
+
+[db.seed]
+enabled = false
+sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000"]
+enable_signup = false
+
+[storage]
+file_size_limit = "10MiB"

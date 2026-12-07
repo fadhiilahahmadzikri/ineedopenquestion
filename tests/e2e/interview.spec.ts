@@ -1,0 +1,137 @@
+import { expect, test } from '@playwright/test';
+
+const SAMPLE_INTERVIEW_URL = '/i/patient-journey';
+
+async function answerQuestionVoice(
+  page: import('@playwright/test').Page,
+  transcript: string,
+  action: 'keep' | 'change' = 'keep',
+) {
+  await page.evaluate((text) => {
+    (window as unknown as { __E2E_TRANSCRIPT__?: string }).__E2E_TRANSCRIPT__ = text;
+  }, transcript);
+
+  await page.getByRole('button', { name: 'Ketuk untuk menjawab' }).click();
+
+  const allowBtn = page.getByRole('button', { name: 'Izinkan mikrofon' });
+  if (await allowBtn.isVisible().catch(() => false)) {
+    await allowBtn.click();
+  }
+
+  await expect(page.getByRole('button', { name: 'Selesai Menjawab' })).toBeVisible();
+  await page.waitForTimeout(650);
+  await page.getByRole('button', { name: 'Selesai Menjawab' }).click();
+
+  await expect(page.getByText('Apakah Anda ingin mengubah jawaban?')).toBeVisible();
+  if (action === 'change') {
+    await page.getByRole('button', { name: 'Ya, ubah' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Tidak, simpan' }).click();
+  }
+}
+
+test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
+  test('liveness health check connects to live Supabase database', async ({ request }) => {
+    const res = await request.get('/api/health');
+    expect(res.status()).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+  });
+
+  test('consent, change-answer redo, branching, ambiguous picker, offline sync, and reload resume', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto(SAMPLE_INTERVIEW_URL);
+
+    await expect(page.getByText('Sebelum kita mulai')).toBeVisible();
+    const startBtn = page.getByRole('button', { name: 'Mulai' });
+    await expect(startBtn).toBeDisabled();
+
+    await page.getByRole('checkbox').click();
+    await expect(startBtn).toBeEnabled();
+    await startBtn.click();
+
+    await page.waitForURL('**/i/patient-journey/run');
+    await expect(
+      page.getByRole('heading', { name: 'Boleh saya tahu nama Bapak atau Ibu?' }),
+    ).toBeVisible();
+
+    // Test "Ya, ubah" re-records before advancing
+    await answerQuestionVoice(page, 'Salah nama', 'change');
+    await expect(page.getByRole('button', { name: 'Selesai Menjawab' })).toBeVisible();
+    await page.waitForTimeout(650);
+    await page.getByRole('button', { name: 'Selesai Menjawab' }).click();
+    await page.getByRole('button', { name: 'Tidak, simpan' }).click();
+
+    // Advance P2 -> P3 -> P4 -> P5
+    await expect(
+      page.getByRole('heading', {
+        name: 'Apa pekerjaan atau kegiatan sehari-hari Bapak/Ibu saat ini?',
+      }),
+    ).toBeVisible();
+    await answerQuestionVoice(page, 'Saya guru SD');
+
+    await expect(
+      page.getByRole('heading', { name: 'Menurut Bapak/Ibu, website itu seperti apa?' }),
+    ).toBeVisible();
+
+    // Test offline resilience: answer P3 & P4 offline, then reconnect
+    await context.setOffline(true);
+    await answerQuestionVoice(page, 'Halaman informasi di internet');
+    await expect(
+      page.getByRole('heading', {
+        name: 'Apakah Bapak/Ibu setuju bahwa setiap klinik perlu memiliki website, dan mengapa?',
+      }),
+    ).toBeVisible();
+    await answerQuestionVoice(page, 'Setuju sekali karena memudahkan informasi');
+    await context.setOffline(false);
+
+    // Wait for outbox flush on reconnect, then test binary question P5 with ambiguous speech -> PolarityPicker
+    await expect(
+      page.getByRole('heading', {
+        name: 'Apakah Bapak/Ibu pernah mencari informasi tentang klinik lewat internet sebelum berobat?',
+      }),
+    ).toBeVisible();
+
+    await page.evaluate(() => {
+      (window as unknown as { __E2E_TRANSCRIPT__?: string }).__E2E_TRANSCRIPT__ =
+        'Pernah tapi tidak yakin';
+    });
+    await page.getByRole('button', { name: 'Ketuk untuk menjawab' }).click();
+    await expect(page.getByRole('button', { name: 'Selesai Menjawab' })).toBeVisible();
+    await page.waitForTimeout(650);
+    await page.getByRole('button', { name: 'Selesai Menjawab' }).click();
+
+    // Ambiguous speech triggers explicit two-button PolarityPicker (never guesses)
+    await expect(page.getByText('Pilih jawaban yang paling sesuai')).toBeVisible();
+    await page.getByRole('button', { name: 'Belum pernah' }).click();
+    await expect(page.getByText('Apakah Anda ingin mengubah jawaban?')).toBeVisible();
+    await page.getByRole('button', { name: 'Tidak, simpan' }).click();
+
+    // Negative branch leads to P7
+    await expect(
+      page.getByRole('heading', {
+        name: 'Bagaimana cara Bapak/Ibu selama ini mencari informasi jadwal dan lokasi klinik?',
+      }),
+    ).toBeVisible();
+
+    // Wait for all queued answers to flush to Supabase, then reload mid-interview to verify resume at P7
+    await expect(page.getByText(/Menyimpan jawaban Anda/)).toBeHidden({ timeout: 30_000 });
+    await page.reload();
+    await expect(
+      page.getByRole('heading', {
+        name: 'Bagaimana cara Bapak/Ibu selama ini mencari informasi jadwal dan lokasi klinik?',
+      }),
+    ).toBeVisible();
+  });
+
+  test('non-admin user cannot reach admin data or routes', async ({ page }) => {
+    const res = await page.request.get('/api/admin/export?format=json');
+    expect([401, 403]).toContain(res.status());
+
+    await page.goto('/admin');
+    await page.waitForURL('**/admin/login');
+    await expect(page.getByText('Admin Sign In')).toBeVisible();
+  });
+});

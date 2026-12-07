@@ -1,0 +1,231 @@
+{
+  "$schema": "./_schema/interview.schema.json",
+  "schemaVersion": 1,
+  "slug": "patient-journey",
+  "title": "Wawancara Pengalaman Pasien & Website Klinik",
+  "description": "Wawancara suara singkat mengenai pengalaman mencari informasi klinik dan pendaftaran berobat.",
+  "locale": "id-ID",
+  "estimatedMinutes": 5,
+  "settings": {
+    "review": {
+      "perAnswerConfirm": true,
+      "finalReview": true
+    },
+    "maxAnswerSeconds": 90,
+    "retentionDays": 365,
+    "consent": {
+      "version": "2026-12-07",
+      "title": "Sebelum kita mulai",
+      "body": "Jawaban suara Anda akan direkam dan diubah menjadi teks agar tim kami dapat memahami pengalaman Anda dengan akurat. Peramban Anda dapat mengirim suara ke layanan pengenalan suaranya (misalnya Google atau Apple) untuk menampilkan teks langsung. Hanya tim berwenang yang dapat mengakses rekaman ini."
+    }
+  },
+  "start": "p1",
+  "questions": [
+    {
+      "id": "p1",
+      "type": "open",
+      "prompt": "Boleh saya tahu nama Bapak atau Ibu?",
+      "helper": "Ketuk mikrofon lalu sebutkan nama panggilan atau nama lengkap Anda.",
+      "next": "p2"
+    },
+    {
+      "id": "p2",
+      "type": "open",
+      "prompt": "Apa pekerjaan atau kegiatan sehari-hari Bapak/Ibu saat ini?",
+      "next": "p3"
+    },
+    {
+      "id": "p3",
+      "type": "open",
+      "prompt": "Menurut Bapak/Ibu, website itu seperti apa?",
+      "next": "p4"
+    },
+    {
+      "id": "p4",
+      "type": "open",
+      "prompt": "Apakah Bapak/Ibu setuju bahwa setiap klinik perlu memiliki website, dan mengapa?",
+      "next": "p5"
+    },
+    {
+      "id": "p5",
+      "type": "binary",
+      "prompt": "Apakah Bapak/Ibu pernah mencari informasi tentang klinik lewat internet sebelum berobat?",
+      "positive": {
+        "label": "Ya, pernah",
+        "keywords": ["pernah", "sudah pernah", "cari di google", "lihat di internet"],
+        "next": "p6"
+      },
+      "negative": {
+        "label": "Belum pernah",
+        "keywords": ["belum pernah", "tidak pernah", "enggak pernah", "gak pernah"],
+        "next": "p7"
+      }
+    },
+    {
+      "id": "p6",
+      "type": "open",
+      "prompt": "Boleh ceritakan pengalaman Bapak/Ibu saat mencari informasi klinik lewat internet?",
+      "next": "p9"
+    },
+    {
+      "id": "p7",
+      "type": "open",
+      "prompt": "Bagaimana cara Bapak/Ibu selama ini mencari informasi jadwal dan lokasi klinik?",
+      "next": "p8"
+    },
+    {
+      "id": "p8",
+      "type": "open",
+      "prompt": "Bagaimana pendapat Bapak/Ibu jika informasi jadwal dan lokasi klinik bisa dilihat lewat website di HP?",
+      "next": "p9"
+    },
+    {
+      "id": "p9",
+      "type": "open",
+      "prompt": "Bagaimana pendapat Bapak/Ibu mengenai kejelasan dan kelengkapan informasi klinik selama ini?",
+      "next": "p10"
+    },
+    {
+      "id": "p10",
+      "type": "open",
+      "prompt": "Menurut Bapak/Ibu, apa perbedaan website dibandingkan Instagram, TikTok, atau WhatsApp?",
+      "next": "p11"
+    },
+    {
+      "id": "p11",
+      "type": "open",
+      "prompt": "Seberapa penting keberadaan website bagi sebuah klinik menurut Bapak/Ibu?",
+      "next": "p12"
+    },
+    {
+      "id": "p12",
+      "type": "open",
+      "prompt": "Informasi atau layanan apa saja yang ingin Bapak/Ibu lihat di website sebuah klinik?",
+      "next": "p13"
+    },
+    {
+      "id": "p13",
+      "type": "binary",
+      "prompt": "Apakah Bapak/Ibu pernah berobat ke klinik atau rumah sakit?",
+      "positive": {
+        "label": "Pernah",
+        "keywords": ["pernah", "sudah pernah", "sering"],
+        "next": "p16"
+      },
+      "negative": {
+        "label": "Belum pernah",
+        "keywords": ["belum pernah", "tidak pernah", "belum pernah berobat"],
+        "next": "p14"
+      }
+    },
+    {
+      "id": "p14",
+      "type": "open",
+      "prompt": "Apa alasan Bapak/Ibu belum pernah berobat ke klinik atau rumah sakit?",
+      "next": "p14_enggan"
+    },
+    {
+      "id": "p14_enggan",
+      "type": "binary",
+      "prompt": "Apakah ada rasa enggan atau khawatir untuk datang ke klinik atau rumah sakit?",
+      "positive": {
+        "label": "Ya, merasa enggan",
+        "keywords": ["enggan", "takut", "khawatir", "ragu", "malas"],
+        "next": "p15"
+      },
+      "negative": {
+        "label": "Tidak, alasan lain",
+        "keywords": ["tidak enggan", "alasan lain", "selalu sehat", "tidak khawatir"],
+        "next": "p23"
+      }
+    },
+    {
+      "id": "p15",
+      "type": "open",
+      "prompt": "Mengapa Bapak/Ibu merasa enggan datang ke klinik atau rumah sakit?",
+      "next": "p23"
+    },
+    {
+      "id": "p16",
+      "type": "open",
+      "prompt": "Layanan apa saja yang pernah Bapak/Ibu gunakan di klinik atau rumah sakit?",
+      "next": "p17"
+    },
+    {
+      "id": "p17",
+      "type": "open",
+      "prompt": "Boleh ceritakan langkah-langkah mendaftar sampai akhirnya dilayani di klinik atau rumah sakit?",
+      "next": "p18"
+    },
+    {
+      "id": "p18",
+      "type": "open",
+      "prompt": "Hal apa yang terasa paling menyulitkan selama proses berobat tersebut?",
+      "next": "p19"
+    },
+    {
+      "id": "p19",
+      "type": "open",
+      "prompt": "Hal apa yang paling Bapak/Ibu sukai selama proses berobat tersebut?",
+      "next": "p20"
+    },
+    {
+      "id": "p20",
+      "type": "binary",
+      "prompt": "Apakah Bapak/Ibu pernah mendaftar berobat dari rumah atau memakai website/aplikasi fasilitas kesehatan?",
+      "positive": {
+        "label": "Sudah pernah",
+        "keywords": ["sudah", "sudah pernah", "pernah", "daftar online", "pakai aplikasi"],
+        "next": "p21"
+      },
+      "negative": {
+        "label": "Belum pernah",
+        "keywords": ["belum", "belum pernah", "tidak pernah", "daftar di tempat", "datang langsung"],
+        "next": "p22"
+      }
+    },
+    {
+      "id": "p21",
+      "type": "open",
+      "prompt": "Bagaimana pengalaman dan keperluan Bapak/Ibu saat memakai layanan pendaftaran online tersebut?",
+      "next": "p24"
+    },
+    {
+      "id": "p22",
+      "type": "open",
+      "prompt": "Apa alasan Bapak/Ibu belum pernah memakai website/aplikasi atau mendaftar berobat dari rumah?",
+      "next": "p23"
+    },
+    {
+      "id": "p23",
+      "type": "open",
+      "prompt": "Bagaimana pendapat Bapak/Ibu jika pendaftaran berobat bisa dilakukan dari rumah lewat HP?",
+      "next": "p24"
+    },
+    {
+      "id": "p24",
+      "type": "open",
+      "prompt": "Menurut Bapak/Ibu, seperti apa cara daftar berobat yang paling ideal?",
+      "next": "p25"
+    },
+    {
+      "id": "p25",
+      "type": "open",
+      "prompt": "Seperti apa tampilan dan cara pemakaian website di HP yang terasa nyaman bagi Bapak/Ibu?",
+      "next": "p26"
+    },
+    {
+      "id": "p26",
+      "type": "open",
+      "prompt": "Sebagai penutup, adakah pesan atau masukan tambahan yang ingin Bapak/Ibu sampaikan?",
+      "optional": true,
+      "next": "thanks"
+    },
+    {
+      "id": "thanks",
+      "type": "end",
+      "title": "Terima kasih!",
+      "message": "Semua jawaban Anda sudah tersimpan dengan aman."
+    }
+  ]
+}

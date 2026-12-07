@@ -1,0 +1,36 @@
+import { redirect } from 'next/navigation';
+import { listActiveAnswers } from '@/entities/answer/server';
+import { readSessionCookieForId } from '@/entities/session/server';
+import { PAGE_ROUTES } from '@/shared/config';
+import { getHtmlLang } from '@/shared/i18n';
+import { InterviewRunClient } from './InterviewRunClient';
+
+export async function InterviewRunPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const session = await readSessionCookieForId();
+
+  if (!session || session.expired || session.interviewSlug !== slug) {
+    redirect(PAGE_ROUTES.INTERVIEW_LANDING(slug));
+  }
+
+  if (session.status === 'completed') {
+    redirect(PAGE_ROUTES.INTERVIEW_DONE(slug));
+  }
+
+  const activeAnswers = await listActiveAnswers(session.id);
+
+  return (
+    <div lang={getHtmlLang(session.definition.locale)} className="flex flex-1 flex-col">
+      <InterviewRunClient
+        sessionId={session.id}
+        slug={slug}
+        definition={session.definition}
+        initialAnswers={activeAnswers}
+      />
+    </div>
+  );
+}

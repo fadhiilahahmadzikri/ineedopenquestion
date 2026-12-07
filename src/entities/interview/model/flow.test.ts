@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import patientJourneyJson from '../../../../interviews/patient-journey.json';
+import { deriveFlow, offPathAnswerIds } from './flow';
+import { computeProgress, shortestRemaining } from './progress';
+import type { InterviewDefinition } from './schema';
+
+const def = patientJourneyJson as InterviewDefinition;
+
+describe('deriveFlow & progress engine', () => {
+  it('routes positive and negative branches and preserves shared downstream nodes on branch flip', () => {
+    const beforeAnswers = [
+      { questionId: 'p1', polarity: null },
+      { questionId: 'p2', polarity: null },
+      { questionId: 'p3', polarity: null },
+      { questionId: 'p4', polarity: null },
+      { questionId: 'p5', polarity: 'positive' as const },
+      { questionId: 'p6', polarity: null },
+      { questionId: 'p9', polarity: null },
+    ];
+
+    const flowBefore = deriveFlow(def, beforeAnswers);
+    expect(flowBefore.path).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p9', 'p10']);
+    expect(flowBefore.currentId).toBe('p10');
+    expect(flowBefore.complete).toBe(false);
+
+    // Flip p5 from positive -> negative
+    const flippedAnswers = beforeAnswers.map((a) =>
+      a.questionId === 'p5' ? { ...a, polarity: 'negative' as const } : a,
+    );
+    const flowAfter = deriveFlow(def, flippedAnswers);
+    expect(flowAfter.currentId).toBe('p7');
+    expect(offPathAnswerIds(def, flippedAnswers)).toEqual(['p6', 'p9']);
+  });
+
+  it('routes p20 positive via connector (B) straight to p24 skipping p22 and p23', () => {
+    const pathToP24 = [
+      { questionId: 'p1', polarity: null },
+      { questionId: 'p2', polarity: null },
+      { questionId: 'p3', polarity: null },
+      { questionId: 'p4', polarity: null },
+      { questionId: 'p5', polarity: 'positive' as const },
+      { questionId: 'p6', polarity: null },
+      { questionId: 'p9', polarity: null },
+      { questionId: 'p10', polarity: null },
+      { questionId: 'p11', polarity: null },
+      { questionId: 'p12', polarity: null },
+      { questionId: 'p13', polarity: 'positive' as const },
+      { questionId: 'p16', polarity: null },
+      { questionId: 'p17', polarity: null },
+      { questionId: 'p18', polarity: null },
+      { questionId: 'p19', polarity: null },
+      { questionId: 'p20', polarity: 'positive' as const },
+      { questionId: 'p21', polarity: null },
+    ];
+
+    const flow = deriveFlow(def, pathToP24);
+    expect(flow.currentId).toBe('p24');
+    expect(flow.path).not.toContain('p22');
+    expect(flow.path).not.toContain('p23');
+  });
+
+  it('computes shortestRemaining and non-zero progress', () => {
+    expect(shortestRemaining(def, 'thanks')).toBe(0);
+    expect(shortestRemaining(def, 'p26')).toBe(1);
+    const progress = computeProgress(def, [{ questionId: 'p1', polarity: null }]);
+    expect(progress.questionNumber).toBe(2);
+    expect(progress.percent).toBeGreaterThan(0);
+    expect(progress.percent).toBeLessThan(100);
+  });
+});

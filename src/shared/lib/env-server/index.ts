@@ -1,0 +1,46 @@
+import 'server-only';
+import { z } from 'zod';
+
+const serverEnvSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.url(),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
+  SUPABASE_SECRET_KEY: z.string().min(1),
+  DATABASE_URL: z.string().min(1),
+  DATABASE_DIRECT_URL: z.string().min(1).optional(),
+  APP_ORIGIN: z.url(),
+  SESSION_TOKEN_PEPPER: z.string().min(32),
+  CRON_SECRET: z.string().min(16),
+  STT_PROVIDER: z.enum(['none', 'claude_ws', 'deepgram', 'openai']).default('none'),
+  STT_API_KEY: z.string().optional(),
+  CLAUDE_ORGANIZATION_UUID: z.uuid().optional(),
+  CLAUDE_COOKIE: z.string().optional(),
+  CLAUDE_USER_AGENT: z
+    .string()
+    .default(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36',
+    ),
+  CLAUDE_LANGUAGE: z.string().default('id-ID'),
+  CLAUDE_STT_PROVIDER: z.string().default('deepgram-nova3'),
+  CLAUDE_ENDPOINTING_MS: z.coerce.number().int().min(100).max(5000).default(300),
+  CLAUDE_UTTERANCE_END_MS: z.coerce.number().int().min(200).max(10000).default(1000),
+  NEXT_PUBLIC_ENABLE_VOICE_LAB: z.enum(['0', '1']).default('0'),
+  NEXT_PUBLIC_E2E: z.enum(['0', '1']).default('0'),
+  SENTRY_DSN: z.string().optional(),
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+let cachedServerEnv: ServerEnv | null = null;
+
+export function getServerEnv(): ServerEnv {
+  if (cachedServerEnv) return cachedServerEnv;
+  cachedServerEnv = serverEnvSchema.parse({
+    ...process.env,
+    STT_API_KEY: process.env.STT_API_KEY || undefined,
+    CLAUDE_ORGANIZATION_UUID: process.env.CLAUDE_ORGANIZATION_UUID || undefined,
+    CLAUDE_COOKIE: process.env.CLAUDE_COOKIE || undefined,
+    DATABASE_DIRECT_URL: process.env.DATABASE_DIRECT_URL || undefined,
+    SENTRY_DSN: process.env.SENTRY_DSN || undefined,
+  });
+  return cachedServerEnv;
+}

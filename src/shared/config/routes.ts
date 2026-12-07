@@ -1,0 +1,31 @@
+export const PAGE_ROUTES = {
+  HOME: '/',
+  INTERVIEW_LANDING: (slug: string) => `/i/${encodeURIComponent(slug)}`,
+  INTERVIEW_RUN: (slug: string) => `/i/${encodeURIComponent(slug)}/run`,
+  INTERVIEW_DONE: (slug: string) => `/i/${encodeURIComponent(slug)}/done`,
+  ADMIN_HOME: '/admin',
+  ADMIN_LOGIN: '/admin/login',
+  ADMIN_INTERVIEW: (interviewId: string) => `/admin/interviews/${encodeURIComponent(interviewId)}`,
+  ADMIN_SESSION: (sessionId: string) => `/admin/sessions/${encodeURIComponent(sessionId)}`,
+  VOICE_LAB: '/lab/voice',
+} as const;
+
+export const API_ROUTES = {
+  HEALTH: '/api/health',
+  SESSIONS: '/api/sessions',
+  SESSION_DETAIL: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}`,
+  SESSION_AUDIO_UPLOAD: (sessionId: string) =>
+    `/api/sessions/${encodeURIComponent(sessionId)}/audio-upload`,
+  SESSION_TRANSCRIBE: (sessionId: string) =>
+    `/api/sessions/${encodeURIComponent(sessionId)}/transcribe`,
+  SESSION_ANSWERS: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/answers`,
+  SESSION_REVIEW: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/review`,
+  SESSION_COMPLETE: (sessionId: string) =>
+    `/api/sessions/${encodeURIComponent(sessionId)}/complete`,
+  SESSION_EVENTS: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/events`,
+  ADMIN_EXPORT: '/api/admin/export',
+  ADMIN_INTERVIEWS_PUBLISH: '/api/admin/interviews/publish',
+  ADMIN_SESSION_DELETE: (sessionId: string) =>
+    `/api/admin/sessions/${encodeURIComponent(sessionId)}`,
+  CRON_RETENTION: '/api/cron/retention',
+} as const;

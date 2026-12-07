@@ -1,0 +1,62 @@
+export const SESSION_COOKIE_NAME = 'vi_session' as const;
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+export const AUDIO_BUCKET_NAME = 'interview-audio' as const;
+export const AUDIO_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB
+export const AUDIO_MIN_DURATION_MS = 500;
+export const AUDIO_SILENCE_HINT_MS = 8000;
+export const AUDIO_WATCHDOG_VOICED_MS = 2500;
+export const AUDIO_VOICED_RMS_THRESHOLD = 0.02;
+export const AUDIO_DEFAULT_MAX_SECONDS = 90;
+export const AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS = 60;
+export const AUDIO_ORPHAN_MIN_AGE_HOURS = 24;
+export const AUDIO_RECORDER_BITRATE = 32_000;
+export const AUDIO_TIMESLICE_MS = 1000;
+
+export const ALLOWED_AUDIO_BASE_MIMES = [
+  'audio/webm',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/wav',
+  'audio/x-m4a',
+] as const;
+
+export const RECORDER_MIME_CANDIDATES = [
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/mp4;codecs=mp4a.40.2',
+  'audio/mp4',
+  'audio/ogg;codecs=opus',
+] as const;
+
+export const STT_TIMEOUT_MS = 20_000;
+export const EVENTS_BATCH_LIMIT = 50;
+export const OUTBOX_DB_KEY_PREFIX = 'vi_outbox_' as const;
+export const OUTBOX_MAX_BACKOFF_MS = 60_000;
+export const OUTBOX_BASE_BACKOFF_MS = 1000;
+export const SPEECH_MAX_RESTARTS = 20;
+export const SPEECH_RESTART_DELAY_MS = 150;
+export const SPEECH_STOP_FLUSH_MS = 1500;
+
+export const HTTP_HEADERS = {
+  CONTENT_TYPE: 'Content-Type',
+  ORIGIN: 'Origin',
+  AUTHORIZATION: 'Authorization',
+  X_REQUEST_ID: 'x-request-id',
+  USER_AGENT: 'user-agent',
+  X_FORWARDED_FOR: 'x-forwarded-for',
+} as const;
+
+export const MIME_TYPES = {
+  JSON: 'application/json',
+  CSV: 'text/csv; charset=utf-8',
+} as const;
+
+export const RATE_LIMIT_WINDOWS = {
+  START_SESSION_PER_MIN: { limit: 20, windowMs: 60_000 },
+  AUDIO_UPLOAD_PER_MIN: { limit: 30, windowMs: 60_000 },
+  TRANSCRIBE_PER_MIN: { limit: 15, windowMs: 60_000 },
+  COMMIT_PER_MIN: { limit: 40, windowMs: 60_000 },
+  EVENTS_PER_MIN: { limit: 60, windowMs: 60_000 },
+} as const;

@@ -1,0 +1,123 @@
+import 'server-only';
+import { randomUUID } from 'node:crypto';
+import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
+import { readSessionCookieForId, type SessionWithVersion } from '@/entities/session/server';
+import { requireAdminServer, type AuthenticatedAdmin } from '@/features/admin-auth/server';
+import { HTTP_HEADERS } from '@/shared/config';
+import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
+import { serverLogger } from '@/shared/lib/logger';
+import { rateLimiter, type RateLimitRule } from '@/shared/lib/rate-limit';
+import { err, ok, type Result } from '@/shared/lib/result';
+import { checkMutationOrigin } from './origin-check';
+
+export function getRequestId(request: NextRequest): string {
+  return request.headers.get(HTTP_HEADERS.X_REQUEST_ID) ?? randomUUID().slice(0, 8);
+}
+
+export function getClientIp(request: NextRequest): string {
+  const forwarded = request.headers.get(HTTP_HEADERS.X_FORWARDED_FOR);
+  return forwarded?.split(',')[0]?.trim() || '127.0.0.1';
+}
+
+export function problemResponse(error: AppError, requestId: string, headers?: HeadersInit) {
+  return NextResponse.json(
+    {
+      error: {
+        code: error.code,
+        message: error.message,
+        ...(error.details !== undefined ? { details: error.details } : {}),
+      },
+    },
+    {
+      status: error.status,
+      headers: {
+        [HTTP_HEADERS.X_REQUEST_ID]: requestId,
+        ...headers,
+      },
+    },
+  );
+}
+
+export async function parseJsonBody<T>(
+  request: NextRequest,
+  schema: z.ZodType<T>,
+): Promise<Result<T, AppError>> {
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Invalid JSON request body.', 400));
+  }
+
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    return err(
+      appError(ERROR_CODES.VALIDATION_ERROR, 'Request validation failed.', 400, parsed.error.issues),
+    );
+  }
+  return ok(parsed.data);
+}
+
+export async function enforceRateLimit(
+  key: string,
+  rule: RateLimitRule,
+): Promise<Result<void, AppError>> {
+  const res = await rateLimiter.check(key, rule);
+  if (!res.allowed) {
+    return err(
+      appError(ERROR_CODES.RATE_LIMITED, 'Too many requests.', 429, {
+        retryAfterSeconds: res.retryAfterSeconds,
+      }),
+    );
+  }
+  return ok(undefined);
+}
+
+export async function requireRespondentSession(
+  request: NextRequest,
+  sessionId: string,
+  options?: { checkOrigin?: boolean; rateLimit?: RateLimitRule },
+): Promise<Result<SessionWithVersion, AppError>> {
+  if (options?.checkOrigin) {
+    const originRes = checkMutationOrigin(request);
+    if (!originRes.ok) return originRes;
+  }
+
+  const session = await readSessionCookieForId(sessionId);
+  if (!session) {
+    return err(appError(ERROR_CODES.SESSION_NOT_FOUND, 'Interview session not found.', 404));
+  }
+  if (session.expired) {
+    return err(appError(ERROR_CODES.SESSION_EXPIRED, 'Interview session has expired.', 410));
+  }
+
+  if (options?.rateLimit) {
+    const rl = await enforceRateLimit(
+      `session:${session.id}:${request.nextUrl.pathname}`,
+      options.rateLimit,
+    );
+    if (!rl.ok) return rl;
+  }
+
+  return ok(session);
+}
+
+export async function requireAdminRoute(
+  request: NextRequest,
+  options?: { checkOrigin?: boolean },
+): Promise<Result<AuthenticatedAdmin, AppError>> {
+  if (options?.checkOrigin) {
+    const originRes = checkMutationOrigin(request);
+    if (!originRes.ok) return originRes;
+  }
+  return requireAdminServer();
+}
+
+export function logRouteError(requestId: string, route: string, error: unknown): void {
+  serverLogger.error('Unhandled route error', {
+    requestId,
+    route,
+    error: error instanceof Error ? error.message : String(error),
+  });
+}

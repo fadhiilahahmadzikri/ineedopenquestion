@@ -1,0 +1,194 @@
+import { relations, sql } from 'drizzle-orm';
+import {
+  bigint,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
+
+export const interviewStatusEnum = pgEnum('interview_status', ['draft', 'published', 'archived']);
+export const sessionStatusEnum = pgEnum('session_status', [
+  'in_progress',
+  'completed',
+  'abandoned',
+]);
+export const inputMethodEnum = pgEnum('input_method', ['voice', 'tap', 'skip']);
+export const transcriptSourceEnum = pgEnum('transcript_source', [
+  'web_speech',
+  'server_stt',
+  'none',
+]);
+export const branchPolarityEnum = pgEnum('branch_polarity', ['positive', 'negative']);
+
+export const interviews = pgTable(
+  'interviews',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    slug: text('slug').notNull().unique(),
+    title: text('title').notNull(),
+    status: interviewStatusEnum('status').notNull().default('draft'),
+    publishedVersionId: uuid('published_version_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check('interviews_slug_format_chk', sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`)],
+);
+
+export const interviewVersions = pgTable(
+  'interview_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    interviewId: uuid('interview_id')
+      .notNull()
+      .references((): AnyPgColumn => interviews.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    definition: jsonb('definition').$type<Record<string, unknown>>().notNull(),
+    checksum: text('checksum').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('interview_versions_positive_chk', sql`${table.version} > 0`),
+    unique('interview_versions_interview_id_version_key').on(table.interviewId, table.version),
+  ],
+);
+
+export const interviewSessions = pgTable(
+  'interview_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    interviewVersionId: uuid('interview_version_id')
+      .notNull()
+      .references(() => interviewVersions.id),
+    status: sessionStatusEnum('status').notNull().default('in_progress'),
+    tokenHash: text('token_hash').notNull(),
+    locale: text('locale').notNull(),
+    consentTextVersion: text('consent_text_version').notNull(),
+    consentedAt: timestamp('consented_at', { withTimezone: true }).notNull(),
+    userAgent: text('user_agent'),
+    capability: jsonb('capability').$type<Record<string, unknown>>().notNull().default({}),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('interview_sessions_version_status_idx').on(
+      table.interviewVersionId,
+      table.status,
+      table.startedAt,
+    ),
+  ],
+);
+
+export const answers = pgTable(
+  'answers',
+  {
+    id: uuid('id').primaryKey(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => interviewSessions.id, { onDelete: 'cascade' }),
+    questionId: text('question_id').notNull(),
+    inputMethod: inputMethodEnum('input_method').notNull(),
+    polarity: branchPolarityEnum('polarity'),
+    transcript: text('transcript'),
+    transcriptSource: transcriptSourceEnum('transcript_source').notNull().default('none'),
+    transcriptConfidence: real('transcript_confidence'),
+    audioPath: text('audio_path'),
+    audioMime: text('audio_mime'),
+    audioDurationMs: integer('audio_duration_ms'),
+    audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
+    captureStrategy: text('capture_strategy'),
+    degradedReason: text('degraded_reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    supersededAt: timestamp('superseded_at', { withTimezone: true }),
+    supersededReason: text('superseded_reason'),
+  },
+  (table) => [
+    uniqueIndex('answers_one_active_per_question')
+      .on(table.sessionId, table.questionId)
+      .where(sql`${table.supersededAt} is null`),
+    index('answers_session_idx').on(table.sessionId, table.createdAt),
+    check(
+      'answers_confidence_range_chk',
+      sql`${table.transcriptConfidence} between 0 and 1`,
+    ),
+    check('answers_duration_nonneg_chk', sql`${table.audioDurationMs} >= 0`),
+    check('answers_size_nonneg_chk', sql`${table.audioSizeBytes} >= 0`),
+    check(
+      'answers_superseded_reason_chk',
+      sql`${table.supersededReason} in ('replaced', 'branch_changed')`,
+    ),
+    check(
+      'answers_superseded_pair_chk',
+      sql`(${table.supersededAt} is null) = (${table.supersededReason} is null)`,
+    ),
+  ],
+);
+
+export const sessionEvents = pgTable(
+  'session_events',
+  {
+    id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => interviewSessions.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('session_events_session_idx').on(table.sessionId, table.occurredAt)],
+);
+
+export const appAdmins = pgTable('app_admins', {
+  userId: uuid('user_id').primaryKey(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const interviewsRelations = relations(interviews, ({ many, one }) => ({
+  versions: many(interviewVersions),
+  publishedVersion: one(interviewVersions, {
+    fields: [interviews.publishedVersionId],
+    references: [interviewVersions.id],
+  }),
+}));
+
+export const interviewVersionsRelations = relations(interviewVersions, ({ one, many }) => ({
+  interview: one(interviews, {
+    fields: [interviewVersions.interviewId],
+    references: [interviews.id],
+  }),
+  sessions: many(interviewSessions),
+}));
+
+export const interviewSessionsRelations = relations(interviewSessions, ({ one, many }) => ({
+  version: one(interviewVersions, {
+    fields: [interviewSessions.interviewVersionId],
+    references: [interviewVersions.id],
+  }),
+  answers: many(answers),
+  events: many(sessionEvents),
+}));
+
+export const answersRelations = relations(answers, ({ one }) => ({
+  session: one(interviewSessions, {
+    fields: [answers.sessionId],
+    references: [interviewSessions.id],
+  }),
+}));
+
+export const sessionEventsRelations = relations(sessionEvents, ({ one }) => ({
+  session: one(interviewSessions, {
+    fields: [sessionEvents.sessionId],
+    references: [interviewSessions.id],
+  }),
+}));

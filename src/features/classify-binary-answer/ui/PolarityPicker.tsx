@@ -1,0 +1,42 @@
+'use client';
+
+import type { BinaryQuestion, Polarity } from '@/entities/interview';
+import { useT } from '@/shared/i18n';
+import { Button } from '@/shared/ui/button';
+
+interface PolarityPickerProps {
+  locale: string;
+  question: BinaryQuestion;
+  onSelect: (polarity: Polarity) => void;
+}
+
+export function PolarityPicker({ locale, question, onSelect }: PolarityPickerProps) {
+  const t = useT(locale);
+  return (
+    <div className="flex flex-col gap-4 py-2 text-center">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-medium text-foreground">{t.pickPolarityTitle}</h2>
+        <p className="text-sm text-muted-foreground">{t.pickPolarityBody}</p>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <Button
+          type="button"
+          size="lg"
+          className="h-12 w-full rounded-xl"
+          onClick={() => onSelect('positive')}
+        >
+          {question.positive.label}
+        </Button>
+        <Button
+          type="button"
+          size="lg"
+          variant="secondary"
+          className="h-12 w-full rounded-xl"
+          onClick={() => onSelect('negative')}
+        >
+          {question.negative.label}
+        </Button>
+      </div>
+    </div>
+  );
+}

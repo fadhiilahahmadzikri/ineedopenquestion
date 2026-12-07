@@ -1,0 +1,60 @@
+import { z } from 'zod';
+
+export const audioUploadRequestSchema = z.strictObject({
+  answerId: z.uuid(),
+  mime: z.string().min(1).max(100),
+  sizeBytes: z.number().int().min(1).max(20 * 1024 * 1024),
+});
+
+export const audioUploadResponseSchema = z.strictObject({
+  path: z.string().min(1),
+  token: z.string().min(1),
+});
+
+export const transcribeRequestSchema = z.strictObject({
+  answerId: z.uuid(),
+  audioPath: z.string().min(1),
+  questionId: z.string().min(1),
+  mime: z.string().min(1).max(100).optional(),
+});
+
+export const transcribeResponseSchema = z.strictObject({
+  transcript: z.string(),
+  confidence: z.number().min(0).max(1).nullable(),
+  polarity: z.enum(['positive', 'negative']).nullable(),
+});
+
+export const commitAnswerRequestSchema = z.strictObject({
+  answerId: z.uuid(),
+  questionId: z.string().min(1),
+  inputMethod: z.enum(['voice', 'tap', 'skip']),
+  polarity: z.enum(['positive', 'negative']).nullable(),
+  transcript: z.string().max(5000).nullable(),
+  transcriptSource: z.enum(['web_speech', 'server_stt', 'none']),
+  transcriptConfidence: z.number().min(0).max(1).nullable(),
+  audio: z
+    .strictObject({
+      path: z.string().min(1),
+      mime: z.string().min(1),
+      durationMs: z.number().int().min(0),
+      sizeBytes: z.number().int().min(0),
+    })
+    .nullable(),
+  capture: z.strictObject({
+    strategy: z.enum(['concurrent', 'audio_only', 'tap_only']),
+    degradedReason: z.string().nullable(),
+  }),
+});
+
+export const commitAnswerResponseSchema = z.strictObject({
+  nextQuestionId: z.string().min(1),
+  complete: z.boolean(),
+  supersededQuestionIds: z.array(z.string()),
+});
+
+export type AudioUploadRequest = z.infer<typeof audioUploadRequestSchema>;
+export type AudioUploadResponse = z.infer<typeof audioUploadResponseSchema>;
+export type TranscribeRequest = z.infer<typeof transcribeRequestSchema>;
+export type TranscribeResponse = z.infer<typeof transcribeResponseSchema>;
+export type CommitAnswerRequest = z.infer<typeof commitAnswerRequestSchema>;
+export type CommitAnswerResponse = z.infer<typeof commitAnswerResponseSchema>;
