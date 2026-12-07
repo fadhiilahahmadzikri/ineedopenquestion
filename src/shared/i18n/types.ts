@@ -13,7 +13,9 @@ export interface TranslationDictionary {
   respondentNameLabel: string;
   respondentNamePlaceholder: string;
   consentRequiredHint: string;
+  consentDialogHint: string;
   consentCheckboxLabel: string;
+  agreeAndStart: string;
   estimatedDuration: (minutes: number) => string;
   exit: string;
   exitConfirmTitle: string;

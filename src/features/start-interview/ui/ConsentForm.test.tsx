@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConsentForm } from './ConsentForm';
 
 const pushMock = vi.fn();
@@ -16,24 +16,67 @@ vi.mock('../api/start.client', () => ({
   startSessionClient: (payload: unknown) => startSessionMock(payload),
 }));
 
+function setViewportWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: width,
+  });
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({
+      matches: width < 768,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
 describe('ConsentForm', () => {
   const baseProps = {
     slug: 'riset-uji',
     title: 'Survei Layanan',
     locale: 'id-ID',
-    consent: { version: 'v1', title: 'Persetujuan', body: 'Setuju direkam.' },
+    consent: { version: 'v1', title: 'Persetujuan Perekaman', body: 'Setuju direkam.' },
   };
 
-  it('collects optional respondent name when enabled and submits metadata cleanly', async () => {
+  afterEach(() => {
+    setViewportWidth(1024);
+  });
+
+  it('keeps onboarding compact and intercepts Start with a modal on desktop viewports', async () => {
+    setViewportWidth(1280);
     const user = userEvent.setup();
     startSessionMock.mockClear();
     pushMock.mockClear();
 
     render(<ConsentForm {...baseProps} collectRespondentName={true} />);
 
+    // Consent body and checkbox must NOT crowd initial onboarding card
+    expect(screen.queryByText('Setuju direkam.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+
     await user.type(screen.getByLabelText('Nama panggilan (opsional)'), 'Sari');
-    await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Mulai' }));
+
+    // Intercepted by desktop Dialog modal
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Persetujuan Perekaman')).toBeInTheDocument();
+    expect(screen.getByText('Setuju direkam.')).toBeInTheDocument();
+    expect(startSessionMock).not.toHaveBeenCalled();
+
+    const confirmBtn = screen.getByRole('button', { name: 'Setuju & Mulai' });
+    expect(confirmBtn).toBeDisabled();
+
+    await user.click(screen.getByRole('checkbox'));
+    expect(confirmBtn).toBeEnabled();
+    await user.click(confirmBtn);
 
     expect(startSessionMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -43,6 +86,41 @@ describe('ConsentForm', () => {
       }),
     );
     expect(pushMock).toHaveBeenCalledWith('/i/riset-uji/run');
+  });
+
+  it('intercepts Start with a bottom Drawer on mobile/Android viewports', async () => {
+    setViewportWidth(390);
+    const user = userEvent.setup();
+    startSessionMock.mockClear();
+    pushMock.mockClear();
+
+    render(<ConsentForm {...baseProps} />);
+
+    expect(screen.queryByText('Setuju direkam.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mulai' }));
+
+    expect(document.querySelector('[data-slot="drawer-content"]')).toBeInTheDocument();
+    expect(screen.getByText('Persetujuan Perekaman')).toBeInTheDocument();
+    expect(screen.getByText('Setuju direkam.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Setuju & Mulai' }));
+
+    expect(startSessionMock).toHaveBeenCalledTimes(1);
+    expect(pushMock).toHaveBeenCalledWith('/i/riset-uji/run');
+  });
+
+  it('blocks consent overlay and shows inline Zod FieldError when respondent name exceeds 80 chars', async () => {
+    const user = userEvent.setup();
+    render(<ConsentForm {...baseProps} collectRespondentName={true} />);
+
+    const input = screen.getByLabelText('Nama panggilan (opsional)');
+    fireEvent.change(input, { target: { value: 'a'.repeat(85) } });
+    fireEvent.blur(input);
+
+    expect(await screen.findByText('Nama panggilan maksimal 80 karakter.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mulai' }));
+    expect(screen.queryByText('Persetujuan Perekaman')).not.toBeInTheDocument();
   });
 
   it('highlights Resume without rendering competing Start button until explicitly expanded', async () => {

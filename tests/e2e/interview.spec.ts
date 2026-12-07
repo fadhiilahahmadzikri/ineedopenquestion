@@ -44,15 +44,17 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
     test.setTimeout(60_000);
     await page.goto(SAMPLE_INTERVIEW_URL, { waitUntil: 'networkidle' });
 
+    await page.getByRole('button', { name: 'Mulai' }).click();
+
     await expect(page.getByText('Sebelum kita mulai')).toBeVisible();
-    const startBtn = page.getByRole('button', { name: 'Mulai' });
-    await expect(startBtn).toBeDisabled();
+    const confirmStartBtn = page.getByRole('button', { name: 'Setuju & Mulai' });
+    await expect(confirmStartBtn).toBeDisabled();
 
     const consentCheckbox = page.getByRole('checkbox');
     await consentCheckbox.click();
     await expect(consentCheckbox).toHaveAttribute('aria-checked', 'true');
-    await expect(startBtn).toBeEnabled();
-    await startBtn.click();
+    await expect(confirmStartBtn).toBeEnabled();
+    await confirmStartBtn.click();
 
     await page.waitForURL('**/i/patient-journey/run');
     await expect(
