@@ -24,7 +24,7 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/shared/ui/popover';
 import { Spinner } from '@/shared/ui/spinner';
-import { buildAiPromptTemplateMarkdown, buildStarterJsonTemplate } from '../model/ai-template';
+import { buildFormatGuideMarkdown, buildStarterJsonTemplate } from '../model/json-template';
 
 interface JsonDropzoneImporterProps {
   initialJson?: string;
@@ -93,7 +93,7 @@ export function JsonDropzoneImporter({
 }: JsonDropzoneImporterProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [copiedGuide, setCopiedGuide] = useState(false);
   const [manualText, setManualText] = useState(initialJson);
   const [parseState, setParseState] = useState<ParseState>(() => parseAndValidateText(initialJson));
 
@@ -102,7 +102,7 @@ export function JsonDropzoneImporter({
       setParseState({
         status: 'error',
         title: 'Jenis file tidak didukung.',
-        issues: ['Unggah file berekstensi .json hasil dari AI atau template.'],
+        issues: ['Unggah file berekstensi .json yang sesuai dengan format template.'],
       });
       return;
     }
@@ -129,19 +129,19 @@ export function JsonDropzoneImporter({
     }
   }
 
-  async function handleCopyPrompt() {
-    await navigator.clipboard?.writeText(buildAiPromptTemplateMarkdown());
-    setCopiedPrompt(true);
-    setTimeout(() => setCopiedPrompt(false), 1800);
+  async function handleCopyGuide() {
+    await navigator.clipboard?.writeText(buildFormatGuideMarkdown());
+    setCopiedGuide(true);
+    setTimeout(() => setCopiedGuide(false), 1800);
   }
 
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <CardTitle className="text-base">Impor Template AI atau File JSON</CardTitle>
+          <CardTitle className="text-base">Impor JSON</CardTitle>
           <CardDescription>
-            Unduh panduan prompt untuk asisten AI Anda, lalu jatuhkan file .json hasil pemetaannya
+            Unduh template beserta panduan formatnya, lalu jatuhkan file .json hasil penyusunan Anda
             ke area di bawah ini.
           </CardDescription>
         </div>
@@ -149,12 +149,12 @@ export function JsonDropzoneImporter({
         <Popover>
           <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>
             <DownloadIcon data-icon="inline-start" aria-hidden="true" />
-            Template AI
+            Unduh Template
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 p-2">
             <PopoverHeader className="px-2 py-1">
               <PopoverTitle className="text-xs font-medium text-muted-foreground">
-                Siapkan Konteks untuk AI
+                Template &amp; Panduan Format
               </PopoverTitle>
             </PopoverHeader>
             <div className="flex flex-col gap-1 pt-1">
@@ -163,17 +163,17 @@ export function JsonDropzoneImporter({
                 className="flex items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
                 onClick={() =>
                   downloadTextFile(
-                    'panduan-prompt-ai.md',
-                    buildAiPromptTemplateMarkdown(),
+                    'panduan-format-wawancara.md',
+                    buildFormatGuideMarkdown(),
                     'text/markdown;charset=utf-8',
                   )
                 }
               >
                 <FileTextIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="flex flex-col">
-                  <span className="font-medium">Unduh Panduan &amp; Prompt (.md)</span>
+                  <span className="font-medium">Panduan Format &amp; Skema (.md)</span>
                   <span className="text-xs text-muted-foreground">
-                    Kirim ke ChatGPT/Claude bersama topik Anda
+                    Aturan skema, tipe pertanyaan, dan contoh
                   </span>
                 </span>
               </button>
@@ -191,7 +191,7 @@ export function JsonDropzoneImporter({
               >
                 <FileJsonIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="flex flex-col">
-                  <span className="font-medium">Unduh Contoh JSON (.json)</span>
+                  <span className="font-medium">Contoh Template JSON (.json)</span>
                   <span className="text-xs text-muted-foreground">
                     Struktur siap pakai dengan cabang biner
                   </span>
@@ -201,15 +201,15 @@ export function JsonDropzoneImporter({
               <button
                 type="button"
                 className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-                onClick={() => void handleCopyPrompt()}
+                onClick={() => void handleCopyGuide()}
               >
-                {copiedPrompt ? (
+                {copiedGuide ? (
                   <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 ) : (
                   <CopyIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 )}
                 <span className="font-medium">
-                  {copiedPrompt ? 'Prompt Tersalin ke Clipboard' : 'Salin Prompt AI'}
+                  {copiedGuide ? 'Panduan Tersalin' : 'Salin Panduan Format'}
                 </span>
               </button>
             </div>
@@ -246,7 +246,7 @@ export function JsonDropzoneImporter({
             Jatuhkan file .json di sini, atau klik untuk memilih
           </span>
           <span className="text-xs text-muted-foreground">
-            Sistem langsung memeriksa struktur dan alur percabangan secara otomatis
+            Sistem langsung memeriksa struktur skema dan alur percabangan secara otomatis
           </span>
         </button>
 

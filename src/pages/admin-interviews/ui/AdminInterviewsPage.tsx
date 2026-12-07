@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { PlusIcon } from 'lucide-react';
+import { ClipboardListIcon, PlusIcon } from 'lucide-react';
 import { listInterviewsForAdmin } from '@/entities/interview/server';
 import { InterviewRowActions } from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
@@ -7,6 +7,14 @@ import { formatInterviewStatusLabel } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import {
   Table,
   TableBody,
@@ -40,20 +48,28 @@ export async function AdminInterviewsPage() {
         </CardHeader>
         <CardContent className="p-0">
           {interviews.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-              <p className="text-sm text-muted-foreground">
-                Belum ada wawancara dibuat. Klik tombol di atas untuk mulai membuat pertanyaan.
-              </p>
-              <Button
-                render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} />}
-                nativeButton={false}
-                variant="outline"
-                size="sm"
-              >
-                <PlusIcon data-icon="inline-start" />
-                Buat Wawancara Pertama
-              </Button>
-            </div>
+            <Empty className="py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <ClipboardListIcon aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>Belum ada wawancara</EmptyTitle>
+                <EmptyDescription>
+                  Buat proyek wawancara pertama Anda untuk mulai mengumpulkan jawaban narasumber.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button
+                  render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} />}
+                  nativeButton={false}
+                  variant="outline"
+                  size="sm"
+                >
+                  <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                  Buat Wawancara Pertama
+                </Button>
+              </EmptyContent>
+            </Empty>
           ) : (
             <Table>
               <TableHeader>

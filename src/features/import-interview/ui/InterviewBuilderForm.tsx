@@ -148,7 +148,7 @@ export function InterviewBuilderForm({
     >
       <TabsList>
         <TabsTrigger value="visual">Editor Visual</TabsTrigger>
-        <TabsTrigger value="json">Impor JSON (AI)</TabsTrigger>
+        <TabsTrigger value="json">Impor JSON</TabsTrigger>
       </TabsList>
 
       {feedback ? (

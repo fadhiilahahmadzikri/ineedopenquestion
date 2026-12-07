@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { buildStarterJsonTemplate } from '../model/ai-template';
+import { buildStarterJsonTemplate } from '../model/json-template';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 
 describe('JsonDropzoneImporter', () => {
-  it('opens Template AI popover, validates uploaded .json files, and triggers load/publish', async () => {
+  it('opens template popover, validates uploaded .json files, and triggers load/publish', async () => {
     const user = userEvent.setup();
     const onLoadToVisual = vi.fn();
     const onPublishJson = vi.fn(async () => {});
@@ -18,9 +18,9 @@ describe('JsonDropzoneImporter', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /Template AI/i }));
-    expect(screen.getByRole('button', { name: /Unduh Panduan & Prompt/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Unduh Contoh JSON/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Unduh Template/i }));
+    expect(screen.getByRole('button', { name: /Panduan Format & Skema/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Contoh Template JSON/i })).toBeInTheDocument();
 
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     expect(fileInput).not.toBeNull();

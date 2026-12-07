@@ -1,11 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { EyeIcon } from 'lucide-react';
+import { EyeIcon, MessageSquareTextIcon } from 'lucide-react';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatSessionStatusLabel } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import {
   Table,
   TableBody,
@@ -36,18 +43,28 @@ export function AdminSessionsTable({
   emptyMessage = 'Belum ada jawaban wawancara yang masuk.',
 }: AdminSessionsTableProps) {
   if (sessions.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>;
+    return (
+      <Empty className="py-10">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <MessageSquareTextIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>Belum ada jawaban</EmptyTitle>
+          <EmptyDescription>{emptyMessage}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   }
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          {showInterviewColumn ? <TableHead>Wawancara</TableHead> : null}
-          <TableHead>Status</TableHead>
+          {showInterviewColumn ? <TableHead className="pl-6">Wawancara</TableHead> : null}
+          <TableHead className={showInterviewColumn ? undefined : 'pl-6'}>Status</TableHead>
           <TableHead>Jawaban Terisi</TableHead>
           <TableHead className="hidden sm:table-cell">Waktu Mulai</TableHead>
-          <TableHead className="sticky right-0 z-10 border-l border-border/60 bg-card text-right">
+          <TableHead className="sticky right-0 z-10 border-l border-border/60 bg-card pr-6 text-right">
             Aksi
           </TableHead>
         </TableRow>
@@ -56,9 +73,11 @@ export function AdminSessionsTable({
         {sessions.map((s) => (
           <TableRow key={s.id}>
             {showInterviewColumn ? (
-              <TableCell className="max-w-xs truncate font-medium">{s.interviewTitle}</TableCell>
+              <TableCell className="max-w-xs truncate pl-6 font-medium">
+                {s.interviewTitle}
+              </TableCell>
             ) : null}
-            <TableCell>
+            <TableCell className={showInterviewColumn ? undefined : 'pl-6'}>
               <Badge variant={s.status === 'completed' ? 'default' : 'secondary'}>
                 {formatSessionStatusLabel(s.status)}
               </Badge>
@@ -67,7 +86,7 @@ export function AdminSessionsTable({
             <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
               {new Date(s.startedAt).toLocaleString('id-ID')}
             </TableCell>
-            <TableCell className="sticky right-0 z-10 border-l border-border/60 bg-card text-right">
+            <TableCell className="sticky right-0 z-10 border-l border-border/60 bg-card pr-6 text-right">
               <Tooltip>
                 <TooltipTrigger
                   render={

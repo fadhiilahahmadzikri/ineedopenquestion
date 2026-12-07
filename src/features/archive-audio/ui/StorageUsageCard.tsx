@@ -7,6 +7,13 @@ import { ARCHIVE_LIMITS, PAGE_ROUTES } from '@/shared/config';
 import { formatBytes } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import { Progress } from '@/shared/ui/progress';
 import { Spinner } from '@/shared/ui/spinner';
 
@@ -54,9 +61,17 @@ export function StorageUsageCard({
         <Progress value={quotaPct} />
 
         {stats.storedFileCount === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
-            Penyimpanan bersih. Belum ada rekaman suara baru yang perlu diarsipkan.
-          </p>
+          <Empty className="border py-8">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <HardDriveIcon aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>Penyimpanan bersih</EmptyTitle>
+              <EmptyDescription>
+                Belum ada rekaman suara baru yang tersimpan untuk diarsipkan.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-muted-foreground">

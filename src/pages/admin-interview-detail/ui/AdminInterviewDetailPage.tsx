@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon, ExternalLinkIcon } from 'lucide-react';
+import { ExternalLinkIcon } from 'lucide-react';
 import { getInterviewByIdForAdmin } from '@/entities/interview/server';
 import { listSessionsForAdmin } from '@/entities/session/server';
 import {
@@ -12,6 +12,14 @@ import { InterviewBuilderForm, InterviewRowActions } from '@/features/import-int
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatInterviewStatusLabel } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/shared/ui/breadcrumb';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -40,16 +48,19 @@ export async function AdminInterviewDetailPage({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <Button
-            render={<Link href={PAGE_ROUTES.ADMIN_HOME} />}
-            nativeButton={false}
-            variant="ghost"
-            size="sm"
-            className="w-fit"
-          >
-            <ArrowLeftIcon data-icon="inline-start" />
-            Kembali ke Daftar Wawancara
-          </Button>
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink render={<Link href={PAGE_ROUTES.ADMIN_HOME} />}>
+                  Wawancara
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage className="max-w-xs truncate">{interview.title}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
           <h1 className="text-xl font-semibold tracking-tight">{interview.title}</h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Badge variant={interview.status === 'published' ? 'default' : 'secondary'}>
@@ -77,7 +88,7 @@ export async function AdminInterviewDetailPage({
               variant="outline"
               size="sm"
             >
-              <ExternalLinkIcon data-icon="inline-start" />
+              <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />
               Buka Tautan Narasumber
             </Button>
           ) : null}
@@ -92,11 +103,11 @@ export async function AdminInterviewDetailPage({
 
         <TabsContent value="responses" className="pt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/60">
               <CardTitle className="text-base">Daftar Narasumber ({sessions.length})</CardTitle>
               <ExportResponsesPopover interviewId={interview.id} />
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-0">
               <AdminSessionsTable
                 sessions={sessions}
                 showInterviewColumn={false}

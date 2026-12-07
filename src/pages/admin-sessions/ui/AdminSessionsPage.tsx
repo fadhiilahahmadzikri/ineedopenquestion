@@ -19,10 +19,10 @@ export async function AdminSessionsPage() {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b border-border/60">
           <CardTitle className="text-base">Riwayat Narasumber ({sessions.length})</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           <AdminSessionsTable sessions={sessions} />
         </CardContent>
       </Card>

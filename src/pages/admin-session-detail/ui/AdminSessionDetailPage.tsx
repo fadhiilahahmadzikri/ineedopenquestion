@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon } from 'lucide-react';
 import { listAllAnswersForSession } from '@/entities/answer/server';
 import { findSessionWithVersionById } from '@/entities/session/server';
 import { DeleteSessionButton } from '@/features/export-responses';
@@ -12,7 +11,14 @@ import {
 import { formatLocaleLabel, formatSessionStatusLabel } from '@/shared/i18n';
 import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 import { Badge } from '@/shared/ui/badge';
-import { Button } from '@/shared/ui/button';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/shared/ui/breadcrumb';
 import { SessionTimeline } from '@/widgets/admin-session-viewer';
 
 export async function AdminSessionDetailPage({
@@ -44,16 +50,28 @@ export async function AdminSessionDetailPage({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <Button
-            render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(session.interviewId)} />}
-            nativeButton={false}
-            variant="ghost"
-            size="sm"
-            className="w-fit"
-          >
-            <ArrowLeftIcon data-icon="inline-start" />
-            Kembali ke {session.definition.title}
-          </Button>
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink render={<Link href={PAGE_ROUTES.ADMIN_SESSIONS} />}>
+                  Jawaban Masuk
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbLink
+                  render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(session.interviewId)} />}
+                  className="max-w-xs truncate"
+                >
+                  {session.definition.title}
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Detail Jawaban</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
           <h1 className="text-xl font-semibold tracking-tight">{session.definition.title}</h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Badge variant={session.status === 'completed' ? 'default' : 'secondary'}>

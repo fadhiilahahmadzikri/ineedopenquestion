@@ -5,6 +5,13 @@ import { PAGE_ROUTES } from '@/shared/config';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 
 export async function HomePage() {
   const items = await listPublishedInterviews();
@@ -23,8 +30,18 @@ export async function HomePage() {
 
       {items.length === 0 ? (
         <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Belum ada wawancara yang sedang dibuka saat ini.
+          <CardContent className="p-0">
+            <Empty className="py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <MicIcon aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>Belum ada wawancara dibuka</EmptyTitle>
+                <EmptyDescription>
+                  Silakan kembali lagi nanti untuk melihat daftar topik wawancara yang tersedia.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           </CardContent>
         </Card>
       ) : (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Volume2Icon } from 'lucide-react';
+import { MessageSquareTextIcon, Volume2Icon } from 'lucide-react';
 import type { AnswerAttemptRecord } from '@/entities/answer';
 import type { InterviewDefinition } from '@/entities/interview';
 import {
@@ -13,6 +13,13 @@ import {
 } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 
 interface TimelineItem extends AnswerAttemptRecord {
   signedAudioUrl: string | null;
@@ -31,8 +38,18 @@ export function SessionTimeline({
   if (attempts.length === 0) {
     return (
       <Card>
-        <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          Belum ada jawaban pada sesi wawancara ini.
+        <CardContent className="p-0">
+          <Empty className="py-10">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <MessageSquareTextIcon aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>Belum ada jawaban terekam</EmptyTitle>
+              <EmptyDescription>
+                Narasumber belum menyimpan jawaban apa pun pada sesi ini.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         </CardContent>
       </Card>
     );

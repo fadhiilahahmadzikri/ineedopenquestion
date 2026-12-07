@@ -1,11 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { PlusIcon } from 'lucide-react';
+import { BellRingIcon, PlusIcon } from 'lucide-react';
 import { ApiHttpError } from '@/shared/api';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import {
   deleteDestinationClient,
   testDestinationClient,
@@ -119,15 +127,25 @@ export function DestinationManager({
 
       {destinations.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <p className="text-sm text-muted-foreground">
-              Belum ada saluran webhook terhubung. Sambungkan Discord, Bot Telegram, atau Webhook
-              Custom agar arsip audio terkirim otomatis.
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={onOpenAddModal}>
-              <PlusIcon data-icon="inline-start" aria-hidden="true" />
-              Tambah Saluran Pertama
-            </Button>
+          <CardContent className="p-0">
+            <Empty className="py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <BellRingIcon aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>Belum ada saluran terhubung</EmptyTitle>
+                <EmptyDescription>
+                  Sambungkan Discord, Bot Telegram, atau Webhook HTTP agar arsip rekaman terkirim
+                  otomatis.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" variant="outline" size="sm" onClick={onOpenAddModal}>
+                  <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                  Tambah Saluran Pertama
+                </Button>
+              </EmptyContent>
+            </Empty>
           </CardContent>
         </Card>
       ) : (
