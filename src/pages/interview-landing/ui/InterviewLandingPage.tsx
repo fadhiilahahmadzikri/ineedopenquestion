@@ -29,7 +29,7 @@ export async function InterviewLandingPage({
   const def = published.definition;
 
   return (
-    <div lang={getHtmlLang(def.locale)} className="flex flex-1 flex-col justify-center py-4">
+    <div lang={getHtmlLang(def.locale)} className="flex flex-1 flex-col py-2 sm:py-4">
       <ConsentForm
         slug={def.slug}
         title={def.title}

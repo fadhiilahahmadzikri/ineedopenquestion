@@ -50,6 +50,41 @@ describe('ConsentForm', () => {
     setViewportWidth(1024);
   });
 
+  it('renders a card-free Lego layout with header at top, mascot spacer in middle, and floating-label input above Start at bottom', () => {
+    const { container } = render(
+      <ConsentForm
+        {...baseProps}
+        description="Deskripsi singkat wawancara"
+        estimatedMinutes={5}
+        collectRespondentName={true}
+      />,
+    );
+
+    expect(container.querySelector('[data-slot="card"]')).toBeNull();
+
+    const header = container.querySelector('[data-slot="onboarding-header"]');
+    const mascotStage = container.querySelector('[data-slot="mascot-stage"]');
+    const actionDock = container.querySelector('[data-slot="onboarding-action-dock"]');
+    expect(header).toBeInTheDocument();
+    expect(mascotStage).toBeInTheDocument();
+    expect(mascotStage).toBeEmptyDOMElement();
+    expect(actionDock).toBeInTheDocument();
+
+    expect(header?.compareDocumentPosition(mascotStage!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(mascotStage?.compareDocumentPosition(actionDock!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    expect(screen.getByRole('heading', { name: 'Survei Layanan' })).toBeInTheDocument();
+    expect(screen.getByText('Deskripsi singkat wawancara')).toBeInTheDocument();
+    expect(screen.getByText('Perkiraan waktu: 5 menit')).toBeInTheDocument();
+
+    const input = screen.getByLabelText('Nama panggilan (opsional)');
+    const startButton = screen.getByRole('button', { name: 'Mulai' });
+    expect(input).toHaveAttribute('placeholder', ' ');
+    expect(actionDock).toContainElement(input);
+    expect(actionDock).toContainElement(startButton);
+    expect(input.compareDocumentPosition(startButton)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('keeps onboarding compact and intercepts Start with a modal on desktop viewports', async () => {
     setViewportWidth(1280);
     const user = userEvent.setup();

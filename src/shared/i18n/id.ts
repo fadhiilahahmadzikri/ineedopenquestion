@@ -11,7 +11,6 @@ export const idDictionary: TranslationDictionary = {
   viewCompletionSummary: 'Lihat Halaman Selesai',
   startFreshSession: 'Isi sesi baru dari awal',
   respondentNameLabel: 'Nama panggilan (opsional)',
-  respondentNamePlaceholder: 'Contoh: Budi',
   consentRequiredHint: 'Centang persetujuan terlebih dahulu untuk memulai.',
   consentDialogHint: 'Harap baca pernyataan berikut sebelum perekaman dimulai.',
   consentCheckboxLabel: 'Saya memahami dan menyetujui perekaman suara ini.',

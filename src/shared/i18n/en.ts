@@ -11,7 +11,6 @@ export const enDictionary: TranslationDictionary = {
   viewCompletionSummary: 'View Completion Page',
   startFreshSession: 'Start a new session from scratch',
   respondentNameLabel: 'Name or nickname (optional)',
-  respondentNamePlaceholder: 'Example: Alex',
   consentRequiredHint: 'Please agree to the notice before starting.',
   consentDialogHint: 'Please review this notice before voice recording begins.',
   consentCheckboxLabel: 'I understand and agree to voice recording for this interview.',

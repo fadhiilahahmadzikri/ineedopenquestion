@@ -11,7 +11,6 @@ export interface TranslationDictionary {
   viewCompletionSummary: string;
   startFreshSession: string;
   respondentNameLabel: string;
-  respondentNamePlaceholder: string;
   consentRequiredHint: string;
   consentDialogHint: string;
   consentCheckboxLabel: string;
