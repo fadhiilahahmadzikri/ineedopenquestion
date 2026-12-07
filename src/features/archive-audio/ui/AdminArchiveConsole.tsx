@@ -13,7 +13,6 @@ import { toast } from 'sonner';
 import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -46,15 +45,13 @@ export function AdminArchiveConsole({
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
   const [purgeSessionsModalOpen, setPurgeSessionsModalOpen] = useState(false);
   const [purging, setPurging] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const refreshOverview = useCallback(async () => {
     try {
       const next = await fetchArchiveOverviewClient();
       setOverview(next);
-      setErrorMsg(null);
     } catch (error) {
-      setErrorMsg(
+      toast.error(
         error instanceof ApiHttpError ? error.message : 'Gagal memuat ulang ringkasan arsip.',
       );
     }
@@ -67,7 +64,6 @@ export function AdminArchiveConsole({
 
   async function handlePurgeArchived() {
     setPurging(true);
-    setErrorMsg(null);
     try {
       const res = await purgeArchivedStorageClient();
       notifyStoragePurgeOutcome(res);
@@ -77,7 +73,6 @@ export function AdminArchiveConsole({
         error instanceof ApiHttpError
           ? error.message
           : 'Gagal menghapus file yang sudah terarsipkan.';
-      setErrorMsg(message);
       toast.error(message);
     } finally {
       setPurging(false);
@@ -151,12 +146,6 @@ export function AdminArchiveConsole({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-
-      {errorMsg ? (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMsg}</AlertDescription>
-        </Alert>
-      ) : null}
 
       <StorageUsageCard
         stats={overview.stats}

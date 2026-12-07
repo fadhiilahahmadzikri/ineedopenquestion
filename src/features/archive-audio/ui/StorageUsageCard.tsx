@@ -1,6 +1,6 @@
 'use client';
 
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import {
   ArchiveIcon,
   CheckCircle2Icon,
@@ -16,6 +16,7 @@ import {
 import { formatBytes } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { GroupedSection } from '@/shared/ui/grouped-list';
 import { Spinner } from '@/shared/ui/spinner';
 
@@ -41,6 +42,7 @@ export function StorageUsageCard({
   onPurgeAlreadyArchived,
   onOpenPurgeSessions,
 }: StorageUsageCardProps) {
+  const [confirmCleanupOpen, setConfirmCleanupOpen] = useState(false);
   const readyArchiveCount = stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount;
   const readyArchiveBytes = stats.unarchivedCompletedBytes + stats.unarchivedAbandonedBytes;
 
@@ -90,7 +92,7 @@ export function StorageUsageCard({
                 variant="destructive"
                 size="sm"
                 disabled={purging}
-                onClick={onPurgeAlreadyArchived}
+                onClick={() => setConfirmCleanupOpen(true)}
               >
                 {purging ? (
                   <Spinner className="size-3.5" />
@@ -146,6 +148,21 @@ export function StorageUsageCard({
           })}
         </div>
       </GroupedSection>
+
+      <ConfirmActionDialog
+        open={confirmCleanupOpen}
+        onOpenChange={setConfirmCleanupOpen}
+        title="Kosongkan file audio terarsip?"
+        description={`${stats.archivedStillInStorageCount} file rekaman di bucket Supabase Storage yang sudah ter-backup akan dihapus permanen. Data transkrip dan sesi di database tetap tersimpan.`}
+        confirmLabel="Bersihkan Storage"
+        pendingLabel="Membersihkan..."
+        variant="destructive"
+        pending={purging}
+        onConfirm={() => {
+          setConfirmCleanupOpen(false);
+          onPurgeAlreadyArchived();
+        }}
+      />
     </div>
   );
 }

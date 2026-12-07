@@ -21,6 +21,9 @@ export {
   type ProgressSnapshot,
 } from './model/progress';
 export {
+  INTERVIEW_FIELD_LIMITS,
+  INTERVIEW_QID_REGEX,
+  INTERVIEW_SLUG_REGEX,
   binaryQuestionSchema,
   branchSchema,
   endQuestionSchema,

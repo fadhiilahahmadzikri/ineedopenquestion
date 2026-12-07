@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { ArchiveIcon, PlayIcon, SquareIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import type { AudioStorageStats } from '@/entities/answer';
 import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
@@ -12,6 +13,7 @@ import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { Field, FieldLabel } from '@/shared/ui/field';
 import {
   Select,
@@ -22,6 +24,7 @@ import {
 } from '@/shared/ui/select';
 import { Spinner } from '@/shared/ui/spinner';
 import { runArchiveBatchClient, type ArchiveOverviewData } from '../api/archive.client';
+import { archiveBatchPipeline } from '../model/destination-schemas';
 import type { ArchiveBatchRunResult, MaskedDestination } from '../model/types';
 
 interface ArchiveBatchRunnerProps {
@@ -58,6 +61,7 @@ export function ArchiveBatchRunner({
   const [running, setRunning] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
   const stopRequestedRef = useRef(false);
+  const [pendingAutoLoop, setPendingAutoLoop] = useState<boolean | null>(null);
   const [summary, setSummary] = useState<{
     batchesRun: number;
     archivedFiles: number;
@@ -65,7 +69,6 @@ export function ArchiveBatchRunner({
     freedBytes: number;
     lastResult: ArchiveBatchRunResult;
   } | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   function handleSelectMode(nextDeleteAfterSend: boolean) {
     setDeleteAfterSend(nextDeleteAfterSend);
@@ -108,16 +111,34 @@ export function ArchiveBatchRunner({
       ? 'Semua Wawancara'
       : (interviews.find((item) => item.id === selectedInterviewId)?.title ?? 'Pilih wawancara');
 
+  function requestBatchExecution(autoLoop: boolean) {
+    const res = archiveBatchPipeline.validate({
+      ...(selectedInterviewId !== ALL_INTERVIEWS_VALUE
+        ? { interviewId: selectedInterviewId }
+        : {}),
+      destinationIds: effectiveSelectedDestIds,
+      includeAbandoned,
+      includeInProgress: !deleteAfterSend && includeInProgress,
+      includeSuperseded,
+      deleteAfterSend,
+    });
+    if (!res.ok) {
+      toast.error(res.firstError ?? 'Pilih minimal 1 saluran webhook yang aktif.');
+      return;
+    }
+    setPendingAutoLoop(autoLoop);
+  }
+
   async function executeBatches(autoLoop: boolean) {
     if (effectiveSelectedDestIds.length === 0) {
-      setErrorMsg('Pilih minimal 1 saluran webhook yang aktif.');
+      toast.error('Pilih minimal 1 saluran webhook yang aktif.');
       return;
     }
 
+    setPendingAutoLoop(null);
     setRunning(true);
     setAutoRunning(autoLoop);
     stopRequestedRef.current = false;
-    setErrorMsg(null);
 
     let batchesRun = 0;
     let archivedFiles = 0;
@@ -162,8 +183,13 @@ export function ArchiveBatchRunner({
           break;
         }
       }
+      toast.success(
+        archivedFiles > 0
+          ? `${archivedFiles} file berhasil dikirim ke arsip.`
+          : 'Proses pemeriksaan arsip selesai.',
+      );
     } catch (error) {
-      setErrorMsg(
+      toast.error(
         error instanceof ApiHttpError
           ? error.message
           : 'Pengiriman paket gagal. Rekaman yang belum terkirim tetap aman tersimpan.',
@@ -182,12 +208,6 @@ export function ArchiveBatchRunner({
 
   return (
     <div className="flex flex-col gap-4">
-      {errorMsg ? (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMsg}</AlertDescription>
-        </Alert>
-      ) : null}
-
       {summary ? (
         <Alert>
           <AlertDescription>
@@ -358,7 +378,7 @@ export function ArchiveBatchRunner({
           type="button"
           size="sm"
           disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
-          onClick={() => void executeBatches(false)}
+          onClick={() => requestBatchExecution(false)}
         >
           {running && !autoRunning ? (
             <Spinner className="size-3.5" />
@@ -373,7 +393,7 @@ export function ArchiveBatchRunner({
           size="sm"
           variant="secondary"
           disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
-          onClick={() => void executeBatches(true)}
+          onClick={() => requestBatchExecution(true)}
         >
           {autoRunning ? (
             <Spinner className="size-3.5" />
@@ -397,6 +417,31 @@ export function ArchiveBatchRunner({
           </Button>
         ) : null}
       </div>
+
+      <ConfirmActionDialog
+        open={pendingAutoLoop !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingAutoLoop(null);
+        }}
+        title={
+          deleteAfterSend
+            ? 'Kirim arsip dan hapus file di storage?'
+            : 'Kirim paket backup sekarang?'
+        }
+        description={
+          deleteAfterSend
+            ? 'Paket ZIP akan dikirim ke saluran terpilih lalu rekaman audio sumber di Supabase Storage otomatis dibersihkan.'
+            : 'Paket ZIP akan dikirim ke saluran terpilih sambil tetap menyimpan rekaman asli di Supabase Storage.'
+        }
+        confirmLabel={pendingAutoLoop ? 'Jalankan Otomatis' : 'Kirim 1 Paket'}
+        variant={deleteAfterSend ? 'destructive' : 'default'}
+        pending={running}
+        onConfirm={() => {
+          if (pendingAutoLoop !== null) {
+            void executeBatches(pendingAutoLoop);
+          }
+        }}
+      />
     </div>
   );
 }

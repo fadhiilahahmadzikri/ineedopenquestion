@@ -7,6 +7,7 @@ import { requireAdminServer, type AuthenticatedAdmin } from '@/features/admin-au
 import { HTTP_HEADERS } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { rateLimiter, type RateLimitRule } from '@/shared/lib/rate-limit';
+import { formatFirstZodErrorId } from '@/shared/model';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { checkMutationOrigin } from './origin-check';
 
@@ -52,7 +53,12 @@ export async function parseJsonBody<T>(
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     return err(
-      appError(ERROR_CODES.VALIDATION_ERROR, 'Request validation failed.', 400, parsed.error.issues),
+      appError(
+        ERROR_CODES.VALIDATION_ERROR,
+        formatFirstZodErrorId(parsed.error, 'Data permintaan tidak valid.'),
+        400,
+        parsed.error.issues,
+      ),
     );
   }
   return ok(parsed.data);

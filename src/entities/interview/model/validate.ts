@@ -1,3 +1,5 @@
+import type { $ZodIssue } from 'zod/v4/core';
+import { formatZodIssueId } from '@/shared/model';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { validateQuestionAudioUrl } from '../lib/question-audio';
 import { interviewSchema, type InterviewDefinition, type Question } from './schema';
@@ -66,7 +68,7 @@ export function validateInterview(
       level: 'error',
       rule: 'V1',
       path: formatZodPath(issue.path),
-      message: issue.message,
+      message: formatZodIssueId(issue as $ZodIssue),
     }));
     return err(issues);
   }

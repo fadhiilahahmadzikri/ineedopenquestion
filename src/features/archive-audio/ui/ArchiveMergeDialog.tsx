@@ -2,6 +2,7 @@
 
 import { useState, type ChangeEvent } from 'react';
 import { DownloadIcon, FileArchiveIcon, FileSpreadsheetIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { mergeArchiveZips, type MergeArchiveResult } from '@/entities/session';
 import { EXPORT_CONFIG } from '@/shared/config';
 import { formatBytes } from '@/shared/lib/utils';
@@ -36,13 +37,11 @@ function triggerBlobDownload(data: BlobPart, mimeType: string, filename: string)
 
 export function ArchiveMergeDialog({ open, onOpenChange }: ArchiveMergeDialogProps) {
   const [merging, setMerging] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<MergeArchiveResult | null>(null);
 
   function handleOpenChange(nextOpen: boolean) {
     if (merging) return;
     if (!nextOpen) {
-      setErrorMsg(null);
       setResult(null);
     }
     onOpenChange(nextOpen);
@@ -53,7 +52,6 @@ export function ArchiveMergeDialog({ open, onOpenChange }: ArchiveMergeDialogPro
     if (!fileList || fileList.length === 0) return;
 
     setMerging(true);
-    setErrorMsg(null);
     setResult(null);
     try {
       const inputs = await Promise.all(
@@ -64,8 +62,9 @@ export function ArchiveMergeDialog({ open, onOpenChange }: ArchiveMergeDialogPro
       );
       const merged = await mergeArchiveZips(inputs);
       setResult(merged);
+      toast.success('File ZIP berhasil digabungkan.');
     } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : 'Gagal menggabungkan file ZIP.');
+      toast.error(error instanceof Error ? error.message : 'Gagal menggabungkan file ZIP.');
     } finally {
       setMerging(false);
       e.target.value = '';
@@ -83,12 +82,6 @@ export function ArchiveMergeDialog({ open, onOpenChange }: ArchiveMergeDialogPro
             folder audio tanpa bentrok.
           </DialogDescription>
         </DialogHeader>
-
-        {errorMsg ? (
-          <Alert variant="destructive">
-            <AlertDescription>{errorMsg}</AlertDescription>
-          </Alert>
-        ) : null}
 
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/40">
           {merging ? (
@@ -130,7 +123,7 @@ export function ArchiveMergeDialog({ open, onOpenChange }: ArchiveMergeDialogPro
             </div>
 
             {result.report.warnings.length > 0 ? (
-              <Alert variant="destructive">
+              <Alert>
                 <AlertDescription className="space-y-1 text-xs">
                   {result.report.warnings.map((w) => (
                     <p key={w}>{w}</p>

@@ -1,20 +1,95 @@
 import { z } from 'zod';
 
+export const INTERVIEW_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const INTERVIEW_QID_REGEX = /^[a-z][a-z0-9_]*$/;
+
+/**
+ * Canonical DB-aligned + anti-bloat bounds for interview definitions (SSOT).
+ * Postgres columns use text/jsonb without tight 300-char limits (with slug CHECK matching INTERVIEW_SLUG_REGEX);
+ * these bounds guard against bloated payloads while keeping generous headroom for researchers.
+ */
+export const INTERVIEW_FIELD_LIMITS = {
+  SLUG_MIN: 1,
+  SLUG_MAX: 100,
+  TITLE_MIN: 1,
+  TITLE_MAX: 200,
+  DESCRIPTION_MAX: 2000,
+  ESTIMATED_MINUTES_MIN: 1,
+  ESTIMATED_MINUTES_MAX: 180,
+  QID_MAX: 64,
+  PROMPT_MIN: 1,
+  PROMPT_MAX: 1000,
+  HELPER_MAX: 500,
+  AUDIO_URL_MAX: 1500,
+  BRANCH_LABEL_MIN: 1,
+  BRANCH_LABEL_MAX: 100,
+  END_TITLE_MIN: 1,
+  END_TITLE_MAX: 200,
+  END_MESSAGE_MIN: 1,
+  END_MESSAGE_MAX: 2000,
+  CONSENT_VERSION_MIN: 1,
+  CONSENT_VERSION_MAX: 60,
+  CONSENT_TITLE_MIN: 1,
+  CONSENT_TITLE_MAX: 200,
+  CONSENT_BODY_MIN: 1,
+  CONSENT_BODY_MAX: 5000,
+  MAX_ANSWER_SECONDS_MIN: 10,
+  MAX_ANSWER_SECONDS_MAX: 600,
+  DEFAULT_MAX_ANSWER_SECONDS: 90,
+  RETENTION_DAYS_MIN: 1,
+  RETENTION_DAYS_MAX: 3650,
+  DEFAULT_RETENTION_DAYS: 365,
+  QUESTIONS_MIN: 2,
+  QUESTIONS_MAX: 100,
+} as const;
+
 export const qidSchema = z
   .string()
-  .regex(/^[a-z][a-z0-9_]*$/, 'Question id must use lowercase letters, digits, and underscores.');
+  .max(
+    INTERVIEW_FIELD_LIMITS.QID_MAX,
+    `ID pertanyaan maksimal ${INTERVIEW_FIELD_LIMITS.QID_MAX} karakter.`,
+  )
+  .regex(
+    INTERVIEW_QID_REGEX,
+    'ID pertanyaan hanya boleh huruf kecil, angka, dan garis bawah (underscore).',
+  );
 
 // Use z.object (strip unknown keys on parse) so historic published DB versions that carried legacy keys parse safely.
 export const branchSchema = z.object({
-  label: z.string().min(1).max(60),
+  label: z
+    .string()
+    .min(INTERVIEW_FIELD_LIMITS.BRANCH_LABEL_MIN, 'Label pilihan wajib diisi.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.BRANCH_LABEL_MAX,
+      `Label pilihan maksimal ${INTERVIEW_FIELD_LIMITS.BRANCH_LABEL_MAX} karakter.`,
+    ),
   next: qidSchema,
 });
 
 const baseQuestionFields = {
   id: qidSchema,
-  prompt: z.string().min(1).max(300),
-  helper: z.string().max(200).optional(),
-  promptAudioUrl: z.string().url().max(1000).optional(),
+  prompt: z
+    .string()
+    .min(INTERVIEW_FIELD_LIMITS.PROMPT_MIN, 'Teks pertanyaan wajib diisi.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.PROMPT_MAX,
+      `Teks pertanyaan maksimal ${INTERVIEW_FIELD_LIMITS.PROMPT_MAX} karakter.`,
+    ),
+  helper: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.HELPER_MAX,
+      `Teks bantuan maksimal ${INTERVIEW_FIELD_LIMITS.HELPER_MAX} karakter.`,
+    )
+    .optional(),
+  promptAudioUrl: z
+    .string()
+    .url('URL audio harus berupa tautan yang valid.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX,
+      `URL audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX} karakter.`,
+    )
+    .optional(),
 };
 
 export const openQuestionSchema = z.strictObject({
@@ -22,7 +97,18 @@ export const openQuestionSchema = z.strictObject({
   type: z.literal('open'),
   next: qidSchema,
   optional: z.boolean().optional(),
-  maxAnswerSeconds: z.number().int().min(10).max(300).optional(),
+  maxAnswerSeconds: z
+    .number()
+    .int('Durasi jawaban harus bilangan bulat.')
+    .min(
+      INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN,
+      `Durasi jawaban minimal ${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN} detik.`,
+    )
+    .max(
+      INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX,
+      `Durasi jawaban maksimal ${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX} detik.`,
+    )
+    .optional(),
 });
 
 export const binaryQuestionSchema = z.strictObject({
@@ -35,8 +121,20 @@ export const binaryQuestionSchema = z.strictObject({
 export const endQuestionSchema = z.strictObject({
   id: qidSchema,
   type: z.literal('end'),
-  title: z.string().min(1).max(120),
-  message: z.string().min(1).max(500),
+  title: z
+    .string()
+    .min(INTERVIEW_FIELD_LIMITS.END_TITLE_MIN, 'Judul layar penutup wajib diisi.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.END_TITLE_MAX,
+      `Judul layar penutup maksimal ${INTERVIEW_FIELD_LIMITS.END_TITLE_MAX} karakter.`,
+    ),
+  message: z
+    .string()
+    .min(INTERVIEW_FIELD_LIMITS.END_MESSAGE_MIN, 'Pesan layar penutup wajib diisi.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.END_MESSAGE_MAX,
+      `Pesan layar penutup maksimal ${INTERVIEW_FIELD_LIMITS.END_MESSAGE_MAX} karakter.`,
+    ),
 });
 
 export const questionSchema = z.discriminatedUnion('type', [
@@ -48,27 +146,109 @@ export const questionSchema = z.discriminatedUnion('type', [
 export const interviewSchema = z.strictObject({
   $schema: z.string().optional(),
   schemaVersion: z.literal(1),
-  slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
-  title: z.string().min(1).max(120),
-  description: z.string().max(300).optional(),
+  slug: z
+    .string()
+    .min(INTERVIEW_FIELD_LIMITS.SLUG_MIN, 'Slug wajib diisi.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.SLUG_MAX,
+      `Slug maksimal ${INTERVIEW_FIELD_LIMITS.SLUG_MAX} karakter.`,
+    )
+    .regex(
+      INTERVIEW_SLUG_REGEX,
+      'Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung di tengah.',
+    ),
+  title: z
+    .string()
+    .min(INTERVIEW_FIELD_LIMITS.TITLE_MIN, 'Judul wawancara wajib diisi.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.TITLE_MAX,
+      `Judul wawancara maksimal ${INTERVIEW_FIELD_LIMITS.TITLE_MAX} karakter.`,
+    ),
+  description: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.DESCRIPTION_MAX,
+      `Deskripsi maksimal ${INTERVIEW_FIELD_LIMITS.DESCRIPTION_MAX} karakter.`,
+    )
+    .optional(),
   locale: z.enum(['id-ID', 'en-US']),
-  estimatedMinutes: z.number().int().positive().max(120).optional(),
+  estimatedMinutes: z
+    .number()
+    .int('Estimasi durasi harus bilangan bulat.')
+    .min(
+      INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN,
+      `Estimasi durasi minimal ${INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN} menit.`,
+    )
+    .max(
+      INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX,
+      `Estimasi durasi maksimal ${INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX} menit.`,
+    )
+    .optional(),
   settings: z.strictObject({
     review: z.strictObject({
       perAnswerConfirm: z.boolean().default(true),
       finalReview: z.boolean().default(true),
     }),
     collectRespondentName: z.boolean().optional(),
-    maxAnswerSeconds: z.number().int().min(10).max(300).default(90),
-    retentionDays: z.number().int().min(1).max(3650).default(365),
+    maxAnswerSeconds: z
+      .number()
+      .int('Durasi rekaman harus bilangan bulat.')
+      .min(
+        INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN,
+        `Durasi rekaman minimal ${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN} detik.`,
+      )
+      .max(
+        INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX,
+        `Durasi rekaman maksimal ${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX} detik.`,
+      )
+      .default(INTERVIEW_FIELD_LIMITS.DEFAULT_MAX_ANSWER_SECONDS),
+    retentionDays: z
+      .number()
+      .int('Masa simpan harus bilangan bulat.')
+      .min(
+        INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN,
+        `Masa simpan minimal ${INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN} hari.`,
+      )
+      .max(
+        INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX,
+        `Masa simpan maksimal ${INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX} hari.`,
+      )
+      .default(INTERVIEW_FIELD_LIMITS.DEFAULT_RETENTION_DAYS),
     consent: z.strictObject({
-      version: z.string().min(1),
-      title: z.string().min(1),
-      body: z.string().min(1),
+      version: z
+        .string()
+        .min(INTERVIEW_FIELD_LIMITS.CONSENT_VERSION_MIN, 'Versi persetujuan wajib diisi.')
+        .max(
+          INTERVIEW_FIELD_LIMITS.CONSENT_VERSION_MAX,
+          `Versi persetujuan maksimal ${INTERVIEW_FIELD_LIMITS.CONSENT_VERSION_MAX} karakter.`,
+        ),
+      title: z
+        .string()
+        .min(INTERVIEW_FIELD_LIMITS.CONSENT_TITLE_MIN, 'Judul persetujuan wajib diisi.')
+        .max(
+          INTERVIEW_FIELD_LIMITS.CONSENT_TITLE_MAX,
+          `Judul persetujuan maksimal ${INTERVIEW_FIELD_LIMITS.CONSENT_TITLE_MAX} karakter.`,
+        ),
+      body: z
+        .string()
+        .min(INTERVIEW_FIELD_LIMITS.CONSENT_BODY_MIN, 'Isi naskah persetujuan wajib diisi.')
+        .max(
+          INTERVIEW_FIELD_LIMITS.CONSENT_BODY_MAX,
+          `Naskah persetujuan maksimal ${INTERVIEW_FIELD_LIMITS.CONSENT_BODY_MAX} karakter.`,
+        ),
     }),
   }),
   start: qidSchema,
-  questions: z.array(questionSchema).min(2),
+  questions: z
+    .array(questionSchema)
+    .min(
+      INTERVIEW_FIELD_LIMITS.QUESTIONS_MIN,
+      'Minimal harus ada 1 pertanyaan dan 1 layar penutup.',
+    )
+    .max(
+      INTERVIEW_FIELD_LIMITS.QUESTIONS_MAX,
+      `Maksimal ${INTERVIEW_FIELD_LIMITS.QUESTIONS_MAX} pertanyaan per wawancara.`,
+    ),
 });
 
 export type BinaryQuestion = z.infer<typeof binaryQuestionSchema>;

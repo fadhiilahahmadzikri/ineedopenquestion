@@ -41,7 +41,7 @@ describe('JsonDropzoneImporter', () => {
     expect(onPublishJson).toHaveBeenCalledTimes(1);
   });
 
-  it('shows clear validation issues for invalid manual JSON in collapsible editor', async () => {
+  it('shows inline field validation error below JSON editor on blur and clears cleanly when valid', async () => {
     const user = userEvent.setup();
     render(
       <JsonDropzoneImporter
@@ -54,8 +54,19 @@ describe('JsonDropzoneImporter', () => {
     await user.click(screen.getByRole('button', { name: /Tempel teks JSON secara manual/i }));
     const textarea = screen.getByPlaceholderText('{"schemaVersion": 1, ...}');
     fireEvent.change(textarea, { target: { value: '{"schemaVersion": 1}' } });
-    await user.click(screen.getByRole('button', { name: 'Periksa Teks JSON' }));
+    fireEvent.blur(textarea);
 
-    expect(screen.getByText('Struktur JSON belum sesuai aturan platform.')).toBeInTheDocument();
+    expect(textarea).toHaveAttribute('aria-invalid', 'true');
+    const inlineError = await screen.findByRole('alert');
+    expect(inlineError.textContent).toMatch(/Wajib diisi|slug/i);
+
+    fireEvent.change(textarea, {
+      target: { value: JSON.stringify(buildStarterJsonTemplate(), null, 2) },
+    });
+    expect(textarea).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Periksa Teks JSON' }));
+    expect(screen.getByText('Contoh Survei Pengalaman Pengguna')).toBeInTheDocument();
   });
 });

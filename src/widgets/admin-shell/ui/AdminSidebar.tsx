@@ -74,7 +74,7 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string | null }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border px-3 py-0">
-        <Link href={PAGE_ROUTES.ADMIN_HOME} className="flex items-center gap-2.5">
+        <Link href={PAGE_ROUTES.ADMIN_HOME} prefetch={false} className="flex items-center gap-2.5">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#141824] ring-1 ring-white/10">
             <Image
               src="/images/ghost-mascot.png"
@@ -105,7 +105,7 @@ export function AdminSidebar({ adminEmail }: { adminEmail: string | null }) {
                     <SidebarMenuButton
                       isActive={item.isActive(pathname)}
                       tooltip={item.label}
-                      render={<Link href={item.href} />}
+                      render={<Link href={item.href} prefetch={false} />}
                     >
                       <Icon />
                       <span>{item.label}</span>

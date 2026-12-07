@@ -47,7 +47,7 @@ export async function AdminInterviewsPage({
             Buat wawancara baru, atur pertanyaan, dan kelola status penayangan.
           </p>
         </div>
-        <Button render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} />} nativeButton={false}>
+        <Button render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} prefetch={false} />} nativeButton={false}>
           <PlusIcon className="size-4" aria-hidden="true" />
           Buat Wawancara
         </Button>
@@ -80,13 +80,13 @@ export async function AdminInterviewsPage({
               {hasFilters ? (
                 <Button
                   variant="outline"
-                  render={<Link href={PAGE_ROUTES.ADMIN_HOME} />}
+                  render={<Link href={PAGE_ROUTES.ADMIN_HOME} prefetch={false} />}
                   nativeButton={false}
                 >
                   Tampilkan Semua
                 </Button>
               ) : (
-                <Button render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} />} nativeButton={false}>
+                <Button render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} prefetch={false} />} nativeButton={false}>
                   <PlusIcon className="size-4" aria-hidden="true" />
                   Buat Wawancara Pertama
                 </Button>
@@ -108,6 +108,7 @@ export async function AdminInterviewsPage({
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Link
                       href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
+                      prefetch={false}
                       className="truncate text-sm font-medium text-foreground hover:underline"
                     >
                       {item.title}

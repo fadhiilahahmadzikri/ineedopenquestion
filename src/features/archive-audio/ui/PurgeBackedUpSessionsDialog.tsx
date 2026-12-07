@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { Trash2Icon } from 'lucide-react';
+import { toast } from 'sonner';
 import type { SupabaseDatabaseQuotaStats } from '@/entities/answer';
 import { ApiHttpError } from '@/shared/api';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import {
@@ -35,21 +35,21 @@ export function PurgeBackedUpSessionsDialog({
 }: PurgeBackedUpSessionsDialogProps) {
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   function handleOpenChange(nextOpen: boolean) {
     if (submitting) return;
     if (!nextOpen) {
       setConfirmed(false);
-      setErrorMsg(null);
     }
     onOpenChange(nextOpen);
   }
 
   async function handleConfirmPurge() {
-    if (!confirmed) return;
+    if (!confirmed) {
+      toast.error('Centang kotak konfirmasi penghapusan permanen terlebih dahulu.');
+      return;
+    }
     setSubmitting(true);
-    setErrorMsg(null);
     try {
       const res = await purgeBackedUpSessionsClient({ confirm: true });
       notifySessionPurgeOutcome(res);
@@ -57,7 +57,7 @@ export function PurgeBackedUpSessionsDialog({
       onOpenChange(false);
       await onPurged();
     } catch (error) {
-      setErrorMsg(
+      toast.error(
         error instanceof ApiHttpError ? error.message : 'Gagal melakukan purge sesi ter-backup.',
       );
     } finally {
@@ -77,12 +77,6 @@ export function PurgeBackedUpSessionsDialog({
             memiliki bukti backup di saluran tujuan.
           </DialogDescription>
         </DialogHeader>
-
-        {errorMsg ? (
-          <Alert variant="destructive">
-            <AlertDescription>{errorMsg}</AlertDescription>
-          </Alert>
-        ) : null}
 
         <div className="space-y-3 text-xs text-muted-foreground">
           <p>

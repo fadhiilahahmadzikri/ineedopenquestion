@@ -5,16 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/shared/ui/alert-dialog';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { deleteInterviewClient, updateInterviewStatusClient } from '../api/interview.client';
 
 interface UseInterviewLifecycleOptions {
@@ -34,6 +25,7 @@ export function useInterviewLifecycleActions({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingToggle, setPendingToggle] = useState<boolean | null>(null);
 
   const isPublished = status === 'published';
   const relativeUrl = PAGE_ROUTES.INTERVIEW_LANDING(slug);
@@ -55,6 +47,7 @@ export function useInterviewLifecycleActions({
     setBusy(true);
     try {
       await updateInterviewStatusClient(interviewId, checked ? 'published' : 'archived');
+      setPendingToggle(null);
       toast.success(checked ? 'Wawancara diaktifkan.' : 'Wawancara disembunyikan.');
       router.refresh();
     } catch (err) {
@@ -89,12 +82,53 @@ export function useInterviewLifecycleActions({
     copied,
     confirmOpen,
     setConfirmOpen,
+    pendingToggle,
+    setPendingToggle,
     isPublished,
     relativeUrl,
     handleCopyLink,
+    requestTogglePublish: (checked: boolean) => setPendingToggle(checked),
     handleTogglePublish,
     handleDelete,
   };
+}
+
+interface ToggleInterviewStatusDialogProps {
+  pendingToggle: boolean | null;
+  onCancel: () => void;
+  displayName: string;
+  busy: boolean;
+  onConfirm: (nextPublished: boolean) => void;
+}
+
+export function ToggleInterviewStatusDialog({
+  pendingToggle,
+  onCancel,
+  displayName,
+  busy,
+  onConfirm,
+}: ToggleInterviewStatusDialogProps) {
+  const activating = pendingToggle === true;
+  return (
+    <ConfirmActionDialog
+      open={pendingToggle !== null}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title={activating ? 'Aktifkan wawancara ini?' : 'Sembunyikan wawancara ini?'}
+      description={
+        activating
+          ? `Tautan "${displayName}" akan dapat diakses oleh narasumber.`
+          : `Narasumber tidak lagi bisa membuka tautan baru untuk "${displayName}". Data sebelumnya tetap aman.`
+      }
+      confirmLabel={activating ? 'Aktifkan' : 'Sembunyikan'}
+      pendingLabel="Menyimpan..."
+      pending={busy}
+      onConfirm={() => {
+        if (pendingToggle !== null) onConfirm(pendingToggle);
+      }}
+    />
+  );
 }
 
 interface DeleteInterviewDialogProps {
@@ -115,23 +149,20 @@ export function DeleteInterviewDialog({
   onConfirm,
 }: DeleteInterviewDialogProps) {
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Hapus permanen wawancara ini?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {sessionCount > 0
-              ? `Tindakan ini menghapus permanen "${displayName}" beserta ${sessionCount} sesi jawaban, transkrip, dan seluruh rekaman audio terkait. Data tidak dapat dikembalikan.`
-              : `Tindakan ini menghapus permanen "${displayName}". Data yang dihapus tidak dapat dikembalikan.`}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Batal</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={busy} onClick={onConfirm}>
-            {busy ? 'Menghapus…' : 'Hapus Permanen'}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Hapus permanen wawancara ini?"
+      description={
+        sessionCount > 0
+          ? `Tindakan ini menghapus permanen "${displayName}" beserta ${sessionCount} sesi jawaban, transkrip, dan seluruh rekaman audio terkait. Data tidak dapat dikembalikan.`
+          : `Tindakan ini menghapus permanen "${displayName}". Data yang dihapus tidak dapat dikembalikan.`
+      }
+      confirmLabel="Hapus Permanen"
+      pendingLabel="Menghapus..."
+      variant="destructive"
+      pending={busy}
+      onConfirm={onConfirm}
+    />
   );
 }

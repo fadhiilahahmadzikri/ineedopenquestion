@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { Spinner } from '@/shared/ui/spinner';
 import { completeSessionClient } from '../api/complete.client';
 
@@ -26,42 +27,53 @@ export function CompleteInterviewButton({
   const t = useT(locale);
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   async function handleComplete() {
     if (submitting || disabled) return;
     setSubmitting(true);
-    setErrorMsg(null);
     try {
       await completeSessionClient(sessionId);
+      setConfirmOpen(false);
       router.push(PAGE_ROUTES.INTERVIEW_DONE(slug));
     } catch (err) {
+      setConfirmOpen(false);
       if (err instanceof ApiHttpError) {
-        setErrorMsg(t.errors[err.code] ?? err.message);
+        toast.error(t.errors[err.code] ?? err.message);
       } else {
-        setErrorMsg(t.errors.internal_error ?? 'Error');
+        toast.error(t.errors.internal_error ?? 'Gagal mengirim jawaban.');
       }
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {errorMsg ? (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMsg}</AlertDescription>
-        </Alert>
-      ) : null}
+    <>
       <Button
         type="button"
         size="lg"
         className="h-12 w-full rounded-xl"
         disabled={disabled || submitting}
-        onClick={handleComplete}
+        onClick={() => setConfirmOpen(true)}
       >
         {submitting ? <Spinner data-icon="inline-start" /> : null}
         {t.submitAnswers}
       </Button>
-    </div>
+
+      <ConfirmActionDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={locale === 'en-US' ? 'Submit all answers now?' : 'Kirim semua jawaban sekarang?'}
+        description={
+          locale === 'en-US'
+            ? 'Your answers will be finalized and you cannot edit them afterwards.'
+            : 'Jawaban Anda akan difinalisasi dan tidak dapat diubah kembali setelah dikirim.'
+        }
+        confirmLabel={t.submitAnswers}
+        cancelLabel={locale === 'en-US' ? 'Cancel' : 'Batal'}
+        pending={submitting}
+        onConfirm={() => void handleComplete()}
+      />
+    </>
   );
 }

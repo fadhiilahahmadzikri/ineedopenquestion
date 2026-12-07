@@ -4,9 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2Icon } from 'lucide-react';
+import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
+import { useZodValidationPipeline } from '@/shared/model';
 import { detectCapabilities } from '@/shared/lib/voice';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -19,10 +21,11 @@ import {
   CardTitle,
 } from '@/shared/ui/card';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { Field, FieldLabel } from '@/shared/ui/field';
+import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { startSessionClient } from '../api/start.client';
+import { consentFormPipeline } from '../model/consent-schema';
 
 interface ConsentFormProps {
   slug: string;
@@ -55,12 +58,21 @@ export function ConsentForm({
   const [agreed, setAgreed] = useState(false);
   const [showFreshStart, setShowFreshStart] = useState(existingSessionState === 'none');
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const validation = useZodValidationPipeline(consentFormPipeline, { respondentName });
+  const respondentNameError = validation.getError('respondentName');
 
   async function handleStart() {
     if (!agreed || submitting) return;
+    if (collectRespondentName) {
+      const res = validation.submit({ respondentName });
+      if (!res.ok) {
+        toast.error(res.firstError ?? 'Periksa nama panggilan yang diisi.');
+        return;
+      }
+    }
+
     setSubmitting(true);
-    setErrorMsg(null);
     try {
       const capability = detectCapabilities();
       const trimmedName = respondentName.trim();
@@ -68,7 +80,7 @@ export function ConsentForm({
         slug,
         consent: { version: consent.version },
         capability: capability as unknown as Record<string, unknown>,
-        ...(trimmedName ? { metadata: { respondentName: trimmedName.slice(0, 80) } } : {}),
+        ...(trimmedName ? { metadata: { respondentName: trimmedName } } : {}),
       });
       if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
         void navigator.storage.persist().catch(() => {});
@@ -76,9 +88,9 @@ export function ConsentForm({
       router.push(PAGE_ROUTES.INTERVIEW_RUN(slug));
     } catch (err) {
       if (err instanceof ApiHttpError) {
-        setErrorMsg(t.errors[err.code] ?? err.message);
+        toast.error(t.errors[err.code] ?? err.message);
       } else {
-        setErrorMsg(t.errors.internal_error ?? 'Error');
+        toast.error(t.errors.internal_error ?? 'Terjadi kesalahan saat memulai sesi.');
       }
       setSubmitting(false);
     }
@@ -114,14 +126,18 @@ export function ConsentForm({
         {showFreshStart ? (
           <>
             {collectRespondentName ? (
-              <Field>
+              <Field data-invalid={Boolean(respondentNameError)}>
                 <FieldLabel htmlFor="respondent-name">{t.respondentNameLabel}</FieldLabel>
                 <Input
                   id="respondent-name"
-                  maxLength={80}
                   placeholder={t.respondentNamePlaceholder}
                   value={respondentName}
+                  aria-invalid={Boolean(respondentNameError) || undefined}
                   onChange={(e) => setRespondentName(e.target.value)}
+                  onBlur={() => validation.touch('respondentName')}
+                />
+                <FieldError
+                  errors={respondentNameError ? [{ message: respondentNameError }] : undefined}
                 />
               </Field>
             ) : null}
@@ -143,12 +159,6 @@ export function ConsentForm({
               </FieldLabel>
             </Field>
           </>
-        ) : null}
-
-        {errorMsg ? (
-          <Alert variant="destructive">
-            <AlertDescription>{errorMsg}</AlertDescription>
-          </Alert>
         ) : null}
       </CardContent>
 

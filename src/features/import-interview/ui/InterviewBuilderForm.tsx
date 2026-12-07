@@ -8,8 +8,9 @@ import type { InterviewDefinition } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { useZodValidationPipeline } from '@/shared/model';
 import { Button } from '@/shared/ui/button';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Spinner } from '@/shared/ui/spinner';
 import { Switch } from '@/shared/ui/switch';
@@ -22,9 +23,9 @@ import {
   previewEstimatedMinutes,
   sanitizeSlugTyping,
   slugifyTitle,
-  validateBuilderDraftHuman,
   type InterviewBuilderDraft,
 } from '../model/builder';
+import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
 import { InterviewGeneralInfoCard } from './InterviewGeneralInfoCard';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
@@ -62,8 +63,9 @@ export function InterviewBuilderForm({
 
   const [activeTab, setActiveTab] = useState<'visual' | 'json'>('visual');
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [pendingDefinition, setPendingDefinition] = useState<InterviewDefinition | null>(null);
 
+  const validation = useZodValidationPipeline(interviewBuilderPipeline, draft);
   const autoMinutes = previewEstimatedMinutes(draft);
   const isEditingExisting = Boolean(interviewId);
 
@@ -102,7 +104,6 @@ export function InterviewBuilderForm({
 
   async function publishDefinition(def: InterviewDefinition) {
     setSubmitting(true);
-    setFeedback(null);
     try {
       const res = await publishInterviewClient({
         ...(interviewId ? { interviewId } : {}),
@@ -110,92 +111,107 @@ export function InterviewBuilderForm({
         destinationIds: linkedDestIds,
       });
       setDraft((prev) => ({ ...prev, slug: res.slug }));
+      setPendingDefinition(null);
       const message = interviewId
         ? 'Perubahan wawancara berhasil disimpan.'
         : 'Wawancara baru berhasil diterbitkan.';
       toast.success(message);
-      setFeedback({
-        kind: 'ok',
-        text: message,
-      });
       if (!interviewId) {
         router.push(PAGE_ROUTES.ADMIN_INTERVIEW(res.interviewId));
       }
       router.refresh();
     } catch (error) {
-      setFeedback({
-        kind: 'err',
-        text: error instanceof ApiHttpError ? error.message : 'Gagal menyimpan wawancara.',
-      });
+      toast.error(error instanceof ApiHttpError ? error.message : 'Gagal menyimpan wawancara.');
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function submitVisual(e: FormEvent) {
+  function submitVisual(e: FormEvent) {
     e.preventDefault();
-    const humanErr = validateBuilderDraftHuman(draft);
-    if (humanErr) {
-      setFeedback({ kind: 'err', text: humanErr });
+    const res = validation.submit(draft);
+    if (!res.ok) {
+      toast.error(res.firstError ?? 'Periksa kembali isian formulir.');
       return;
     }
 
-    await publishDefinition(builderDraftToDefinition(draft));
+    setPendingDefinition(builderDraftToDefinition(draft));
   }
 
   function handleLoadJsonToVisual(def: InterviewDefinition) {
     setDraft(definitionToBuilderDraft(def));
     setSlugTouched(true);
+    validation.reset();
     setActiveTab('visual');
-    setFeedback({
-      kind: 'ok',
-      text: 'Template JSON dimuat ke Editor Visual. Silakan periksa lalu simpan.',
-    });
+    toast.success('Template JSON dimuat ke Editor Visual. Silakan periksa lalu simpan.');
   }
 
   const initialJsonString = initialDefinition ? JSON.stringify(initialDefinition, null, 2) : '';
 
   return (
-    <Tabs
-      value={activeTab}
-      onValueChange={(v) => {
-        if (v === 'visual' || v === 'json') {
-          setActiveTab(v);
-        }
-      }}
-    >
-      <TabsList variant="line">
-        <TabsTrigger value="visual">Editor Visual</TabsTrigger>
-        <TabsTrigger value="json">Impor JSON</TabsTrigger>
-      </TabsList>
+    <>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => {
+          if (v === 'visual' || v === 'json') {
+            setActiveTab(v);
+          }
+        }}
+      >
+        <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 bg-background/95 px-1 py-2 backdrop-blur-sm">
+          <TabsList variant="line">
+            <TabsTrigger value="visual">Editor Visual</TabsTrigger>
+            <TabsTrigger value="json">Impor JSON</TabsTrigger>
+          </TabsList>
 
-      {feedback ? (
-        <Alert variant={feedback.kind === 'err' ? 'destructive' : 'default'} className="mt-4">
-          <AlertDescription>{feedback.text}</AlertDescription>
-        </Alert>
-      ) : null}
+          {activeTab === 'visual' ? (
+            <Button
+              type="submit"
+              form="interview-builder-form"
+              size="sm"
+              disabled={submitting}
+            >
+              {submitting ? (
+                <Spinner data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <SaveIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              {isEditingExisting ? 'Simpan' : 'Terbitkan'}
+            </Button>
+          ) : null}
+        </div>
 
-      <TabsContent value="visual" className="pt-5">
-        <form onSubmit={submitVisual} className="flex flex-col gap-8">
-          <InterviewGeneralInfoCard
-            draft={draft}
-            autoMinutes={autoMinutes}
-            isEditingExisting={isEditingExisting}
-            originalSlug={initialDefinition?.slug}
-            existingSessionCount={existingSessionCount}
-            onTitleChange={handleTitleChange}
-            onSlugChange={handleSlugChange}
-            onSlugBlur={handleSlugBlur}
-            onUpdateDraft={updateDraft}
-          />
+        <TabsContent value="visual" className="pt-4">
+          <form id="interview-builder-form" onSubmit={submitVisual} noValidate className="flex flex-col gap-8">
+            <InterviewGeneralInfoCard
+              draft={draft}
+              autoMinutes={autoMinutes}
+              isEditingExisting={isEditingExisting}
+              originalSlug={initialDefinition?.slug}
+              existingSessionCount={existingSessionCount}
+              onTitleChange={handleTitleChange}
+              onSlugChange={handleSlugChange}
+              onSlugBlur={handleSlugBlur}
+              onUpdateDraft={updateDraft}
+              getError={validation.getError}
+              onTouchField={validation.touch}
+            />
 
-          <QuestionListEditor
-            questions={draft.questions}
-            defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
-            onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
-          />
+            <QuestionListEditor
+              questions={draft.questions}
+              defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
+              onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
+              getError={validation.getError}
+              onTouchField={validation.touch}
+              onQuestionRemoved={(idx) => validation.clearPathPrefix(`questions.${idx}`)}
+            />
 
-          <InterviewAdvancedSettingsCard draft={draft} onUpdateDraft={updateDraft} />
+            <InterviewAdvancedSettingsCard
+              draft={draft}
+              onUpdateDraft={updateDraft}
+              getError={validation.getError}
+              onTouchField={validation.touch}
+            />
 
           <GroupedSection
             title="Tujuan Pengiriman Audio"
@@ -241,27 +257,43 @@ export function InterviewBuilderForm({
             )}
           </GroupedSection>
 
-          <div className="flex justify-end border-t border-border/50 pt-5">
-            <Button type="submit" size="lg" disabled={submitting}>
-              {submitting ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <SaveIcon data-icon="inline-start" />
-              )}
-              {initialDefinition ? 'Simpan Perubahan' : 'Terbitkan Wawancara'}
-            </Button>
-          </div>
-        </form>
-      </TabsContent>
+          </form>
+        </TabsContent>
 
-      <TabsContent value="json" className="pt-5">
-        <JsonDropzoneImporter
-          initialJson={initialJsonString}
-          submitting={submitting}
-          onLoadToVisual={handleLoadJsonToVisual}
-          onPublishJson={publishDefinition}
-        />
-      </TabsContent>
-    </Tabs>
+        <TabsContent value="json" className="pt-4">
+          <JsonDropzoneImporter
+            initialJson={initialJsonString}
+            submitting={submitting}
+            onLoadToVisual={handleLoadJsonToVisual}
+            onPublishJson={async (def) => {
+              setPendingDefinition(def);
+            }}
+          />
+        </TabsContent>
+      </Tabs>
+
+      <ConfirmActionDialog
+        open={pendingDefinition !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDefinition(null);
+        }}
+        title={isEditingExisting ? 'Simpan perubahan?' : 'Terbitkan wawancara?'}
+        description={
+          pendingDefinition
+            ? isEditingExisting
+              ? `Perubahan pada "${pendingDefinition.title}" akan langsung berlaku di tautan /i/${pendingDefinition.slug}.`
+              : `Wawancara "${pendingDefinition.title}" dengan ${pendingDefinition.questions.filter((q) => q.type !== 'end').length} pertanyaan akan diterbitkan ke /i/${pendingDefinition.slug}.`
+            : undefined
+        }
+        confirmLabel={isEditingExisting ? 'Simpan' : 'Terbitkan'}
+        pendingLabel="Menyimpan..."
+        pending={submitting}
+        onConfirm={async () => {
+          if (pendingDefinition) {
+            await publishDefinition(pendingDefinition);
+          }
+        }}
+      />
+    </>
   );
 }

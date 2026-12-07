@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { createSupabaseBrowserClient } from '@/shared/api';
 import { REALTIME_CHANNELS } from '@/shared/config';
@@ -60,6 +60,11 @@ export function summarizePresenceState(state: Record<string, PresenceMeta[]>): {
 
 export function AdminLivePresenceProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
   const queryClient = useQueryClient();
   const [liveKeys, setLiveKeys] = useState<Set<string>>(() => new Set());
   const [liveCountByInterviewId, setLiveCountByInterviewId] = useState<Record<string, number>>(
@@ -106,7 +111,15 @@ export function AdminLivePresenceProvider({ children }: { children: ReactNode })
         for (const cb of dbListenersRef.current) {
           cb();
         }
-        router.refresh();
+        const currentPath = pathnameRef.current ?? '';
+        const isEditingInterview =
+          currentPath === '/admin/interviews/new' ||
+          (currentPath.startsWith('/admin/interviews/') &&
+            typeof window !== 'undefined' &&
+            window.location.search.includes('mode=edit'));
+        if (!isEditingInterview) {
+          router.refresh();
+        }
       }, 250);
     };
 

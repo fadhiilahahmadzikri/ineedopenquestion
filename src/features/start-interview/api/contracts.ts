@@ -1,12 +1,19 @@
 import { z } from 'zod';
+import { INTERVIEW_SLUG_REGEX } from '@/entities/interview';
+import { respondentNameSchema } from '../model/consent-schema';
 
 export const startSessionRequestSchema = z.strictObject({
-  slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  slug: z.string().regex(INTERVIEW_SLUG_REGEX),
   consent: z.strictObject({
     version: z.string().min(1),
   }),
   capability: z.record(z.string(), z.unknown()).default({}),
-  metadata: z.record(z.string(), z.unknown()).optional(),
+  metadata: z
+    .object({
+      respondentName: respondentNameSchema.optional(),
+    })
+    .catchall(z.unknown())
+    .optional(),
 });
 
 export const startSessionResponseSchema = z.strictObject({

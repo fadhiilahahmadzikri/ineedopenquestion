@@ -11,19 +11,23 @@ import {
   FileTextIcon,
   UploadCloudIcon,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   estimateInterviewMinutes,
   validateInterview,
   type InterviewDefinition,
   type ValidationIssue,
 } from '@/entities/interview';
+import { useZodValidationPipeline } from '@/shared/model';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Field, FieldError } from '@/shared/ui/field';
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/shared/ui/popover';
 import { Spinner } from '@/shared/ui/spinner';
 import { Textarea } from '@/shared/ui/textarea';
+import { interviewJsonImportPipeline } from '../model/interview-form-pipeline';
 import { buildFormatGuideMarkdown, buildStarterJsonTemplate } from '../model/json-template';
 
 interface JsonDropzoneImporterProps {
@@ -96,9 +100,13 @@ export function JsonDropzoneImporter({
   const [copiedGuide, setCopiedGuide] = useState(false);
   const [manualText, setManualText] = useState(initialJson);
   const [parseState, setParseState] = useState<ParseState>(() => parseAndValidateText(initialJson));
+  const jsonValidation = useZodValidationPipeline(interviewJsonImportPipeline, {
+    jsonText: manualText,
+  });
 
   async function processFile(file: File) {
     if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
+      toast.error('Jenis file tidak didukung. Unggah file berekstensi .json.');
       setParseState({
         status: 'error',
         title: 'Jenis file tidak didukung.',
@@ -109,7 +117,11 @@ export function JsonDropzoneImporter({
 
     const text = await file.text();
     setManualText(text);
-    setParseState(parseAndValidateText(text, file.name));
+    const nextState = parseAndValidateText(text, file.name);
+    setParseState(nextState);
+    if (nextState.status === 'error') {
+      toast.error(nextState.issues[0] ?? nextState.title);
+    }
   }
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
@@ -250,21 +262,6 @@ export function JsonDropzoneImporter({
           </span>
         </button>
 
-        {parseState.status === 'error' ? (
-          <Alert variant="destructive">
-            <AlertDescription className="flex flex-col gap-1.5">
-              <span className="font-medium">{parseState.title}</span>
-              <ul className="list-disc space-y-0.5 pl-4 text-xs">
-                {parseState.issues.map((issue) => (
-                  <li key={issue} className="font-mono">
-                    {issue}
-                  </li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
         {parseState.status === 'valid' ? (
           <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/20 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -333,20 +330,47 @@ export function JsonDropzoneImporter({
             </AccordionTrigger>
             <AccordionContent>
               <div className="flex flex-col gap-3 pt-2">
-                <Textarea
-                  rows={10}
-                  value={manualText}
-                  onChange={(e) => setManualText(e.target.value)}
-                  placeholder='{"schemaVersion": 1, ...}'
-                  className="font-mono text-xs"
-                />
+                <Field data-invalid={Boolean(jsonValidation.getError('jsonText'))}>
+                  <Textarea
+                    rows={10}
+                    value={manualText}
+                    aria-invalid={Boolean(jsonValidation.getError('jsonText')) || undefined}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setManualText(next);
+                      const checked = parseAndValidateText(next);
+                      if (checked.status === 'valid') setParseState(checked);
+                    }}
+                    onBlur={() => jsonValidation.touch('jsonText')}
+                    placeholder='{"schemaVersion": 1, ...}'
+                    className="font-mono text-xs"
+                  />
+                  <FieldError
+                    errors={
+                      jsonValidation.getError('jsonText')
+                        ? [{ message: jsonValidation.getError('jsonText') }]
+                        : undefined
+                    }
+                  />
+                </Field>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   disabled={!manualText.trim()}
                   className="self-start"
-                  onClick={() => setParseState(parseAndValidateText(manualText))}
+                  onClick={() => {
+                    const res = jsonValidation.submit({ jsonText: manualText });
+                    if (!res.ok) {
+                      toast.error(res.firstError ?? 'Periksa format JSON Anda.');
+                      return;
+                    }
+                    const nextState = parseAndValidateText(manualText);
+                    setParseState(nextState);
+                    if (nextState.status === 'valid') {
+                      toast.success('Struktur JSON valid dan siap diterbitkan.');
+                    }
+                  }}
                 >
                   Periksa Teks JSON
                 </Button>

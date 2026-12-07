@@ -12,17 +12,8 @@ import {
 import { API_ROUTES, ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { cn, formatBytes } from '@/shared/lib/utils';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -70,6 +61,7 @@ export function DestinationRow({
   onDelete,
 }: DestinationRowProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingEnabled, setPendingEnabled] = useState<boolean | null>(null);
 
   const linkMap = new Map(
     interviewLinks
@@ -119,7 +111,7 @@ export function DestinationRow({
                 checked={destination.isEnabled}
                 disabled={busy || isBackingUp}
                 aria-label={`Aktifkan atau matikan ${destination.name}`}
-                onCheckedChange={(checked) => onToggleEnabled(checked)}
+                onCheckedChange={(checked) => setPendingEnabled(checked)}
               />
             </TooltipTrigger>
             <TooltipContent>
@@ -262,30 +254,45 @@ export function DestinationRow({
         </div>
       ) : null}
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hapus saluran &ldquo;{destination.name}&rdquo;?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Saluran ini tidak akan menerima paket arsip audio lagi setelah dihapus. File arsip yang
-              sudah pernah terkirim sebelumnya tetap tersimpan di platform tujuan.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Batal</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={busy}
-              onClick={() => {
-                setConfirmOpen(false);
-                onDelete();
-              }}
-            >
-              Hapus Saluran
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmActionDialog
+        open={pendingEnabled !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingEnabled(null);
+        }}
+        title={
+          pendingEnabled
+            ? `Aktifkan saluran "${destination.name}"?`
+            : `Nonaktifkan saluran "${destination.name}"?`
+        }
+        description={
+          pendingEnabled
+            ? 'Saluran ini akan kembali menerima pengiriman arsip baru.'
+            : 'Saluran ini tidak akan menerima pengiriman arsip otomatis maupun manual hingga diaktifkan kembali.'
+        }
+        confirmLabel={pendingEnabled ? 'Aktifkan' : 'Nonaktifkan'}
+        pending={busy}
+        onConfirm={() => {
+          if (pendingEnabled !== null) {
+            const next = pendingEnabled;
+            setPendingEnabled(null);
+            onToggleEnabled(next);
+          }
+        }}
+      />
+
+      <ConfirmActionDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={`Hapus saluran “${destination.name}”?`}
+        description="Saluran ini tidak akan menerima paket arsip audio lagi setelah dihapus. File arsip yang sudah pernah terkirim sebelumnya tetap tersimpan di platform tujuan."
+        confirmLabel="Hapus Saluran"
+        variant="destructive"
+        pending={busy}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          onDelete();
+        }}
+      />
     </GroupedListItem>
   );
 }

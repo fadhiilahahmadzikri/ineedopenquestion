@@ -1,14 +1,16 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { ArrowLeftIcon, ChevronRightIcon, SearchIcon } from 'lucide-react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { API_ROUTES, ARCHIVE_LIMITS } from '@/shared/config';
-import { formatArchivePlatformLabel, formatTelegramChatTypeLabel } from '@/shared/i18n';
+import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { formatBytes } from '@/shared/lib/utils';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { useZodValidationPipeline } from '@/shared/model';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   Dialog,
   DialogContent,
@@ -17,11 +19,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
-import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { createDestinationClient, discoverTelegramChatsClient } from '../api/archive.client';
+import {
+  destinationFormPipeline,
+  telegramDiscoverPipeline,
+  type DestinationFormInput,
+} from '../model/destination-schemas';
 import type { ArchivePlatform, DiscoveredTelegramChat } from '../model/types';
+import { DestinationPlatformFields } from './DestinationPlatformFields';
 import { PlatformLogo } from './PlatformLogo';
 
 interface AddDestinationDialogProps {
@@ -78,8 +86,58 @@ export function AddDestinationDialog({
   const [genericAuthHeader, setGenericAuthHeader] = useState('');
   const [driveFolderName, setDriveFolderName] = useState('open-question-backup');
 
+  const formRef = useRef<HTMLFormElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+
+  const formSnapshot = useMemo<DestinationFormInput>(() => {
+    if (selectedPlatform === 'telegram_bot') {
+      return {
+        platform: 'telegram_bot',
+        name,
+        botToken: telegramToken,
+        chatId: telegramChatId,
+        threadId: telegramThreadId,
+      };
+    }
+    if (selectedPlatform === 'generic_webhook') {
+      return {
+        platform: 'generic_webhook',
+        name,
+        url: genericUrl,
+        authHeader: genericAuthHeader,
+      };
+    }
+    if (selectedPlatform === 'google_drive') {
+      return {
+        platform: 'google_drive',
+        name,
+        folderName: driveFolderName,
+      };
+    }
+    return {
+      platform: 'discord_webhook',
+      name,
+      webhookUrl: discordUrl,
+      username: discordUsername,
+    };
+  }, [
+    discordUrl,
+    discordUsername,
+    driveFolderName,
+    genericAuthHeader,
+    genericUrl,
+    name,
+    selectedPlatform,
+    telegramChatId,
+    telegramThreadId,
+    telegramToken,
+  ]);
+
+  const validation = useZodValidationPipeline(destinationFormPipeline, formSnapshot);
+  const discoverValidation = useZodValidationPipeline(telegramDiscoverPipeline, {
+    botToken: telegramToken,
+  });
 
   function resetAll() {
     setSelectedPlatform(null);
@@ -94,7 +152,9 @@ export function AddDestinationDialog({
     setGenericUrl('');
     setGenericAuthHeader('');
     setDriveFolderName('open-question-backup');
-    setErrorMsg(null);
+    setConfirmSaveOpen(false);
+    validation.reset();
+    discoverValidation.reset();
   }
 
   function handleCloseChange(nextOpen: boolean) {
@@ -105,21 +165,28 @@ export function AddDestinationDialog({
   }
 
   async function handleDiscoverTelegram() {
+    const tokenRes = discoverValidation.submit({ botToken: telegramToken });
+    if (!tokenRes.ok) {
+      validation.touch('botToken');
+      toast.error(tokenRes.firstError ?? 'Token Bot Telegram tidak valid.');
+      return;
+    }
+
     setDiscovering(true);
-    setErrorMsg(null);
     try {
       const chats = await discoverTelegramChatsClient(telegramToken.trim());
       setDiscoveredChats(chats);
       if (chats.length === 0) {
-        setErrorMsg(
+        toast.info(
           'Belum ada pesan terdeteksi. Kirim /start atau pesan tes ke bot atau grup Telegram dulu, lalu coba lagi.',
         );
       } else if (chats.length === 1 && chats[0]) {
         setTelegramChatId(chats[0].chatId);
         setTelegramThreadId(chats[0].threadId ? String(chats[0].threadId) : '');
+        validation.touch('chatId');
       }
     } catch (error) {
-      setErrorMsg(
+      toast.error(
         error instanceof ApiHttpError
           ? error.message
           : 'Gagal mendeteksi chat Telegram. Periksa token bot Anda.',
@@ -129,12 +196,30 @@ export function AddDestinationDialog({
     }
   }
 
-  async function handleSubmit(e: FormEvent) {
+  function handleFormSubmitRequest(e: FormEvent) {
     e.preventDefault();
-    if (!selectedPlatform || selectedPlatform === 'google_drive') return;
+    if (!selectedPlatform) return;
+
+    const res = validation.submit(formSnapshot);
+    if (!res.ok) {
+      toast.error(res.firstError ?? 'Periksa kembali isian formulir saluran.');
+      return;
+    }
+
+    setConfirmSaveOpen(true);
+  }
+
+  async function executeSaveDestination() {
+    if (!selectedPlatform) return;
+
+    if (selectedPlatform === 'google_drive') {
+      setSubmitting(true);
+      setConfirmSaveOpen(false);
+      formRef.current?.submit();
+      return;
+    }
 
     setSubmitting(true);
-    setErrorMsg(null);
     try {
       if (selectedPlatform === 'discord_webhook') {
         await createDestinationClient({
@@ -168,7 +253,8 @@ export function AddDestinationDialog({
       onOpenChange(false);
       await onCreated(`Saluran "${savedLabel}" tersimpan.`);
     } catch (error) {
-      setErrorMsg(
+      setConfirmSaveOpen(false);
+      toast.error(
         error instanceof ApiHttpError ? error.message : 'Gagal menyimpan saluran webhook.',
       );
     } finally {
@@ -178,6 +264,8 @@ export function AddDestinationDialog({
 
   const showTelegramTargetFields = discoveredChats.length > 0 || telegramManualMode;
   const telegramReady = selectedPlatform !== 'telegram_bot' || telegramChatId.trim().length > 0;
+  const nameError = validation.getError('name');
+  const tgTokenError = validation.getError('botToken') ?? discoverValidation.getError('botToken');
 
   return (
     <Dialog open={open} onOpenChange={handleCloseChange}>
@@ -197,7 +285,8 @@ export function AddDestinationDialog({
                   type="button"
                   onClick={() => {
                     setSelectedPlatform(option.id);
-                    setErrorMsg(null);
+                    validation.reset();
+                    discoverValidation.reset();
                   }}
                   className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-foreground/30 hover:bg-accent/50"
                 >
@@ -215,17 +304,15 @@ export function AddDestinationDialog({
           </>
         ) : (
           <form
+            ref={formRef}
             action={
               selectedPlatform === 'google_drive'
                 ? API_ROUTES.ADMIN_ARCHIVE_GDRIVE_AUTH
                 : undefined
             }
             method={selectedPlatform === 'google_drive' ? 'get' : undefined}
-            onSubmit={
-              selectedPlatform === 'google_drive'
-                ? () => setSubmitting(true)
-                : handleSubmit
-            }
+            noValidate
+            onSubmit={handleFormSubmitRequest}
             className="flex flex-col gap-4"
           >
             <DialogHeader>
@@ -237,7 +324,8 @@ export function AddDestinationDialog({
                   className="-ml-2 px-2"
                   onClick={() => {
                     setSelectedPlatform(null);
-                    setErrorMsg(null);
+                    validation.reset();
+                    discoverValidation.reset();
                   }}
                 >
                   <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
@@ -254,18 +342,11 @@ export function AddDestinationDialog({
               </DialogDescription>
             </DialogHeader>
 
-            {errorMsg ? (
-              <Alert variant="destructive">
-                <AlertDescription>{errorMsg}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            <Field>
+            <Field data-invalid={Boolean(nameError)}>
               <FieldLabel htmlFor="modal-dest-name">Label di Aplikasi</FieldLabel>
               <Input
                 id="modal-dest-name"
                 name="name"
-                required
                 placeholder={
                   selectedPlatform === 'discord_webhook'
                     ? 'Contoh: Backup Discord Tim Riset'
@@ -276,198 +357,50 @@ export function AddDestinationDialog({
                         : 'Contoh: Server Backup Internal'
                 }
                 value={name}
+                aria-invalid={Boolean(nameError) || undefined}
                 onChange={(e) => setName(e.target.value)}
+                onBlur={() => validation.touch('name')}
               />
               <FieldDescription>
                 Bebas diisi. Ini hanya nama penanda di panel admin (bukan nama channel Discord atau
                 grup Telegram).
               </FieldDescription>
+              <FieldError errors={nameError ? [{ message: nameError }] : undefined} />
             </Field>
 
-            {selectedPlatform === 'discord_webhook' ? (
-              <>
-                <Field>
-                  <FieldLabel htmlFor="modal-discord-url">Alamat Webhook Discord</FieldLabel>
-                  <Input
-                    id="modal-discord-url"
-                    type="url"
-                    required
-                    placeholder="https://discord.com/api/webhooks/..."
-                    value={discordUrl}
-                    onChange={(e) => setDiscordUrl(e.target.value)}
-                  />
-                  <FieldDescription>
-                    Cara ambil di Discord: klik ikon gerigi (Edit Channel) di channel tujuan -&gt;
-                    Integrations -&gt; Webhooks -&gt; New Webhook -&gt; Copy Webhook URL.
-                  </FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="modal-discord-user">Nama Pengirim di Chat (Opsional)</FieldLabel>
-                  <Input
-                    id="modal-discord-user"
-                    placeholder="Bot Arsip Wawancara"
-                    value={discordUsername}
-                    onChange={(e) => setDiscordUsername(e.target.value)}
-                  />
-                  <FieldDescription>
-                    Nama bot yang muncul di chat Discord saat mengirim file. Boleh dikosongkan
-                    untuk memakai nama bawaan webhook.
-                  </FieldDescription>
-                </Field>
-              </>
-            ) : null}
-
-            {selectedPlatform === 'telegram_bot' ? (
-              <>
-                <Field>
-                  <FieldLabel htmlFor="modal-tg-token">Token Bot (dari @BotFather)</FieldLabel>
-                  <Input
-                    id="modal-tg-token"
-                    type="password"
-                    required
-                    placeholder="123456789:AAH..."
-                    value={telegramToken}
-                    onChange={(e) => setTelegramToken(e.target.value)}
-                  />
-                  <FieldDescription>
-                    1. Buat bot di @BotFather lalu tempel token di sini. 2. Kirim /start ke bot
-                    (atau undang bot ke grup lalu kirim 1 pesan), lalu klik Deteksi Otomatis.
-                  </FieldDescription>
-                </Field>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={discovering || !telegramToken.trim()}
-                    onClick={() => void handleDiscoverTelegram()}
-                  >
-                    {discovering ? (
-                      <Spinner className="size-3.5" />
-                    ) : (
-                      <SearchIcon data-icon="inline-start" aria-hidden="true" />
-                    )}
-                    Deteksi Tujuan Otomatis
-                  </Button>
-                  {!showTelegramTargetFields ? (
-                    <button
-                      type="button"
-                      onClick={() => setTelegramManualMode(true)}
-                      className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                    >
-                      Isi ID secara manual
-                    </button>
-                  ) : null}
-                </div>
-
-                {!telegramReady && !showTelegramTargetFields ? (
-                  <p className="text-xs text-muted-foreground">
-                    Tombol Simpan aktif setelah ID Chat / Grup terisi lewat Deteksi Otomatis atau
-                    pengisian manual.
-                  </p>
-                ) : null}
-
-                {discoveredChats.length > 0 ? (
-                  <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
-                    <p className="text-xs font-medium">Pilih chat atau grup yang terdeteksi:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {discoveredChats.map((chat) => {
-                        const selected =
-                          telegramChatId === chat.chatId &&
-                          (chat.threadId ? telegramThreadId === String(chat.threadId) : !telegramThreadId);
-                        return (
-                          <Button
-                            key={`${chat.chatId}:${chat.threadId ?? 'root'}`}
-                            type="button"
-                            variant={selected ? 'default' : 'secondary'}
-                            size="sm"
-                            onClick={() => {
-                              setTelegramChatId(chat.chatId);
-                              setTelegramThreadId(chat.threadId ? String(chat.threadId) : '');
-                            }}
-                          >
-                            {chat.title} ({formatTelegramChatTypeLabel(chat.chatType)})
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
-
-                {showTelegramTargetFields ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field>
-                      <FieldLabel htmlFor="modal-tg-chat-id">ID Chat / Grup Tujuan</FieldLabel>
-                      <Input
-                        id="modal-tg-chat-id"
-                        required
-                        placeholder="-1001234567890"
-                        value={telegramChatId}
-                        onChange={(e) => setTelegramChatId(e.target.value)}
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="modal-tg-thread">ID Topik Forum (Opsional)</FieldLabel>
-                      <Input
-                        id="modal-tg-thread"
-                        inputMode="numeric"
-                        placeholder="Kosongkan jika bukan topik"
-                        value={telegramThreadId}
-                        onChange={(e) => setTelegramThreadId(e.target.value)}
-                      />
-                    </Field>
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-
-            {selectedPlatform === 'generic_webhook' ? (
-              <>
-                <Field>
-                  <FieldLabel htmlFor="modal-generic-url">Alamat Webhook HTTPS</FieldLabel>
-                  <Input
-                    id="modal-generic-url"
-                    type="url"
-                    required
-                    placeholder="https://example.com/hooks/archive"
-                    value={genericUrl}
-                    onChange={(e) => setGenericUrl(e.target.value)}
-                  />
-                  <FieldDescription>
-                    File ZIP dan ringkasan jawaban akan dikirim ke alamat ini lewat HTTP POST.
-                  </FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="modal-generic-auth">Kunci Otorisasi (Opsional)</FieldLabel>
-                  <Input
-                    id="modal-generic-auth"
-                    type="password"
-                    placeholder="Bearer token-rahasia"
-                    value={genericAuthHeader}
-                    onChange={(e) => setGenericAuthHeader(e.target.value)}
-                  />
-                </Field>
-              </>
-            ) : null}
-
-            {selectedPlatform === 'google_drive' ? (
-              <Field>
-                <FieldLabel htmlFor="modal-gdrive-folder">Nama Folder di Google Drive</FieldLabel>
-                <Input
-                  id="modal-gdrive-folder"
-                  name="folderName"
-                  required
-                  placeholder="open-question-backup"
-                  value={driveFolderName}
-                  onChange={(e) => setDriveFolderName(e.target.value)}
-                />
-                <FieldDescription>
-                  Folder dibuat otomatis di Google Drive Anda. Izin hanya sebatas file yang dibuat
-                  oleh aplikasi ini (<code>drive.file</code>), sehingga file Drive lain tetap aman.
-                </FieldDescription>
-              </Field>
-            ) : null}
+            <DestinationPlatformFields
+              selectedPlatform={selectedPlatform}
+              discordUrl={discordUrl}
+              discordUsername={discordUsername}
+              telegramToken={telegramToken}
+              telegramChatId={telegramChatId}
+              telegramThreadId={telegramThreadId}
+              discoveredChats={discoveredChats}
+              discovering={discovering}
+              showTelegramTargetFields={showTelegramTargetFields}
+              telegramReady={telegramReady}
+              genericUrl={genericUrl}
+              genericAuthHeader={genericAuthHeader}
+              driveFolderName={driveFolderName}
+              getError={validation.getError}
+              tgTokenError={tgTokenError}
+              onTouch={validation.touch}
+              onDiscordUrlChange={setDiscordUrl}
+              onDiscordUsernameChange={setDiscordUsername}
+              onTelegramTokenChange={setTelegramToken}
+              onTelegramChatIdChange={setTelegramChatId}
+              onTelegramThreadIdChange={setTelegramThreadId}
+              onDiscoverTelegram={() => void handleDiscoverTelegram()}
+              onEnableTelegramManualMode={() => setTelegramManualMode(true)}
+              onSelectDiscoveredChat={(chat) => {
+                setTelegramChatId(chat.chatId);
+                setTelegramThreadId(chat.threadId ? String(chat.threadId) : '');
+                validation.touch('chatId');
+              }}
+              onGenericUrlChange={setGenericUrl}
+              onGenericAuthHeaderChange={setGenericAuthHeader}
+              onDriveFolderNameChange={setDriveFolderName}
+            />
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => handleCloseChange(false)}>
@@ -483,6 +416,25 @@ export function AddDestinationDialog({
           </form>
         )}
       </DialogContent>
+
+      <ConfirmActionDialog
+        open={confirmSaveOpen}
+        onOpenChange={setConfirmSaveOpen}
+        title={
+          selectedPlatform === 'google_drive'
+            ? 'Hubungkan akun Google Drive?'
+            : 'Simpan saluran baru?'
+        }
+        description={
+          selectedPlatform === 'google_drive'
+            ? `Anda akan diarahkan ke halaman izin Google untuk folder "${driveFolderName.trim()}".`
+            : `Saluran "${name.trim()}" akan disimpan dan langsung aktif untuk menerima arsip.`
+        }
+        confirmLabel={selectedPlatform === 'google_drive' ? 'Lanjutkan' : 'Simpan'}
+        pendingLabel="Menyimpan..."
+        pending={submitting}
+        onConfirm={() => void executeSaveDestination()}
+      />
     </Dialog>
   );
 }

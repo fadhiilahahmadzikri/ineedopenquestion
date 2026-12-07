@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { HardDriveIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
+import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import {
@@ -33,18 +33,15 @@ export function PostBackupCleanupDialog({
 }: PostBackupCleanupDialogProps) {
   const [confirmPurgeDb, setConfirmPurgeDb] = useState(false);
   const [busyAction, setBusyAction] = useState<'storage' | 'purge' | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   function handleClose() {
     if (busyAction !== null) return;
     setConfirmPurgeDb(false);
-    setErrorMsg(null);
     onDismiss();
   }
 
   async function handleClearStorageOnly() {
     setBusyAction('storage');
-    setErrorMsg(null);
     try {
       const res = await purgeArchivedStorageClient();
       notifyStoragePurgeOutcome(res);
@@ -52,7 +49,7 @@ export function PostBackupCleanupDialog({
       setConfirmPurgeDb(false);
       onDismiss();
     } catch (error) {
-      setErrorMsg(
+      toast.error(
         error instanceof ApiHttpError
           ? error.message
           : 'Gagal membersihkan file audio dari Supabase Storage.',
@@ -65,7 +62,6 @@ export function PostBackupCleanupDialog({
   async function handleFullPurge() {
     if (!event || !confirmPurgeDb) return;
     setBusyAction('purge');
-    setErrorMsg(null);
     try {
       const res = await purgeBackedUpSessionsClient({
         confirm: true,
@@ -78,7 +74,7 @@ export function PostBackupCleanupDialog({
       setConfirmPurgeDb(false);
       onDismiss();
     } catch (error) {
-      setErrorMsg(
+      toast.error(
         error instanceof ApiHttpError
           ? error.message
           : 'Gagal melakukan purge sesi ter-backup dari database.',
@@ -104,12 +100,6 @@ export function PostBackupCleanupDialog({
               : null}
           </DialogDescription>
         </DialogHeader>
-
-        {errorMsg ? (
-          <Alert variant="destructive">
-            <AlertDescription>{errorMsg}</AlertDescription>
-          </Alert>
-        ) : null}
 
         <div className="space-y-3 text-sm">
           <div className="rounded-lg border border-border/70 bg-muted/30 p-3.5">

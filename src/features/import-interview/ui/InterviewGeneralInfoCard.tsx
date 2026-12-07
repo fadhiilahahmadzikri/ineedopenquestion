@@ -1,10 +1,13 @@
 'use client';
 
 import { InfoIcon } from 'lucide-react';
+import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
+import { formatNumberInput, parseNumberInput } from '@/shared/model';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/shared/ui/input-group';
 import {
   Select,
   SelectContent,
@@ -26,6 +29,8 @@ interface InterviewGeneralInfoCardProps {
   onSlugChange: (nextSlug: string) => void;
   onSlugBlur: () => void;
   onUpdateDraft: (patch: Partial<InterviewBuilderDraft>) => void;
+  getError?: (path: string) => string | undefined;
+  onTouchField?: (path: string) => void;
 }
 
 /** Flat grouped section for interview identity, share slug, locale, duration estimate, and respondent name collection. */
@@ -39,7 +44,13 @@ export function InterviewGeneralInfoCard({
   onSlugChange,
   onSlugBlur,
   onUpdateDraft,
+  getError,
+  onTouchField,
 }: InterviewGeneralInfoCardProps) {
+  const titleError = getError?.('title');
+  const descriptionError = getError?.('description');
+  const slugError = getError?.('slug');
+  const manualMinutesError = getError?.('manualMinutes');
   const effectiveSlug = draft.slug || slugifyTitle(draft.title);
   const slugChangedWithSessions =
     isEditingExisting &&
@@ -54,46 +65,54 @@ export function InterviewGeneralInfoCard({
     >
       <GroupedList>
         <GroupedListItem className="space-y-4">
-          <Field>
+          <Field data-invalid={Boolean(titleError)}>
             <FieldLabel htmlFor="iv-title">Judul Wawancara</FieldLabel>
             <Input
               id="iv-title"
-              required
               placeholder="Contoh: Survei Pengalaman Pengguna Aplikasi"
               value={draft.title}
+              aria-invalid={Boolean(titleError) || undefined}
               onChange={(e) => onTitleChange(e.target.value)}
+              onBlur={() => onTouchField?.('title')}
             />
+            <FieldError errors={titleError ? [{ message: titleError }] : undefined} />
           </Field>
 
-          <Field>
+          <Field data-invalid={Boolean(descriptionError)}>
             <FieldLabel htmlFor="iv-desc">Deskripsi Singkat (opsional)</FieldLabel>
             <Textarea
               id="iv-desc"
               rows={2}
               placeholder="Jelaskan singkat tujuan wawancara ini..."
               value={draft.description}
+              aria-invalid={Boolean(descriptionError) || undefined}
               onChange={(e) => onUpdateDraft({ description: e.target.value })}
+              onBlur={() => onTouchField?.('description')}
             />
+            <FieldError errors={descriptionError ? [{ message: descriptionError }] : undefined} />
           </Field>
 
-          <Field>
+          <Field data-invalid={Boolean(slugError)}>
             <FieldLabel htmlFor="iv-slug">Slug Tautan Narasumber</FieldLabel>
-            <div className="flex items-center">
-              <span className="inline-flex h-10 shrink-0 items-center rounded-l-lg border border-r-0 border-input bg-muted/60 px-3 font-mono text-xs text-muted-foreground">
-                /i/
-              </span>
-              <Input
+            <InputGroup className="h-10">
+              <InputGroupAddon className="bg-muted/60 pr-2 font-mono text-xs">/i/</InputGroupAddon>
+              <InputGroupInput
                 id="iv-slug"
                 placeholder="survei-pengalaman-pengguna"
                 value={draft.slug}
+                aria-invalid={Boolean(slugError) || undefined}
                 onChange={(e) => onSlugChange(sanitizeSlugTyping(e.target.value))}
-                onBlur={onSlugBlur}
-                className="rounded-l-none font-mono"
+                onBlur={() => {
+                  onSlugBlur();
+                  onTouchField?.('slug');
+                }}
+                className="font-mono"
               />
-            </div>
+            </InputGroup>
             <FieldDescription>
               Huruf kecil, angka, dan tanda hubung (-). Digunakan sebagai alamat link wawancara.
             </FieldDescription>
+            <FieldError errors={slugError ? [{ message: slugError }] : undefined} />
           </Field>
 
           {slugChangedWithSessions && (
@@ -145,22 +164,30 @@ export function InterviewGeneralInfoCard({
           </div>
           <div className="flex items-center gap-3">
             {draft.durationMode === 'manual' && (
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  min={1}
-                  max={120}
-                  aria-label="Durasi manual dalam menit"
-                  className="w-20"
-                  value={draft.manualMinutes}
-                  onChange={(e) =>
-                    onUpdateDraft({
-                      manualMinutes: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
-                    })
-                  }
+              <Field data-invalid={Boolean(manualMinutesError)} className="w-fit">
+                <InputGroup className="h-9 w-36">
+                  <InputGroupInput
+                    type="number"
+                    min={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN}
+                    max={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX}
+                    aria-label="Durasi manual dalam menit"
+                    aria-invalid={Boolean(manualMinutesError) || undefined}
+                    value={formatNumberInput(draft.manualMinutes)}
+                    onChange={(e) =>
+                      onUpdateDraft({
+                        manualMinutes: parseNumberInput(e.target.value),
+                      })
+                    }
+                    onBlur={() => onTouchField?.('manualMinutes')}
+                  />
+                  <InputGroupAddon align="inline-end" className="text-xs">
+                    menit
+                  </InputGroupAddon>
+                </InputGroup>
+                <FieldError
+                  errors={manualMinutesError ? [{ message: manualMinutesError }] : undefined}
                 />
-                <span className="text-xs text-muted-foreground">menit</span>
-              </div>
+              </Field>
             )}
             <Switch
               checked={draft.durationMode === 'auto'}

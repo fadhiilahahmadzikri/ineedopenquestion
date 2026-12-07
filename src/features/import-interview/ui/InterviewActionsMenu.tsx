@@ -23,6 +23,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
   DeleteInterviewDialog,
+  ToggleInterviewStatusDialog,
   useInterviewLifecycleActions,
 } from './use-interview-lifecycle-actions';
 
@@ -47,9 +48,12 @@ export function InterviewActionsMenu({
     busy,
     confirmOpen,
     setConfirmOpen,
+    pendingToggle,
+    setPendingToggle,
     isPublished,
     relativeUrl,
     handleCopyLink,
+    requestTogglePublish,
     handleTogglePublish,
     handleDelete,
   } = useInterviewLifecycleActions({
@@ -105,7 +109,7 @@ export function InterviewActionsMenu({
 
           <DropdownMenuItem
             disabled={busy}
-            onClick={() => void handleTogglePublish(!isPublished)}
+            onClick={() => requestTogglePublish(!isPublished)}
           >
             {isPublished ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
             {isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
@@ -136,6 +140,14 @@ export function InterviewActionsMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <ToggleInterviewStatusDialog
+        pendingToggle={pendingToggle}
+        onCancel={() => setPendingToggle(null)}
+        displayName={title?.trim() || slug}
+        busy={busy}
+        onConfirm={(next) => void handleTogglePublish(next)}
+      />
 
       <DeleteInterviewDialog
         open={confirmOpen}

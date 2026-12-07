@@ -7,7 +7,7 @@ import { API_ROUTES } from '@/shared/config';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
-import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 
@@ -15,9 +15,17 @@ interface QuestionAudioFieldProps {
   questionId: string;
   value: string;
   onChange: (nextValue: string) => void;
+  error?: string;
+  onBlur?: () => void;
 }
 
-export function QuestionAudioField({ questionId, value, onChange }: QuestionAudioFieldProps) {
+export function QuestionAudioField({
+  questionId,
+  value,
+  onChange,
+  error,
+  onBlur,
+}: QuestionAudioFieldProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const spectrumRef = useRef<AudioElementSpectrum | null>(null);
   const [testingState, setTestingState] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
@@ -115,7 +123,7 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
   const trimmed = value.trim();
 
   return (
-    <Field>
+    <Field data-invalid={Boolean(error)}>
       <FieldLabel htmlFor={`q-audio-${questionId}`}>
         Audio Suara Pertanyaan (opsional, Google Drive / URL HTTPS)
       </FieldLabel>
@@ -125,11 +133,13 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
           type="url"
           placeholder="https://drive.google.com/file/d/.../view"
           value={value}
+          aria-invalid={Boolean(error) || undefined}
           onChange={(e) => {
             if (testingState !== 'idle') stopPreview();
             setStatusMessage(null);
             onChange(e.target.value);
           }}
+          onBlur={onBlur}
         />
         <ActionIconButton
           label={
@@ -163,6 +173,7 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
       <FieldDescription>
         Jika memakai Google Drive, setel akses berbagi ke &ldquo;Siapa saja yang memiliki link&rdquo;.
       </FieldDescription>
+      <FieldError errors={error ? [{ message: error }] : undefined} />
       {statusMessage ? (
         <p
           className={

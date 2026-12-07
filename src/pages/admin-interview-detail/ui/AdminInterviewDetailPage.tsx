@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon } from 'lucide-react';
 import { getInterviewByIdForAdmin } from '@/entities/interview/server';
 import type { SessionStatus } from '@/entities/session';
 import { LiveInterviewBadge } from '@/entities/session';
@@ -14,7 +13,6 @@ import { serializeAdminSessionList } from '@/features/export-responses/server';
 import { InterviewActionsMenu, InterviewBuilderForm } from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatInterviewStatusLabel } from '@/shared/i18n';
-import { ActionIconLink } from '@/shared/ui/action-icon-button';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -66,7 +64,7 @@ export async function AdminInterviewDetailPage({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink render={<Link href={PAGE_ROUTES.ADMIN_HOME} />}>
+              <BreadcrumbLink render={<Link href={PAGE_ROUTES.ADMIN_HOME} prefetch={false} />}>
                 Wawancara
               </BreadcrumbLink>
             </BreadcrumbItem>
@@ -75,7 +73,7 @@ export async function AdminInterviewDetailPage({
               <>
                 <BreadcrumbItem>
                   <BreadcrumbLink
-                    render={<Link href={detailPath} />}
+                    render={<Link href={detailPath} prefetch={false} />}
                     className="max-w-xs truncate"
                   >
                     {interview.title}
@@ -98,6 +96,18 @@ export async function AdminInterviewDetailPage({
           <div className="min-w-0 space-y-1.5">
             <h1 className="text-xl font-semibold tracking-tight">{interview.title}</h1>
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground/90">
+                <span
+                  className={
+                    isPublished
+                      ? 'size-2 rounded-full bg-emerald-500'
+                      : 'size-2 rounded-full bg-muted-foreground/60'
+                  }
+                  aria-hidden="true"
+                />
+                {formatInterviewStatusLabel(interview.status)}
+              </span>
+              <span>·</span>
               <span className="font-mono">/i/{interview.slug}</span>
               <span>·</span>
               <span>{allSessionsCount.totalCount} sesi</span>
@@ -107,40 +117,18 @@ export async function AdminInterviewDetailPage({
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground/90">
-              <span
-                className={
-                  isPublished
-                    ? 'size-2 rounded-full bg-emerald-500'
-                    : 'size-2 rounded-full bg-muted-foreground/60'
-                }
-                aria-hidden="true"
+          {isEditMode && (
+            <div className="flex shrink-0 items-center">
+              <InterviewActionsMenu
+                interviewId={interview.id}
+                slug={interview.slug}
+                title={interview.title}
+                status={interview.status}
+                sessionCount={allSessionsCount.totalCount}
+                isEditMode
               />
-              {formatInterviewStatusLabel(interview.status)}
-            </span>
-
-            {isEditMode && (
-              <>
-                <ActionIconLink
-                  href={detailPath}
-                  label="Kembali ke daftar jawaban"
-                  variant="outline"
-                  size="icon"
-                  className="max-md:size-11 md:size-9"
-                  icon={<ArrowLeftIcon className="size-4" aria-hidden="true" />}
-                />
-                <InterviewActionsMenu
-                  interviewId={interview.id}
-                  slug={interview.slug}
-                  title={interview.title}
-                  status={interview.status}
-                  sessionCount={allSessionsCount.totalCount}
-                  isEditMode
-                />
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 

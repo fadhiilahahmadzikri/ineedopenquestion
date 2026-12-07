@@ -51,11 +51,11 @@ function mapBackupRunRow(row: typeof dbBackupRuns.$inferSelect): DbBackupRunReco
 
 export async function getSystemMonitorOverviewUseCase(): Promise<SystemMonitorOverview> {
   const db = getDb();
-  const protectedSessionIds = await listLiveProtectedSessionIdsBestEffort();
+  const protectedIdsPromise = listLiveProtectedSessionIdsBestEffort();
 
   const [storage, database, keepaliveRows, runRows] = await Promise.all([
-    getAudioStorageStats(undefined, protectedSessionIds),
-    getSupabaseDatabaseQuotaStats(protectedSessionIds),
+    protectedIdsPromise.then((ids) => getAudioStorageStats(undefined, ids)),
+    protectedIdsPromise.then((ids) => getSupabaseDatabaseQuotaStats(ids)),
     db.select().from(keepalive).where(eq(keepalive.id, 1)).limit(1),
     db.select().from(dbBackupRuns).orderBy(desc(dbBackupRuns.finishedAt)).limit(30),
   ]);

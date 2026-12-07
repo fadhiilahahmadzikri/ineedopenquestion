@@ -1,4 +1,4 @@
-import type { InterviewDefinition } from '@/entities/interview';
+import { INTERVIEW_FIELD_LIMITS, type InterviewDefinition } from '@/entities/interview';
 import { builderDraftToDefinition, createEmptyBuilderDraft, END_NODE_ID } from './builder';
 
 export function buildStarterJsonTemplate(): InterviewDefinition {
@@ -65,24 +65,24 @@ Gunakan panduan skema dan aturan di bawah ini saat menyusun definisi wawancara d
 ## 1. Aturan Skema Wajib (Jika Dilanggar Sistem Akan Menolak)
 - \`schemaVersion\`: wajib angka \`1\`.
 - \`slug\`: huruf kecil, angka, dan tanda hubung saja (pola \`^[a-z0-9]+(-[a-z0-9]+)*$\`, contoh: \`riset-produk-2026\`).
-- \`title\`: 1 sampai 120 karakter.
-- \`description\`: opsional, maksimal 300 karakter.
+- \`title\`: ${INTERVIEW_FIELD_LIMITS.TITLE_MIN} sampai ${INTERVIEW_FIELD_LIMITS.TITLE_MAX} karakter.
+- \`description\`: opsional, maksimal ${INTERVIEW_FIELD_LIMITS.DESCRIPTION_MAX} karakter.
 - \`locale\`: wajib \`"id-ID"\` (Bahasa Indonesia) atau \`"en-US"\` (English).
-- \`estimatedMinutes\`: OPSIONAL. Sebaiknya **dihapus/dikosongkan** agar sistem menghitung perkiraan durasi otomatis berdasarkan panjang alur pertanyaan.
+- \`estimatedMinutes\`: OPSIONAL (${INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN}..${INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX} menit). Sebaiknya **dihapus/dikosongkan** agar sistem menghitung perkiraan durasi otomatis berdasarkan panjang alur pertanyaan.
 - \`settings\`:
   - \`review.perAnswerConfirm\`: boolean (\`true\` disarankan agar narasumber dapat meninjau ulang tiap jawaban).
   - \`review.finalReview\`: boolean (\`true\` disarankan untuk ringkasan akhir).
   - \`collectRespondentName\`: boolean opsional (\`true\` jika ingin menampilkan kolom nama panggilan opsional di layar pembuka).
-  - \`maxAnswerSeconds\`: bilangan bulat antara \`10\` sampai \`300\` (bawaan \`90\`).
-  - \`retentionDays\`: bilangan bulat \`1\` sampai \`3650\` (bawaan \`365\`).
+  - \`maxAnswerSeconds\`: bilangan bulat antara \`${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}\` sampai \`${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}\` (bawaan \`${INTERVIEW_FIELD_LIMITS.DEFAULT_MAX_ANSWER_SECONDS}\`).
+  - \`retentionDays\`: bilangan bulat \`${INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN}\` sampai \`${INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX}\` (bawaan \`${INTERVIEW_FIELD_LIMITS.DEFAULT_RETENTION_DAYS}\`).
   - \`consent\`: \`{ "version": "v1", "title": "...", "body": "..." }\` (teks layar persetujuan perekaman).
 - \`start\`: ID pertanyaan pertama (wajib ada di dalam daftar \`questions\`).
-- \`questions\`: array minimal 2 item, dan setiap \`id\` wajib berpola \`^[a-z][a-z0-9_]*$\` (huruf kecil, angka, underscore; diawali huruf kecil, tanpa spasi atau tanda hubung).
+- \`questions\`: array minimal ${INTERVIEW_FIELD_LIMITS.QUESTIONS_MIN} item, dan setiap \`id\` wajib berpola \`^[a-z][a-z0-9_]*$\` (huruf kecil, angka, underscore; diawali huruf kecil, tanpa spasi atau tanda hubung).
 
 ## 2. Jenis Node \`questions\` & Percabangan
 1. **Pertanyaan Terbuka Suara (\`"type": "open"\`):**
-   - Wajib: \`id\`, \`type: "open"\`, \`prompt\` (1..300 karakter), \`next\` (ID node tujuan).
-   - Opsional: \`helper\` (maks 200 karakter), \`promptAudioUrl\` (URL Google Drive publik atau URL audio HTTPS langsung), \`optional\` (boolean), \`maxAnswerSeconds\` (10..300).
+   - Wajib: \`id\`, \`type: "open"\`, \`prompt\` (${INTERVIEW_FIELD_LIMITS.PROMPT_MIN}..${INTERVIEW_FIELD_LIMITS.PROMPT_MAX} karakter), \`next\` (ID node tujuan).
+   - Opsional: \`helper\` (maks ${INTERVIEW_FIELD_LIMITS.HELPER_MAX} karakter), \`promptAudioUrl\` (URL Google Drive publik atau URL audio HTTPS langsung), \`optional\` (boolean), \`maxAnswerSeconds\` (${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}..${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}).
 2. **Pertanyaan Pilihan Keputusan / Bercabang (\`"type": "binary"\`):**
    - Responden memilih langsung salah satu dari dua tombol pilihan di Drawer (tanpa merekam suara dan tanpa deteksi kata kunci).
    - Wajib: \`id\`, \`type: "binary"\`, \`prompt\`, \`positive\`, \`negative\`.

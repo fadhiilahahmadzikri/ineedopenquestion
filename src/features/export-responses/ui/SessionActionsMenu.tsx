@@ -12,17 +12,8 @@ import {
 import { toast } from 'sonner';
 import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
 import type { ExportFormat } from '@/entities/session';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -133,23 +124,17 @@ export function SessionActionsMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Hapus sesi jawaban dan audio secara permanen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Tindakan ini menghapus seluruh rekaman suara serta catatan transkrip untuk sesi ini
-              dari server dan tidak dapat dibatalkan.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Batal</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={deleting} onClick={handleDelete}>
-              {deleting ? 'Menghapus…' : 'Hapus Permanen'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmActionDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Hapus sesi jawaban dan audio secara permanen?"
+        description="Tindakan ini menghapus seluruh rekaman suara serta catatan transkrip untuk sesi ini dari server dan tidak dapat dibatalkan."
+        confirmLabel="Hapus Permanen"
+        pendingLabel="Menghapus..."
+        variant="destructive"
+        pending={deleting}
+        onConfirm={handleDelete}
+      />
     </>
   );
 }

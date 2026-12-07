@@ -13,6 +13,7 @@ import { Switch } from '@/shared/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
   DeleteInterviewDialog,
+  ToggleInterviewStatusDialog,
   useInterviewLifecycleActions,
 } from './use-interview-lifecycle-actions';
 
@@ -44,9 +45,12 @@ export function InterviewRowActions({
     copied,
     confirmOpen,
     setConfirmOpen,
+    pendingToggle,
+    setPendingToggle,
     isPublished,
     relativeUrl,
     handleCopyLink,
+    requestTogglePublish,
     handleTogglePublish,
     handleDelete,
   } = useInterviewLifecycleActions({
@@ -62,7 +66,7 @@ export function InterviewRowActions({
         <TooltipTrigger render={<span className="inline-flex items-center px-1.5" />}>
           <Switch
             checked={isPublished}
-            onCheckedChange={(checked) => void handleTogglePublish(checked)}
+            onCheckedChange={(checked) => requestTogglePublish(checked)}
             disabled={busy}
             aria-label={isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
           />
@@ -109,6 +113,14 @@ export function InterviewRowActions({
         onClick={() => setConfirmOpen(true)}
         className="text-muted-foreground hover:text-destructive"
         icon={<Trash2Icon className="size-4" aria-hidden="true" />}
+      />
+
+      <ToggleInterviewStatusDialog
+        pendingToggle={pendingToggle}
+        onCancel={() => setPendingToggle(null)}
+        displayName={title?.trim() || slug}
+        busy={busy}
+        onConfirm={(next) => void handleTogglePublish(next)}
       />
 
       <DeleteInterviewDialog

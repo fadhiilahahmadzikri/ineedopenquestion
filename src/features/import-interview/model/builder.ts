@@ -240,21 +240,19 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     title: draft.title.trim(),
     ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
     locale: draft.locale,
-    ...(draft.durationMode === 'manual' ? { estimatedMinutes: Math.max(1, draft.manualMinutes) } : {}),
+    ...(draft.durationMode === 'manual' ? { estimatedMinutes: draft.manualMinutes } : {}),
     settings: {
       review: {
         perAnswerConfirm: draft.perAnswerConfirm,
         finalReview: draft.finalReview,
       },
       ...(draft.collectRespondentName ? { collectRespondentName: true } : {}),
-      maxAnswerSeconds: Math.min(300, Math.max(10, draft.defaultMaxAnswerSeconds)),
-      retentionDays: Math.min(3650, Math.max(1, draft.retentionDays)),
+      maxAnswerSeconds: draft.defaultMaxAnswerSeconds,
+      retentionDays: draft.retentionDays,
       consent: {
         version: draft.consentVersion.trim() || DEFAULT_CONSENT_VERSION,
-        title: draft.consentTitle.trim() || 'Sebelum kita mulai',
-        body:
-          draft.consentBody.trim() ||
-          'Suara dan jawaban Anda direkam untuk keperluan evaluasi tim kami.',
+        title: draft.consentTitle.trim(),
+        body: draft.consentBody.trim(),
       },
     },
     start: startId,

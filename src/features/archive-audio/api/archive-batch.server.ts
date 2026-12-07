@@ -155,10 +155,10 @@ export async function getArchiveOverviewUseCase(): Promise<{
   interviewLinks: InterviewDestinationLink[];
   pendingCounts: Record<string, { files: number; bytes: number }>;
 }> {
-  const protectedSessionIds = await listLiveProtectedSessionIdsBestEffort();
+  const protectedIdsPromise = listLiveProtectedSessionIdsBestEffort();
   const [stats, dbStats, destinations, batches, interviews, interviewLinks] = await Promise.all([
-    getAudioStorageStats(undefined, protectedSessionIds),
-    getSupabaseDatabaseQuotaStats(protectedSessionIds),
+    protectedIdsPromise.then((ids) => getAudioStorageStats(undefined, ids)),
+    protectedIdsPromise.then((ids) => getSupabaseDatabaseQuotaStats(ids)),
     listMaskedDestinations(),
     listArchiveBatches(),
     listInterviewsForAdmin(),

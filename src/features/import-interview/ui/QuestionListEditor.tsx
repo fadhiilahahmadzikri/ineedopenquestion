@@ -1,23 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
-  GitBranchIcon,
-  PlusIcon,
-  SearchIcon,
-  Trash2Icon,
-  Volume2Icon,
-  XIcon,
-} from 'lucide-react';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
+import { GitBranchIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-react';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
-import { Field, FieldLabel } from '@/shared/ui/field';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
 import {
@@ -27,19 +14,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select';
-import { Textarea } from '@/shared/ui/textarea';
 import {
   END_NODE_ID,
   nextAvailableQuestionId,
   type BuilderQuestion,
 } from '../model/builder';
-import { DecisionBranchEditor } from './DecisionBranchEditor';
-import { QuestionAudioField } from './QuestionAudioField';
+import { QuestionRowEditor } from './QuestionRowEditor';
 
 interface QuestionListEditorProps {
   questions: BuilderQuestion[];
   defaultMaxAnswerSeconds: number;
   onChange: (next: BuilderQuestion[]) => void;
+  getError?: (path: string) => string | undefined;
+  onTouchField?: (path: string) => void;
+  onQuestionRemoved?: (index: number) => void;
 }
 
 const TYPE_FILTER_LABELS: Record<'all' | 'open' | 'binary', string> = {
@@ -52,12 +40,16 @@ export function QuestionListEditor({
   questions,
   defaultMaxAnswerSeconds,
   onChange,
+  getError,
+  onTouchField,
+  onQuestionRemoved,
 }: QuestionListEditorProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'open' | 'binary'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(() =>
     questions.length <= 2 ? (questions[0]?.id ?? null) : null,
   );
+  const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(null);
 
   function targetLabel(targetId: string): string {
     if (targetId === END_NODE_ID) return 'Selesai (Halaman Terima Kasih)';
@@ -131,9 +123,11 @@ export function QuestionListEditor({
         };
       });
     onChange(nextList);
+    onQuestionRemoved?.(idx);
     if (expandedId === removedId) {
       setExpandedId(null);
     }
+    setDeleteTargetIndex(null);
   }
 
   function moveAt(idx: number, dir: -1 | 1) {
@@ -230,185 +224,23 @@ export function QuestionListEditor({
             </Button>
           </GroupedListItem>
         ) : (
-          visibleQuestions.map(({ question: q, index: idx }) => {
-            const isExpanded = expandedId === q.id;
-            const preview = q.prompt.trim() || '(Pertanyaan belum ditulis)';
-
-            return (
-              <GroupedListItem key={q.id} interactive={!isExpanded}>
-                <div className="flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    onClick={() => setExpandedId(isExpanded ? null : q.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  >
-                    <span className="w-7 shrink-0 font-mono text-xs text-muted-foreground">
-                      #{idx + 1}
-                    </span>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="truncate text-sm font-medium text-foreground">{preview}</p>
-                      <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span className="font-mono">{q.id}</span>
-                        <span>·</span>
-                        <span>{q.type === 'binary' ? 'Pilihan Ya/Tidak' : 'Pertanyaan Suara'}</span>
-                        {q.promptAudioUrl.trim() ? (
-                          <>
-                            <span>·</span>
-                            <span className="inline-flex items-center gap-1">
-                              <Volume2Icon className="size-3" aria-hidden="true" />
-                              Audio
-                            </span>
-                          </>
-                        ) : null}
-                      </p>
-                    </div>
-                  </button>
-
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <ActionIconButton
-                      label="Naikkan urutan"
-                      disabled={isFiltered || idx === 0}
-                      onClick={() => moveAt(idx, -1)}
-                      icon={<ArrowUpIcon className="size-4" aria-hidden="true" />}
-                    />
-                    <ActionIconButton
-                      label="Turunkan urutan"
-                      disabled={isFiltered || idx === questions.length - 1}
-                      onClick={() => moveAt(idx, 1)}
-                      icon={<ArrowDownIcon className="size-4" aria-hidden="true" />}
-                    />
-                    <ActionIconButton
-                      label={isExpanded ? 'Tutup editor pertanyaan' : 'Ubah pertanyaan'}
-                      onClick={() => setExpandedId(isExpanded ? null : q.id)}
-                      icon={
-                        isExpanded ? (
-                          <ChevronUpIcon className="size-4" aria-hidden="true" />
-                        ) : (
-                          <ChevronDownIcon className="size-4" aria-hidden="true" />
-                        )
-                      }
-                    />
-                    <ActionIconButton
-                      label="Hapus pertanyaan"
-                      disabled={questions.length <= 1}
-                      onClick={() => removeAt(idx)}
-                      className="text-muted-foreground hover:text-destructive"
-                      icon={<Trash2Icon className="size-4" aria-hidden="true" />}
-                    />
-                  </div>
-                </div>
-
-                {isExpanded && (
-                  <div className="mt-4 space-y-4 border-t border-border/50 pt-4">
-                    <Field>
-                      <FieldLabel htmlFor={`q-prompt-${q.id}`}>Teks Pertanyaan</FieldLabel>
-                      <Textarea
-                        id={`q-prompt-${q.id}`}
-                        rows={2}
-                        placeholder="Tulis pertanyaan atau pernyataan yang akan ditampilkan..."
-                        value={q.prompt}
-                        onChange={(e) => updateAt(idx, { prompt: e.target.value })}
-                      />
-                    </Field>
-
-                    <QuestionAudioField
-                      questionId={q.id}
-                      value={q.promptAudioUrl}
-                      onChange={(nextUrl) => updateAt(idx, { promptAudioUrl: nextUrl })}
-                    />
-
-                    {q.type === 'open' ? (
-                      <Field className="sm:w-80">
-                        <FieldLabel>Setelah terjawab, lanjut ke</FieldLabel>
-                        <Select
-                          value={q.next}
-                          onValueChange={(value) => {
-                            if (value) updateAt(idx, { next: value });
-                          }}
-                        >
-                          <SelectTrigger className="w-full">
-                            <SelectValue>{targetLabel(q.next)}</SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            {questions
-                              .filter((other) => other.id !== q.id)
-                              .map((other) => (
-                                <SelectItem key={other.id} value={other.id}>
-                                  {targetLabel(other.id)}
-                                </SelectItem>
-                              ))}
-                            <SelectItem value={END_NODE_ID}>
-                              Selesai (Halaman Terima Kasih)
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                    ) : (
-                      <DecisionBranchEditor
-                        question={q}
-                        allQuestions={questions}
-                        targetLabel={targetLabel}
-                        onPatch={(patch) => updateAt(idx, patch)}
-                      />
-                    )}
-
-                    <Accordion>
-                      <AccordionItem value="advanced" className="border-b-0">
-                        <AccordionTrigger className="py-1.5 text-xs text-muted-foreground">
-                          Pengaturan Tambahan Pertanyaan
-                        </AccordionTrigger>
-                        <AccordionContent className="flex flex-col gap-3 pt-2">
-                          <Field>
-                            <FieldLabel htmlFor={`q-helper-${q.id}`}>
-                              Petunjuk singkat (opsional)
-                            </FieldLabel>
-                            <Input
-                              id={`q-helper-${q.id}`}
-                              placeholder="Contoh: Sebutkan 1–2 hal paling berkesan"
-                              value={q.helper}
-                              onChange={(e) => updateAt(idx, { helper: e.target.value })}
-                            />
-                          </Field>
-                          {q.type === 'open' && (
-                            <div className="flex flex-wrap items-center gap-4">
-                              <label className="flex cursor-pointer items-center gap-2 text-xs">
-                                <Checkbox
-                                  checked={q.optional}
-                                  onCheckedChange={(c) => updateAt(idx, { optional: c === true })}
-                                />
-                                <span>Pertanyaan boleh dilewati narasumber</span>
-                              </label>
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-muted-foreground">
-                                  Batas waktu rekam (detik):
-                                </span>
-                                <Input
-                                  type="number"
-                                  min={10}
-                                  max={300}
-                                  className="w-24"
-                                  value={q.maxAnswerSeconds}
-                                  onChange={(e) =>
-                                    updateAt(idx, {
-                                      maxAnswerSeconds: Math.min(
-                                        300,
-                                        Math.max(10, Number.parseInt(e.target.value, 10) || 60),
-                                      ),
-                                    })
-                                  }
-                                />
-                              </div>
-                            </div>
-                          )}
-                        </AccordionContent>
-                      </AccordionItem>
-                    </Accordion>
-                  </div>
-                )}
-              </GroupedListItem>
-            );
-          })
+          visibleQuestions.map(({ question: q, index: idx }) => (
+            <QuestionRowEditor
+              key={q.id}
+              question={q}
+              index={idx}
+              questions={questions}
+              isExpanded={expandedId === q.id}
+              isFiltered={isFiltered}
+              targetLabel={targetLabel}
+              onToggleExpand={() => setExpandedId(expandedId === q.id ? null : q.id)}
+              onMove={(dir) => moveAt(idx, dir)}
+              onRequestDelete={() => setDeleteTargetIndex(idx)}
+              onPatch={(patch) => updateAt(idx, patch)}
+              getError={getError}
+              onTouchField={onTouchField}
+            />
+          ))
         )}
 
         <div className="grid grid-cols-1 gap-[2px] bg-border/40 sm:grid-cols-2">
@@ -430,6 +262,26 @@ export function QuestionListEditor({
           </button>
         </div>
       </GroupedList>
+
+      <ConfirmActionDialog
+        open={deleteTargetIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetIndex(null);
+        }}
+        title="Hapus pertanyaan ini?"
+        description={
+          deleteTargetIndex !== null && questions[deleteTargetIndex]
+            ? `Pertanyaan "${questions[deleteTargetIndex].prompt.trim() || `#${deleteTargetIndex + 1}`}" akan dihapus dari alur wawancara.`
+            : undefined
+        }
+        confirmLabel="Hapus"
+        variant="destructive"
+        onConfirm={() => {
+          if (deleteTargetIndex !== null) {
+            removeAt(deleteTargetIndex);
+          }
+        }}
+      />
     </GroupedSection>
   );
 }
