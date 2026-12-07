@@ -24,7 +24,7 @@ export function PolarityPicker({ locale, question, onSelect }: PolarityPickerPro
         <Button
           type="button"
           size="lg"
-          className="h-12 w-full rounded-xl"
+          className="h-12 w-full rounded-xl bg-white text-slate-950 hover:bg-white/90"
           onClick={() => onSelect('positive')}
         >
           {question.positive.label}
@@ -33,7 +33,7 @@ export function PolarityPicker({ locale, question, onSelect }: PolarityPickerPro
           type="button"
           size="lg"
           variant="secondary"
-          className="h-12 w-full rounded-xl"
+          className="h-12 w-full rounded-xl bg-white/10 text-white hover:bg-white/15"
           onClick={() => onSelect('negative')}
         >
           {question.negative.label}

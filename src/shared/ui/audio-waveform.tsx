@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { SPECTRUM_BAR_COUNT } from '@/shared/lib/voice';
+import { cn } from '@/shared/lib/utils';
 
-interface WaveformProps {
+interface AudioWaveformProps {
   levels: number[];
+  className?: string;
 }
 
-const DEFAULT_BAR_COUNT = 24;
-const IDLE_BARS = Array.from({ length: DEFAULT_BAR_COUNT }, () => 0.08);
+const IDLE_BARS = Array.from({ length: SPECTRUM_BAR_COUNT }, () => 0.08);
 
-export function Waveform({ levels }: WaveformProps) {
+export function AudioWaveform({ levels, className }: AudioWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const targetLevelsRef = useRef<number[]>(IDLE_BARS);
   const renderedLevelsRef = useRef<number[]>([...IDLE_BARS]);
@@ -29,12 +31,12 @@ export function Waveform({ levels }: WaveformProps) {
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     let width = canvas.clientWidth || 260;
-    let height = canvas.clientHeight || 48;
+    let height = canvas.clientHeight || 44;
 
     const syncSize = () => {
       const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
       width = canvas.clientWidth || 260;
-      height = canvas.clientHeight || 48;
+      height = canvas.clientHeight || 44;
       const targetW = Math.round(width * dpr);
       const targetH = Math.round(height * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -45,11 +47,7 @@ export function Waveform({ levels }: WaveformProps) {
     };
 
     const observer =
-      typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => {
-            syncSize();
-          })
-        : null;
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => syncSize()) : null;
     observer?.observe(canvas);
 
     let rafId = 0;
@@ -63,7 +61,7 @@ export function Waveform({ levels }: WaveformProps) {
       }
 
       const rendered = renderedLevelsRef.current;
-      const ease = reducedMotion ? 1 : 0.32;
+      const ease = reducedMotion ? 1 : 0.34;
       for (let i = 0; i < count; i++) {
         const dest = target[i] ?? 0.08;
         const cur = rendered[i] ?? 0.08;
@@ -74,16 +72,21 @@ export function Waveform({ levels }: WaveformProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      const computed = getComputedStyle(canvas);
-      const barColor = computed.getPropertyValue('--waveform').trim() || '#ffffff';
-      ctx.fillStyle = barColor;
+      // Symmetrical blue-to-white gradient matching reference spectrum look
+      const gradient = ctx.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0, '#2563eb');
+      gradient.addColorStop(0.28, '#60a5fa');
+      gradient.addColorStop(0.5, '#f8fafc');
+      gradient.addColorStop(0.72, '#60a5fa');
+      gradient.addColorStop(1, '#2563eb');
+      ctx.fillStyle = gradient;
 
       const slot = width / count;
-      const barW = Math.max(2, Math.min(4, slot * 0.52));
+      const barW = Math.max(2, Math.min(3.5, slot * 0.5));
 
       for (let i = 0; i < count; i++) {
         const level = rendered[i] ?? 0.08;
-        const barH = Math.max(4, level * (height - 6));
+        const barH = Math.max(4, level * (height - 4));
         const x = i * slot + (slot - barW) / 2;
         const y = (height - barH) / 2;
         const radius = barW / 2;
@@ -105,5 +108,5 @@ export function Waveform({ levels }: WaveformProps) {
     };
   }, []);
 
-  return <canvas ref={canvasRef} aria-hidden="true" className="h-12 w-full" />;
+  return <canvas ref={canvasRef} aria-hidden="true" className={cn('h-11 w-full', className)} />;
 }

@@ -1,1 +1,1 @@
-export { InterviewHeader } from './ui/InterviewHeader';
+export { InterviewHeader, type VisitedQuestionNavItem } from './ui/InterviewHeader';

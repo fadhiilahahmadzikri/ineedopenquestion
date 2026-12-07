@@ -1,1 +1,1 @@
-export { QuestionAudioPlayer } from './ui/QuestionAudioPlayer';
+export { usePromptAudio } from './model/use-prompt-audio';

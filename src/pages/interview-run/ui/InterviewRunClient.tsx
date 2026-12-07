@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import {
@@ -10,13 +10,14 @@ import {
   type InterviewDefinition,
 } from '@/entities/interview';
 import { completeSessionClient } from '@/features/complete-interview';
+import { usePromptAudio } from '@/features/play-question-audio';
 import { useOutboxStatus } from '@/features/submit-answer';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { Spinner } from '@/shared/ui/spinner';
 import { AnswerReview } from '@/widgets/answer-review';
-import { InterviewHeader } from '@/widgets/interview-header';
-import { InterviewStage } from '@/widgets/interview-stage';
+import { InterviewHeader, type VisitedQuestionNavItem } from '@/widgets/interview-header';
+import { InterviewStage, type InterviewStageHandle } from '@/widgets/interview-stage';
 
 interface InterviewRunClientProps {
   sessionId: string;
@@ -38,6 +39,7 @@ export function InterviewRunClient({
   const [answers, setAnswers] = useState<ActiveAnswerRecord[]>(initialAnswers);
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
   const autoCompletingRef = useRef(false);
+  const stageRef = useRef<InterviewStageHandle | null>(null);
   const outbox = useOutboxStatus(sessionId);
 
   const questionById = useMemo(
@@ -56,44 +58,104 @@ export function InterviewRunClient({
     [activeForFlow, definition],
   );
 
-  useEffect(() => {
-    if (
-      !flow.complete ||
-      editingQuestionId !== null ||
-      definition.settings.review.finalReview ||
-      !outbox.isIdle ||
-      autoCompletingRef.current
-    ) {
-      return;
+  const isOnReview = flow.complete && editingQuestionId === null;
+  const targetQuestion = isOnReview
+    ? undefined
+    : questionById.get(editingQuestionId ?? flow.currentId);
+  const activeQuestionId =
+    targetQuestion && targetQuestion.type !== 'end' ? targetQuestion.id : flow.currentId;
+
+  const activeAudioSrc =
+    targetQuestion && targetQuestion.type !== 'end'
+      ? (questionAudioMap[targetQuestion.id] ?? null)
+      : null;
+
+  const promptAudio = usePromptAudio({
+    src: activeAudioSrc,
+    questionId: activeQuestionId,
+    onAutoEnded: () => {
+      stageRef.current?.openAfterPromptAudio();
+    },
+  });
+
+  const nonEndPathIds = useMemo(
+    () =>
+      flow.path.filter((id) => {
+        const q = questionById.get(id);
+        return Boolean(q && q.type !== 'end');
+      }),
+    [flow.path, questionById],
+  );
+
+  const answeredSet = useMemo(() => new Set(answers.map((a) => a.questionId)), [answers]);
+
+  const visitedQuestions: VisitedQuestionNavItem[] = useMemo(
+    () =>
+      nonEndPathIds.map((id) => {
+        const q = questionById.get(id);
+        return {
+          id,
+          prompt: q && q.type !== 'end' ? q.prompt : id,
+          answered: answeredSet.has(id),
+        };
+      }),
+    [answeredSet, nonEndPathIds, questionById],
+  );
+
+  const previousQuestionId = useMemo(() => {
+    if (isOnReview) {
+      return nonEndPathIds[nonEndPathIds.length - 1] ?? null;
     }
-    autoCompletingRef.current = true;
-    void completeSessionClient(sessionId)
-      .then(() => router.push(PAGE_ROUTES.INTERVIEW_DONE(slug)))
-      .catch(() => {
-        autoCompletingRef.current = false;
-      });
-  }, [
-    definition.settings.review.finalReview,
-    editingQuestionId,
-    flow.complete,
-    outbox.isIdle,
-    router,
-    sessionId,
-    slug,
-  ]);
+    const idx = nonEndPathIds.indexOf(activeQuestionId);
+    return idx > 0 ? (nonEndPathIds[idx - 1] ?? null) : null;
+  }, [activeQuestionId, isOnReview, nonEndPathIds]);
+
+  const handleGoBack = useCallback(() => {
+    if (!previousQuestionId) return;
+    promptAudio.stopAudio();
+    setEditingQuestionId(previousQuestionId);
+  }, [previousQuestionId, promptAudio]);
+
+  const handleSelectQuestion = useCallback(
+    (questionId: string) => {
+      promptAudio.stopAudio();
+      if (questionId === flow.currentId && !flow.complete) {
+        setEditingQuestionId(null);
+      } else {
+        setEditingQuestionId(questionId);
+      }
+    },
+    [flow.complete, flow.currentId, promptAudio],
+  );
 
   const handleCommitAnswer = useCallback(
     (record: ActiveAnswerRecord, droppedIds: Set<string>) => {
-      setAnswers((prev) => [
-        ...prev.filter((a) => a.questionId !== record.questionId && !droppedIds.has(a.questionId)),
+      const updated = [
+        ...answers.filter((a) => a.questionId !== record.questionId && !droppedIds.has(a.questionId)),
         record,
-      ]);
+      ];
+      setAnswers(updated);
       setEditingQuestionId(null);
+
+      if (!definition.settings.review.finalReview) {
+        const nextFlow = deriveFlow(
+          definition,
+          updated.map((a) => ({ questionId: a.questionId, polarity: a.polarity })),
+        );
+        if (nextFlow.complete && !autoCompletingRef.current) {
+          autoCompletingRef.current = true;
+          void completeSessionClient(sessionId)
+            .then(() => router.push(PAGE_ROUTES.INTERVIEW_DONE(slug)))
+            .catch(() => {
+              autoCompletingRef.current = false;
+            });
+        }
+      }
     },
-    [],
+    [answers, definition, router, sessionId, slug],
   );
 
-  if (flow.complete && editingQuestionId === null) {
+  if (isOnReview) {
     if (!definition.settings.review.finalReview) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -108,8 +170,13 @@ export function InterviewRunClient({
         <InterviewHeader
           slug={slug}
           locale={definition.locale}
-          questionNumber={progress.questionNumber}
           percent={100}
+          previousQuestionId={previousQuestionId}
+          currentQuestionId={activeQuestionId}
+          visitedQuestions={visitedQuestions}
+          isEditing={false}
+          onGoBack={handleGoBack}
+          onSelectQuestion={handleSelectQuestion}
         />
         <AnswerReview
           sessionId={sessionId}
@@ -126,7 +193,6 @@ export function InterviewRunClient({
     );
   }
 
-  const targetQuestion = questionById.get(editingQuestionId ?? flow.currentId);
   if (!targetQuestion || targetQuestion.type === 'end') {
     return null;
   }
@@ -136,20 +202,31 @@ export function InterviewRunClient({
       <InterviewHeader
         slug={slug}
         locale={definition.locale}
-        questionNumber={progress.questionNumber}
         percent={progress.percent}
+        previousQuestionId={previousQuestionId}
+        currentQuestionId={targetQuestion.id}
+        visitedQuestions={visitedQuestions}
+        isEditing={editingQuestionId !== null}
+        hasPromptAudio={promptAudio.hasAudio}
+        isPromptAudioPlaying={promptAudio.isPlaying}
+        isPromptAudioBlocked={promptAudio.playbackBlocked}
+        onGoBack={handleGoBack}
+        onSelectQuestion={handleSelectQuestion}
+        onReturnToLatest={() => setEditingQuestionId(null)}
+        onTogglePromptAudio={promptAudio.toggleOrReplay}
       />
 
       <InterviewStage
+        ref={stageRef}
         sessionId={sessionId}
         definition={definition}
         targetQuestion={targetQuestion}
-        questionAudioUrl={questionAudioMap[targetQuestion.id] ?? null}
         activeForFlow={activeForFlow}
         isEditing={editingQuestionId !== null}
         outboxPendingCount={outbox.pendingCount}
         outboxFailedCount={outbox.failedCount}
         outboxFirstFailedCode={outbox.firstFailedCode}
+        onStopPromptAudio={promptAudio.stopAudio}
         onRetryOutbox={outbox.retry}
         onCommitAnswer={handleCommitAnswer}
         onCancelEdit={() => setEditingQuestionId(null)}

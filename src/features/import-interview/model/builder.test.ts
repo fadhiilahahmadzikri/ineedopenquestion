@@ -7,15 +7,19 @@ import {
   END_NODE_ID,
   nextAvailableQuestionId,
   previewEstimatedMinutes,
+  sanitizeSlugTyping,
   slugifyTitle,
   validateBuilderDraftHuman,
 } from './builder';
 
 describe('interview visual builder model', () => {
-  it('slugifies titles cleanly and uses a safe default when input has no alphanumerics', () => {
+  it('slugifies titles cleanly, preserves hyphens while typing, and avoids empty traps', () => {
     expect(slugifyTitle('Survei Kepuasan Pengguna 2026!')).toBe('survei-kepuasan-pengguna-2026');
     expect(slugifyTitle('Café & Riset — Produk Baru')).toBe('cafe-riset-produk-baru');
     expect(slugifyTitle('???')).toBe('wawancara-baru');
+    expect(sanitizeSlugTyping('riset-')).toBe('riset-');
+    expect(sanitizeSlugTyping('Riset Klinik 2026')).toBe('riset-klinik-2026');
+    expect(sanitizeSlugTyping('')).toBe('');
   });
 
   it('creates a valid interview definition from the default visual draft and round-trips cleanly', () => {

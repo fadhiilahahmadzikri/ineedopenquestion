@@ -6,7 +6,10 @@ import { err, ok, type Result } from '@/shared/lib/result';
 
 export async function publishInterviewUseCase(
   rawJson: unknown,
-): Promise<Result<{ interviewId: string; version: number; unchanged: boolean }, AppError>> {
+  targetInterviewId?: string,
+): Promise<
+  Result<{ interviewId: string; version: number; unchanged: boolean; slug: string }, AppError>
+> {
   const validated = validateInterview(rawJson);
   if (!validated.ok) {
     return err(
@@ -14,11 +17,15 @@ export async function publishInterviewUseCase(
     );
   }
 
-  const published = await publishInterviewVersion(validated.value.definition);
+  const published = await publishInterviewVersion(validated.value.definition, targetInterviewId);
+  if (!published.ok) {
+    return published;
+  }
 
   return ok({
-    interviewId: published.interviewId,
-    version: published.version,
-    unchanged: published.unchanged,
+    interviewId: published.value.interviewId,
+    version: published.value.version,
+    unchanged: published.value.unchanged,
+    slug: published.value.slug,
   });
 }

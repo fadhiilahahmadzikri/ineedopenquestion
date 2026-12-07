@@ -95,6 +95,9 @@ export async function AdminInterviewsPage() {
                         >
                           {item.title}
                         </Link>
+                        <code className="w-fit rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                          /i/{item.slug}
+                        </code>
                         {item.description ? (
                           <span className="truncate text-xs text-muted-foreground">
                             {item.description}

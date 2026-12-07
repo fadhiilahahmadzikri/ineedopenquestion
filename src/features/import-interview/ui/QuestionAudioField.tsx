@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { SquareIcon, Volume2Icon } from 'lucide-react';
 import { validateQuestionAudioUrl } from '@/entities/interview';
 import { API_ROUTES } from '@/shared/config';
+import { AudioElementSpectrum } from '@/shared/lib/voice';
+import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
@@ -17,11 +19,14 @@ interface QuestionAudioFieldProps {
 
 export function QuestionAudioField({ questionId, value, onChange }: QuestionAudioFieldProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const spectrumRef = useRef<AudioElementSpectrum | null>(null);
   const [testingState, setTestingState] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [levels, setLevels] = useState<number[]>([]);
 
   useEffect(() => {
     return () => {
+      spectrumRef.current?.stop();
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
@@ -30,10 +35,12 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
   }, []);
 
   function stopPreview() {
+    spectrumRef.current?.stop();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
     }
+    setLevels([]);
     setTestingState('idle');
   }
 
@@ -67,7 +74,7 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
             serverMsg = payload.error.message;
           }
         } catch {
-          // Ignore non-JSON body on unexpected upstream failures.
+          // Ignore non-JSON body on upstream errors.
         }
         setTestingState('error');
         setStatusMessage(serverMsg);
@@ -76,18 +83,30 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
 
       const audio = new Audio(previewUrl);
       audioRef.current = audio;
+
+      const spectrum = spectrumRef.current ?? new AudioElementSpectrum();
+      spectrumRef.current = spectrum;
+
       audio.onended = () => {
+        spectrum.stop();
+        setLevels([]);
         setTestingState('idle');
         setStatusMessage('Audio dapat diputar dengan lancar.');
       };
       audio.onerror = () => {
+        spectrum.stop();
+        setLevels([]);
         setTestingState('error');
         setStatusMessage('Browser gagal memutar format audio ini.');
       };
+
+      spectrum.start(audio, ({ bars }) => setLevels(bars));
       await audio.play();
       setTestingState('playing');
-      setStatusMessage('Memutar pratinjau audio...');
+      setStatusMessage(null);
     } catch {
+      spectrumRef.current?.stop();
+      setLevels([]);
       setTestingState('error');
       setStatusMessage('Gagal memuat audio. Pastikan izin Google Drive disetel publik.');
     }
@@ -129,8 +148,13 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
           {testingState === 'playing' ? 'Hentikan' : 'Uji Putar'}
         </Button>
       </div>
+      {testingState === 'playing' ? (
+        <div className="mt-1 rounded-lg border border-border bg-[#0b101b] px-3 py-2">
+          <AudioWaveform levels={levels} className="h-9" />
+        </div>
+      ) : null}
       <FieldDescription>
-        Jika memakai Google Drive, setel akses berbagi ke &ldquo;Siapa saja yang memiliki link&rdquo;. File tetap di penyimpanan eksternal.
+        Jika memakai Google Drive, setel akses berbagi ke &ldquo;Siapa saja yang memiliki link&rdquo;.
       </FieldDescription>
       {statusMessage ? (
         <p

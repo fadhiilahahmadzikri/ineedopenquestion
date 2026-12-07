@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
+import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
 import {
   Drawer,
@@ -23,11 +24,12 @@ import {
   DrawerTitle,
 } from '@/shared/ui/drawer';
 import { LiveCaption } from './LiveCaption';
-import { Waveform } from './Waveform';
+
+type ActiveDrawerMode = 'ready' | 'recording' | 'transcribing' | 'confirming' | 'picking';
 
 interface RecordingDrawerProps {
   open: boolean;
-  mode: 'closed' | 'ready' | 'recording' | 'transcribing' | 'confirming' | 'picking';
+  mode: 'closed' | ActiveDrawerMode;
   locale: string;
   elapsedMs: number;
   bars: number[];
@@ -54,8 +56,14 @@ export function RecordingDrawer({
 }: RecordingDrawerProps) {
   const t = useT(locale);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [retainedMode, setRetainedMode] = useState<ActiveDrawerMode>('recording');
   const lastAnnouncementRef = useRef<number>(0);
   const [srAnnouncement, setSrAnnouncement] = useState('');
+
+  if (mode !== 'closed' && mode !== retainedMode) {
+    setRetainedMode(mode);
+  }
+  const activeMode = mode === 'closed' ? retainedMode : mode;
 
   useEffect(() => {
     const sec = Math.floor(elapsedMs / 1000);
@@ -67,7 +75,6 @@ export function RecordingDrawer({
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) return;
-    // Require explicit Cancel confirmation while actively recording; allow dismissing pre-record/pick drawers cleanly.
     if (mode === 'recording') {
       setConfirmCancelOpen(true);
       return;
@@ -85,22 +92,19 @@ export function RecordingDrawer({
         swipeDirection="down"
         showSwipeHandle
         modal
-        disablePointerDismissal
+        disablePointerDismissal={activeMode === 'recording' || activeMode === 'confirming'}
       >
-        <DrawerContent className="mx-auto max-w-md rounded-t-2xl border-border/80 bg-card">
-          <DrawerHeader className="pb-2">
+        <DrawerContent className="mx-auto max-w-md rounded-t-2xl border-white/10 bg-[#111622] shadow-[0_-12px_48px_rgba(30,64,175,0.22)]">
+          <DrawerHeader className="pb-1 pt-2">
             <DrawerTitle className="sr-only">{t.appName}</DrawerTitle>
           </DrawerHeader>
 
-          {mode === 'recording' ? (
+          {activeMode === 'recording' ? (
             <>
-              <div className="flex flex-col gap-4 px-4 pb-2">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <span className="size-2 rounded-full bg-destructive animate-pulse" aria-hidden="true" />
-                    <span>{t.recording}</span>
-                  </div>
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+              <div className="flex flex-col gap-3.5 px-4 pb-2">
+                <div className="flex items-center gap-3">
+                  <AudioWaveform levels={bars} className="min-w-0 flex-1" />
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
                     {formatDurationMmSs(elapsedMs)}
                   </span>
                 </div>
@@ -109,12 +113,10 @@ export function RecordingDrawer({
                   {srAnnouncement}
                 </span>
 
-                <Waveform levels={bars} />
-
                 <LiveCaption
-                  label={t.weHeard}
+                  label={t.answerLabel}
                   text={caption}
-                  placeholder={degraded ? t.listeningFallback : t.tapToAnswer}
+                  placeholder={degraded ? t.listeningFallback : t.listeningNow}
                 />
 
                 {silenceHint ? (
@@ -122,11 +124,11 @@ export function RecordingDrawer({
                 ) : null}
               </div>
 
-              <DrawerFooter className="pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <DrawerFooter className="gap-2 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 <Button
                   type="button"
                   size="lg"
-                  className="h-12 w-full rounded-xl"
+                  className="h-12 w-full rounded-xl bg-white text-slate-950 hover:bg-white/90"
                   onClick={onFinish}
                 >
                   {t.finishAnswer}

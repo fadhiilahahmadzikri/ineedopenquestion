@@ -6,6 +6,7 @@ const publishResponseSchema = z.object({
   interviewId: z.string(),
   version: z.number(),
   unchanged: z.boolean(),
+  slug: z.string(),
 });
 
 const statusResponseSchema = z.object({
@@ -14,6 +15,7 @@ const statusResponseSchema = z.object({
 });
 
 export async function publishInterviewClient(input: {
+  interviewId?: string;
   definition: unknown;
   destinationIds?: string[];
 }): Promise<z.infer<typeof publishResponseSchema>> {

@@ -19,13 +19,13 @@ export function LiveCaption({ label, text, placeholder }: LiveCaptionProps) {
   }, [text]);
 
   return (
-    <div className="flex min-h-24 flex-col gap-1.5 rounded-xl border border-border/80 bg-background/70 p-4">
+    <div className="flex min-h-24 flex-col gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-4">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <div ref={scrollRef} className="max-h-28 overflow-y-auto pr-1">
         <p
           aria-live="polite"
           aria-atomic="false"
-          className="text-base leading-relaxed text-foreground"
+          className="text-sm leading-relaxed text-foreground sm:text-base"
         >
           {text.trim().length > 0 ? (
             text

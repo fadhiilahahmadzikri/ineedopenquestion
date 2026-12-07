@@ -18,15 +18,15 @@ async function answerQuestionVoice(
     await allowBtn.click();
   }
 
-  await expect(page.getByRole('button', { name: 'Selesai Menjawab' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sudahi Jawaban' })).toBeVisible();
   await page.waitForTimeout(650);
-  await page.getByRole('button', { name: 'Selesai Menjawab' }).click();
+  await page.getByRole('button', { name: 'Sudahi Jawaban' }).click();
 
-  await expect(page.getByText('Apakah Anda ingin mengubah jawaban?')).toBeVisible();
+  await expect(page.getByText('Apakah jawaban kamu sudah benar?')).toBeVisible();
   if (action === 'change') {
-    await page.getByRole('button', { name: 'Ya, ubah' }).click();
+    await page.getByRole('button', { name: 'Ganti jawaban' }).click();
   } else {
-    await page.getByRole('button', { name: 'Tidak, simpan' }).click();
+    await page.getByRole('button', { name: 'Ya, sudah benar' }).click();
   }
 }
 
@@ -59,19 +59,33 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
       page.getByRole('heading', { name: 'Boleh saya tahu nama Bapak atau Ibu?' }),
     ).toBeVisible();
 
-    // Test "Ya, ubah" re-records before advancing
+    // Test "Ganti jawaban" re-records before advancing
     await answerQuestionVoice(page, 'Salah nama', 'change');
-    await expect(page.getByRole('button', { name: 'Selesai Menjawab' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sudahi Jawaban' })).toBeVisible();
     await page.waitForTimeout(650);
-    await page.getByRole('button', { name: 'Selesai Menjawab' }).click();
-    await page.getByRole('button', { name: 'Tidak, simpan' }).click();
+    await page.getByRole('button', { name: 'Sudahi Jawaban' }).click();
+    await page.getByRole('button', { name: 'Ya, sudah benar' }).click();
 
-    // Advance P2 -> P3 -> P4 -> P5
+    // Advance P2 -> test back navigation & return -> P3 -> P4 -> P5
     await expect(
       page.getByRole('heading', {
         name: 'Apa pekerjaan atau kegiatan sehari-hari Bapak/Ibu saat ini?',
       }),
     ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pertanyaan sebelumnya' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Boleh saya tahu nama Bapak atau Ibu?' }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Daftar Pertanyaan' }).click();
+    await page.getByRole('button', { name: 'Kembali ke pertanyaan terakhir' }).click();
+    await expect(
+      page.getByRole('heading', {
+        name: 'Apa pekerjaan atau kegiatan sehari-hari Bapak/Ibu saat ini?',
+      }),
+    ).toBeVisible();
+
     await answerQuestionVoice(page, 'Saya guru SD');
 
     await expect(
@@ -137,6 +151,8 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
 
     await page.goto('/');
     await expect(page.getByText('Platform Wawancara Suara')).toBeVisible();
+    await expect(page.getByText(/Gunakan tautan khusus wawancara/)).toBeVisible();
+    await expect(page.getByText('Masuk ke Panel Pengelola')).toBeHidden();
     await expect(page.getByText('Pengalaman Pasien & Website Klinik')).toBeHidden();
     const homeOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,

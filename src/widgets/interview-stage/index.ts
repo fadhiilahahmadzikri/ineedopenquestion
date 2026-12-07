@@ -1,1 +1,1 @@
-export { InterviewStage } from './ui/InterviewStage';
+export { InterviewStage, type InterviewStageHandle } from './ui/InterviewStage';

@@ -1,3 +1,4 @@
+export { AudioElementSpectrum } from './audio-element-spectrum';
 export { detectCapabilities, type VoiceCapabilities } from './capabilities';
 export {
   VoiceCaptureSession,
@@ -6,6 +7,7 @@ export {
 } from './capture-session';
 export { isSpeechEngineAvailable } from './engine-registry';
 export type { CaptureStrategy, DegradeReason } from './errors';
+export { SPECTRUM_BAR_COUNT, type LevelSample } from './level-meter';
 export { baseMime, extensionForMime, pickRecorderMime } from './mime';
 export {
   detectBrowserHintTarget,

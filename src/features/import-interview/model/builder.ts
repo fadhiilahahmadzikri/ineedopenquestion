@@ -60,16 +60,20 @@ export interface InterviewBuilderDraft {
 
 export const END_NODE_ID = 'selesai';
 
-export function slugifyTitle(title: string): string {
-  const normalized = title
+export function sanitizeSlugTyping(raw: string): string {
+  return raw
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[^a-z0-9\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9\s_-]/g, '')
+    .replace(/[\s_]+/g, '-')
     .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  return normalized.length >= 2 ? normalized.slice(0, 60) : 'wawancara-baru';
+    .replace(/^-+/, '')
+    .slice(0, 60);
+}
+
+export function slugifyTitle(title: string): string {
+  const normalized = sanitizeSlugTyping(title).replace(/-+$/g, '');
+  return normalized.length >= 2 ? normalized : 'wawancara-baru';
 }
 
 export function createEmptyBuilderDraft(): InterviewBuilderDraft {
@@ -275,6 +279,10 @@ export function nextAvailableQuestionId(questions: BuilderQuestion[]): string {
 export function validateBuilderDraftHuman(draft: InterviewBuilderDraft): string | null {
   if (!draft.title.trim()) {
     return 'Judul wawancara wajib diisi.';
+  }
+  const cleanSlug = draft.slug.trim();
+  if (cleanSlug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(cleanSlug)) {
+    return 'Ujung tautan (slug) hanya boleh huruf kecil, angka, dan tanda hubung di tengah.';
   }
   if (draft.questions.length === 0) {
     return 'Tambahkan minimal 1 pertanyaan.';

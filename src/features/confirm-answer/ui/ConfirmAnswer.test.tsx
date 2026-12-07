@@ -20,15 +20,15 @@ describe('ConfirmAnswer', () => {
       />,
     );
 
-    expect(screen.getByText('Apakah Anda ingin mengubah jawaban?')).toBeInTheDocument();
+    expect(screen.getByText('Apakah jawaban kamu sudah benar?')).toBeInTheDocument();
     expect(screen.getByText('“Iya pernah cari di Google”')).toBeInTheDocument();
     expect(screen.getByText('Ya, pernah')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lihat selengkapnya' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Tidak, simpan' }));
+    await user.click(screen.getByRole('button', { name: 'Ya, sudah benar' }));
     expect(onKeep).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole('button', { name: 'Ya, ubah' }));
+    await user.click(screen.getByRole('button', { name: 'Ganti jawaban' }));
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -54,6 +54,6 @@ describe('ConfirmAnswer', () => {
     await user.click(expandBtn);
 
     expect(screen.getByRole('button', { name: 'Ringkas' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ya, ubah' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ganti jawaban' })).toBeInTheDocument();
   });
 });

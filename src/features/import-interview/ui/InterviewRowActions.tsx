@@ -27,6 +27,7 @@ interface InterviewRowActionsProps {
   slug: string;
   status: 'draft' | 'published' | 'archived';
   sessionCount: number;
+  showCopyLink?: boolean;
   showManageLink?: boolean;
 }
 
@@ -35,6 +36,7 @@ export function InterviewRowActions({
   slug,
   status,
   sessionCount,
+  showCopyLink = true,
   showManageLink = true,
 }: InterviewRowActionsProps) {
   const router = useRouter();
@@ -91,42 +93,30 @@ export function InterviewRowActions({
         </TooltipContent>
       </Tooltip>
 
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="max-md:size-11 md:size-8"
-              aria-label="Salin tautan narasumber"
-              onClick={() => void handleCopyLink()}
-            />
-          }
+      {showCopyLink ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 whitespace-nowrap max-md:h-11"
+          onClick={() => void handleCopyLink()}
         >
           {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-        </TooltipTrigger>
-        <TooltipContent>{copied ? 'Tautan disalin' : 'Salin tautan narasumber'}</TooltipContent>
-      </Tooltip>
+          <span>{copied ? 'Disalin' : 'Salin Link'}</span>
+        </Button>
+      ) : null}
 
       {showManageLink ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(interviewId)} />}
-                nativeButton={false}
-                variant="ghost"
-                size="icon"
-                className="max-md:size-11 md:size-8"
-                aria-label="Kelola wawancara"
-              />
-            }
-          >
-            <SlidersHorizontalIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent>Kelola pertanyaan &amp; jawaban</TooltipContent>
-        </Tooltip>
+        <Button
+          render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(interviewId)} />}
+          nativeButton={false}
+          variant="secondary"
+          size="sm"
+          className="h-8 gap-1.5 whitespace-nowrap max-md:h-11"
+        >
+          <SlidersHorizontalIcon aria-hidden="true" />
+          <span>Kelola</span>
+        </Button>
       ) : null}
 
       {sessionCount === 0 ? (

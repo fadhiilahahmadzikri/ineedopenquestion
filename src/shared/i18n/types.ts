@@ -45,6 +45,8 @@ export interface TranslationDictionary {
   continueRecording: string;
   discardRecording: string;
   weHeard: string;
+  answerLabel: string;
+  listeningNow: string;
   noSpeechDetected: string;
   understoodAs: string;
   binaryPositive: string;
@@ -52,6 +54,11 @@ export interface TranslationDictionary {
   confirmTitle: string;
   keepIt: string;
   changeIt: string;
+  previousQuestion: string;
+  questionListTitle: string;
+  backToCurrentQuestion: string;
+  toggleQuestionAudio: string;
+  moreOptions: string;
   allowMicTitle: string;
   allowMicBody: string;
   allowMic: string;

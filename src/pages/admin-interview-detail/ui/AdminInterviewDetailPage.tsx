@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ExternalLinkIcon } from 'lucide-react';
 import { getInterviewByIdForAdmin } from '@/entities/interview/server';
 import type { SessionStatus } from '@/entities/session';
 import { listSessionsForAdmin } from '@/entities/session/server';
@@ -9,7 +8,11 @@ import {
   listMaskedDestinations,
 } from '@/features/archive-audio/server';
 import { ExportResponsesPopover } from '@/features/export-responses';
-import { InterviewBuilderForm, InterviewRowActions } from '@/features/import-interview';
+import {
+  InterviewBuilderForm,
+  InterviewRowActions,
+  InterviewShareLinkBox,
+} from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatInterviewStatusLabel } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
@@ -21,7 +24,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/shared/ui/breadcrumb';
-import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { AdminSessionsFilterBar, AdminSessionsTable } from '@/widgets/admin-sessions-table';
@@ -94,21 +96,16 @@ export async function AdminInterviewDetailPage({
             slug={interview.slug}
             status={interview.status}
             sessionCount={allSessionsCount.totalCount}
+            showCopyLink={false}
             showManageLink={false}
           />
-          {interview.status === 'published' ? (
-            <Button
-              render={<Link href={PAGE_ROUTES.INTERVIEW_LANDING(interview.slug)} target="_blank" />}
-              nativeButton={false}
-              variant="outline"
-              size="sm"
-            >
-              <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />
-              Buka Tautan Narasumber
-            </Button>
-          ) : null}
         </div>
       </div>
+
+      <InterviewShareLinkBox
+        slug={interview.slug}
+        isPublished={interview.status === 'published'}
+      />
 
       <Tabs defaultValue="responses">
         <TabsList>
@@ -148,10 +145,12 @@ export async function AdminInterviewDetailPage({
 
         <TabsContent value="builder" className="pt-4">
           <InterviewBuilderForm
+            interviewId={interview.id}
             initialDefinition={interview.definition}
+            initialStatus={interview.status}
+            existingSessionCount={allSessionsCount.totalCount}
             availableDestinations={destinations}
             initialLinkedDestinationIds={linkedDestinationIds}
-            lockSlug={Boolean(interview.latestVersion)}
           />
         </TabsContent>
       </Tabs>

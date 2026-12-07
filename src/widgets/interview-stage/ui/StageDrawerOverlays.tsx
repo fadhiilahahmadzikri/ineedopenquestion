@@ -1,0 +1,144 @@
+'use client';
+
+import { MicIcon } from 'lucide-react';
+import type { Polarity, Question } from '@/entities/interview';
+import { PolarityPicker } from '@/features/classify-binary-answer';
+import { ConfirmAnswer } from '@/features/confirm-answer';
+import { BranchChangeDialog } from '@/features/edit-answer';
+import { RecordingDrawer } from '@/features/record-answer';
+import { useT } from '@/shared/i18n';
+import { Button } from '@/shared/ui/button';
+import { Spinner } from '@/shared/ui/spinner';
+
+export type StageDrawerMode =
+  | 'closed'
+  | 'ready'
+  | 'recording'
+  | 'transcribing'
+  | 'picking'
+  | 'confirming';
+
+interface StageDrawerOverlaysProps {
+  open: boolean;
+  mode: StageDrawerMode;
+  locale: string;
+  targetQuestion: Extract<Question, { type: 'open' | 'binary' }>;
+  elapsedMs: number;
+  bars: number[];
+  caption: string;
+  silenceHint: boolean;
+  degraded: boolean;
+  hasDraft: boolean;
+  draftTranscript: string | null;
+  branchDialogCount: number | null;
+  onFinishRecording: () => void;
+  onCancelRecording: () => void;
+  onStartFromReady: () => void;
+  onDismissReady: () => void;
+  onSelectBinary: (polarity: Polarity) => void;
+  onKeepDraft: () => void;
+  onChangeDraft: () => void;
+  onCancelBranchChange: () => void;
+  onConfirmBranchChange: () => void;
+}
+
+/** Bottom voice drawer and off-path branch confirmation modal for the interview stage. */
+export function StageDrawerOverlays({
+  open,
+  mode,
+  locale,
+  targetQuestion,
+  elapsedMs,
+  bars,
+  caption,
+  silenceHint,
+  degraded,
+  hasDraft,
+  draftTranscript,
+  branchDialogCount,
+  onFinishRecording,
+  onCancelRecording,
+  onStartFromReady,
+  onDismissReady,
+  onSelectBinary,
+  onKeepDraft,
+  onChangeDraft,
+  onCancelBranchChange,
+  onConfirmBranchChange,
+}: StageDrawerOverlaysProps) {
+  const t = useT(locale);
+
+  return (
+    <>
+      <RecordingDrawer
+        open={open}
+        mode={mode}
+        locale={locale}
+        elapsedMs={elapsedMs}
+        bars={bars}
+        caption={caption}
+        silenceHint={silenceHint}
+        degraded={degraded}
+        onFinish={onFinishRecording}
+        onCancelConfirmed={onCancelRecording}
+      >
+        {mode === 'ready' && targetQuestion.type === 'open' ? (
+          <div className="flex flex-col gap-3 py-3 text-center">
+            <p className="text-sm font-medium text-foreground">{t.readyToSpeak}</p>
+            <Button
+              type="button"
+              size="lg"
+              className="h-12 w-full rounded-xl bg-white text-slate-950 hover:bg-white/90"
+              onClick={onStartFromReady}
+            >
+              <MicIcon data-icon="inline-start" aria-hidden="true" />
+              {t.startSpeaking}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 w-full rounded-xl text-muted-foreground"
+              onClick={onDismissReady}
+            >
+              {t.cancel}
+            </Button>
+          </div>
+        ) : null}
+
+        {mode === 'transcribing' ? (
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <Spinner className="size-6" />
+            <p className="text-sm text-muted-foreground">{t.transcribing}</p>
+          </div>
+        ) : null}
+
+        {mode === 'picking' && targetQuestion.type === 'binary' ? (
+          <PolarityPicker
+            locale={locale}
+            question={targetQuestion}
+            onSelect={onSelectBinary}
+          />
+        ) : null}
+
+        {mode === 'confirming' && hasDraft ? (
+          <ConfirmAnswer
+            locale={locale}
+            transcript={draftTranscript}
+            polarity={null}
+            polarityLabel={null}
+            onKeep={onKeepDraft}
+            onChange={onChangeDraft}
+          />
+        ) : null}
+      </RecordingDrawer>
+
+      <BranchChangeDialog
+        open={branchDialogCount !== null}
+        locale={locale}
+        supersededCount={branchDialogCount ?? 0}
+        onCancel={onCancelBranchChange}
+        onConfirm={onConfirmBranchChange}
+      />
+    </>
+  );
+}

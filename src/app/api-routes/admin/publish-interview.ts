@@ -11,6 +11,7 @@ import {
 } from '../_lib/handler';
 
 const publishBodySchema = z.strictObject({
+  interviewId: z.uuid().optional(),
   definition: z.unknown(),
   destinationIds: z.array(z.uuid()).max(20).optional(),
 });
@@ -23,7 +24,7 @@ export async function adminPublishInterviewHandler(request: NextRequest) {
   const parsed = await parseJsonBody(request, publishBodySchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const res = await publishInterviewUseCase(parsed.value.definition);
+  const res = await publishInterviewUseCase(parsed.value.definition, parsed.value.interviewId);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   if (parsed.value.destinationIds !== undefined) {

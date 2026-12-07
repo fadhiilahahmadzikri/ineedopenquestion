@@ -4,7 +4,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   GitBranchIcon,
-  MessageSquareIcon,
+  MicIcon,
   PlusIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -14,7 +14,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/shared/ui/accordion';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Field, FieldLabel } from '@/shared/ui/field';
@@ -131,7 +130,7 @@ export function QuestionListEditor({
         <div>
           <p className="text-sm font-medium">Daftar Pertanyaan ({questions.length})</p>
           <p className="text-xs text-muted-foreground">
-            Tambahkan pertanyaan suara terbuka atau pilihan keputusan bercabang di Drawer.
+            Tambahkan pertanyaan suara atau pilihan keputusan bercabang di Drawer.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -150,21 +149,17 @@ export function QuestionListEditor({
         {questions.map((q, idx) => (
           <div key={q.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Badge variant="outline">Pertanyaan {idx + 1}</Badge>
-                <Badge variant={q.type === 'binary' ? 'secondary' : 'default'}>
-                  {q.type === 'binary' ? (
-                    <>
-                      <GitBranchIcon className="mr-1 size-3" aria-hidden="true" />
-                      Pilihan Keputusan (Drawer)
-                    </>
-                  ) : (
-                    <>
-                      <MessageSquareIcon className="mr-1 size-3" aria-hidden="true" />
-                      Jawaban Suara
-                    </>
-                  )}
-                </Badge>
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                {q.type === 'binary' ? (
+                  <span title="Pertanyaan Pilihan Keputusan (Drawer)">
+                    <GitBranchIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </span>
+                ) : (
+                  <span title="Pertanyaan Suara">
+                    <MicIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </span>
+                )}
+                <span>Pertanyaan {idx + 1}</span>
               </div>
               <div className="flex items-center gap-1">
                 <Button
@@ -204,7 +199,9 @@ export function QuestionListEditor({
             </div>
 
             <Field>
-              <FieldLabel htmlFor={`q-prompt-${q.id}`}>Pertanyaan atau pernyataan untuk narasumber</FieldLabel>
+              <FieldLabel htmlFor={`q-prompt-${q.id}`}>
+                Pertanyaan atau pernyataan untuk narasumber
+              </FieldLabel>
               <Input
                 id={`q-prompt-${q.id}`}
                 required
@@ -213,6 +210,12 @@ export function QuestionListEditor({
                 onChange={(e) => updateAt(idx, { prompt: e.target.value })}
               />
             </Field>
+
+            <QuestionAudioField
+              questionId={q.id}
+              value={q.promptAudioUrl}
+              onChange={(nextUrl) => updateAt(idx, { promptAudioUrl: nextUrl })}
+            />
 
             {q.type === 'open' ? (
               <Field>
@@ -246,12 +249,6 @@ export function QuestionListEditor({
                 onPatch={(patch) => updateAt(idx, patch)}
               />
             )}
-
-            <QuestionAudioField
-              questionId={q.id}
-              value={q.promptAudioUrl}
-              onChange={(nextUrl) => updateAt(idx, { promptAudioUrl: nextUrl })}
-            />
 
             <Accordion>
               <AccordionItem value="advanced">
