@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGoogleDriveDirectDownloadUrl,
   extractGoogleDriveFileId,
+  inferAudioContentType,
   resolveBackendQuestionAudioSrc,
   validateQuestionAudioUrl,
 } from './question-audio';
@@ -50,6 +51,21 @@ describe('question-audio helper', () => {
     expect(directSrc).toBe('https://cdn.example.com/audio/p2.m4a');
     expect(buildGoogleDriveDirectDownloadUrl('1AbCdEfGhIjKlMnOpQrStUvWxYz')).toBe(
       'https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz&export=download&confirm=t',
+    );
+  });
+
+  it('infers exact audio MIME from Content-Disposition when upstream sends application/octet-stream', () => {
+    expect(
+      inferAudioContentType(
+        'application/octet-stream',
+        'attachment; filename="nama kamu siapa.webm"',
+      ),
+    ).toBe('audio/webm');
+    expect(
+      inferAudioContentType('application/octet-stream', 'attachment; filename="intro.m4a"'),
+    ).toBe('audio/mp4');
+    expect(inferAudioContentType('audio/mpeg', 'attachment; filename="intro.webm"')).toBe(
+      'audio/mpeg',
     );
   });
 });

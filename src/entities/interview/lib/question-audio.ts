@@ -84,3 +84,40 @@ export function resolveBackendQuestionAudioSrc(
   const parsed = parsePublicHttpsUrl(raw);
   return parsed.ok ? parsed.value.toString() : null;
 }
+
+const AUDIO_EXT_MIME_MAP: Record<string, string> = {
+  webm: 'audio/webm',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  mp4: 'audio/mp4',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/ogg',
+  wav: 'audio/wav',
+  aac: 'audio/aac',
+};
+
+export function inferAudioContentType(
+  rawContentType: string | null,
+  contentDisposition: string | null,
+): string {
+  const ct = rawContentType?.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (ct && ct !== 'application/octet-stream' && ct !== 'binary/octet-stream') {
+    return ct;
+  }
+
+  if (contentDisposition) {
+    const filenameMatch = /filename\*?=(?:UTF-8'')?["']?([^"';\r\n]+)["']?/i.exec(
+      contentDisposition,
+    );
+    const filename = filenameMatch?.[1]?.trim().toLowerCase() ?? '';
+    const dotIdx = filename.lastIndexOf('.');
+    if (dotIdx !== -1) {
+      const ext = filename.slice(dotIdx + 1);
+      const mapped = AUDIO_EXT_MIME_MAP[ext];
+      if (mapped) return mapped;
+    }
+  }
+
+  return 'audio/mpeg';
+}

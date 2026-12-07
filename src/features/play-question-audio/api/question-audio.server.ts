@@ -2,6 +2,7 @@ import 'server-only';
 import {
   buildGoogleDriveDirectDownloadUrl,
   extractGoogleDriveFileId,
+  inferAudioContentType,
   resolveBackendQuestionAudioSrc,
   validateQuestionAudioUrl,
   type InterviewDefinition,
@@ -89,11 +90,13 @@ async function fetchAndStreamExternalAudio(
   }
 
   const headers = new Headers();
-  const normalizedType =
-    contentType && contentType !== 'application/octet-stream' ? contentType : 'audio/mpeg';
+  const normalizedType = inferAudioContentType(
+    upstream.headers.get('content-type'),
+    upstream.headers.get('content-disposition'),
+  );
   headers.set('Content-Type', normalizedType);
   headers.set('Accept-Ranges', upstream.headers.get('accept-ranges') ?? 'bytes');
-  headers.set('Cache-Control', cacheControl);
+  headers.set('Cache-Control', upstream.status === 206 ? 'private, no-store' : cacheControl);
 
   const contentRange = upstream.headers.get('content-range');
   if (contentRange) headers.set('Content-Range', contentRange);

@@ -1,6 +1,7 @@
 export {
   buildGoogleDriveDirectDownloadUrl,
   extractGoogleDriveFileId,
+  inferAudioContentType,
   isGoogleDriveHost,
   resolveBackendQuestionAudioSrc,
   validateQuestionAudioUrl,
