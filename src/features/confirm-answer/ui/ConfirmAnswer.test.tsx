@@ -23,11 +23,37 @@ describe('ConfirmAnswer', () => {
     expect(screen.getByText('Apakah Anda ingin mengubah jawaban?')).toBeInTheDocument();
     expect(screen.getByText('“Iya pernah cari di Google”')).toBeInTheDocument();
     expect(screen.getByText('Ya, pernah')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lihat selengkapnya' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Tidak, simpan' }));
     expect(onKeep).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: 'Ya, ubah' }));
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('truncates long transcripts with ellipsis toggle and allows expanding to scroll and revise', async () => {
+    const user = userEvent.setup();
+    const longAnswer =
+      'Saya sangat puas dengan pelayanan klinik saat ini karena sistem pendaftarannya cepat dan jelas. '.repeat(
+        4,
+      );
+
+    render(
+      <ConfirmAnswer
+        locale="id-ID"
+        transcript={longAnswer}
+        polarity={null}
+        polarityLabel={null}
+        onKeep={vi.fn()}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const expandBtn = screen.getByRole('button', { name: 'Lihat selengkapnya' });
+    await user.click(expandBtn);
+
+    expect(screen.getByRole('button', { name: 'Ringkas' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ya, ubah' })).toBeInTheDocument();
   });
 });

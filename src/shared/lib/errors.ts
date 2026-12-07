@@ -9,6 +9,7 @@ export const ERROR_CODES = {
   TOO_LARGE: 'too_large',
   BAD_MIME: 'bad_mime',
   AUDIO_NOT_FOUND: 'audio_not_found',
+  AUDIO_UNACCESSIBLE: 'audio_unaccessible',
   STT_FAILED: 'stt_failed',
   STT_TIMEOUT: 'stt_timeout',
   STT_UNCONFIGURED: 'stt_unconfigured',

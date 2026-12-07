@@ -22,6 +22,7 @@ interface InterviewRunClientProps {
   sessionId: string;
   slug: string;
   definition: InterviewDefinition;
+  questionAudioMap: Record<string, string>;
   initialAnswers: ActiveAnswerRecord[];
 }
 
@@ -29,6 +30,7 @@ export function InterviewRunClient({
   sessionId,
   slug,
   definition,
+  questionAudioMap,
   initialAnswers,
 }: InterviewRunClientProps) {
   const t = useT(definition.locale);
@@ -142,6 +144,7 @@ export function InterviewRunClient({
         sessionId={sessionId}
         definition={definition}
         targetQuestion={targetQuestion}
+        questionAudioUrl={questionAudioMap[targetQuestion.id] ?? null}
         activeForFlow={activeForFlow}
         isEditing={editingQuestionId !== null}
         outboxPendingCount={outbox.pendingCount}

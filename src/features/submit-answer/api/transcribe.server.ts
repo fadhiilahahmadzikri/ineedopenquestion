@@ -1,5 +1,4 @@
 import 'server-only';
-import { classifyBinary, getQuestionLexicon } from '@/entities/interview';
 import { appendSessionEvents, type SessionWithVersion } from '@/entities/session/server';
 import { AUDIO_BUCKET_NAME, STT_TIMEOUT_MS } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
@@ -56,14 +55,6 @@ export async function transcribeAnswerUseCase(
     }
 
     const transcript = sttRes.value.text;
-    let polarity: 'positive' | 'negative' | null = null;
-    if (question.type === 'binary' && transcript) {
-      const lexicon = getQuestionLexicon(session.definition.locale, question);
-      const cls = classifyBinary(transcript, lexicon);
-      if (cls.kind === 'match') {
-        polarity = cls.polarity;
-      }
-    }
 
     await appendSessionEvents(session.id, [
       {
@@ -79,7 +70,6 @@ export async function transcribeAnswerUseCase(
     return ok({
       transcript,
       confidence: sttRes.value.confidence,
-      polarity,
     });
   } finally {
     clearTimeout(timer);

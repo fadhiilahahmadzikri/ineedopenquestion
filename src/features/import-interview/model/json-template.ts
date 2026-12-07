@@ -12,6 +12,7 @@ export function buildStarterJsonTemplate(): InterviewDefinition {
       type: 'open',
       prompt: 'Boleh ceritakan secara singkat latar belakang Anda menggunakan layanan ini?',
       helper: 'Jawab santai dalam satu atau dua kalimat.',
+      promptAudioUrl: '',
       optional: false,
       maxAnswerSeconds: 60,
       next: 'p2',
@@ -21,11 +22,10 @@ export function buildStarterJsonTemplate(): InterviewDefinition {
       type: 'binary',
       prompt: 'Apakah Anda pernah menemui kendala penting saat memakainya?',
       helper: '',
-      positiveLabel: 'Pernah',
-      positiveKeywords: 'pernah, ada, sering, iya, ya',
+      promptAudioUrl: '',
+      positiveLabel: 'Sudah pernah',
       positiveNext: 'p3_kendala',
       negativeLabel: 'Belum pernah',
-      negativeKeywords: 'belum, tidak pernah, tidak ada, aman',
       negativeNext: 'p4_saran',
     },
     {
@@ -33,6 +33,7 @@ export function buildStarterJsonTemplate(): InterviewDefinition {
       type: 'open',
       prompt: 'Bagian mana yang paling membuat Anda terhambat saat itu?',
       helper: '',
+      promptAudioUrl: '',
       optional: false,
       maxAnswerSeconds: 90,
       next: 'p4_saran',
@@ -42,6 +43,7 @@ export function buildStarterJsonTemplate(): InterviewDefinition {
       type: 'open',
       prompt: 'Satu perubahan apa yang paling ingin Anda lihat ke depannya?',
       helper: '',
+      promptAudioUrl: '',
       optional: true,
       maxAnswerSeconds: 90,
       next: END_NODE_ID,
@@ -78,13 +80,14 @@ Gunakan panduan skema dan aturan di bawah ini saat menyusun definisi wawancara d
 - \`questions\`: array minimal 2 item, dan setiap \`id\` wajib berpola \`^[a-z][a-z0-9_]*$\` (huruf kecil, angka, underscore; diawali huruf kecil, tanpa spasi atau tanda hubung).
 
 ## 2. Jenis Node \`questions\` & Percabangan
-1. **Pertanyaan Terbuka (\`"type": "open"\`):**
+1. **Pertanyaan Terbuka Suara (\`"type": "open"\`):**
    - Wajib: \`id\`, \`type: "open"\`, \`prompt\` (1..300 karakter), \`next\` (ID node tujuan).
-   - Opsional: \`helper\` (maks 200 karakter), \`optional\` (boolean), \`maxAnswerSeconds\` (10..300).
-2. **Pertanyaan Ya/Tidak Bercabang (\`"type": "binary"\`):**
+   - Opsional: \`helper\` (maks 200 karakter), \`promptAudioUrl\` (URL Google Drive publik atau URL audio HTTPS langsung), \`optional\` (boolean), \`maxAnswerSeconds\` (10..300).
+2. **Pertanyaan Pilihan Keputusan / Bercabang (\`"type": "binary"\`):**
+   - Responden memilih langsung salah satu dari dua tombol pilihan di Drawer (tanpa merekam suara dan tanpa deteksi kata kunci).
    - Wajib: \`id\`, \`type: "binary"\`, \`prompt\`, \`positive\`, \`negative\`.
-   - Format \`positive\` / \`negative\`: \`{ "label": "...", "keywords": ["kata1", "kata2"], "next": "id_tujuan" }\`.
-   - **Penting:** Kata kunci di \`positive.keywords\` TIDAK BOLEH ada yang sama dengan \`negative.keywords\`.
+   - Opsional: \`helper\`, \`promptAudioUrl\`.
+   - Format \`positive\` / \`negative\`: \`{ "label": "...", "next": "id_tujuan" }\`. Label dapat diisi bebas (mis. \`Ya\`/\`Tidak\`, \`Setuju\`/\`Tidak Setuju\`, \`Sudah pernah\`/\`Belum pernah\`).
 3. **Layar Penutup (\`"type": "end"\`):**
    - Wajib ada minimal 1 node penutup: \`{ "id": "selesai", "type": "end", "title": "...", "message": "..." }\`.
 
@@ -94,14 +97,14 @@ Gunakan panduan skema dan aturan di bawah ini saat menyusun definisi wawancara d
 - Setiap node di \`questions\` harus dapat dicapai dari \`start\`.
 - Setiap jalur cabang wajib berakhir di node bertipe \`"end"\`.
 
-## 4. Praktik Penulisan Pertanyaan Lisan
+## 4. Praktik Penulisan Pertanyaan & Audio Pendukung
 - Tulis pertanyaan pendek dan alami untuk didengar/diucapkan (1 sampai 2 kalimat per pertanyaan).
 - Ajukan satu gagasan saja per pertanyaan; gunakan \`helper\` hanya jika perlu memperjelas contoh jawaban.
-- Isi \`keywords\` secara natural dengan variasi ucapan lisan sehari-hari (mis. \`["pernah", "iya", "ya", "sudah"]\` vs \`["belum", "tidak", "nggak"]\`).
+- Jika menyertakan \`promptAudioUrl\` dari Google Drive, pastikan izin file sudah diatur ke **"Siapa saja yang memiliki link -> Pelihat"** agar browser narasumber dapat memutarnya langsung.
 
 ---
 
-## Contoh Template JSON Valid
+## 5. Contoh JSON Starter Siap Pakai
 
 \`\`\`json
 ${exampleJson}

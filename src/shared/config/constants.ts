@@ -83,6 +83,13 @@ export const ARCHIVE_EXTERNAL_HOSTS = {
   TELEGRAM_API_BASE: 'https://api.telegram.org' as const,
 } as const;
 
+export const QUESTION_AUDIO_CONFIG = {
+  MAX_BYTES: 4 * 1024 * 1024, // 4 MiB Vercel streaming ceiling
+  FETCH_TIMEOUT_MS: 15_000,
+  CACHE_CONTROL: 'public, s-maxage=3600, stale-while-revalidate=86400',
+  GOOGLE_DRIVE_HOSTS: ['drive.google.com', 'docs.google.com', 'drive.usercontent.google.com'] as const,
+} as const;
+
 export const RATE_LIMIT_WINDOWS = {
   START_SESSION_PER_MIN: { limit: 20, windowMs: 60_000 },
   AUDIO_UPLOAD_PER_MIN: { limit: 30, windowMs: 60_000 },

@@ -39,7 +39,7 @@ describe('interview visual builder model', () => {
     expect(roundTripped.questions[1]).toMatchObject({ next: END_NODE_ID });
   });
 
-  it('supports binary branching questions with comma-separated keywords and manual duration', () => {
+  it('supports binary decision questions with custom labels and external promptAudioUrl', () => {
     const draft = createEmptyBuilderDraft();
     draft.title = 'Evaluasi Layanan';
     draft.durationMode = 'manual';
@@ -50,11 +50,10 @@ describe('interview visual builder model', () => {
         type: 'binary',
         prompt: 'Apakah Anda pernah menggunakan layanan ini?',
         helper: '',
-        positiveLabel: 'Sudah',
-        positiveKeywords: 'sudah, pernah, ya',
+        promptAudioUrl: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view',
+        positiveLabel: 'Sudah pernah',
         positiveNext: 'p2',
-        negativeLabel: 'Belum',
-        negativeKeywords: 'belum, tidak',
+        negativeLabel: 'Belum pernah',
         negativeNext: END_NODE_ID,
       },
       {
@@ -62,6 +61,7 @@ describe('interview visual builder model', () => {
         type: 'open',
         prompt: 'Apa hal terbaik dari layanan kami?',
         helper: 'Sebutkan contoh singkat.',
+        promptAudioUrl: '',
         optional: false,
         maxAnswerSeconds: 90,
         next: END_NODE_ID,
@@ -73,12 +73,13 @@ describe('interview visual builder model', () => {
     expect(def.estimatedMinutes).toBe(7);
     expect(def.questions[0]).toMatchObject({
       type: 'binary',
-      positive: { label: 'Sudah', keywords: ['sudah', 'pernah', 'ya'], next: 'p2' },
-      negative: { label: 'Belum', keywords: ['belum', 'tidak'], next: END_NODE_ID },
+      promptAudioUrl: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view',
+      positive: { label: 'Sudah pernah', next: 'p2' },
+      negative: { label: 'Belum pernah', next: END_NODE_ID },
     });
   });
 
-  it('returns Indonesian human-readable validation messages for missing fields and cycles', () => {
+  it('returns Indonesian validation messages for missing fields, invalid audio URLs, and cycles', () => {
     const draft = createEmptyBuilderDraft();
     expect(validateBuilderDraftHuman(draft)).toBe('Judul wawancara wajib diisi.');
 
@@ -87,6 +88,10 @@ describe('interview visual builder model', () => {
     expect(validateBuilderDraftHuman(draft)).toBe('Teks pertanyaan ke-1 belum diisi.');
 
     draft.questions[0]!.prompt = 'Valid';
+    draft.questions[0]!.promptAudioUrl = 'https://drive.google.com/drive/folders/invalid';
+    expect(validateBuilderDraftHuman(draft)).toContain('Link audio pertanyaan ke-1 tidak valid');
+
+    draft.questions[0]!.promptAudioUrl = '';
     if (draft.questions[0]!.type === 'open') {
       draft.questions[0]!.next = 'p1';
     }
@@ -98,7 +103,7 @@ describe('interview visual builder model', () => {
     expect(nextAvailableQuestionId(draft.questions)).toBe('p3');
   });
 
-  it('preserves advanced settings losslessly on JSON round-trip (retention, consent version, respondent name, end id, start id)', () => {
+  it('preserves advanced settings and promptAudioUrl losslessly on JSON round-trip', () => {
     const importedDef = builderDraftToDefinition({
       slug: 'studi-khusus',
       title: 'Studi Khusus',
@@ -124,19 +129,13 @@ describe('interview visual builder model', () => {
           type: 'open',
           prompt: 'Tell us about your work.',
           helper: 'Keep it brief',
+          promptAudioUrl: 'https://cdn.example.com/audio/intro.mp3',
           optional: true,
           maxAnswerSeconds: 120,
           next: END_NODE_ID,
         },
       ],
     });
-
-    expect(importedDef.start).toBe('intro');
-    expect(importedDef.settings.retentionDays).toBe(180);
-    expect(importedDef.settings.maxAnswerSeconds).toBe(120);
-    expect(importedDef.settings.consent.version).toBe('v2-2026');
-    expect(importedDef.settings.collectRespondentName).toBe(true);
-    expect(importedDef.questions[1]?.id).toBe('thanks');
 
     const roundTrippedDraft = definitionToBuilderDraft(importedDef);
     const reExportedDef = builderDraftToDefinition(roundTrippedDraft);

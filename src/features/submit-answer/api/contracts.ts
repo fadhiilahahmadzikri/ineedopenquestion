@@ -21,7 +21,6 @@ export const transcribeRequestSchema = z.strictObject({
 export const transcribeResponseSchema = z.strictObject({
   transcript: z.string(),
   confidence: z.number().min(0).max(1).nullable(),
-  polarity: z.enum(['positive', 'negative']).nullable(),
 });
 
 export const commitAnswerRequestSchema = z.strictObject({

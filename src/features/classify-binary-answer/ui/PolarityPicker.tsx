@@ -15,8 +15,10 @@ export function PolarityPicker({ locale, question, onSelect }: PolarityPickerPro
   return (
     <div className="flex flex-col gap-4 py-2 text-center">
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-medium text-foreground">{t.pickPolarityTitle}</h2>
-        <p className="text-sm text-muted-foreground">{t.pickPolarityBody}</p>
+        <h2 className="text-base font-medium text-foreground">{t.chooseAnswerTitle}</h2>
+        {question.helper ? (
+          <p className="text-sm text-muted-foreground">{question.helper}</p>
+        ) : null}
       </div>
       <div className="flex flex-col gap-2.5">
         <Button

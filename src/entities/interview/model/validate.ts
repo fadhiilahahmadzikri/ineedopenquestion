@@ -1,5 +1,5 @@
 import { err, ok, type Result } from '@/shared/lib/result';
-import { normalizeTranscript } from '../lib/classify-binary';
+import { validateQuestionAudioUrl } from '../lib/question-audio';
 import { interviewSchema, type InterviewDefinition, type Question } from './schema';
 
 export interface ValidationIssue {
@@ -121,30 +121,28 @@ export function validateInterview(
       }
     }
 
-    // V7 & V8: binary rules
-    if (q.type === 'binary') {
-      if (q.positive.next === q.negative.next) {
-        warnings.push({
-          level: 'warning',
-          rule: 'V7',
-          path: `questions[${idx}]`,
+    if (q.type !== 'end' && q.promptAudioUrl) {
+      const audioRes = validateQuestionAudioUrl(q.promptAudioUrl);
+      if (!audioRes.ok) {
+        errors.push({
+          level: 'error',
+          rule: 'V8',
+          path: `questions[${idx}].promptAudioUrl`,
           questionId: q.id,
-          message: `Binary question "${q.id}" branches both outcomes to "${q.positive.next}".`,
+          message: audioRes.error.message,
         });
       }
-      const posSet = new Set((q.positive.keywords ?? []).map(normalizeTranscript).filter(Boolean));
-      for (const negKw of q.negative.keywords ?? []) {
-        const norm = normalizeTranscript(negKw);
-        if (norm && posSet.has(norm)) {
-          errors.push({
-            level: 'error',
-            rule: 'V8',
-            path: `questions[${idx}].negative.keywords`,
-            questionId: q.id,
-            message: `Keyword "${negKw}" appears in both positive and negative polarities.`,
-          });
-        }
-      }
+    }
+
+    // V7: binary warns if both choices lead to the exact same next target
+    if (q.type === 'binary' && q.positive.next === q.negative.next) {
+      warnings.push({
+        level: 'warning',
+        rule: 'V7',
+        path: `questions[${idx}]`,
+        questionId: q.id,
+        message: `Choice question "${q.id}" branches both outcomes to "${q.positive.next}".`,
+      });
     }
   });
 
@@ -209,7 +207,7 @@ export function validateInterview(
     }
   });
 
-  // V6: every path terminates at an end node (memoized check on DAG)
+  // V6: every path terminates at an end node
   const canTerminate = new Map<string, boolean>();
   const checkTerminates = (id: string, visiting: Set<string>): boolean => {
     if (canTerminate.has(id)) return canTerminate.get(id)!;

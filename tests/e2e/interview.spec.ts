@@ -89,27 +89,16 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
     await answerQuestionVoice(page, 'Setuju sekali karena memudahkan informasi');
     await context.setOffline(false);
 
-    // Wait for outbox flush on reconnect, then test binary question P5 with ambiguous speech -> PolarityPicker
+    // Wait for outbox flush on reconnect, then test binary Decision question P5 via direct Drawer tap
     await expect(
       page.getByRole('heading', {
         name: 'Apakah Bapak/Ibu pernah mencari informasi tentang klinik lewat internet sebelum berobat?',
       }),
     ).toBeVisible();
 
-    await page.evaluate(() => {
-      (window as unknown as { __E2E_TRANSCRIPT__?: string }).__E2E_TRANSCRIPT__ =
-        'Pernah tapi tidak yakin';
-    });
-    await page.getByRole('button', { name: 'Ketuk untuk menjawab' }).click();
-    await expect(page.getByRole('button', { name: 'Selesai Menjawab' })).toBeVisible();
-    await page.waitForTimeout(650);
-    await page.getByRole('button', { name: 'Selesai Menjawab' }).click();
-
-    // Ambiguous speech triggers explicit two-button PolarityPicker (never guesses)
-    await expect(page.getByText('Pilih jawaban yang paling sesuai')).toBeVisible();
+    await page.getByRole('button', { name: 'Pilih jawaban' }).click();
+    await expect(page.getByText('Pilih jawaban Anda')).toBeVisible();
     await page.getByRole('button', { name: 'Belum pernah' }).click();
-    await expect(page.getByText('Apakah Anda ingin mengubah jawaban?')).toBeVisible();
-    await page.getByRole('button', { name: 'Tidak, simpan' }).click();
 
     // Negative branch leads to P7
     await expect(

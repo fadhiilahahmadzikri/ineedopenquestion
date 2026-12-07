@@ -1,0 +1,86 @@
+import { API_ROUTES, QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
+import { err, ok, type Result } from '@/shared/lib/result';
+import { parsePublicHttpsUrl } from '@/shared/lib/url';
+
+const DRIVE_FILE_ID_RE = /^[A-Za-z0-9_-]{10,}$/;
+const DRIVE_PATH_FILE_RE = /\/file\/d\/([A-Za-z0-9_-]{10,})/;
+
+export function isGoogleDriveHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  return QUESTION_AUDIO_CONFIG.GOOGLE_DRIVE_HOSTS.includes(
+    host as (typeof QUESTION_AUDIO_CONFIG.GOOGLE_DRIVE_HOSTS)[number],
+  );
+}
+
+export function extractGoogleDriveFileId(rawUrl: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'https:' || !isGoogleDriveHost(parsed.hostname)) {
+    return null;
+  }
+
+  const pathMatch = DRIVE_PATH_FILE_RE.exec(parsed.pathname);
+  if (pathMatch?.[1] && DRIVE_FILE_ID_RE.test(pathMatch[1])) {
+    return pathMatch[1];
+  }
+
+  const queryId = parsed.searchParams.get('id')?.trim();
+  if (queryId && DRIVE_FILE_ID_RE.test(queryId)) {
+    return queryId;
+  }
+
+  return null;
+}
+
+export function buildGoogleDriveDirectDownloadUrl(fileId: string): string {
+  const params = new URLSearchParams({
+    id: fileId,
+    export: 'download',
+    confirm: 't',
+  });
+  return `https://drive.usercontent.google.com/download?${params.toString()}`;
+}
+
+export function validateQuestionAudioUrl(rawUrl: string): Result<string, AppError> {
+  const trimmed = rawUrl.trim();
+  const parsedRes = parsePublicHttpsUrl(trimmed);
+  if (!parsedRes.ok) {
+    return parsedRes;
+  }
+
+  const url = parsedRes.value;
+  if (isGoogleDriveHost(url.hostname)) {
+    const fileId = extractGoogleDriveFileId(trimmed);
+    if (!fileId) {
+      return err(
+        appError(
+          ERROR_CODES.VALIDATION_ERROR,
+          'Link Google Drive harus menunjuk langsung ke satu file audio (/file/d/ID/view atau ?id=ID).',
+          400,
+        ),
+      );
+    }
+  }
+
+  return ok(trimmed);
+}
+
+export function resolveBackendQuestionAudioSrc(
+  slug: string,
+  questionId: string,
+  promptAudioUrl?: string,
+): string | null {
+  const raw = promptAudioUrl?.trim();
+  if (!raw) return null;
+  if (extractGoogleDriveFileId(raw)) {
+    return API_ROUTES.PUBLIC_QUESTION_AUDIO(slug, questionId);
+  }
+  const parsed = parsePublicHttpsUrl(raw);
+  return parsed.ok ? parsed.value.toString() : null;
+}

@@ -27,7 +27,7 @@ import { Waveform } from './Waveform';
 
 interface RecordingDrawerProps {
   open: boolean;
-  mode: 'closed' | 'recording' | 'transcribing' | 'confirming' | 'picking';
+  mode: 'closed' | 'ready' | 'recording' | 'transcribing' | 'confirming' | 'picking';
   locale: string;
   elapsedMs: number;
   bars: number[];
@@ -66,9 +66,14 @@ export function RecordingDrawer({
   }, [elapsedMs]);
 
   function handleOpenChange(nextOpen: boolean) {
-    // Non-dismissible while recording or processing; require explicit Cancel confirmation.
-    if (!nextOpen && mode === 'recording') {
+    if (nextOpen) return;
+    // Require explicit Cancel confirmation while actively recording; allow dismissing pre-record/pick drawers cleanly.
+    if (mode === 'recording') {
       setConfirmCancelOpen(true);
+      return;
+    }
+    if (mode === 'ready' || mode === 'picking') {
+      onCancelConfirmed();
     }
   }
 

@@ -1,6 +1,13 @@
 'use client';
 
-import { ArrowDownIcon, ArrowUpIcon, GitBranchIcon, MessageSquareIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  GitBranchIcon,
+  MessageSquareIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -24,6 +31,8 @@ import {
   nextAvailableQuestionId,
   type BuilderQuestion,
 } from '../model/builder';
+import { DecisionBranchEditor } from './DecisionBranchEditor';
+import { QuestionAudioField } from './QuestionAudioField';
 
 interface QuestionListEditorProps {
   questions: BuilderQuestion[];
@@ -67,6 +76,7 @@ export function QuestionListEditor({
             type: 'open',
             prompt: '',
             helper: '',
+            promptAudioUrl: '',
             optional: false,
             maxAnswerSeconds: defaultMaxAnswerSeconds,
             next: END_NODE_ID,
@@ -76,11 +86,10 @@ export function QuestionListEditor({
             type: 'binary',
             prompt: '',
             helper: '',
+            promptAudioUrl: '',
             positiveLabel: 'Ya',
-            positiveKeywords: 'ya, iya, pernah, setuju',
             positiveNext: END_NODE_ID,
             negativeLabel: 'Tidak',
-            negativeKeywords: 'tidak, belum, nggak, bukan',
             negativeNext: END_NODE_ID,
           };
 
@@ -122,17 +131,17 @@ export function QuestionListEditor({
         <div>
           <p className="text-sm font-medium">Daftar Pertanyaan ({questions.length})</p>
           <p className="text-xs text-muted-foreground">
-            Tambahkan pertanyaan terbuka atau bercabang sesuai alur wawancara Anda.
+            Tambahkan pertanyaan suara terbuka atau pilihan keputusan bercabang di Drawer.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => addQuestion('open')}>
-            <PlusIcon data-icon="inline-start" />
-            Pertanyaan Terbuka
+            <PlusIcon data-icon="inline-start" aria-hidden="true" />
+            Pertanyaan Suara
           </Button>
           <Button type="button" variant="secondary" size="sm" onClick={() => addQuestion('binary')}>
-            <GitBranchIcon data-icon="inline-start" />
-            Pertanyaan Ya / Tidak
+            <GitBranchIcon data-icon="inline-start" aria-hidden="true" />
+            Pilihan Keputusan
           </Button>
         </div>
       </div>
@@ -146,13 +155,13 @@ export function QuestionListEditor({
                 <Badge variant={q.type === 'binary' ? 'secondary' : 'default'}>
                   {q.type === 'binary' ? (
                     <>
-                      <GitBranchIcon className="mr-1 size-3" />
-                      Ya / Tidak (Cabang)
+                      <GitBranchIcon className="mr-1 size-3" aria-hidden="true" />
+                      Pilihan Keputusan (Drawer)
                     </>
                   ) : (
                     <>
-                      <MessageSquareIcon className="mr-1 size-3" />
-                      Jawaban Bebas
+                      <MessageSquareIcon className="mr-1 size-3" aria-hidden="true" />
+                      Jawaban Suara
                     </>
                   )}
                 </Badge>
@@ -165,8 +174,9 @@ export function QuestionListEditor({
                   disabled={idx === 0}
                   onClick={() => moveAt(idx, -1)}
                   title="Naikkan urutan"
+                  aria-label={`Naikkan urutan pertanyaan ${idx + 1}`}
                 >
-                  <ArrowUpIcon className="size-3.5" />
+                  <ArrowUpIcon className="size-3.5" aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -175,8 +185,9 @@ export function QuestionListEditor({
                   disabled={idx === questions.length - 1}
                   onClick={() => moveAt(idx, 1)}
                   title="Turunkan urutan"
+                  aria-label={`Turunkan urutan pertanyaan ${idx + 1}`}
                 >
-                  <ArrowDownIcon className="size-3.5" />
+                  <ArrowDownIcon className="size-3.5" aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -185,18 +196,19 @@ export function QuestionListEditor({
                   disabled={questions.length <= 1}
                   onClick={() => removeAt(idx)}
                   title="Hapus pertanyaan"
+                  aria-label={`Hapus pertanyaan ${idx + 1}`}
                 >
-                  <Trash2Icon className="size-3.5 text-destructive" />
+                  <Trash2Icon className="size-3.5 text-destructive" aria-hidden="true" />
                 </Button>
               </div>
             </div>
 
             <Field>
-              <FieldLabel htmlFor={`q-prompt-${q.id}`}>Pertanyaan untuk narasumber</FieldLabel>
+              <FieldLabel htmlFor={`q-prompt-${q.id}`}>Pertanyaan atau pernyataan untuk narasumber</FieldLabel>
               <Input
                 id={`q-prompt-${q.id}`}
                 required
-                placeholder="Tulis pertanyaan yang akan dibacakan atau dijawab..."
+                placeholder="Tulis pertanyaan atau pernyataan yang akan ditampilkan..."
                 value={q.prompt}
                 onChange={(e) => updateAt(idx, { prompt: e.target.value })}
               />
@@ -227,81 +239,24 @@ export function QuestionListEditor({
                 </Select>
               </Field>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-                  <Field>
-                    <FieldLabel htmlFor={`pos-label-${q.id}`}>Tombol Positif</FieldLabel>
-                    <Input
-                      id={`pos-label-${q.id}`}
-                      value={q.positiveLabel}
-                      onChange={(e) => updateAt(idx, { positiveLabel: e.target.value })}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel>Jika jawab positif, lanjut ke</FieldLabel>
-                    <Select
-                      value={q.positiveNext}
-                      onValueChange={(value) => {
-                        if (value) updateAt(idx, { positiveNext: value });
-                      }}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue>{targetLabel(q.positiveNext)}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {questions
-                          .filter((other) => other.id !== q.id)
-                          .map((other) => (
-                            <SelectItem key={other.id} value={other.id}>
-                              {targetLabel(other.id)}
-                            </SelectItem>
-                          ))}
-                        <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                </div>
-
-                <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-                  <Field>
-                    <FieldLabel htmlFor={`neg-label-${q.id}`}>Tombol Negatif</FieldLabel>
-                    <Input
-                      id={`neg-label-${q.id}`}
-                      value={q.negativeLabel}
-                      onChange={(e) => updateAt(idx, { negativeLabel: e.target.value })}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel>Jika jawab negatif, lanjut ke</FieldLabel>
-                    <Select
-                      value={q.negativeNext}
-                      onValueChange={(value) => {
-                        if (value) updateAt(idx, { negativeNext: value });
-                      }}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue>{targetLabel(q.negativeNext)}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {questions
-                          .filter((other) => other.id !== q.id)
-                          .map((other) => (
-                            <SelectItem key={other.id} value={other.id}>
-                              {targetLabel(other.id)}
-                            </SelectItem>
-                          ))}
-                        <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                </div>
-              </div>
+              <DecisionBranchEditor
+                question={q}
+                allQuestions={questions}
+                targetLabel={targetLabel}
+                onPatch={(patch) => updateAt(idx, patch)}
+              />
             )}
+
+            <QuestionAudioField
+              questionId={q.id}
+              value={q.promptAudioUrl}
+              onChange={(nextUrl) => updateAt(idx, { promptAudioUrl: nextUrl })}
+            />
 
             <Accordion>
               <AccordionItem value="advanced">
                 <AccordionTrigger className="py-1.5 text-xs text-muted-foreground">
-                  Pengaturan Tambahan
+                  Pengaturan Tambahan Pertanyaan
                 </AccordionTrigger>
                 <AccordionContent className="flex flex-col gap-3 pt-2">
                   <Field>
@@ -341,28 +296,7 @@ export function QuestionListEditor({
                         />
                       </div>
                     </div>
-                  ) : (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field>
-                        <FieldLabel htmlFor={`pos-kw-${q.id}`}>Kata kunci deteksi positif</FieldLabel>
-                        <Input
-                          id={`pos-kw-${q.id}`}
-                          placeholder="ya, pernah, setuju"
-                          value={q.positiveKeywords}
-                          onChange={(e) => updateAt(idx, { positiveKeywords: e.target.value })}
-                        />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor={`neg-kw-${q.id}`}>Kata kunci deteksi negatif</FieldLabel>
-                        <Input
-                          id={`neg-kw-${q.id}`}
-                          placeholder="tidak, belum, bukan"
-                          value={q.negativeKeywords}
-                          onChange={(e) => updateAt(idx, { negativeKeywords: e.target.value })}
-                        />
-                      </Field>
-                    </div>
-                  )}
+                  ) : null}
                 </AccordionContent>
               </AccordionItem>
             </Accordion>

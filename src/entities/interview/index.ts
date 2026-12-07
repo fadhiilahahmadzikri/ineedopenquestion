@@ -1,10 +1,10 @@
-export { getDefaultLexicon, getQuestionLexicon } from './config/lexicons';
 export {
-  classifyBinary,
-  normalizeTranscript,
-  type BinaryLexicon,
-  type Classification,
-} from './lib/classify-binary';
+  buildGoogleDriveDirectDownloadUrl,
+  extractGoogleDriveFileId,
+  isGoogleDriveHost,
+  resolveBackendQuestionAudioSrc,
+  validateQuestionAudioUrl,
+} from './lib/question-audio';
 export {
   deriveFlow,
   nextId,
@@ -30,6 +30,5 @@ export {
   type BinaryQuestion,
   type InterviewDefinition,
   type Question,
-  type SupportedInterviewLocale,
 } from './model/schema';
 export { validateInterview, type ValidationIssue } from './model/validate';

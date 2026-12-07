@@ -2,6 +2,7 @@ import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { listActiveAnswers } from '@/entities/answer/server';
 import { deriveFlow } from '@/entities/interview';
+import { resolveQuestionAudioMap } from '@/features/play-question-audio/server';
 import { getRequestId, problemResponse, requireRespondentSession } from '../_lib/handler';
 
 export async function getSessionSnapshotHandler(
@@ -25,6 +26,7 @@ export async function getSessionSnapshotHandler(
     status: session.status,
     locale: session.locale,
     definition: session.definition,
+    questionAudioMap: resolveQuestionAudioMap(session.interviewSlug, session.definition),
     answers,
     flow,
   });

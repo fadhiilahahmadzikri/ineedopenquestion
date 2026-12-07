@@ -89,7 +89,7 @@ describe('validateInterview (V1-V10)', () => {
     }
   });
 
-  it('V7 & V8: warns on equal binary branches and rejects overlapping keywords', () => {
+  it('V7 & V8: warns on equal choice branches and validates promptAudioUrl', () => {
     const withSameNext = {
       ...makeBaseInterview(),
       questions: [
@@ -97,8 +97,8 @@ describe('validateInterview (V1-V10)', () => {
           id: 'q1',
           type: 'binary',
           prompt: 'Yes or No?',
-          positive: { label: 'Yes', keywords: ['same'], next: 'done' },
-          negative: { label: 'No', keywords: ['other'], next: 'done' },
+          positive: { label: 'Yes', next: 'done' },
+          negative: { label: 'No', next: 'done' },
         },
         { id: 'done', type: 'end', title: 'End', message: 'Bye' },
       ],
@@ -109,20 +109,20 @@ describe('validateInterview (V1-V10)', () => {
       expect(warnRes.value.warnings[0]?.rule).toBe('V7');
     }
 
-    const withOverlap = {
+    const withBadAudio = {
       ...makeBaseInterview(),
       questions: [
         {
           id: 'q1',
-          type: 'binary',
-          prompt: 'Yes or No?',
-          positive: { label: 'Yes', keywords: ['pernah'], next: 'done' },
-          negative: { label: 'No', keywords: ['pernah'], next: 'done' },
+          type: 'open',
+          prompt: 'With Drive Folder',
+          promptAudioUrl: 'https://drive.google.com/drive/folders/1AbCdEfGhIj',
+          next: 'done',
         },
         { id: 'done', type: 'end', title: 'End', message: 'Bye' },
       ],
     };
-    const errRes = validateInterview(withOverlap);
+    const errRes = validateInterview(withBadAudio);
     expect(errRes.ok).toBe(false);
     if (!errRes.ok) {
       expect(errRes.error.some((e) => e.rule === 'V8')).toBe(true);

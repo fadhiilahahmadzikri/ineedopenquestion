@@ -1,10 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MicIcon } from 'lucide-react';
 import type { ActiveAnswerRecord, TranscriptSource } from '@/entities/answer';
 import {
-  classifyBinary,
-  getQuestionLexicon,
   offPathAnswerIds,
   type ActiveAnswer,
   type InterviewDefinition,
@@ -15,6 +14,7 @@ import { QuestionCard } from '@/entities/question';
 import { PolarityPicker } from '@/features/classify-binary-answer';
 import { ConfirmAnswer } from '@/features/confirm-answer';
 import { BranchChangeDialog } from '@/features/edit-answer';
+import { QuestionAudioPlayer } from '@/features/play-question-audio';
 import {
   MicButton,
   PermissionDenied,
@@ -33,6 +33,7 @@ import {
 } from '@/features/submit-answer';
 import { useT } from '@/shared/i18n';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { Button } from '@/shared/ui/button';
 import { Spinner } from '@/shared/ui/spinner';
 
 interface PendingDraft {
@@ -56,6 +57,7 @@ interface InterviewStageProps {
   sessionId: string;
   definition: InterviewDefinition;
   targetQuestion: Extract<Question, { type: 'open' | 'binary' }>;
+  questionAudioUrl?: string | null;
   activeForFlow: ActiveAnswer[];
   isEditing: boolean;
   outboxPendingCount: number;
@@ -70,6 +72,7 @@ export function InterviewStage({
   sessionId,
   definition,
   targetQuestion,
+  questionAudioUrl,
   activeForFlow,
   isEditing,
   outboxPendingCount,
@@ -81,16 +84,20 @@ export function InterviewStage({
 }: InterviewStageProps) {
   const t = useT(definition.locale);
   const [postRecordMode, setPostRecordMode] = useState<
-    'closed' | 'transcribing' | 'picking' | 'confirming'
+    'closed' | 'ready' | 'transcribing' | 'picking' | 'confirming'
   >('closed');
   const [draft, setDraft] = useState<PendingDraft | null>(null);
   const [branchDialogCount, setBranchDialogCount] = useState<number | null>(null);
+  const [unlockedAudioQuestionId, setUnlockedAudioQuestionId] = useState<string | null>(null);
 
   const targetRef = useRef(targetQuestion);
   const resetRecordRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     targetRef.current = targetQuestion;
   });
+
+  const waitingForPromptAudio =
+    Boolean(questionAudioUrl) && unlockedAudioQuestionId !== targetQuestion.id;
 
   const commitDraftOptimistically = useCallback(
     async (pending: PendingDraft) => {
@@ -163,7 +170,6 @@ export function InterviewStage({
       let audioPath: string | null = null;
       let audioSizeBytes: number | null = captured.blob ? captured.blob.size : null;
       let audioUploaded = false;
-      let polarity: Polarity | null = null;
 
       if (!transcript && captured.blob) {
         setPostRecordMode('transcribing');
@@ -188,17 +194,9 @@ export function InterviewStage({
             transcript = stt.transcript.trim();
             transcriptSource = 'server_stt';
             confidence = stt.confidence;
-            polarity = stt.polarity;
           }
         } catch {
-          // Audio remains safely uploaded or queued; continue gracefully to picker/confirm.
-        }
-      }
-
-      if (question.type === 'binary' && !polarity && transcript) {
-        const cls = classifyBinary(transcript, getQuestionLexicon(definition.locale, question));
-        if (cls.kind === 'match') {
-          polarity = cls.polarity;
+          // Audio stays safely queued in outbox; continue gracefully to confirmation.
         }
       }
 
@@ -214,17 +212,12 @@ export function InterviewStage({
         transcript,
         transcriptSource,
         confidence,
-        polarity,
+        polarity: null,
         strategy: captured.strategy,
         degradedReason: captured.degraded,
       };
 
       setDraft(nextDraft);
-
-      if (question.type === 'binary' && !polarity) {
-        setPostRecordMode('picking');
-        return;
-      }
 
       if (definition.settings.review.perAnswerConfirm) {
         setPostRecordMode('confirming');
@@ -233,12 +226,7 @@ export function InterviewStage({
 
       await commitDraftOptimistically(nextDraft);
     },
-    [
-      commitDraftOptimistically,
-      definition.locale,
-      definition.settings.review.perAnswerConfirm,
-      sessionId,
-    ],
+    [commitDraftOptimistically, definition.settings.review.perAnswerConfirm, sessionId],
   );
 
   const recorder = useRecordAnswer({
@@ -256,20 +244,20 @@ export function InterviewStage({
 
   const drawerMode = recorder.state.matches('recording') ? 'recording' : postRecordMode;
 
-  async function handleKeepDraft() {
-    if (!draft) return;
+  async function finalizeDraftWithBranchGuard(pending: PendingDraft) {
     if (isEditing) {
       const candidate: ActiveAnswer[] = [
-        ...activeForFlow.filter((a) => a.questionId !== draft.questionId),
-        { questionId: draft.questionId, polarity: draft.polarity },
+        ...activeForFlow.filter((a) => a.questionId !== pending.questionId),
+        { questionId: pending.questionId, polarity: pending.polarity },
       ];
       const offCount = offPathAnswerIds(definition, candidate).length;
       if (offCount > 0) {
+        setDraft(pending);
         setBranchDialogCount(offCount);
         return;
       }
     }
-    await commitDraftOptimistically(draft);
+    await commitDraftOptimistically(pending);
   }
 
   function handleChangeDraft() {
@@ -321,10 +309,26 @@ export function InterviewStage({
     });
   }
 
-  const polarityLabel =
-    targetQuestion.type === 'binary' && draft?.polarity
-      ? targetQuestion[draft.polarity].label
-      : null;
+  function handleSelectBinaryChoice(polarity: Polarity) {
+    if (targetQuestion.type !== 'binary') return;
+    const tapDraft: PendingDraft = {
+      questionId: targetQuestion.id,
+      answerId: crypto.randomUUID(),
+      blob: null,
+      mime: '',
+      durationMs: 0,
+      audioPath: null,
+      audioSizeBytes: null,
+      audioUploaded: true,
+      transcript: targetQuestion[polarity].label,
+      transcriptSource: 'none',
+      confidence: null,
+      polarity,
+      strategy: 'tap_only',
+      degradedReason: null,
+    };
+    void finalizeDraftWithBranchGuard(tapDraft);
+  }
 
   const showPrimer = recorder.state.matches('primer');
   const blockedReason = recorder.state.matches('blocked')
@@ -333,13 +337,25 @@ export function InterviewStage({
 
   return (
     <>
-      <main className="flex flex-1 flex-col items-center justify-center gap-8 px-2">
+      <main className="flex flex-1 flex-col items-center justify-center gap-6 px-2">
         <QuestionCard
           question={targetQuestion}
           skipLabel={t.skipQuestion}
           onSkip={handleSkipOptional}
           disabled={drawerMode !== 'closed'}
         />
+
+        {questionAudioUrl ? (
+          <QuestionAudioPlayer
+            key={targetQuestion.id}
+            src={questionAudioUrl}
+            locale={definition.locale}
+            onReadyToAnswer={() => {
+              setUnlockedAudioQuestionId(targetQuestion.id);
+              setPostRecordMode(targetQuestion.type === 'binary' ? 'picking' : 'ready');
+            }}
+          />
+        ) : null}
 
         {isEditing ? (
           <button
@@ -354,50 +370,23 @@ export function InterviewStage({
           </button>
         ) : null}
 
-        {showPrimer ? (
+        {targetQuestion.type === 'open' && showPrimer ? (
           <PermissionPrimer
             locale={definition.locale}
             onAllow={() => void recorder.allowMic()}
             onCancel={recorder.resetRecord}
           />
-        ) : blockedReason === 'in-app' ? (
+        ) : targetQuestion.type === 'open' && blockedReason === 'in-app' ? (
           <UnsupportedBrowser locale={definition.locale} />
-        ) : blockedReason ? (
-          <div className="flex w-full flex-col gap-3">
-            <PermissionDenied
-              locale={definition.locale}
-              reason={blockedReason}
-              onRetry={() => {
-                recorder.resetRecord();
-                void recorder.tapMic();
-              }}
-            />
-            {targetQuestion.type === 'binary' ? (
-              <PolarityPicker
-                locale={definition.locale}
-                question={targetQuestion}
-                onSelect={(polarity) => {
-                  const tapDraft: PendingDraft = {
-                    questionId: targetQuestion.id,
-                    answerId: crypto.randomUUID(),
-                    blob: null,
-                    mime: '',
-                    durationMs: 0,
-                    audioPath: null,
-                    audioSizeBytes: null,
-                    audioUploaded: true,
-                    transcript: targetQuestion[polarity].label,
-                    transcriptSource: 'none',
-                    confidence: null,
-                    polarity,
-                    strategy: 'tap_only',
-                    degradedReason: blockedReason,
-                  };
-                  void commitDraftOptimistically(tapDraft);
-                }}
-              />
-            ) : null}
-          </div>
+        ) : targetQuestion.type === 'open' && blockedReason ? (
+          <PermissionDenied
+            locale={definition.locale}
+            reason={blockedReason}
+            onRetry={() => {
+              recorder.resetRecord();
+              void recorder.tapMic();
+            }}
+          />
         ) : null}
       </main>
 
@@ -425,10 +414,20 @@ export function InterviewStage({
           </Alert>
         ) : null}
 
-        {!showPrimer && !blockedReason ? (
+        {targetQuestion.type === 'binary' ? (
+          <Button
+            type="button"
+            size="lg"
+            className="h-12 w-full max-w-xs rounded-xl"
+            disabled={waitingForPromptAudio || drawerMode !== 'closed'}
+            onClick={() => setPostRecordMode('picking')}
+          >
+            {waitingForPromptAudio ? t.listeningQuestionAudio : t.tapToChoose}
+          </Button>
+        ) : !showPrimer && !blockedReason ? (
           <MicButton
-            label={t.tapToAnswer}
-            disabled={drawerMode !== 'closed'}
+            label={waitingForPromptAudio ? t.listeningQuestionAudio : t.tapToAnswer}
+            disabled={waitingForPromptAudio || drawerMode !== 'closed'}
             onClick={() => void recorder.tapMic()}
           />
         ) : null}
@@ -449,6 +448,32 @@ export function InterviewStage({
           setPostRecordMode('closed');
         }}
       >
+        {drawerMode === 'ready' && targetQuestion.type === 'open' ? (
+          <div className="flex flex-col gap-3 py-3 text-center">
+            <p className="text-sm font-medium text-foreground">{t.readyToSpeak}</p>
+            <Button
+              type="button"
+              size="lg"
+              className="h-12 w-full rounded-xl"
+              onClick={() => {
+                setPostRecordMode('closed');
+                void recorder.tapMic();
+              }}
+            >
+              <MicIcon data-icon="inline-start" aria-hidden="true" />
+              {t.startSpeaking}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 w-full rounded-xl text-muted-foreground"
+              onClick={() => setPostRecordMode('closed')}
+            >
+              {t.cancel}
+            </Button>
+          </div>
+        ) : null}
+
         {drawerMode === 'transcribing' ? (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <Spinner className="size-6" />
@@ -460,16 +485,7 @@ export function InterviewStage({
           <PolarityPicker
             locale={definition.locale}
             question={targetQuestion}
-            onSelect={(polarity) => {
-              if (!draft) return;
-              const updated = { ...draft, polarity };
-              setDraft(updated);
-              if (definition.settings.review.perAnswerConfirm) {
-                setPostRecordMode('confirming');
-              } else {
-                void commitDraftOptimistically(updated);
-              }
-            }}
+            onSelect={handleSelectBinaryChoice}
           />
         ) : null}
 
@@ -477,9 +493,9 @@ export function InterviewStage({
           <ConfirmAnswer
             locale={definition.locale}
             transcript={draft.transcript}
-            polarity={draft.polarity}
-            polarityLabel={polarityLabel}
-            onKeep={() => void handleKeepDraft()}
+            polarity={null}
+            polarityLabel={null}
+            onKeep={() => void finalizeDraftWithBranchGuard(draft)}
             onChange={handleChangeDraft}
           />
         ) : null}
@@ -489,7 +505,12 @@ export function InterviewStage({
         open={branchDialogCount !== null}
         locale={definition.locale}
         supersededCount={branchDialogCount ?? 0}
-        onCancel={() => setBranchDialogCount(null)}
+        onCancel={() => {
+          setBranchDialogCount(null);
+          if (targetQuestion.type === 'binary') {
+            setPostRecordMode('picking');
+          }
+        }}
         onConfirm={() => {
           setBranchDialogCount(null);
           if (draft) void commitDraftOptimistically(draft);

@@ -12,12 +12,13 @@ describe('JSON interview template generator', () => {
     expect(starter.questions.some((q) => q.type === 'end')).toBe(true);
   });
 
-  it('produces markdown schema guide without em dashes or AI-branded instructions', () => {
+  it('produces markdown schema guide documenting promptAudioUrl without em dashes or keyword inference', () => {
     const markdown = buildFormatGuideMarkdown();
     expect(markdown).toContain('schemaVersion');
-    expect(markdown).toContain('positive.keywords');
+    expect(markdown).toContain('promptAudioUrl');
     expect(markdown).toContain('"type": "binary"');
     expect(markdown).toContain('"type": "end"');
+    expect(markdown).not.toContain('positive.keywords');
     expect(markdown).not.toContain('—');
     expect(markdown).not.toMatch(/\bAI\b/);
   });

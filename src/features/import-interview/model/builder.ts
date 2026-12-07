@@ -6,6 +6,7 @@ import {
 import {
   estimateInterviewMinutes,
   validateInterview,
+  validateQuestionAudioUrl,
   type InterviewDefinition,
   type Question,
 } from '@/entities/interview';
@@ -15,6 +16,7 @@ export interface BuilderOpenQuestion {
   type: 'open';
   prompt: string;
   helper: string;
+  promptAudioUrl: string;
   optional: boolean;
   maxAnswerSeconds: number;
   next: string;
@@ -25,11 +27,10 @@ export interface BuilderBinaryQuestion {
   type: 'binary';
   prompt: string;
   helper: string;
+  promptAudioUrl: string;
   positiveLabel: string;
-  positiveKeywords: string;
   positiveNext: string;
   negativeLabel: string;
-  negativeKeywords: string;
   negativeNext: string;
 }
 
@@ -97,6 +98,7 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
         type: 'open',
         prompt: 'Boleh perkenalkan nama atau panggilan Anda terlebih dahulu?',
         helper: '',
+        promptAudioUrl: '',
         optional: false,
         maxAnswerSeconds: 60,
         next: 'p2',
@@ -106,6 +108,7 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
         type: 'open',
         prompt: 'Ceritakan pengalaman atau pendapat Anda mengenai topik ini.',
         helper: '',
+        promptAudioUrl: '',
         optional: false,
         maxAnswerSeconds: AUDIO_DEFAULT_MAX_SECONDS,
         next: END_NODE_ID,
@@ -126,6 +129,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
         type: 'open',
         prompt: q.prompt,
         helper: q.helper ?? '',
+        promptAudioUrl: q.promptAudioUrl ?? '',
         optional: Boolean(q.optional),
         maxAnswerSeconds: q.maxAnswerSeconds ?? def.settings.maxAnswerSeconds,
         next: q.next === endId ? END_NODE_ID : q.next,
@@ -136,11 +140,10 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
       type: 'binary',
       prompt: q.prompt,
       helper: q.helper ?? '',
+      promptAudioUrl: q.promptAudioUrl ?? '',
       positiveLabel: q.positive.label,
-      positiveKeywords: (q.positive.keywords ?? []).join(', '),
       positiveNext: q.positive.next === endId ? END_NODE_ID : q.positive.next,
       negativeLabel: q.negative.label,
-      negativeKeywords: (q.negative.keywords ?? []).join(', '),
       negativeNext: q.negative.next === endId ? END_NODE_ID : q.negative.next,
     };
   });
@@ -171,14 +174,6 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
   };
 }
 
-function splitKeywords(raw: string): string[] | undefined {
-  const list = raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return list.length > 0 ? list : undefined;
-}
-
 export function builderDraftToDefinition(draft: InterviewBuilderDraft): InterviewDefinition {
   const slug = slugifyTitle(draft.slug.trim() || draft.title);
   const questionIds = new Set(draft.questions.map((q) => q.id));
@@ -195,12 +190,14 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
   };
 
   const questions: Question[] = draft.questions.map((q) => {
+    const audioTrimmed = q.promptAudioUrl.trim();
     if (q.type === 'open') {
       return {
         id: q.id,
         type: 'open',
         prompt: q.prompt.trim(),
         ...(q.helper.trim() ? { helper: q.helper.trim() } : {}),
+        ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
         ...(q.optional ? { optional: true } : {}),
         ...(q.maxAnswerSeconds !== draft.defaultMaxAnswerSeconds
           ? { maxAnswerSeconds: q.maxAnswerSeconds }
@@ -209,22 +206,18 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       };
     }
 
-    const posKw = splitKeywords(q.positiveKeywords);
-    const negKw = splitKeywords(q.negativeKeywords);
-
     return {
       id: q.id,
       type: 'binary',
       prompt: q.prompt.trim(),
       ...(q.helper.trim() ? { helper: q.helper.trim() } : {}),
+      ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
       positive: {
         label: q.positiveLabel.trim() || 'Ya',
-        ...(posKw ? { keywords: posKw } : {}),
         next: mapTarget(q.positiveNext),
       },
       negative: {
         label: q.negativeLabel.trim() || 'Tidak',
-        ...(negKw ? { keywords: negKw } : {}),
         next: mapTarget(q.negativeNext),
       },
     };
@@ -287,8 +280,15 @@ export function validateBuilderDraftHuman(draft: InterviewBuilderDraft): string 
     return 'Tambahkan minimal 1 pertanyaan.';
   }
   for (let i = 0; i < draft.questions.length; i += 1) {
-    if (!draft.questions[i]?.prompt.trim()) {
+    const q = draft.questions[i];
+    if (!q?.prompt.trim()) {
       return `Teks pertanyaan ke-${i + 1} belum diisi.`;
+    }
+    if (q.promptAudioUrl.trim()) {
+      const audioRes = validateQuestionAudioUrl(q.promptAudioUrl);
+      if (!audioRes.ok) {
+        return `Link audio pertanyaan ke-${i + 1} tidak valid (${audioRes.error.message}).`;
+      }
     }
   }
   const def = builderDraftToDefinition(draft);

@@ -1,13 +1,6 @@
 import 'server-only';
 import { commitAnswerTx, listActiveAnswers } from '@/entities/answer/server';
-import {
-  classifyBinary,
-  deriveFlow,
-  getQuestionLexicon,
-  offPathAnswerIds,
-  type ActiveAnswer,
-  type Polarity,
-} from '@/entities/interview';
+import { deriveFlow, offPathAnswerIds, type ActiveAnswer, type Polarity } from '@/entities/interview';
 import { appendSessionEvents, type SessionWithVersion } from '@/entities/session/server';
 import { AUDIO_BUCKET_NAME } from '@/shared/config';
 import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
@@ -45,13 +38,8 @@ export async function commitAnswerUseCase(
   }
 
   let resolvedPolarity: Polarity | null = input.polarity;
+  let resolvedTranscript = input.transcript;
   if (question.type === 'binary') {
-    if (!resolvedPolarity && input.transcript) {
-      const cls = classifyBinary(input.transcript, getQuestionLexicon(def.locale, question));
-      if (cls.kind === 'match') {
-        resolvedPolarity = cls.polarity;
-      }
-    }
     if (!resolvedPolarity) {
       return err(
         appError(
@@ -61,6 +49,7 @@ export async function commitAnswerUseCase(
         ),
       );
     }
+    resolvedTranscript = question[resolvedPolarity].label;
   } else {
     resolvedPolarity = null;
   }
@@ -99,7 +88,7 @@ export async function commitAnswerUseCase(
     questionId: input.questionId,
     inputMethod: input.inputMethod,
     polarity: resolvedPolarity,
-    transcript: input.transcript,
+    transcript: resolvedTranscript,
     transcriptSource: input.transcriptSource,
     transcriptConfidence: input.transcriptConfidence,
     audioPath: input.audio?.path ?? null,

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { listActiveAnswers } from '@/entities/answer/server';
 import { readSessionCookieForSlug } from '@/entities/session/server';
+import { resolveQuestionAudioMap } from '@/features/play-question-audio/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { getHtmlLang } from '@/shared/i18n';
 import { InterviewRunClient } from './InterviewRunClient';
@@ -29,6 +30,7 @@ export async function InterviewRunPage({
         sessionId={session.id}
         slug={slug}
         definition={session.definition}
+        questionAudioMap={resolveQuestionAudioMap(slug, session.definition)}
         initialAnswers={activeAnswers}
       />
     </div>

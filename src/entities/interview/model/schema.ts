@@ -4,9 +4,9 @@ export const qidSchema = z
   .string()
   .regex(/^[a-z][a-z0-9_]*$/, 'Question id must use lowercase letters, digits, and underscores.');
 
-export const branchSchema = z.strictObject({
+// Use z.object (strip unknown keys on parse) so historic published DB versions that carried legacy keys parse safely.
+export const branchSchema = z.object({
   label: z.string().min(1).max(60),
-  keywords: z.array(z.string().min(1)).max(30).optional(),
   next: qidSchema,
 });
 
@@ -14,6 +14,7 @@ const baseQuestionFields = {
   id: qidSchema,
   prompt: z.string().min(1).max(300),
   helper: z.string().max(200).optional(),
+  promptAudioUrl: z.string().url().max(1000).optional(),
 };
 
 export const openQuestionSchema = z.strictObject({
@@ -73,4 +74,3 @@ export const interviewSchema = z.strictObject({
 export type BinaryQuestion = z.infer<typeof binaryQuestionSchema>;
 export type Question = z.infer<typeof questionSchema>;
 export type InterviewDefinition = z.infer<typeof interviewSchema>;
-export type SupportedInterviewLocale = InterviewDefinition['locale'];

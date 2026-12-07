@@ -46,5 +46,9 @@ export const API_ROUTES = {
   ADMIN_ARCHIVE_TELEGRAM_DISCOVER: '/api/admin/archive/telegram/discover',
   ADMIN_ARCHIVE_BATCHES: '/api/admin/archive/batches',
   ADMIN_ARCHIVE_PURGE: '/api/admin/archive/purge',
+  PUBLIC_QUESTION_AUDIO: (slug: string, questionId: string) =>
+    `/api/media/question-audio?slug=${encodeURIComponent(slug)}&questionId=${encodeURIComponent(questionId)}`,
+  ADMIN_QUESTION_AUDIO_PREVIEW: (url: string) =>
+    `/api/admin/media/question-audio?url=${encodeURIComponent(url)}`,
   CRON_RETENTION: '/api/cron/retention',
 } as const;

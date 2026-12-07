@@ -52,12 +52,10 @@
       "prompt": "Apakah Bapak/Ibu pernah mencari informasi tentang klinik lewat internet sebelum berobat?",
       "positive": {
         "label": "Ya, pernah",
-        "keywords": ["pernah", "sudah pernah", "cari di google", "lihat di internet"],
         "next": "p6"
       },
       "negative": {
         "label": "Belum pernah",
-        "keywords": ["belum pernah", "tidak pernah", "enggak pernah", "gak pernah"],
         "next": "p7"
       }
     },
@@ -109,12 +107,10 @@
       "prompt": "Apakah Bapak/Ibu pernah berobat ke klinik atau rumah sakit?",
       "positive": {
         "label": "Pernah",
-        "keywords": ["pernah", "sudah pernah", "sering"],
         "next": "p16"
       },
       "negative": {
         "label": "Belum pernah",
-        "keywords": ["belum pernah", "tidak pernah", "belum pernah berobat"],
         "next": "p14"
       }
     },
@@ -130,12 +126,10 @@
       "prompt": "Apakah ada rasa enggan atau khawatir untuk datang ke klinik atau rumah sakit?",
       "positive": {
         "label": "Ya, merasa enggan",
-        "keywords": ["enggan", "takut", "khawatir", "ragu", "malas"],
         "next": "p15"
       },
       "negative": {
         "label": "Tidak, alasan lain",
-        "keywords": ["tidak enggan", "alasan lain", "selalu sehat", "tidak khawatir"],
         "next": "p23"
       }
     },
@@ -175,12 +169,10 @@
       "prompt": "Apakah Bapak/Ibu pernah mendaftar berobat dari rumah atau memakai website/aplikasi fasilitas kesehatan?",
       "positive": {
         "label": "Sudah pernah",
-        "keywords": ["sudah", "sudah pernah", "pernah", "daftar online", "pakai aplikasi"],
         "next": "p21"
       },
       "negative": {
         "label": "Belum pernah",
-        "keywords": ["belum", "belum pernah", "tidak pernah", "daftar di tempat", "datang langsung"],
         "next": "p22"
       }
     },

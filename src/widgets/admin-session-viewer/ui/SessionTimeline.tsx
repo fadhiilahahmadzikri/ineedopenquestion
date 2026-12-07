@@ -72,7 +72,9 @@ export function SessionTimeline({
                       : 'Jawaban Utama'}
                   </Badge>
                   {a.polarity ? (
-                    <Badge variant="secondary">{formatPolarityLabel(a.polarity)}</Badge>
+                    <Badge variant="secondary">
+                      {q?.type === 'binary' ? q[a.polarity].label : formatPolarityLabel(a.polarity)}
+                    </Badge>
                   ) : null}
                   {a.audioArchivedAt ? (
                     <Badge variant="outline">
