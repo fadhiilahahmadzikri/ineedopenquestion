@@ -1,0 +1,230 @@
+import { RETRO_BUBBLE_MASKS } from './bubble-mask';
+import { GRID_SIZE, TRAIL_COUNT, type BubbleTailSide, type RetroBubbleMeta } from './constants';
+import type { GhostKinematicState, StepBehaviorResult } from './ghost-behavior-state';
+import { clamp, lerp } from './palette';
+
+export interface RoamTarget {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface TrailSnapshot {
+  x: number;
+  y: number;
+  rot: number;
+  sx: number;
+  sy: number;
+}
+
+const INTERACTIVE_SELECTOR =
+  'button, a, input, textarea, select, label, [role="button"], [role="dialog"], [data-slot="drawer-content"], [data-ghost-ui="true"]';
+
+const MODAL_OVERLAY_SELECTOR = '[role="dialog"], [data-slot="drawer-content"]';
+
+export function isInteractiveGhostUiTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return target.closest(INTERACTIVE_SELECTOR) !== null;
+}
+
+export function isOverlayDialogOpen(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.querySelector(MODAL_OVERLAY_SELECTOR) !== null;
+}
+
+/**
+ * Measures the home center point from an anchor element or falls back to
+ * balanced viewport center coordinates.
+ */
+export function measureHomeAnchor(
+  anchorEl: HTMLElement | null,
+  vw: number,
+  vh: number,
+): { x: number; y: number } {
+  if (anchorEl) {
+    const rect = anchorEl.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      return {
+        x: clamp(rect.left + rect.width / 2, 56, Math.max(56, vw - 56)),
+        y: clamp(rect.top + rect.height / 2, 72, Math.max(72, vh - 96)),
+      };
+    }
+  }
+  return { x: vw * 0.5, y: vh * 0.44 };
+}
+
+/**
+ * Picks a wandering destination spanning upper corners, lower flanks, and Z depth.
+ */
+export function pickWanderTarget(vw: number, vh: number): RoamTarget {
+  const marginX = clamp(vw * 0.12, 56, 120);
+  const marginTop = clamp(vh * 0.11, 68, 120);
+  const marginBottom = clamp(vh * 0.15, 96, 150);
+
+  return {
+    x: lerp(marginX, Math.max(marginX + 10, vw - marginX), Math.random()),
+    y: lerp(marginTop, Math.max(marginTop + 10, vh - marginBottom), Math.random()),
+    z: lerp(-0.76, 0.34, Math.random()),
+  };
+}
+
+/**
+ * Computes clamped screen position and perspective scale for the speech bubble so
+ * its tail stays locked above the ghost head without clipping off-screen.
+ */
+export function computeBubbleTransform(params: {
+  posX: number;
+  renderY: number;
+  clampedZ: number;
+  depthScale: number;
+  tailSide: BubbleTailSide;
+  tipRatioX: number;
+  vw: number;
+  vh: number;
+}): { opacity: string; transform: string } {
+  const { posX, renderY, clampedZ, depthScale, tailSide, tipRatioX, vw, vh } = params;
+  const isWide = vw >= 640;
+  const bubbleW = isWide ? 224 : 204;
+  const bubbleH = isWide ? 100 : 91;
+
+  const bubbleScale = clamp(depthScale, 0.48, 1.36);
+  const headOffset = 58 * depthScale;
+
+  const anchorX = posX + (tailSide === 'left' ? 10 : -10) * depthScale;
+  const anchorY = renderY - headOffset;
+
+  const scaledLeftOverhang = bubbleW * tipRatioX * bubbleScale;
+  const scaledRightOverhang = bubbleW * (1 - tipRatioX) * bubbleScale;
+  const minAnchorX = 12 + scaledLeftOverhang;
+  const maxAnchorX = vw - 12 - scaledRightOverhang;
+  const clampedAnchorX = clamp(anchorX, minAnchorX, Math.max(minAnchorX, maxAnchorX));
+
+  const scaledH = bubbleH * bubbleScale;
+  const minAnchorY = 12 + scaledH;
+  const maxAnchorY = vh - 120;
+  const clampedAnchorY = clamp(anchorY, minAnchorY, Math.max(minAnchorY, maxAnchorY));
+
+  const finalBx = clampedAnchorX - bubbleW * tipRatioX;
+  const finalBy = clampedAnchorY - bubbleH;
+  const opacity = clampedZ < -0.15 ? Math.max(0.68, 1 + clampedZ * 0.28) : 1;
+
+  return {
+    opacity: opacity.toFixed(2),
+    transform: `translate3d(${finalBx.toFixed(1)}px, ${finalBy.toFixed(1)}px, 0) scale(${bubbleScale.toFixed(3)})`,
+  };
+}
+
+/**
+ * Applies GPU transform updates for the main ghost sprite, 4-layer motion-blur
+ * afterimages, speedline streak, and attached speech bubble.
+ */
+export function applyGhostDomTransforms(params: {
+  state: GhostKinematicState;
+  step: StepBehaviorResult;
+  clampedZ: number;
+  depthScale: number;
+  vw: number;
+  vh: number;
+  wrapper: HTMLDivElement;
+  canvas: HTMLCanvasElement;
+  trailWraps: (HTMLDivElement | null)[];
+  trailCanvases: (HTMLCanvasElement | null)[];
+  trailHistory: TrailSnapshot[];
+  streakEl: HTMLDivElement | null;
+  bubbleWrapEl: HTMLDivElement | null;
+  activeBubbleMeta: RetroBubbleMeta | null;
+}): void {
+  const {
+    state,
+    step,
+    clampedZ,
+    depthScale,
+    vw,
+    vh,
+    wrapper,
+    canvas,
+    trailWraps,
+    trailCanvases,
+    trailHistory,
+    streakEl,
+    bubbleWrapEl,
+    activeBubbleMeta,
+  } = params;
+
+  const vyWithHop = state.velY + step.hopVelY;
+  const effectiveSpeed = Math.hypot(state.velX, vyWithHop) + Math.abs(state.velZ) * 180;
+  const hRatio = effectiveSpeed > 1 ? Math.abs(state.velX) / effectiveSpeed : 1;
+  const vRatio = effectiveSpeed > 1 ? Math.abs(vyWithHop) / effectiveSpeed : 0;
+  const dashStretch = clamp(effectiveSpeed / 1900, 0, 0.24);
+  const tiltDeg = clamp(state.smoothVelX * 0.022, -16, 16) + step.rightTiltDeg;
+  const scaleX =
+    depthScale * (1 + dashStretch * hRatio - dashStretch * 0.35 * vRatio - step.rightStretch * 0.5);
+  const scaleY =
+    depthScale * (1 + dashStretch * 0.78 * vRatio - dashStretch * 0.4 * hRatio + step.rightStretch);
+  const renderY = state.posY + step.rightHopPx * depthScale;
+
+  wrapper.style.transform = `translate3d(${state.posX.toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+  wrapper.style.zIndex = clampedZ > 0.35 ? '25' : '20';
+
+  trailHistory.unshift({ x: state.posX, y: renderY, rot: tiltDeg, sx: scaleX, sy: scaleY });
+  if (trailHistory.length > TRAIL_COUNT * 2 + 2) trailHistory.pop();
+
+  const showTrail =
+    step.isDashMotion || effectiveSpeed > 110 || state.rightBounceProgress < 0.88;
+  const frameStride = step.isDashMotion || effectiveSpeed > 650 ? 1 : 2;
+
+  for (let i = 0; i < TRAIL_COUNT; i++) {
+    const tWrap = trailWraps[i];
+    const tCanvas = trailCanvases[i];
+    const snap = trailHistory[(i + 1) * frameStride] ?? trailHistory[i + 1];
+    if (!tWrap || !tCanvas) continue;
+
+    if (showTrail && snap) {
+      const tCtx = tCanvas.getContext('2d');
+      if (tCtx) {
+        tCtx.clearRect(0, 0, GRID_SIZE, GRID_SIZE);
+        tCtx.drawImage(canvas, 0, 0);
+      }
+      const intensity = step.isDashMotion ? 1.0 : clamp(effectiveSpeed / 460, 0.35, 1);
+      const alpha = clamp(intensity * (0.44 - i * 0.08), 0.1, 0.44);
+      tWrap.style.opacity = alpha.toFixed(2);
+      tWrap.style.transform = `translate3d(${snap.x.toFixed(1)}px, ${snap.y.toFixed(1)}px, 0) rotate(${snap.rot.toFixed(2)}deg) scale(${snap.sx.toFixed(3)}, ${snap.sy.toFixed(3)})`;
+    } else {
+      tWrap.style.opacity = '0';
+    }
+  }
+
+  if (streakEl) {
+    if (showTrail && effectiveSpeed > 210) {
+      const angle = Math.atan2(vyWithHop, state.velX) * (180 / Math.PI);
+      streakEl.style.opacity = clamp(effectiveSpeed / 820, 0.22, 0.8).toFixed(2);
+      streakEl.style.transform = `translate3d(${(state.posX - 86).toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${angle.toFixed(1)}deg) scaleX(${clamp(effectiveSpeed / 520, 0.75, 1.85).toFixed(2)})`;
+    } else {
+      streakEl.style.opacity = '0';
+    }
+  }
+
+  if (bubbleWrapEl) {
+    if (activeBubbleMeta) {
+      const tailSide = activeBubbleMeta.tailSide === 'right' ? 'right' : 'left';
+      const tipRatioX =
+        tailSide === 'right'
+          ? RETRO_BUBBLE_MASKS.tipRightRatioX
+          : RETRO_BUBBLE_MASKS.tipLeftRatioX;
+      const layout = computeBubbleTransform({
+        posX: state.posX,
+        renderY,
+        clampedZ,
+        depthScale,
+        tailSide,
+        tipRatioX,
+        vw,
+        vh,
+      });
+      bubbleWrapEl.style.opacity = layout.opacity;
+      bubbleWrapEl.style.transform = layout.transform;
+    } else {
+      bubbleWrapEl.style.opacity = '0';
+    }
+  }
+}

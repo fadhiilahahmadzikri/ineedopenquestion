@@ -10,6 +10,7 @@ import { detectCapabilities } from '@/shared/lib/voice';
 import { useZodValidationPipeline } from '@/shared/model';
 import { startSessionClient } from '../api/start.client';
 import { consentFormPipeline } from '../model/consent-schema';
+import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
 import { ConsentAgreementOverlay } from './ConsentAgreementOverlay';
 import { OnboardingActionDock } from './OnboardingActionDock';
 import { OnboardingHeader } from './OnboardingHeader';
@@ -103,7 +104,12 @@ export function ConsentForm({
           locale={locale}
         />
 
-        <div data-slot="mascot-stage" aria-hidden="true" className="min-h-20 flex-1 sm:min-h-28" />
+        <div
+          data-slot="mascot-stage"
+          className="flex min-h-36 flex-1 items-center justify-center sm:min-h-48"
+        >
+          <RetroGhostMascot />
+        </div>
 
         <OnboardingActionDock
           slug={slug}

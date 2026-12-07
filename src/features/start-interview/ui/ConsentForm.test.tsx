@@ -67,8 +67,11 @@ describe('ConsentForm', () => {
     const actionDock = container.querySelector('[data-slot="onboarding-action-dock"]');
     expect(header).toBeInTheDocument();
     expect(mascotStage).toBeInTheDocument();
-    expect(mascotStage).toBeEmptyDOMElement();
     expect(actionDock).toBeInTheDocument();
+
+    const mascot = screen.getByRole('img', { name: 'Maskot hantu retro' });
+    expect(mascotStage).toContainElement(mascot);
+    expect(container.querySelector('[data-ghost-ui="true"]')).toBeNull();
 
     expect(header?.compareDocumentPosition(mascotStage!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(mascotStage?.compareDocumentPosition(actionDock!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
