@@ -33,22 +33,24 @@ export function ArchiveBatchDialog({
 }: ArchiveBatchDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Kirim Paket Arsip Audio</DialogTitle>
+          <DialogTitle>Kirim Backup atau Arsip Audio</DialogTitle>
           <DialogDescription>
-            Pilih wawancara dan saluran webhook tujuan. Rekaman asli baru dihapus setelah ZIP sukses
-            diterima tujuan.
+            Pilih mode Backup Saja (audio tetap tersimpan di web) atau Arsip &amp; Bersihkan
+            (hapus dari storage setelah ZIP terkirim ke webhook).
           </DialogDescription>
         </DialogHeader>
 
-        <ArchiveBatchRunner
-          stats={stats}
-          interviews={interviews}
-          destinations={destinations}
-          interviewLinks={interviewLinks}
-          onBatchFinished={onBatchFinished}
-        />
+        {open ? (
+          <ArchiveBatchRunner
+            stats={stats}
+            interviews={interviews}
+            destinations={destinations}
+            interviewLinks={interviewLinks}
+            onBatchFinished={onBatchFinished}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

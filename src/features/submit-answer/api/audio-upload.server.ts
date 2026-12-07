@@ -1,5 +1,5 @@
 import 'server-only';
-import type { SessionWithVersion } from '@/entities/session/server';
+import type { SessionWithInterview } from '@/entities/session/server';
 import {
   ALLOWED_AUDIO_BASE_MIMES,
   AUDIO_BUCKET_NAME,
@@ -12,7 +12,7 @@ import { baseMime, extensionForMime } from '@/shared/lib/voice';
 import type { AudioUploadRequest, AudioUploadResponse } from './contracts';
 
 export async function createAudioUploadUseCase(
-  session: SessionWithVersion,
+  session: SessionWithInterview,
   input: AudioUploadRequest,
 ): Promise<Result<AudioUploadResponse, AppError>> {
   if (session.status !== 'in_progress') {

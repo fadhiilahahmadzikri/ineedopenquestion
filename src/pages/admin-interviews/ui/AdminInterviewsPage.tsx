@@ -1,12 +1,10 @@
 import Link from 'next/link';
-import { ClipboardListIcon, PlusIcon } from 'lucide-react';
+import { ClipboardListIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import { listInterviewsForAdmin } from '@/entities/interview/server';
 import { InterviewRowActions } from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatInterviewStatusLabel } from '@/shared/i18n';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
   Empty,
   EmptyContent,
@@ -15,136 +13,140 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/shared/ui/empty';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/shared/ui/table';
+import { GroupedList, GroupedListItem } from '@/shared/ui/grouped-list';
+import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 
-export async function AdminInterviewsPage() {
-  const interviews = await listInterviewsForAdmin();
+const VALID_STATUSES = new Set(['draft', 'published', 'archived'] as const);
+
+export async function AdminInterviewsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ q?: string; status?: string }>;
+}) {
+  const sp = (await searchParams) ?? {};
+  const query = sp.q?.trim() ?? '';
+  const status =
+    sp.status && VALID_STATUSES.has(sp.status as 'draft' | 'published' | 'archived')
+      ? (sp.status as 'draft' | 'published' | 'archived')
+      : undefined;
+
+  const interviews = await listInterviewsForAdmin({
+    query: query || undefined,
+    status,
+  });
+
+  const hasFilters = Boolean(query || status);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Daftar Wawancara</h1>
           <p className="text-sm text-muted-foreground">
-            Buat proyek wawancara baru, atur pertanyaan, dan kelola status penayangan.
+            Buat wawancara baru, atur pertanyaan, dan kelola status penayangan.
           </p>
         </div>
         <Button render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} />} nativeButton={false}>
-          <PlusIcon data-icon="inline-start" />
+          <PlusIcon className="size-4" aria-hidden="true" />
           Buat Wawancara
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="border-b border-border/60">
-          <CardTitle className="text-base">Semua Proyek ({interviews.length})</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {interviews.length === 0 ? (
-            <Empty className="py-12">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ClipboardListIcon aria-hidden="true" />
-                </EmptyMedia>
-                <EmptyTitle>Belum ada wawancara</EmptyTitle>
-                <EmptyDescription>
-                  Buat proyek wawancara pertama Anda untuk mulai mengumpulkan jawaban narasumber.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AdminInterviewsFilterBar initialQuery={query} initialStatus={status ?? ''} />
+        <p className="text-xs text-muted-foreground">
+          {interviews.length} wawancara ditampilkan
+        </p>
+      </div>
+
+      {interviews.length === 0 ? (
+        <div className="rounded-2xl border border-border/60 bg-card">
+          <Empty className="py-12">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                {hasFilters ? <SearchXIcon /> : <ClipboardListIcon />}
+              </EmptyMedia>
+              <EmptyTitle>
+                {hasFilters ? 'Tidak ada wawancara yang cocok' : 'Belum ada wawancara'}
+              </EmptyTitle>
+              <EmptyDescription>
+                {hasFilters
+                  ? 'Coba ubah kata kunci pencarian atau pilih semua status.'
+                  : 'Tambahkan proyek wawancara pertama agar link narasumber siap dibagikan.'}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              {hasFilters ? (
                 <Button
-                  render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} />}
-                  nativeButton={false}
                   variant="outline"
-                  size="sm"
+                  render={<Link href={PAGE_ROUTES.ADMIN_HOME} />}
+                  nativeButton={false}
                 >
-                  <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                  Tampilkan Semua
+                </Button>
+              ) : (
+                <Button render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} />} nativeButton={false}>
+                  <PlusIcon className="size-4" aria-hidden="true" />
                   Buat Wawancara Pertama
                 </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-6">Judul Wawancara</TableHead>
-                  <TableHead className="hidden sm:table-cell">Status</TableHead>
-                  <TableHead className="hidden md:table-cell">Pertanyaan &amp; Durasi</TableHead>
-                  <TableHead className="hidden lg:table-cell">Webhook</TableHead>
-                  <TableHead className="hidden md:table-cell">Jawaban</TableHead>
-                  <TableHead className="sticky right-0 z-10 border-l border-border/60 bg-card pr-6 text-right">
-                    Aksi
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {interviews.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="max-w-sm pl-6">
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <Link
-                          href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
-                          className="truncate font-medium underline-offset-4 hover:underline"
-                        >
-                          {item.title}
-                        </Link>
-                        <code className="w-fit rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                          /i/{item.slug}
-                        </code>
-                        {item.description ? (
-                          <span className="truncate text-xs text-muted-foreground">
-                            {item.description}
-                          </span>
-                        ) : null}
-                        <span className="text-xs text-muted-foreground md:hidden">
-                          {formatInterviewStatusLabel(item.status)} · {item.questionCount} soal · ~
-                          {item.estimatedMinutes} menit · {item.completedCount}/{item.sessionCount}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={item.status === 'published' ? 'default' : 'secondary'}>
-                          {formatInterviewStatusLabel(item.status)}
-                        </Badge>
-                        {item.publishedVersion ? (
-                          <Badge variant="outline">Versi {item.publishedVersion}</Badge>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                      {item.questionCount} soal · ~{item.estimatedMinutes} menit
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      <Badge variant={item.activeWebhookCount > 0 ? 'secondary' : 'outline'}>
-                        {item.activeWebhookCount} aktif
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                      {item.completedCount} selesai / {item.sessionCount} masuk
-                    </TableCell>
-                    <TableCell className="sticky right-0 z-10 border-l border-border/60 bg-card pr-6 text-right">
-                      <InterviewRowActions
-                        interviewId={item.id}
-                        slug={item.slug}
-                        status={item.status}
-                        sessionCount={item.sessionCount}
+              )}
+            </EmptyContent>
+          </Empty>
+        </div>
+      ) : (
+        <GroupedList>
+          {interviews.map((item) => {
+            const isPublished = item.status === 'published';
+            return (
+              <GroupedListItem
+                key={item.id}
+                interactive
+                className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Link
+                      href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
+                      className="truncate text-sm font-medium text-foreground hover:underline"
+                    >
+                      {item.title}
+                    </Link>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span
+                        className={
+                          isPublished
+                            ? 'size-1.5 rounded-full bg-emerald-500'
+                            : 'size-1.5 rounded-full bg-muted-foreground/60'
+                        }
+                        aria-hidden="true"
                       />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                      {formatInterviewStatusLabel(item.status)}
+                    </span>
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">
+                    <span className="font-mono">/i/{item.slug}</span>
+                    {' · '}
+                    {item.questionCount} pertanyaan ({item.estimatedMinutes} mnt)
+                    {' · '}
+                    {item.sessionCount} sesi ({item.completedCount} selesai)
+                    {item.activeWebhookCount > 0 ? ` · ${item.activeWebhookCount} webhook` : ''}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center justify-end">
+                  <InterviewRowActions
+                    interviewId={item.id}
+                    slug={item.slug}
+                    title={item.title}
+                    status={item.status}
+                    sessionCount={item.sessionCount}
+                  />
+                </div>
+              </GroupedListItem>
+            );
+          })}
+        </GroupedList>
+      )}
     </div>
   );
 }

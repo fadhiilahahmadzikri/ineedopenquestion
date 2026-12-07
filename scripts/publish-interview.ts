@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { desc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { validateInterview } from '../src/entities/interview/model/validate';
@@ -22,8 +21,6 @@ async function main() {
   }
 
   const def = validated.value.definition;
-  const canonicalJson = JSON.stringify(def);
-  const checksum = createHash('sha256').update(canonicalJson).digest('hex');
 
   const conn = process.env.DATABASE_DIRECT_URL ?? process.env.DATABASE_URL;
   if (!conn) throw new Error('DATABASE_DIRECT_URL or DATABASE_URL is required.');
@@ -33,63 +30,36 @@ async function main() {
 
   try {
     await db.transaction(async (tx) => {
-      let [interview] = await tx
-        .select()
+      const [existing] = await tx
+        .select({ id: schema.interviews.id })
         .from(schema.interviews)
         .where(eq(schema.interviews.slug, def.slug))
         .limit(1);
 
-      if (!interview) {
-        [interview] = await tx
-          .insert(schema.interviews)
-          .values({
-            slug: def.slug,
-            title: def.title,
-            status: 'published',
-          })
-          .returning();
-      }
+      const definitionJson = def as unknown as Record<string, unknown>;
 
-      if (!interview) throw new Error('Failed to upsert interview.');
-
-      const [latest] = await tx
-        .select()
-        .from(schema.interviewVersions)
-        .where(eq(schema.interviewVersions.interviewId, interview.id))
-        .orderBy(desc(schema.interviewVersions.version))
-        .limit(1);
-
-      if (latest && latest.checksum === checksum) {
-        console.log(
-          `No changes detected for "${def.slug}" (already at version v${latest.version}).`,
-        );
+      if (!existing) {
+        await tx.insert(schema.interviews).values({
+          slug: def.slug,
+          title: def.title,
+          status: 'published',
+          definition: definitionJson,
+        });
+        console.log(`Published new interview "${def.slug}".`);
         return;
       }
-
-      const nextVersion = (latest?.version ?? 0) + 1;
-      const [createdVersion] = await tx
-        .insert(schema.interviewVersions)
-        .values({
-          interviewId: interview.id,
-          version: nextVersion,
-          definition: def as unknown as Record<string, unknown>,
-          checksum,
-        })
-        .returning();
-
-      if (!createdVersion) throw new Error('Failed to create interview version.');
 
       await tx
         .update(schema.interviews)
         .set({
           title: def.title,
           status: 'published',
-          publishedVersionId: createdVersion.id,
+          definition: definitionJson,
           updatedAt: new Date(),
         })
-        .where(eq(schema.interviews.id, interview.id));
+        .where(eq(schema.interviews.id, existing.id));
 
-      console.log(`Published "${def.slug}" as immutable version v${nextVersion}.`);
+      console.log(`Updated and published interview "${def.slug}".`);
     });
   } finally {
     await sql.end();

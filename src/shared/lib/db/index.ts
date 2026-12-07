@@ -1,5 +1,7 @@
 export { getDb } from './client';
 export {
+  answerDestinationBackups,
+  answerDestinationBackupsRelations,
   answers,
   answersRelations,
   appAdmins,
@@ -18,8 +20,6 @@ export {
   interviewSessionsRelations,
   interviewsRelations,
   interviewStatusEnum,
-  interviewVersions,
-  interviewVersionsRelations,
   keepalive,
   sessionEvents,
   sessionEventsRelations,

@@ -8,7 +8,7 @@ import {
   verifySessionSecret,
 } from '@/shared/lib/crypto';
 import { getSessionCookieName } from '../lib/session-cookie-name';
-import { findSessionWithVersionById } from './session.repo.server';
+import { findSessionWithInterviewById } from './session.repo.server';
 
 export function setSessionCookie(
   response: NextResponse,
@@ -31,7 +31,7 @@ export async function readSessionCookieForSlug(slug: string) {
   const parsed = parseSessionCookieValue(raw);
   if (!parsed) return null;
 
-  const session = await findSessionWithVersionById(parsed.sessionId);
+  const session = await findSessionWithInterviewById(parsed.sessionId);
   if (!session || session.interviewSlug !== slug) return null;
 
   if (!verifySessionSecret(parsed.secret, session.tokenHash)) {
@@ -47,7 +47,7 @@ export async function readSessionCookieForSlug(slug: string) {
 }
 
 export async function readSessionCookieForId(expectedSessionId: string) {
-  const session = await findSessionWithVersionById(expectedSessionId);
+  const session = await findSessionWithInterviewById(expectedSessionId);
   if (!session) return null;
 
   const cookieStore = await cookies();

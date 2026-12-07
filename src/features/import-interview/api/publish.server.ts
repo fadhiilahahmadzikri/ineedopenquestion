@@ -1,15 +1,13 @@
 import 'server-only';
 import { validateInterview } from '@/entities/interview';
-import { publishInterviewVersion } from '@/entities/interview/server';
+import { saveInterviewDefinition } from '@/entities/interview/server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 
 export async function publishInterviewUseCase(
   rawJson: unknown,
   targetInterviewId?: string,
-): Promise<
-  Result<{ interviewId: string; version: number; unchanged: boolean; slug: string }, AppError>
-> {
+): Promise<Result<{ interviewId: string; slug: string }, AppError>> {
   const validated = validateInterview(rawJson);
   if (!validated.ok) {
     return err(
@@ -17,15 +15,13 @@ export async function publishInterviewUseCase(
     );
   }
 
-  const published = await publishInterviewVersion(validated.value.definition, targetInterviewId);
-  if (!published.ok) {
-    return published;
+  const saved = await saveInterviewDefinition(validated.value.definition, targetInterviewId);
+  if (!saved.ok) {
+    return saved;
   }
 
   return ok({
-    interviewId: published.value.interviewId,
-    version: published.value.version,
-    unchanged: published.value.unchanged,
-    slug: published.value.slug,
+    interviewId: saved.value.interviewId,
+    slug: saved.value.slug,
   });
 }

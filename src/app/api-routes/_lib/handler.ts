@@ -2,7 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { readSessionCookieForId, type SessionWithVersion } from '@/entities/session/server';
+import { readSessionCookieForId, type SessionWithInterview } from '@/entities/session/server';
 import { requireAdminServer, type AuthenticatedAdmin } from '@/features/admin-auth/server';
 import { HTTP_HEADERS } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
@@ -77,7 +77,7 @@ export async function requireRespondentSession(
   request: NextRequest,
   sessionId: string,
   options?: { checkOrigin?: boolean; rateLimit?: RateLimitRule },
-): Promise<Result<SessionWithVersion, AppError>> {
+): Promise<Result<SessionWithInterview, AppError>> {
   if (options?.checkOrigin) {
     const originRes = checkMutationOrigin(request);
     if (!originRes.ok) return originRes;

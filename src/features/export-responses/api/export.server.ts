@@ -1,116 +1,45 @@
 import 'server-only';
-import { listAllAnswersForSession } from '@/entities/answer/server';
-import { listSessionsForAdmin } from '@/entities/session/server';
-import { escapeCsvCell } from '@/shared/lib/utils';
+import { listAnswersForSessionIds } from '@/entities/answer/server';
+import type { SessionStatus } from '@/entities/session';
+import {
+  hydrateExportSessions,
+  listExportableSessionsPage,
+  type ExportSessionsPagePayload,
+} from '@/entities/session/server';
+import { EXPORT_CONFIG } from '@/shared/config';
 
-export interface ExportRow {
-  sessionId: string;
-  respondentName: string | null;
-  interviewSlug: string;
-  version: number;
-  sessionStatus: string;
-  locale: string;
-  startedAt: string;
-  completedAt: string | null;
-  questionId: string;
-  inputMethod: string;
-  polarity: string | null;
-  transcript: string | null;
-  transcriptSource: string;
-  audioDurationMs: number | null;
-  audioArchivedAt: string | null;
-  supersededAt: string | null;
-  supersededReason: string | null;
-}
-
-export async function buildExportData(options: {
+export async function buildExportSessionsPage(options: {
   interviewId?: string;
-  includeHistory: boolean;
-}): Promise<ExportRow[]> {
-  const { items: sessions } = await listSessionsForAdmin({
+  sessionId?: string;
+  status?: SessionStatus;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+  includeHistory?: boolean;
+}): Promise<ExportSessionsPagePayload> {
+  const pageResult = await listExportableSessionsPage({
     interviewId: options.interviewId,
-    pageSize: 'all',
+    sessionId: options.sessionId,
+    status: options.status,
+    query: options.query,
+    page: options.page ?? 1,
+    pageSize: options.pageSize ?? EXPORT_CONFIG.DEFAULT_SESSION_PAGE_SIZE,
   });
 
-  const rows: ExportRow[] = [];
-  for (const s of sessions) {
-    const allAnswers = await listAllAnswersForSession(s.id);
-    const filtered = options.includeHistory
-      ? allAnswers
-      : allAnswers.filter((a) => a.supersededAt === null);
+  const sessionIds = pageResult.items.map((s) => s.sessionId);
+  const answersBySession = await listAnswersForSessionIds(
+    sessionIds,
+    Boolean(options.includeHistory),
+  );
 
-    for (const a of filtered) {
-      rows.push({
-        sessionId: s.id,
-        respondentName: s.respondentName,
-        interviewSlug: s.interviewSlug,
-        version: s.version,
-        sessionStatus: s.status,
-        locale: s.locale,
-        startedAt: s.startedAt.toISOString(),
-        completedAt: s.completedAt ? s.completedAt.toISOString() : null,
-        questionId: a.questionId,
-        inputMethod: a.inputMethod,
-        polarity: a.polarity,
-        transcript: a.transcript,
-        transcriptSource: a.transcriptSource,
-        audioDurationMs: a.audioDurationMs,
-        audioArchivedAt: a.audioArchivedAt,
-        supersededAt: a.supersededAt,
-        supersededReason: a.supersededReason,
-      });
-    }
-  }
+  const sessions = hydrateExportSessions(pageResult.items, answersBySession);
 
-  return rows;
-}
-
-export function formatExportCsv(rows: ExportRow[]): string {
-  const header = [
-    'sessionId',
-    'respondentName',
-    'interviewSlug',
-    'version',
-    'sessionStatus',
-    'locale',
-    'startedAt',
-    'completedAt',
-    'questionId',
-    'inputMethod',
-    'polarity',
-    'transcript',
-    'transcriptSource',
-    'audioDurationMs',
-    'audioArchivedAt',
-    'supersededAt',
-    'supersededReason',
-  ];
-
-  const lines = [header.join(',')];
-  for (const r of rows) {
-    lines.push(
-      [
-        r.sessionId,
-        r.respondentName,
-        r.interviewSlug,
-        r.version,
-        r.sessionStatus,
-        r.locale,
-        r.startedAt,
-        r.completedAt,
-        r.questionId,
-        r.inputMethod,
-        r.polarity,
-        r.transcript,
-        r.transcriptSource,
-        r.audioDurationMs,
-        r.audioArchivedAt,
-        r.supersededAt,
-        r.supersededReason,
-      ]
-        .map(escapeCsvCell)
-        .join(','),
-    );
-  }
-  return lines.join('\r\n');
+  return {
+    page: pageResult.page,
+    pageSize: pageResult.pageSize,
+    totalSessions: pageResult.totalCount,
+    totalPages: pageResult.totalPages,
+    hasNextPage: pageResult.page < pageResult.totalPages,
+    sessions,
+  };
 }

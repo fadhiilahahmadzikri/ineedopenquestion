@@ -169,6 +169,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           payload,
           audioBlob: pending.blob,
           audioMime: pending.mime,
+          audioDurationMs: pending.durationMs,
           audioUploaded: pending.audioUploaded,
         });
       },

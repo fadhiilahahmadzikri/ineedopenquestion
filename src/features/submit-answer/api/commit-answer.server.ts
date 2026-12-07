@@ -1,15 +1,15 @@
 import 'server-only';
 import { commitAnswerTx, listActiveAnswers } from '@/entities/answer/server';
 import { deriveFlow, offPathAnswerIds, type ActiveAnswer, type Polarity } from '@/entities/interview';
-import { appendSessionEvents, type SessionWithVersion } from '@/entities/session/server';
+import { appendSessionEvents, type SessionWithInterview } from '@/entities/session/server';
 import { AUDIO_BUCKET_NAME } from '@/shared/config';
-import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
+import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 import type { CommitAnswerRequest, CommitAnswerResponse } from './contracts';
 
 export async function commitAnswerUseCase(
-  session: SessionWithVersion,
+  session: SessionWithInterview,
   input: CommitAnswerRequest,
 ): Promise<Result<CommitAnswerResponse, AppError>> {
   if (session.status !== 'in_progress') {

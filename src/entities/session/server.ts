@@ -9,10 +9,28 @@ export {
   createSessionRecord,
   deleteSessionRow,
   findExpiredSessionsForRetention,
-  findSessionWithVersionById,
+  findSessionWithInterviewById,
+  listExportableSessionsByIds,
+  listExportableSessionsPage,
   listSessionsForAdmin,
   markSessionCompleted,
   type AdminSessionListItem,
   type AdminSessionListResult,
-  type SessionWithVersion,
+  type ExportableSessionPageResult,
+  type ExportableSessionRow,
+  type SessionWithInterview,
 } from './api/session.repo.server';
+export {
+  buildAudioArchiveFilePath,
+  hydrateExportSessions,
+  resolveExportAnswersWithDefinition,
+  type HydratableSessionInput,
+} from './lib/export-enrich';
+export { buildExportExcelBytes } from './lib/export-xlsx';
+export type {
+  ExportAnswerRecord,
+  ExportFormat,
+  ExportSessionRecord,
+  ExportSessionsPagePayload,
+} from './lib/export-types';
+export { buildExportWorkbookSheets, buildStructuredExportJson } from './lib/export-workbook';

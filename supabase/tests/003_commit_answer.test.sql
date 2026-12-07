@@ -2,14 +2,11 @@
 begin;
 select plan(4);
 
-insert into public.interviews (id, slug, title, status)
-values ('44444444-4444-4444-4444-444444444444', 'commit-test', 'Commit Test', 'published');
+insert into public.interviews (id, slug, title, status, definition)
+values ('44444444-4444-4444-4444-444444444444', 'commit-test', 'Commit Test', 'published', '{}'::jsonb);
 
-insert into public.interview_versions (id, interview_id, version, definition, checksum)
-values ('55555555-5555-5555-5555-555555555555', '44444444-4444-4444-4444-444444444444', 1, '{}'::jsonb, 'abc');
-
-insert into public.interview_sessions (id, interview_version_id, status, token_hash, locale, consent_text_version, consented_at)
-values ('66666666-6666-6666-6666-666666666666', '55555555-5555-5555-5555-555555555555', 'in_progress', 'hash', 'id-ID', 'v1', now());
+insert into public.interview_sessions (id, interview_id, status, token_hash, locale, consent_text_version, consented_at)
+values ('66666666-6666-6666-6666-666666666666', '44444444-4444-4444-4444-444444444444', 'in_progress', 'hash', 'id-ID', 'v1', now());
 
 select public.commit_answer(
   '66666666-6666-6666-6666-666666666666',

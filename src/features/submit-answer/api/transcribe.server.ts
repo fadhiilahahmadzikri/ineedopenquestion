@@ -1,5 +1,5 @@
 import 'server-only';
-import { appendSessionEvents, type SessionWithVersion } from '@/entities/session/server';
+import { appendSessionEvents, type SessionWithInterview } from '@/entities/session/server';
 import { AUDIO_BUCKET_NAME, STT_TIMEOUT_MS } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
@@ -8,7 +8,7 @@ import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 import type { TranscribeRequest, TranscribeResponse } from './contracts';
 
 export async function transcribeAnswerUseCase(
-  session: SessionWithVersion,
+  session: SessionWithInterview,
   input: TranscribeRequest,
 ): Promise<Result<TranscribeResponse, AppError>> {
   if (session.status !== 'in_progress') {

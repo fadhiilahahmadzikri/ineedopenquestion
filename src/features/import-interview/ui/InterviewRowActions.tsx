@@ -1,161 +1,124 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { CheckIcon, CopyIcon, SlidersHorizontalIcon, Trash2Icon } from 'lucide-react';
-import { ApiHttpError } from '@/shared/api';
-import { PAGE_ROUTES } from '@/shared/config';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/shared/ui/alert-dialog';
-import { Button } from '@/shared/ui/button';
+  CheckIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  SlidersHorizontalIcon,
+  Trash2Icon,
+} from 'lucide-react';
+import { PAGE_ROUTES } from '@/shared/config';
+import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Switch } from '@/shared/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
-import { deleteInterviewClient, updateInterviewStatusClient } from '../api/interview.client';
+import {
+  DeleteInterviewDialog,
+  useInterviewLifecycleActions,
+} from './use-interview-lifecycle-actions';
 
 interface InterviewRowActionsProps {
   interviewId: string;
   slug: string;
+  title?: string;
   status: 'draft' | 'published' | 'archived';
   sessionCount: number;
   showCopyLink?: boolean;
+  showOpenLink?: boolean;
   showManageLink?: boolean;
+  redirectAfterDelete?: boolean;
 }
 
 export function InterviewRowActions({
   interviewId,
   slug,
+  title,
   status,
   sessionCount,
   showCopyLink = true,
+  showOpenLink = true,
   showManageLink = true,
+  redirectAfterDelete = false,
 }: InterviewRowActionsProps) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  async function handleCopyLink() {
-    const url = `${window.location.origin}${PAGE_ROUTES.INTERVIEW_LANDING(slug)}`;
-    await navigator.clipboard?.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
-  async function handleTogglePublish(checked: boolean) {
-    setBusy(true);
-    try {
-      await updateInterviewStatusClient(interviewId, checked ? 'published' : 'archived');
-      router.refresh();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleDelete() {
-    setBusy(true);
-    try {
-      await deleteInterviewClient(interviewId);
-      router.push(PAGE_ROUTES.ADMIN_HOME);
-      router.refresh();
-    } catch (error) {
-      if (error instanceof ApiHttpError) {
-        alert(error.message);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const isPublished = status === 'published';
+  const {
+    busy,
+    copied,
+    confirmOpen,
+    setConfirmOpen,
+    isPublished,
+    relativeUrl,
+    handleCopyLink,
+    handleTogglePublish,
+    handleDelete,
+  } = useInterviewLifecycleActions({
+    interviewId,
+    slug,
+    status,
+    redirectAfterDelete,
+  });
 
   return (
-    <div className="flex items-center justify-end gap-1.5">
+    <div className="flex items-center gap-1">
       <Tooltip>
-        <TooltipTrigger render={<span className="inline-flex items-center px-1" />}>
+        <TooltipTrigger render={<span className="inline-flex items-center px-1.5" />}>
           <Switch
             checked={isPublished}
-            disabled={busy}
-            aria-label={isPublished ? 'Sembunyikan wawancara' : 'Tayangkan wawancara'}
             onCheckedChange={(checked) => void handleTogglePublish(checked)}
+            disabled={busy}
+            aria-label={isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
           />
         </TooltipTrigger>
         <TooltipContent>
-          {isPublished ? 'Tayang di halaman publik (klik untuk sembunyikan)' : 'Disembunyikan (klik untuk tayangkan)'}
+          {isPublished ? 'Sedang aktif · Klik untuk sembunyikan' : 'Disembunyikan · Klik untuk aktifkan'}
         </TooltipContent>
       </Tooltip>
 
-      {showCopyLink ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-8 gap-1.5 whitespace-nowrap max-md:h-11"
+      {showCopyLink && (
+        <ActionIconButton
+          label={copied ? 'Tautan tersalin' : 'Salin tautan narasumber'}
           onClick={() => void handleCopyLink()}
-        >
-          {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-          <span>{copied ? 'Disalin' : 'Salin Link'}</span>
-        </Button>
-      ) : null}
+          icon={
+            copied ? (
+              <CheckIcon className="size-4 text-emerald-500" aria-hidden="true" />
+            ) : (
+              <CopyIcon className="size-4" aria-hidden="true" />
+            )
+          }
+        />
+      )}
 
-      {showManageLink ? (
-        <Button
-          render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(interviewId)} />}
-          nativeButton={false}
-          variant="secondary"
-          size="sm"
-          className="h-8 gap-1.5 whitespace-nowrap max-md:h-11"
-        >
-          <SlidersHorizontalIcon aria-hidden="true" />
-          <span>Kelola</span>
-        </Button>
-      ) : null}
+      {showOpenLink && isPublished && (
+        <ActionIconLink
+          href={relativeUrl}
+          external
+          label="Buka halaman narasumber"
+          icon={<ExternalLinkIcon className="size-4" aria-hidden="true" />}
+        />
+      )}
 
-      {sessionCount === 0 ? (
-        <AlertDialog>
-          <Tooltip>
-            <TooltipTrigger render={<span className="inline-flex" />}>
-              <AlertDialogTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="max-md:size-11 md:size-8"
-                    disabled={busy}
-                    aria-label="Hapus wawancara"
-                  />
-                }
-              >
-                <Trash2Icon className="text-destructive" aria-hidden="true" />
-              </AlertDialogTrigger>
-            </TooltipTrigger>
-            <TooltipContent>Hapus wawancara</TooltipContent>
-          </Tooltip>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Hapus wawancara ini?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Wawancara yang belum memiliki responden dapat dihapus permanen.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Batal</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={() => void handleDelete()}>
-                Hapus
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      ) : null}
+      {showManageLink && (
+        <ActionIconLink
+          href={PAGE_ROUTES.ADMIN_INTERVIEW(interviewId)}
+          label="Kelola wawancara"
+          icon={<SlidersHorizontalIcon className="size-4" aria-hidden="true" />}
+        />
+      )}
+
+      <ActionIconButton
+        label="Hapus permanen"
+        disabled={busy}
+        onClick={() => setConfirmOpen(true)}
+        className="text-muted-foreground hover:text-destructive"
+        icon={<Trash2Icon className="size-4" aria-hidden="true" />}
+      />
+
+      <DeleteInterviewDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        displayName={title?.trim() || slug}
+        sessionCount={sessionCount}
+        busy={busy}
+        onConfirm={() => void handleDelete()}
+      />
     </div>
   );
 }

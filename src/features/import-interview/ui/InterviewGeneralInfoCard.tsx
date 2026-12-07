@@ -2,8 +2,8 @@
 
 import { InfoIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
 import {
   Select,
@@ -13,14 +13,13 @@ import {
   SelectValue,
 } from '@/shared/ui/select';
 import { Switch } from '@/shared/ui/switch';
+import { Textarea } from '@/shared/ui/textarea';
 import { sanitizeSlugTyping, slugifyTitle, type InterviewBuilderDraft } from '../model/builder';
-import { InterviewShareLinkBox } from './InterviewShareLinkBox';
 
 interface InterviewGeneralInfoCardProps {
   draft: InterviewBuilderDraft;
   autoMinutes: number;
   isEditingExisting: boolean;
-  isPublished: boolean;
   originalSlug?: string;
   existingSessionCount: number;
   onTitleChange: (nextTitle: string) => void;
@@ -29,12 +28,11 @@ interface InterviewGeneralInfoCardProps {
   onUpdateDraft: (patch: Partial<InterviewBuilderDraft>) => void;
 }
 
-/** General interview metadata card including editable public slug and duration config. */
+/** Flat grouped section for interview identity, share slug, locale, duration estimate, and respondent name collection. */
 export function InterviewGeneralInfoCard({
   draft,
   autoMinutes,
   isEditingExisting,
-  isPublished,
   originalSlug,
   existingSessionCount,
   onTitleChange,
@@ -50,18 +48,14 @@ export function InterviewGeneralInfoCard({
     effectiveSlug !== originalSlug;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Informasi Umum</CardTitle>
-        <CardDescription>
-          Setiap wawancara memiliki tautan khususnya sendiri (`/i/...`) untuk dibagikan langsung ke
-          narasumber.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+    <GroupedSection
+      title="Informasi Umum"
+      description="Judul, tautan responden, bahasa utama, dan identitas pembuka wawancara."
+    >
+      <GroupedList>
+        <GroupedListItem className="space-y-4">
           <Field>
-            <FieldLabel htmlFor="iv-title">Nama Wawancara</FieldLabel>
+            <FieldLabel htmlFor="iv-title">Judul Wawancara</FieldLabel>
             <Input
               id="iv-title"
               required
@@ -72,140 +66,128 @@ export function InterviewGeneralInfoCard({
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="iv-slug">Alamat Tautan Publik (Slug)</FieldLabel>
+            <FieldLabel htmlFor="iv-desc">Deskripsi Singkat (opsional)</FieldLabel>
+            <Textarea
+              id="iv-desc"
+              rows={2}
+              placeholder="Jelaskan singkat tujuan wawancara ini..."
+              value={draft.description}
+              onChange={(e) => onUpdateDraft({ description: e.target.value })}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel htmlFor="iv-slug">Slug Tautan Narasumber</FieldLabel>
             <div className="flex items-center">
-              <span className="inline-flex h-9 shrink-0 items-center rounded-l-md border border-r-0 border-input bg-muted px-2.5 font-mono text-xs text-muted-foreground">
+              <span className="inline-flex h-10 shrink-0 items-center rounded-l-lg border border-r-0 border-input bg-muted/60 px-3 font-mono text-xs text-muted-foreground">
                 /i/
               </span>
               <Input
                 id="iv-slug"
-                className="rounded-l-none font-mono"
                 placeholder="survei-pengalaman-pengguna"
                 value={draft.slug}
                 onChange={(e) => onSlugChange(sanitizeSlugTyping(e.target.value))}
                 onBlur={onSlugBlur}
+                className="rounded-l-none font-mono"
               />
             </div>
             <FieldDescription>
-              Hanya huruf kecil, angka, dan tanda hubung (contoh: <code>pasien-klinik-v2</code>).
-            </FieldDescription>
-          </Field>
-        </div>
-
-        {isEditingExisting ? (
-          <InterviewShareLinkBox slug={effectiveSlug} isPublished={isPublished} compact />
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            Tautan narasumber setelah diterbitkan:{' '}
-            <code className="font-mono text-foreground">/i/{effectiveSlug}</code>
-          </p>
-        )}
-
-        {slugChangedWithSessions ? (
-          <Alert>
-            <InfoIcon className="size-4" aria-hidden="true" />
-            <AlertDescription>
-              Tautan lama (<code className="font-mono">/i/{originalSlug}</code>) tidak akan aktif
-              lagi setelah perubahan disimpan. Data {existingSessionCount} sesi sebelumnya tetap
-              tersimpan aman pada wawancara ini.
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
-        <Field>
-          <FieldLabel htmlFor="iv-desc">Deskripsi Singkat</FieldLabel>
-          <Input
-            id="iv-desc"
-            placeholder="Jelaskan singkat tujuan wawancara ini..."
-            value={draft.description}
-            onChange={(e) => onUpdateDraft({ description: e.target.value })}
-          />
-        </Field>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel>Bahasa Suara &amp; Tombol Sistem</FieldLabel>
-            <Select
-              value={draft.locale}
-              onValueChange={(value) => {
-                if (value === 'id-ID' || value === 'en-US') {
-                  onUpdateDraft({ locale: value });
-                }
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue>
-                  {draft.locale === 'en-US' ? 'English' : 'Bahasa Indonesia'}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="id-ID">Bahasa Indonesia</SelectItem>
-                <SelectItem value="en-US">English</SelectItem>
-              </SelectContent>
-            </Select>
-            <FieldDescription>
-              Mengatur bahasa pengenalan suara &amp; tombol layar narasumber (teks pertanyaan tetap
-              mengikuti bahasa yang Anda ketik).
+              Huruf kecil, angka, dan tanda hubung (-). Digunakan sebagai alamat link wawancara.
             </FieldDescription>
           </Field>
 
-          <Field>
-            <FieldLabel>Perkiraan Durasi</FieldLabel>
-            <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span>
-                  {draft.durationMode === 'auto'
-                    ? `Hitung otomatis (~${autoMinutes} menit)`
-                    : 'Atur angka manual'}
-                </span>
-                <Switch
-                  checked={draft.durationMode === 'auto'}
-                  aria-label="Hitung durasi otomatis"
-                  onCheckedChange={(checked) =>
-                    onUpdateDraft({ durationMode: checked ? 'auto' : 'manual' })
+          {slugChangedWithSessions && (
+            <Alert>
+              <InfoIcon />
+              <AlertDescription>
+                Mengubah tautan akan membuat alamat lama (/i/{originalSlug}) tidak dapat diakses
+                lagi setelah disimpan. Data {existingSessionCount} sesi sebelumnya tetap aman.
+              </AlertDescription>
+            </Alert>
+          )}
+        </GroupedListItem>
+
+        <GroupedListItem className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium text-foreground">Bahasa Utama</p>
+            <p className="text-xs text-muted-foreground">
+              Digunakan untuk layar persetujuan, teks sistem, dan pengenalan suara.
+            </p>
+          </div>
+          <Select
+            value={draft.locale}
+            onValueChange={(value) => {
+              if (value === 'id-ID' || value === 'en-US') {
+                onUpdateDraft({ locale: value });
+              }
+            }}
+          >
+            <SelectTrigger className="w-full sm:w-52" aria-label="Bahasa Utama">
+              <SelectValue>
+                {draft.locale === 'en-US' ? 'English' : 'Bahasa Indonesia'}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="id-ID">Bahasa Indonesia</SelectItem>
+              <SelectItem value="en-US">English</SelectItem>
+            </SelectContent>
+          </Select>
+        </GroupedListItem>
+
+        <GroupedListItem className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium text-foreground">Hitung Perkiraan Durasi Otomatis</p>
+            <p className="text-xs text-muted-foreground">
+              {draft.durationMode === 'auto'
+                ? `Dihitung otomatis dari jumlah pertanyaan (~${autoMinutes} menit).`
+                : 'Menggunakan durasi manual untuk ditampilkan di halaman pembuka.'}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            {draft.durationMode === 'manual' && (
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={120}
+                  aria-label="Durasi manual dalam menit"
+                  className="w-20"
+                  value={draft.manualMinutes}
+                  onChange={(e) =>
+                    onUpdateDraft({
+                      manualMinutes: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
+                    })
                   }
                 />
+                <span className="text-xs text-muted-foreground">menit</span>
               </div>
-              {draft.durationMode === 'manual' ? (
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={120}
-                    className="w-24"
-                    value={draft.manualMinutes}
-                    onChange={(e) =>
-                      onUpdateDraft({
-                        manualMinutes: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
-                      })
-                    }
-                  />
-                  <span className="text-xs text-muted-foreground">menit</span>
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Dihitung dinamis berdasarkan rata-rata {draft.questions.length} pertanyaan.
-                </p>
-              )}
-            </div>
-          </Field>
-        </div>
+            )}
+            <Switch
+              checked={draft.durationMode === 'auto'}
+              aria-label="Hitung durasi otomatis"
+              onCheckedChange={(checked) =>
+                onUpdateDraft({ durationMode: checked ? 'auto' : 'manual' })
+              }
+            />
+          </div>
+        </GroupedListItem>
 
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5 text-sm">
-          <div className="flex flex-col">
-            <span className="font-medium">Minta nama panggilan sebelum mulai</span>
-            <span className="text-xs text-muted-foreground">
-              Menampilkan kolom opsional di layar pembuka agar tiap sesi mudah dibedakan di tabel
-              admin.
-            </span>
+        <GroupedListItem interactive className="flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium text-foreground">
+              Tanyakan nama panggilan / lengkap narasumber di awal
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Memudahkan pencarian &amp; identifikasi responden pada daftar jawaban.
+            </p>
           </div>
           <Switch
             checked={draft.collectRespondentName}
-            aria-label="Minta nama panggilan sebelum mulai"
+            aria-label="Tanyakan nama narasumber"
             onCheckedChange={(checked) => onUpdateDraft({ collectRespondentName: checked })}
           />
-        </div>
-      </CardContent>
-    </Card>
+        </GroupedListItem>
+      </GroupedList>
+    </GroupedSection>
   );
 }

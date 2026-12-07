@@ -54,7 +54,9 @@ const TELEGRAM_CHAT_TYPE_LABELS: Record<
   unknown: 'Lainnya',
 };
 
-const POLARITY_LABELS: Record<'yes' | 'no' | 'uncertain', string> = {
+const POLARITY_LABELS: Record<'positive' | 'negative' | 'yes' | 'no' | 'uncertain', string> = {
+  positive: 'Positif',
+  negative: 'Negatif',
   yes: 'Ya',
   no: 'Tidak',
   uncertain: 'Kurang pasti',

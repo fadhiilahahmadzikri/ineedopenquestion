@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import {
@@ -39,13 +40,15 @@ export function AdminArchiveConsole({
     setErrorMsg(null);
     try {
       await purgeArchivedStorageClient();
+      toast.success('File audio yang sudah terarsipkan berhasil dibersihkan.');
       await refreshOverview();
     } catch (error) {
-      setErrorMsg(
+      const message =
         error instanceof ApiHttpError
           ? error.message
-          : 'Gagal menghapus file yang sudah terarsipkan.',
-      );
+          : 'Gagal menghapus file yang sudah terarsipkan.';
+      setErrorMsg(message);
+      toast.error(message);
     } finally {
       setPurging(false);
     }
@@ -54,8 +57,8 @@ export function AdminArchiveConsole({
   const hasEnabledDestination = overview.destinations.some((d) => d.isEnabled);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Penyimpanan &amp; Arsip Audio</h1>
         <p className="text-sm text-muted-foreground">
           Pantau kapasitas penyimpanan suara dan kirim paket arsip ke webhook tujuan.

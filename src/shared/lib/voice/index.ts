@@ -6,6 +6,12 @@ export {
   sampleIdleFluidBands,
   type AmbientSpectrumFrame,
 } from './ambient-audio-source';
+export {
+  WAVEFORM_BAR_COUNT,
+  decodeAudioTrack,
+  extractWaveformPeaks,
+  type DecodedAudioAnalysis,
+} from './audio-buffer-analyzer';
 export { AudioElementSpectrum, attachAudioElementAnalyser } from './audio-element-spectrum';
 export { detectCapabilities, type VoiceCapabilities } from './capabilities';
 export {
@@ -13,9 +19,14 @@ export {
   type CaptureResult,
   type CaptureSessionCallbacks,
 } from './capture-session';
+export {
+  FluidWaveRenderer,
+  type FluidPointerState,
+  type FluidRenderOptions,
+} from './fluid-wave-renderer';
 export { isSpeechEngineAvailable } from './engine-registry';
 export type { CaptureStrategy, DegradeReason } from './errors';
-export { SPECTRUM_BAR_COUNT, type LevelSample } from './level-meter';
+export { SPECTRUM_BAR_COUNT, getAudioContextConstructor, type LevelSample } from './level-meter';
 export { baseMime, extensionForMime, pickRecorderMime } from './mime';
 export {
   detectBrowserHintTarget,

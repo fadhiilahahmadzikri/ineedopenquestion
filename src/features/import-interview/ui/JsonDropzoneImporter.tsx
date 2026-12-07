@@ -19,11 +19,11 @@ import {
 } from '@/entities/interview';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/shared/ui/popover';
 import { Spinner } from '@/shared/ui/spinner';
+import { Textarea } from '@/shared/ui/textarea';
 import { buildFormatGuideMarkdown, buildStarterJsonTemplate } from '../model/json-template';
 
 interface JsonDropzoneImporterProps {
@@ -273,7 +273,11 @@ export function JsonDropzoneImporter({
                 <div className="flex flex-col gap-1">
                   <span className="text-sm font-medium">{parseState.definition.title}</span>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {parseState.fileName ? <Badge variant="outline">{parseState.fileName}</Badge> : null}
+                    {parseState.fileName ? (
+                      <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-foreground/90">
+                        {parseState.fileName}
+                      </span>
+                    ) : null}
                     <span>
                       {parseState.definition.questions.filter((q) => q.type !== 'end').length}{' '}
                       pertanyaan
@@ -329,12 +333,12 @@ export function JsonDropzoneImporter({
             </AccordionTrigger>
             <AccordionContent>
               <div className="flex flex-col gap-3 pt-2">
-                <textarea
+                <Textarea
                   rows={10}
                   value={manualText}
                   onChange={(e) => setManualText(e.target.value)}
                   placeholder='{"schemaVersion": 1, ...}'
-                  className="w-full rounded-lg border border-input bg-background p-3 font-mono text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="font-mono text-xs"
                 />
                 <Button
                   type="button"

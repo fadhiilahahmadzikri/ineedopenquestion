@@ -1,0 +1,53 @@
+import 'server-only';
+import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
+import { listSessionsForAdmin } from '@/entities/session/server';
+import { serializeAdminSessionList } from '@/features/export-responses/server';
+import { ADMIN_SESSIONS_DEFAULT_PAGE_SIZE, ADMIN_SESSIONS_MAX_PAGE_SIZE } from '@/shared/config';
+import { appError, ERROR_CODES } from '@/shared/lib/errors';
+import { getRequestId, problemResponse, requireAdminRoute } from '../_lib/handler';
+
+const querySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  status: z.enum(['in_progress', 'completed', 'abandoned']).optional(),
+  interviewId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(ADMIN_SESSIONS_MAX_PAGE_SIZE)
+    .default(ADMIN_SESSIONS_DEFAULT_PAGE_SIZE),
+});
+
+export async function adminListSessionsHandler(request: NextRequest) {
+  const requestId = getRequestId(request);
+  const admin = await requireAdminRoute(request);
+  if (!admin.ok) return problemResponse(admin.error, requestId);
+
+  const sp = request.nextUrl.searchParams;
+  const parsed = querySchema.safeParse({
+    q: sp.get('q') || undefined,
+    status: sp.get('status') || undefined,
+    interviewId: sp.get('interviewId') || undefined,
+    page: sp.get('page') || 1,
+    pageSize: sp.get('pageSize') || ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
+  });
+
+  if (!parsed.success) {
+    return problemResponse(
+      appError(ERROR_CODES.VALIDATION_ERROR, 'Parameter pencarian tidak valid.', 400, parsed.error.issues),
+      requestId,
+    );
+  }
+
+  const result = await listSessionsForAdmin({
+    query: parsed.data.q,
+    status: parsed.data.status,
+    interviewId: parsed.data.interviewId,
+    page: parsed.data.page,
+    pageSize: parsed.data.pageSize,
+  });
+
+  return NextResponse.json(serializeAdminSessionList(result));
+}

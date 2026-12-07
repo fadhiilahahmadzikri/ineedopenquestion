@@ -4,8 +4,6 @@ import { API_ROUTES } from '@/shared/config';
 
 const publishResponseSchema = z.object({
   interviewId: z.string(),
-  version: z.number(),
-  unchanged: z.boolean(),
   slug: z.string(),
 });
 

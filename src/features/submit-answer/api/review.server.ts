@@ -2,7 +2,7 @@ import 'server-only';
 import { listActiveAnswers } from '@/entities/answer/server';
 import type { ReviewAnswerItem } from '@/entities/answer';
 import { deriveFlow } from '@/entities/interview';
-import type { SessionWithVersion } from '@/entities/session/server';
+import type { SessionWithInterview } from '@/entities/session/server';
 import {
   AUDIO_BUCKET_NAME,
   AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS,
@@ -10,7 +10,7 @@ import {
 import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 
 export async function getSessionReviewUseCase(
-  session: SessionWithVersion,
+  session: SessionWithInterview,
 ): Promise<{ items: ReviewAnswerItem[] }> {
   const active = await listActiveAnswers(session.id);
   const flow = deriveFlow(

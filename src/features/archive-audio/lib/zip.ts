@@ -1,4 +1,3 @@
-import { escapeCsvCell } from '@/shared/lib/utils';
 import zlib from 'node:zlib';
 
 export interface ZipEntryInput {
@@ -13,7 +12,6 @@ export interface ArchiveManifestItem {
   sessionId: string;
   sessionStatus: 'in_progress' | 'completed' | 'abandoned';
   interviewSlug: string;
-  interviewVersion: number;
   questionId: string;
   questionPrompt: string;
   inputMethod: string;
@@ -153,53 +151,4 @@ export function chunkArchiveItems<T extends { sizeBytes: number }>(
     chunks.push(current);
   }
   return chunks;
-}
-
-export function buildArchiveManifestCsv(items: ArchiveManifestItem[]): string {
-  const header = [
-    'archiveFilePath',
-    'interviewSlug',
-    'version',
-    'sessionId',
-    'sessionStatus',
-    'questionId',
-    'questionPrompt',
-    'inputMethod',
-    'polarity',
-    'transcript',
-    'transcriptSource',
-    'audioMime',
-    'audioDurationMs',
-    'audioSizeBytes',
-    'supersededAt',
-    'createdAt',
-  ];
-
-  const lines = [header.join(',')];
-  for (const item of items) {
-    lines.push(
-      [
-        item.archiveFilePath,
-        item.interviewSlug,
-        item.interviewVersion,
-        item.sessionId,
-        item.sessionStatus,
-        item.questionId,
-        item.questionPrompt,
-        item.inputMethod,
-        item.polarity,
-        item.transcript,
-        item.transcriptSource,
-        item.audioMime,
-        item.audioDurationMs,
-        item.audioSizeBytes,
-        item.supersededAt,
-        item.createdAt,
-      ]
-        .map(escapeCsvCell)
-        .join(','),
-    );
-  }
-
-  return `\uFEFF${lines.join('\r\n')}`;
 }

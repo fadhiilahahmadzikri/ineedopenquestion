@@ -38,12 +38,19 @@ export const discoverTelegramSchema = z.strictObject({
   botToken: z.string().trim().regex(/^\d+:[A-Za-z0-9_-]{20,}$/, 'Invalid Telegram bot token.'),
 });
 
-export const runArchiveBatchSchema = z.strictObject({
-  interviewId: z.uuid().optional(),
-  destinationIds: z.array(z.uuid()).min(1).max(10),
-  includeAbandoned: z.boolean().default(false),
-  includeSuperseded: z.boolean().default(false),
-  deleteAfterSend: z.boolean().default(true),
-});
+export const runArchiveBatchSchema = z
+  .strictObject({
+    interviewId: z.uuid().optional(),
+    interviewIds: z.array(z.uuid()).max(50).optional(),
+    destinationIds: z.array(z.uuid()).min(1).max(10),
+    includeAbandoned: z.boolean().default(false),
+    includeInProgress: z.boolean().default(false),
+    includeSuperseded: z.boolean().default(false),
+    deleteAfterSend: z.boolean().default(true),
+  })
+  .refine((data) => !(data.includeInProgress && data.deleteAfterSend), {
+    message: 'Sesi yang masih berlangsung tidak boleh dihapus dari penyimpanan.',
+    path: ['includeInProgress'],
+  });
 
 export type RunArchiveBatchInput = z.infer<typeof runArchiveBatchSchema>;

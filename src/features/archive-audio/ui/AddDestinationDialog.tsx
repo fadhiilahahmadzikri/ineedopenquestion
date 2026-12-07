@@ -1,14 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import {
-  ArrowLeftIcon,
-  BellRingIcon,
-  ChevronRightIcon,
-  GlobeIcon,
-  MessageCircleIcon,
-  SearchIcon,
-} from 'lucide-react';
+import { ArrowLeftIcon, ChevronRightIcon, SearchIcon } from 'lucide-react';
 import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel, formatTelegramChatTypeLabel } from '@/shared/i18n';
@@ -29,6 +22,7 @@ import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { createDestinationClient, discoverTelegramChatsClient } from '../api/archive.client';
 import type { ArchivePlatform, DiscoveredTelegramChat } from '../model/types';
+import { PlatformLogo } from './PlatformLogo';
 
 interface AddDestinationDialogProps {
   open: boolean;
@@ -40,25 +34,21 @@ const PLATFORM_OPTIONS: Array<{
   id: ArchivePlatform;
   title: string;
   description: string;
-  icon: typeof BellRingIcon;
 }> = [
   {
     id: 'discord_webhook',
     title: 'Discord Webhook',
     description: 'Kirim paket ZIP rekaman & ringkasan jawaban ke channel Discord.',
-    icon: BellRingIcon,
   },
   {
     id: 'telegram_bot',
     title: 'Bot Telegram',
     description: 'Kirim dokumen arsip via bot ke grup, topik forum, atau chat pribadi.',
-    icon: MessageCircleIcon,
   },
   {
     id: 'generic_webhook',
     title: 'Webhook Custom',
     description: 'Kirim request HTTP multipart ke server atau aplikasi Anda sendiri.',
-    icon: GlobeIcon,
   },
 ];
 
@@ -117,6 +107,9 @@ export function AddDestinationDialog({
         setErrorMsg(
           'Belum ada pesan terdeteksi. Kirim /start atau pesan tes ke bot atau grup Telegram dulu, lalu coba lagi.',
         );
+      } else if (chats.length === 1 && chats[0]) {
+        setTelegramChatId(chats[0].chatId);
+        setTelegramThreadId(chats[0].threadId ? String(chats[0].threadId) : '');
       }
     } catch (error) {
       setErrorMsg(
@@ -181,7 +174,7 @@ export function AddDestinationDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleCloseChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         {selectedPlatform === null ? (
           <>
             <DialogHeader>
@@ -191,31 +184,26 @@ export function AddDestinationDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-2.5">
-              {PLATFORM_OPTIONS.map((option) => {
-                const Icon = option.icon;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedPlatform(option.id);
-                      setErrorMsg(null);
-                    }}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-foreground/30 hover:bg-accent/50"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </div>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-sm font-medium">{option.title}</span>
-                        <span className="text-xs text-muted-foreground">{option.description}</span>
-                      </div>
+              {PLATFORM_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedPlatform(option.id);
+                    setErrorMsg(null);
+                  }}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-foreground/30 hover:bg-accent/50"
+                >
+                  <div className="flex items-start gap-3">
+                    <PlatformLogo platform={option.id} className="mt-0.5 size-9 rounded-lg" />
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium">{option.title}</span>
+                      <span className="text-xs text-muted-foreground">{option.description}</span>
                     </div>
-                    <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  </button>
-                );
-              })}
+                  </div>
+                  <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+              ))}
             </div>
           </>
         ) : (
@@ -253,14 +241,24 @@ export function AddDestinationDialog({
             ) : null}
 
             <Field>
-              <FieldLabel htmlFor="modal-dest-name">Nama Saluran</FieldLabel>
+              <FieldLabel htmlFor="modal-dest-name">Label di Aplikasi</FieldLabel>
               <Input
                 id="modal-dest-name"
                 required
-                placeholder="Contoh: Discord Tim Riset"
+                placeholder={
+                  selectedPlatform === 'discord_webhook'
+                    ? 'Contoh: Backup Discord Tim Riset'
+                    : selectedPlatform === 'telegram_bot'
+                      ? 'Contoh: Telegram Arsip Klinik'
+                      : 'Contoh: Server Backup Internal'
+                }
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
+              <FieldDescription>
+                Bebas diisi. Ini hanya nama penanda di panel admin (bukan nama channel Discord atau
+                grup Telegram).
+              </FieldDescription>
             </Field>
 
             {selectedPlatform === 'discord_webhook' ? (
@@ -276,18 +274,22 @@ export function AddDestinationDialog({
                     onChange={(e) => setDiscordUrl(e.target.value)}
                   />
                   <FieldDescription>
-                    Buka Channel Discord, pilih Edit Channel, masuk ke Integrations lalu Webhooks
-                    dan salin URL.
+                    Cara ambil di Discord: klik ikon gerigi (Edit Channel) di channel tujuan -&gt;
+                    Integrations -&gt; Webhooks -&gt; New Webhook -&gt; Copy Webhook URL.
                   </FieldDescription>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="modal-discord-user">Nama Pengirim (Opsional)</FieldLabel>
+                  <FieldLabel htmlFor="modal-discord-user">Nama Pengirim di Chat (Opsional)</FieldLabel>
                   <Input
                     id="modal-discord-user"
-                    placeholder="Arsip Wawancara"
+                    placeholder="Bot Arsip Wawancara"
                     value={discordUsername}
                     onChange={(e) => setDiscordUsername(e.target.value)}
                   />
+                  <FieldDescription>
+                    Nama bot yang muncul di chat Discord saat mengirim file. Boleh dikosongkan
+                    untuk memakai nama bawaan webhook.
+                  </FieldDescription>
                 </Field>
               </>
             ) : null}
@@ -305,8 +307,8 @@ export function AddDestinationDialog({
                     onChange={(e) => setTelegramToken(e.target.value)}
                   />
                   <FieldDescription>
-                    Pastikan Anda sudah mengirim /start atau pesan tes ke bot atau grup Telegram
-                    terlebih dahulu.
+                    1. Buat bot di @BotFather lalu tempel token di sini. 2. Kirim /start ke bot
+                    (atau undang bot ke grup lalu kirim 1 pesan), lalu klik Deteksi Otomatis.
                   </FieldDescription>
                 </Field>
 
@@ -335,6 +337,13 @@ export function AddDestinationDialog({
                     </button>
                   ) : null}
                 </div>
+
+                {!telegramReady && !showTelegramTargetFields ? (
+                  <p className="text-xs text-muted-foreground">
+                    Tombol Simpan aktif setelah ID Chat / Grup terisi lewat Deteksi Otomatis atau
+                    pengisian manual.
+                  </p>
+                ) : null}
 
                 {discoveredChats.length > 0 ? (
                   <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">

@@ -3,14 +3,14 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { SaveIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import type { InterviewDefinition } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Spinner } from '@/shared/ui/spinner';
 import { Switch } from '@/shared/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -41,7 +41,6 @@ export interface SelectableWebhookDestination {
 interface InterviewBuilderFormProps {
   interviewId?: string;
   initialDefinition?: InterviewDefinition | null;
-  initialStatus?: 'draft' | 'published' | 'archived';
   existingSessionCount?: number;
   availableDestinations: SelectableWebhookDestination[];
   initialLinkedDestinationIds?: string[];
@@ -50,7 +49,6 @@ interface InterviewBuilderFormProps {
 export function InterviewBuilderForm({
   interviewId,
   initialDefinition,
-  initialStatus = 'published',
   existingSessionCount = 0,
   availableDestinations,
   initialLinkedDestinationIds = [],
@@ -112,11 +110,13 @@ export function InterviewBuilderForm({
         destinationIds: linkedDestIds,
       });
       setDraft((prev) => ({ ...prev, slug: res.slug }));
+      const message = interviewId
+        ? 'Perubahan wawancara berhasil disimpan.'
+        : 'Wawancara baru berhasil diterbitkan.';
+      toast.success(message);
       setFeedback({
         kind: 'ok',
-        text: res.unchanged
-          ? 'Wawancara tersimpan (tidak ada perubahan alur).'
-          : `Wawancara berhasil diterbitkan (versi ${res.version}).`,
+        text: message,
       });
       if (!interviewId) {
         router.push(PAGE_ROUTES.ADMIN_INTERVIEW(res.interviewId));
@@ -164,7 +164,7 @@ export function InterviewBuilderForm({
         }
       }}
     >
-      <TabsList>
+      <TabsList variant="line">
         <TabsTrigger value="visual">Editor Visual</TabsTrigger>
         <TabsTrigger value="json">Impor JSON</TabsTrigger>
       </TabsList>
@@ -175,13 +175,12 @@ export function InterviewBuilderForm({
         </Alert>
       ) : null}
 
-      <TabsContent value="visual" className="pt-4">
-        <form onSubmit={submitVisual} className="flex flex-col gap-6">
+      <TabsContent value="visual" className="pt-5">
+        <form onSubmit={submitVisual} className="flex flex-col gap-8">
           <InterviewGeneralInfoCard
             draft={draft}
             autoMinutes={autoMinutes}
             isEditingExisting={isEditingExisting}
-            isPublished={initialStatus === 'published'}
             originalSlug={initialDefinition?.slug}
             existingSessionCount={existingSessionCount}
             onTitleChange={handleTitleChange}
@@ -190,78 +189,72 @@ export function InterviewBuilderForm({
             onUpdateDraft={updateDraft}
           />
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Pertanyaan Wawancara</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <QuestionListEditor
-                questions={draft.questions}
-                defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
-                onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
-              />
-            </CardContent>
-          </Card>
+          <QuestionListEditor
+            questions={draft.questions}
+            defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
+            onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
+          />
 
           <InterviewAdvancedSettingsCard draft={draft} onUpdateDraft={updateDraft} />
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Tujuan Pengiriman Audio (Opsional)</CardTitle>
-              <CardDescription>
-                Pilih satu atau beberapa Discord Webhook / Bot Telegram untuk mengarsipkan rekaman
-                dari wawancara ini.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {availableDestinations.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Belum ada webhook atau Bot Telegram yang ditambahkan. Anda bisa menambahkannya
-                  nanti di menu Integrasi Webhook.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {availableDestinations.map((dest) => (
-                    <div
-                      key={dest.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
-                    >
-                      <div className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium">{dest.name}</span>
-                          <Badge variant="secondary">
-                            {formatArchivePlatformLabel(dest.platform)}
-                          </Badge>
-                          {!dest.isEnabled ? <Badge variant="outline">Nonaktif</Badge> : null}
-                        </div>
-                        <span className="text-xs text-muted-foreground">{dest.maskedTarget}</span>
+          <GroupedSection
+            title="Tujuan Pengiriman Audio"
+            description="Pilih Discord Webhook atau Bot Telegram untuk menerima arsip rekaman dari wawancara ini."
+          >
+            {availableDestinations.length === 0 ? (
+              <GroupedList>
+                <GroupedListItem>
+                  <p className="text-sm text-muted-foreground">
+                    Belum ada webhook atau Bot Telegram yang ditambahkan. Anda bisa menambahkannya
+                    nanti di menu Integrasi Webhook.
+                  </p>
+                </GroupedListItem>
+              </GroupedList>
+            ) : (
+              <GroupedList>
+                {availableDestinations.map((dest) => (
+                  <GroupedListItem
+                    key={dest.id}
+                    interactive
+                    className="flex items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-foreground">{dest.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          · {formatArchivePlatformLabel(dest.platform)}
+                          {!dest.isEnabled ? ' (Nonaktif)' : ''}
+                        </span>
                       </div>
-                      <Switch
-                        checked={linkedDestIds.includes(dest.id)}
-                        aria-label={`Hubungkan ke ${dest.name}`}
-                        onCheckedChange={(checked) => toggleLinkedDestination(dest.id, checked)}
-                      />
+                      <p className="truncate font-mono text-xs text-muted-foreground">
+                        {dest.maskedTarget}
+                      </p>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    <Switch
+                      checked={linkedDestIds.includes(dest.id)}
+                      aria-label={`Hubungkan ke ${dest.name}`}
+                      onCheckedChange={(checked) => toggleLinkedDestination(dest.id, checked)}
+                    />
+                  </GroupedListItem>
+                ))}
+              </GroupedList>
+            )}
+          </GroupedSection>
 
-          <div className="flex justify-end">
+          <div className="flex justify-end border-t border-border/50 pt-5">
             <Button type="submit" size="lg" disabled={submitting}>
               {submitting ? (
                 <Spinner data-icon="inline-start" />
               ) : (
                 <SaveIcon data-icon="inline-start" />
               )}
-              {initialDefinition ? 'Simpan & Terbitkan Perubahan' : 'Terbitkan Wawancara'}
+              {initialDefinition ? 'Simpan Perubahan' : 'Terbitkan Wawancara'}
             </Button>
           </div>
         </form>
       </TabsContent>
 
-      <TabsContent value="json" className="pt-4">
+      <TabsContent value="json" className="pt-5">
         <JsonDropzoneImporter
           initialJson={initialJsonString}
           submitting={submitting}

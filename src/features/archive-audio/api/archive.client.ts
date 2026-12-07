@@ -56,7 +56,6 @@ const overviewResponseSchema = z.object({
       title: z.string(),
       description: z.string().nullable(),
       status: z.enum(['draft', 'published', 'archived']),
-      publishedVersion: z.number().nullable(),
       questionCount: z.number(),
       estimatedMinutes: z.number(),
       sessionCount: z.number(),
@@ -70,6 +69,13 @@ const overviewResponseSchema = z.object({
       interviewId: z.string(),
       destinationId: z.string(),
       isActive: z.boolean(),
+    }),
+  ),
+  pendingCounts: z.record(
+    z.string(),
+    z.object({
+      files: z.number(),
+      bytes: z.number(),
     }),
   ),
 });
@@ -159,10 +165,12 @@ export async function discoverTelegramChatsClient(
 
 export async function runArchiveBatchClient(
   input: RunArchiveBatchInput,
+  options?: { signal?: AbortSignal },
 ): Promise<ArchiveBatchRunResult> {
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_BATCHES, batchRunResultSchema, {
     method: 'POST',
     body: JSON.stringify(input),
+    ...(options?.signal ? { signal: options.signal } : {}),
   });
 }
 

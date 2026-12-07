@@ -1,0 +1,105 @@
+'use client';
+
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { SearchIcon, XIcon } from 'lucide-react';
+import {
+  useSessionAnswersQuery,
+  type SessionAnswersResponse,
+} from '@/features/export-responses';
+import { useDebouncedValue } from '@/shared/lib/hooks';
+import { ActionIconButton } from '@/shared/ui/action-icon-button';
+import { Input } from '@/shared/ui/input';
+import { Spinner } from '@/shared/ui/spinner';
+import { SessionTimeline } from './SessionTimeline';
+
+interface SessionAnswersBrowserProps {
+  sessionId: string;
+  initialQuery: string;
+  initialData: SessionAnswersResponse;
+  headerActions?: ReactNode;
+}
+
+export function SessionAnswersBrowser({
+  sessionId,
+  initialQuery,
+  initialData,
+  headerActions,
+}: SessionAnswersBrowserProps) {
+  const [searchText, setSearchText] = useState(initialQuery);
+  const debouncedQuery = useDebouncedValue(searchText, 250);
+
+  const { data, isFetching } = useSessionAnswersQuery(
+    sessionId,
+    debouncedQuery,
+    initialQuery,
+    initialData,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const trimmed = debouncedQuery.trim();
+    const current = url.searchParams.get('q') ?? '';
+    if (trimmed === current) return;
+    if (trimmed) {
+      url.searchParams.set('q', trimmed);
+    } else {
+      url.searchParams.delete('q');
+    }
+    window.history.replaceState(null, '', url.toString());
+  }, [debouncedQuery]);
+
+  const activeData = data ?? initialData;
+  const hasActiveSearch = Boolean(debouncedQuery.trim() || searchText.trim());
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <form onSubmit={handleSubmit} className="flex flex-1 items-center gap-2 sm:max-w-md">
+          <div className="relative flex-1">
+            <SearchIcon
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Cari pertanyaan, nomor, atau isi jawaban…"
+              className="pl-10"
+              aria-label="Cari jawaban dalam sesi"
+            />
+          </div>
+
+          {hasActiveSearch ? (
+            <ActionIconButton
+              label="Reset pencarian jawaban"
+              onClick={() => setSearchText('')}
+              icon={<XIcon className="size-4" aria-hidden="true" />}
+            />
+          ) : null}
+        </form>
+
+        <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+          {isFetching ? <Spinner className="size-3.5" /> : null}
+          <span>
+            {debouncedQuery.trim()
+              ? `Menampilkan ${activeData.items.length} dari ${activeData.totalCount} jawaban`
+              : `${activeData.totalCount} jawaban`}
+          </span>
+          {headerActions}
+        </div>
+      </div>
+
+      <SessionTimeline
+        items={activeData.items}
+        hasActiveSearch={Boolean(debouncedQuery.trim())}
+        onResetSearch={() => setSearchText('')}
+      />
+    </div>
+  );
+}

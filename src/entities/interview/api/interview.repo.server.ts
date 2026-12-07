@@ -1,13 +1,12 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm';
 import {
+  archiveBatches,
   archiveDestinations,
   getDb,
   interviewArchiveDestinations,
-  interviewSessions,
   interviews,
-  interviewVersions,
+  interviewSessions,
 } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
@@ -16,8 +15,6 @@ import { interviewSchema, type InterviewDefinition } from '../model/schema';
 
 export interface PublishedInterviewRecord {
   interviewId: string;
-  versionId: string;
-  version: number;
   slug: string;
   title: string;
   definition: InterviewDefinition;
@@ -29,7 +26,6 @@ export interface AdminInterviewSummary {
   title: string;
   description: string | null;
   status: 'draft' | 'published' | 'archived';
-  publishedVersion: number | null;
   questionCount: number;
   estimatedMinutes: number;
   sessionCount: number;
@@ -42,27 +38,21 @@ export async function getPublishedInterviewBySlug(
   slug: string,
 ): Promise<PublishedInterviewRecord | null> {
   const db = getDb();
-  const rows = await db
+  const [row] = await db
     .select({
       interviewId: interviews.id,
       slug: interviews.slug,
       title: interviews.title,
-      versionId: interviewVersions.id,
-      version: interviewVersions.version,
-      definition: interviewVersions.definition,
+      definition: interviews.definition,
     })
     .from(interviews)
-    .innerJoin(interviewVersions, eq(interviews.publishedVersionId, interviewVersions.id))
     .where(and(eq(interviews.slug, slug), eq(interviews.status, 'published')))
     .limit(1);
 
-  const row = rows[0];
   if (!row) return null;
 
   return {
     interviewId: row.interviewId,
-    versionId: row.versionId,
-    version: row.version,
     slug: row.slug,
     title: row.title,
     definition: interviewSchema.parse(row.definition),
@@ -74,8 +64,6 @@ export async function getInterviewByIdForAdmin(interviewId: string): Promise<{
   slug: string;
   title: string;
   status: 'draft' | 'published' | 'archived';
-  publishedVersionId: string | null;
-  latestVersion: number | null;
   definition: InterviewDefinition | null;
 } | null> {
   const db = getDb();
@@ -87,26 +75,36 @@ export async function getInterviewByIdForAdmin(interviewId: string): Promise<{
 
   if (!row) return null;
 
-  const [latest] = await db
-    .select()
-    .from(interviewVersions)
-    .where(eq(interviewVersions.interviewId, row.id))
-    .orderBy(desc(interviewVersions.version))
-    .limit(1);
-
+  const parsed = interviewSchema.safeParse(row.definition);
   return {
     id: row.id,
     slug: row.slug,
     title: row.title,
     status: row.status,
-    publishedVersionId: row.publishedVersionId,
-    latestVersion: latest?.version ?? null,
-    definition: latest ? interviewSchema.parse(latest.definition) : null,
+    definition: parsed.success ? parsed.data : null,
   };
 }
 
-export async function listInterviewsForAdmin(): Promise<AdminInterviewSummary[]> {
+export interface ListInterviewsFilter {
+  query?: string;
+  status?: 'draft' | 'published' | 'archived';
+}
+
+export async function listInterviewsForAdmin(
+  filters: ListInterviewsFilter = {},
+): Promise<AdminInterviewSummary[]> {
   const db = getDb();
+  const conditions = [];
+  if (filters.status) {
+    conditions.push(eq(interviews.status, filters.status));
+  }
+  const search = filters.query?.trim();
+  if (search) {
+    const pattern = `%${search}%`;
+    conditions.push(or(ilike(interviews.title, pattern), ilike(interviews.slug, pattern)));
+  }
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
   const [rows, webhookCounts] = await Promise.all([
     db
       .select({
@@ -114,16 +112,15 @@ export async function listInterviewsForAdmin(): Promise<AdminInterviewSummary[]>
         slug: interviews.slug,
         title: interviews.title,
         status: interviews.status,
-        publishedVersion: interviewVersions.version,
-        definition: interviewVersions.definition,
+        definition: interviews.definition,
         updatedAt: interviews.updatedAt,
         sessionCount: sql<number>`count(${interviewSessions.id})::int`,
         completedCount: sql<number>`count(${interviewSessions.id}) filter (where ${interviewSessions.status} = 'completed')::int`,
       })
       .from(interviews)
-      .leftJoin(interviewVersions, eq(interviews.publishedVersionId, interviewVersions.id))
-      .leftJoin(interviewSessions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
-      .groupBy(interviews.id, interviewVersions.version, interviewVersions.definition)
+      .leftJoin(interviewSessions, eq(interviewSessions.interviewId, interviews.id))
+      .where(whereClause)
+      .groupBy(interviews.id)
       .orderBy(desc(interviews.updatedAt)),
     db
       .select({
@@ -155,7 +152,6 @@ export async function listInterviewsForAdmin(): Promise<AdminInterviewSummary[]>
       title: r.title,
       description: def?.description ?? null,
       status: r.status,
-      publishedVersion: r.publishedVersion ?? null,
       questionCount: def ? def.questions.filter((q) => q.type !== 'end').length : 0,
       estimatedMinutes: def
         ? (def.estimatedMinutes ?? estimateInterviewMinutes(def))
@@ -185,51 +181,32 @@ export async function updateInterviewStatus(
   return ok({ id: updated.id, status });
 }
 
-export async function deleteInterviewIfUnused(
-  interviewId: string,
-): Promise<Result<void, AppError>> {
+export async function deleteInterviewGraphTx(interviewId: string): Promise<boolean> {
   const db = getDb();
-  const [usage] = await db
-    .select({ count: sql<number>`count(${interviewSessions.id})::int` })
-    .from(interviewVersions)
-    .leftJoin(interviewSessions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
-    .where(eq(interviewVersions.interviewId, interviewId));
+  return db.transaction(async (tx) => {
+    const deleted = await tx
+      .delete(interviews)
+      .where(eq(interviews.id, interviewId))
+      .returning({ id: interviews.id });
 
-  if ((usage?.count ?? 0) > 0) {
-    return err(
-      appError(
-        ERROR_CODES.SESSION_CLOSED,
-        'Wawancara yang sudah memiliki jawaban tidak dapat dihapus permanen. Gunakan Sembunyikan.',
-        409,
-      ),
-    );
-  }
+    if (deleted.length === 0) {
+      return false;
+    }
 
-  const deleted = await db
-    .delete(interviews)
-    .where(eq(interviews.id, interviewId))
-    .returning({ id: interviews.id });
-
-  if (deleted.length === 0) {
-    return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
-  }
-  return ok(undefined);
+    await tx.delete(archiveBatches).where(eq(archiveBatches.interviewId, interviewId));
+    return true;
+  });
 }
 
-export async function publishInterviewVersion(
+export async function saveInterviewDefinition(
   def: InterviewDefinition,
   targetInterviewId?: string,
-): Promise<
-  Result<
-    { interviewId: string; versionId: string; version: number; unchanged: boolean; slug: string },
-    AppError
-  >
-> {
+): Promise<Result<{ interviewId: string; slug: string }, AppError>> {
   const db = getDb();
-  const checksum = createHash('sha256').update(JSON.stringify(def)).digest('hex');
+  const definitionJson = def as unknown as Record<string, unknown>;
 
   return db.transaction(async (tx) => {
-    let interview = targetInterviewId
+    const existing = targetInterviewId
       ? (
           await tx
             .select()
@@ -245,15 +222,15 @@ export async function publishInterviewVersion(
             .limit(1)
         )[0];
 
-    if (targetInterviewId && !interview) {
+    if (targetInterviewId && !existing) {
       return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
     }
 
-    if (interview && interview.slug !== def.slug) {
+    if (existing && existing.slug !== def.slug) {
       const [conflict] = await tx
         .select({ id: interviews.id })
         .from(interviews)
-        .where(and(eq(interviews.slug, def.slug), ne(interviews.id, interview.id)))
+        .where(and(eq(interviews.slug, def.slug), ne(interviews.id, existing.id)))
         .limit(1);
 
       if (conflict) {
@@ -267,87 +244,35 @@ export async function publishInterviewVersion(
       }
     }
 
-    if (!interview) {
-      [interview] = await tx
+    if (!existing) {
+      const [created] = await tx
         .insert(interviews)
         .values({
           slug: def.slug,
           title: def.title,
           status: 'published',
+          definition: definitionJson,
         })
-        .returning();
-    }
+        .returning({ id: interviews.id, slug: interviews.slug });
 
-    if (!interview) {
-      throw new Error('Failed to create interview record.');
-    }
-
-    const [latest] = await tx
-      .select()
-      .from(interviewVersions)
-      .where(eq(interviewVersions.interviewId, interview.id))
-      .orderBy(desc(interviewVersions.version))
-      .limit(1);
-
-    if (latest && latest.checksum === checksum) {
-      if (
-        interview.publishedVersionId !== latest.id ||
-        interview.status !== 'published' ||
-        interview.slug !== def.slug ||
-        interview.title !== def.title
-      ) {
-        await tx
-          .update(interviews)
-          .set({
-            slug: def.slug,
-            title: def.title,
-            status: 'published',
-            publishedVersionId: latest.id,
-            updatedAt: new Date(),
-          })
-          .where(eq(interviews.id, interview.id));
+      if (!created) {
+        throw new Error('Failed to create interview record.');
       }
-      return ok({
-        interviewId: interview.id,
-        versionId: latest.id,
-        version: latest.version,
-        unchanged: true,
-        slug: def.slug,
-      });
+      return ok({ interviewId: created.id, slug: created.slug });
     }
 
-    const nextVersion = (latest?.version ?? 0) + 1;
-    const [created] = await tx
-      .insert(interviewVersions)
-      .values({
-        interviewId: interview.id,
-        version: nextVersion,
-        definition: def as unknown as Record<string, unknown>,
-        checksum,
-      })
-      .returning();
-
-    if (!created) {
-      throw new Error('Failed to insert interview version.');
-    }
-
+    const nextStatus = existing.status === 'draft' ? 'published' : existing.status;
     await tx
       .update(interviews)
       .set({
         slug: def.slug,
         title: def.title,
-        status: 'published',
-        publishedVersionId: created.id,
+        status: nextStatus,
+        definition: definitionJson,
         updatedAt: new Date(),
       })
-      .where(eq(interviews.id, interview.id));
+      .where(eq(interviews.id, existing.id));
 
-    return ok({
-      interviewId: interview.id,
-      versionId: created.id,
-      version: created.version,
-      unchanged: false,
-      slug: def.slug,
-    });
+    return ok({ interviewId: existing.id, slug: def.slug });
   });
 }

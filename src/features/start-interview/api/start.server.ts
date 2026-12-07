@@ -31,7 +31,7 @@ export async function startSessionUseCase(
   const tokenHash = hashSessionSecret(tokenSecret);
 
   const created = await createSessionRecord({
-    interviewVersionId: interview.versionId,
+    interviewId: interview.interviewId,
     tokenHash,
     locale: interview.definition.locale,
     consentTextVersion: input.consent.version,
@@ -45,7 +45,6 @@ export async function startSessionUseCase(
       type: 'session.started',
       payload: {
         interviewId: interview.interviewId,
-        version: interview.version,
         locale: interview.definition.locale,
       },
     },

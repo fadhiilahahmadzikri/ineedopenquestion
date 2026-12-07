@@ -2,17 +2,14 @@
 
 import { formatArchiveStatusLabel } from '@/shared/i18n';
 import { formatBytes } from '@/shared/lib/utils';
-import { Badge } from '@/shared/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/shared/ui/table';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import type { ArchiveBatchSummary } from '../model/types';
+
+function batchDotClass(status: ArchiveBatchSummary['status']): string {
+  if (status === 'completed' || status === 'sent') return 'size-1.5 rounded-full bg-emerald-500';
+  if (status === 'failed') return 'size-1.5 rounded-full bg-destructive';
+  return 'size-1.5 rounded-full bg-amber-400';
+}
 
 export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[] }) {
   if (batches.length === 0) {
@@ -20,60 +17,37 @@ export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Riwayat Pengiriman Arsip</CardTitle>
-      </CardHeader>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-6">Waktu</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Audio</TableHead>
-              <TableHead className="hidden sm:table-cell">Ukuran</TableHead>
-              <TableHead className="hidden md:table-cell">Bagian ZIP</TableHead>
-              <TableHead>Dihapus</TableHead>
-              <TableHead className="hidden lg:table-cell pr-6">Catatan</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {batches.map((b) => (
-              <TableRow key={b.id}>
-                <TableCell className="pl-6 text-xs text-muted-foreground">
+    <GroupedSection title={`Riwayat Pengiriman Arsip (${batches.length})`}>
+      <GroupedList>
+        {batches.map((b) => (
+          <GroupedListItem
+            key={b.id}
+            className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <span className={batchDotClass(b.status)} aria-hidden="true" />
+                  {formatArchiveStatusLabel(b.status)}
+                </span>
+                <span className="text-xs text-muted-foreground">
                   {new Date(b.createdAt).toLocaleString('id-ID')}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={
-                      b.status === 'failed'
-                        ? 'destructive'
-                        : b.status === 'completed'
-                          ? 'default'
-                          : 'secondary'
-                    }
-                  >
-                    {formatArchiveStatusLabel(b.status)}
-                  </Badge>
-                </TableCell>
-                <TableCell>{b.fileCount}</TableCell>
-                <TableCell className="hidden sm:table-cell">
-                  {formatBytes(b.totalAudioBytes)}
-                </TableCell>
-                <TableCell className="hidden md:table-cell">{b.zipPartCount}</TableCell>
-                <TableCell>
-                  <Badge variant={b.deletedFromStorage ? 'default' : 'outline'}>
-                    {b.deletedFromStorage ? 'Ya' : 'Tidak'}
-                  </Badge>
-                </TableCell>
-                <TableCell className="hidden max-w-xs truncate pr-6 text-xs text-muted-foreground lg:table-cell">
-                  {b.errorMessage ?? '-'}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+                </span>
+              </div>
+              {b.errorMessage ? (
+                <p className="truncate text-xs text-destructive dark:text-red-300">
+                  {b.errorMessage}
+                </p>
+              ) : null}
+            </div>
+
+            <p className="shrink-0 text-xs text-muted-foreground">
+              {b.fileCount} file · {formatBytes(b.totalAudioBytes)} · {b.zipPartCount} ZIP ·{' '}
+              {b.deletedFromStorage ? 'Storage dibersihkan' : 'Masih di storage'}
+            </p>
+          </GroupedListItem>
+        ))}
+      </GroupedList>
+    </GroupedSection>
   );
 }

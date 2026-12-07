@@ -1,22 +1,61 @@
 'use client';
 
-import { DownloadIcon, FileSpreadsheetIcon, FileJsonIcon } from 'lucide-react';
-import { API_ROUTES } from '@/shared/config';
+import { useState } from 'react';
+import { DownloadIcon, FileArchiveIcon, FileJsonIcon, FileSpreadsheetIcon } from 'lucide-react';
+import type { ExportFormat } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/shared/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
+import { useExportJobs } from '../model/export-jobs-provider';
 
 interface ExportResponsesPopoverProps {
   interviewId?: string;
+  interviewSlug?: string;
+  status?: string;
+  query?: string;
 }
 
-export function ExportResponsesPopover({ interviewId }: ExportResponsesPopoverProps) {
-  const queryPrefix = interviewId
-    ? `${API_ROUTES.ADMIN_EXPORT}?interviewId=${encodeURIComponent(interviewId)}&`
-    : `${API_ROUTES.ADMIN_EXPORT}?`;
+const EXPORT_FORMAT_ITEMS: ReadonlyArray<{
+  format: ExportFormat;
+  label: string;
+  icon: typeof FileSpreadsheetIcon;
+}> = [
+  { format: 'xlsx', label: 'Excel (.xlsx)', icon: FileSpreadsheetIcon },
+  { format: 'json', label: 'JSON (.json)', icon: FileJsonIcon },
+  { format: 'zip', label: 'ZIP + Audio (.zip)', icon: FileArchiveIcon },
+];
+
+export function ExportResponsesPopover({
+  interviewId,
+  interviewSlug,
+  status,
+  query,
+}: ExportResponsesPopoverProps) {
+  const [open, setOpen] = useState(false);
+  const { startExportJob } = useExportJobs();
+
+  const filenamePrefix = interviewSlug
+    ? `jawaban-${interviewSlug}`
+    : interviewId
+      ? `jawaban-${interviewId.slice(0, 8)}`
+      : 'semua-jawaban-wawancara';
+
+  const title = interviewSlug ? `Ekspor ${interviewSlug}` : 'Ekspor Jawaban';
+
+  function handleSelectFormat(format: ExportFormat) {
+    setOpen(false);
+    startExportJob({
+      format,
+      title,
+      interviewId,
+      status,
+      query,
+      filenamePrefix,
+    });
+  }
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -38,33 +77,19 @@ export function ExportResponsesPopover({ interviewId }: ExportResponsesPopoverPr
         <TooltipContent>Unduh data jawaban</TooltipContent>
       </Tooltip>
 
-      <PopoverContent align="end" className="w-56 p-2">
-        <PopoverHeader className="px-2 py-1">
-          <PopoverTitle className="text-xs font-medium text-muted-foreground">
-            Pilih Format Unduhan
-          </PopoverTitle>
-        </PopoverHeader>
-        <div className="flex flex-col gap-1 pt-1">
-          <a
-            href={`${queryPrefix}format=csv`}
-            className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <FileSpreadsheetIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <div className="flex flex-col">
-              <span className="font-medium">Excel (.csv)</span>
-              <span className="text-xs text-muted-foreground">Siap dibuka di Excel atau Sheets</span>
-            </div>
-          </a>
-          <a
-            href={`${queryPrefix}format=json`}
-            className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <FileJsonIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <div className="flex flex-col">
-              <span className="font-medium">Data Mentah (.json)</span>
-              <span className="text-xs text-muted-foreground">Struktur lengkap untuk olah data</span>
-            </div>
-          </a>
+      <PopoverContent align="end" className="w-48 p-1.5">
+        <div className="flex flex-col gap-0.5">
+          {EXPORT_FORMAT_ITEMS.map(({ format, label, icon: Icon }) => (
+            <button
+              key={format}
+              type="button"
+              onClick={() => handleSelectFormat(format)}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </PopoverContent>
     </Popover>

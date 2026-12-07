@@ -1,11 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BellRingIcon, PlusIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent } from '@/shared/ui/card';
 import {
   Empty,
   EmptyContent,
@@ -14,6 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/shared/ui/empty';
+import { GroupedList } from '@/shared/ui/grouped-list';
 import {
   deleteDestinationClient,
   testDestinationClient,
@@ -22,14 +22,14 @@ import {
   type ArchiveOverviewData,
 } from '../api/archive.client';
 import type { MaskedDestination } from '../model/types';
+import { useWebhookBackup } from '../model/webhook-backup-provider';
 import { DestinationRow } from './DestinationRow';
 
 interface DestinationManagerProps {
   destinations: MaskedDestination[];
   interviews?: ArchiveOverviewData['interviews'];
   interviewLinks?: ArchiveOverviewData['interviewLinks'];
-  feedback: { kind: 'ok' | 'err'; text: string } | null;
-  onFeedback: (feedback: { kind: 'ok' | 'err'; text: string } | null) => void;
+  pendingCounts?: ArchiveOverviewData['pendingCounts'];
   onOpenAddModal: () => void;
   onRefresh: () => Promise<void>;
 }
@@ -38,24 +38,28 @@ export function DestinationManager({
   destinations,
   interviews = [],
   interviewLinks = [],
-  feedback,
-  onFeedback,
+  pendingCounts = {},
   onOpenAddModal,
   onRefresh,
 }: DestinationManagerProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const {
+    jobsByDestinationId,
+    startDestinationBackup,
+    cancelDestinationBackup,
+    registerRefreshCallback,
+  } = useWebhookBackup();
+
+  useEffect(() => registerRefreshCallback(onRefresh), [onRefresh, registerRefreshCallback]);
 
   async function handleToggle(dest: MaskedDestination, nextEnabled: boolean) {
     setBusyId(dest.id);
-    onFeedback(null);
     try {
       await toggleDestinationClient(dest.id, nextEnabled);
+      toast.success(nextEnabled ? `Saluran "${dest.name}" diaktifkan.` : `Saluran "${dest.name}" dinonaktifkan.`);
       await onRefresh();
     } catch (error) {
-      onFeedback({
-        kind: 'err',
-        text: error instanceof ApiHttpError ? error.message : 'Gagal memperbarui status.',
-      });
+      toast.error(error instanceof ApiHttpError ? error.message : 'Gagal memperbarui status.');
     } finally {
       setBusyId(null);
     }
@@ -67,18 +71,15 @@ export function DestinationManager({
     isActive: boolean,
   ) {
     setBusyId(destId);
-    onFeedback(null);
     try {
       await toggleInterviewDestinationClient(interviewId, destId, isActive);
       await onRefresh();
     } catch (error) {
-      onFeedback({
-        kind: 'err',
-        text:
-          error instanceof ApiHttpError
-            ? error.message
-            : 'Gagal mengubah hubungan webhook dengan wawancara.',
-      });
+      toast.error(
+        error instanceof ApiHttpError
+          ? error.message
+          : 'Gagal mengubah hubungan webhook dengan wawancara.',
+      );
     } finally {
       setBusyId(null);
     }
@@ -86,15 +87,13 @@ export function DestinationManager({
 
   async function handleTest(dest: MaskedDestination) {
     setBusyId(dest.id);
-    onFeedback(null);
     try {
       await testDestinationClient(dest.id);
-      onFeedback({ kind: 'ok', text: `Pesan uji berhasil dikirim ke "${dest.name}".` });
+      toast.success(`Pesan uji berhasil dikirim ke "${dest.name}".`);
     } catch (error) {
-      onFeedback({
-        kind: 'err',
-        text: error instanceof ApiHttpError ? error.message : `Coba kirim ke "${dest.name}" gagal.`,
-      });
+      toast.error(
+        error instanceof ApiHttpError ? error.message : `Coba kirim ke "${dest.name}" gagal.`,
+      );
     } finally {
       setBusyId(null);
     }
@@ -102,71 +101,76 @@ export function DestinationManager({
 
   async function handleDelete(dest: MaskedDestination) {
     setBusyId(dest.id);
-    onFeedback(null);
     try {
       await deleteDestinationClient(dest.id);
-      onFeedback({ kind: 'ok', text: `Saluran "${dest.name}" dihapus.` });
+      toast.success(`Saluran "${dest.name}" dihapus.`);
       await onRefresh();
     } catch (error) {
-      onFeedback({
-        kind: 'err',
-        text: error instanceof ApiHttpError ? error.message : 'Gagal menghapus saluran.',
-      });
+      toast.error(error instanceof ApiHttpError ? error.message : 'Gagal menghapus saluran.');
     } finally {
       setBusyId(null);
     }
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      {feedback ? (
-        <Alert variant={feedback.kind === 'err' ? 'destructive' : 'default'}>
-          <AlertDescription>{feedback.text}</AlertDescription>
-        </Alert>
-      ) : null}
+  if (destinations.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border/60 bg-card">
+        <Empty className="py-12">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <BellRingIcon aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>Belum ada saluran terhubung</EmptyTitle>
+            <EmptyDescription>
+              Sambungkan Discord, Bot Telegram, atau Webhook HTTP agar arsip rekaman terkirim
+              otomatis.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button type="button" variant="outline" size="sm" onClick={onOpenAddModal}>
+              <PlusIcon data-icon="inline-start" aria-hidden="true" />
+              Tambah Saluran Pertama
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </div>
+    );
+  }
 
-      {destinations.length === 0 ? (
-        <Card>
-          <CardContent className="p-0">
-            <Empty className="py-12">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <BellRingIcon aria-hidden="true" />
-                </EmptyMedia>
-                <EmptyTitle>Belum ada saluran terhubung</EmptyTitle>
-                <EmptyDescription>
-                  Sambungkan Discord, Bot Telegram, atau Webhook HTTP agar arsip rekaman terkirim
-                  otomatis.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button type="button" variant="outline" size="sm" onClick={onOpenAddModal}>
-                  <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                  Tambah Saluran Pertama
-                </Button>
-              </EmptyContent>
-            </Empty>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {destinations.map((dest) => (
-            <DestinationRow
-              key={dest.id}
-              destination={dest}
-              interviews={interviews}
-              interviewLinks={interviewLinks}
-              busy={busyId === dest.id}
-              onToggleEnabled={(enabled) => void handleToggle(dest, enabled)}
-              onToggleInterviewLink={(interviewId, isActive) =>
-                void handleToggleInterviewLink(dest.id, interviewId, isActive)
-              }
-              onTest={() => void handleTest(dest)}
-              onDelete={() => void handleDelete(dest)}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+  return (
+    <GroupedList>
+      {destinations.map((dest) => {
+        const linkedInterviewIds = interviewLinks
+          .filter((link) => link.destinationId === dest.id && link.isActive)
+          .map((link) => link.interviewId);
+
+        return (
+          <DestinationRow
+            key={dest.id}
+            destination={dest}
+            interviews={interviews}
+            interviewLinks={interviewLinks}
+            pendingCount={pendingCounts[dest.id]?.files}
+            backupJob={jobsByDestinationId[dest.id] ?? null}
+            busy={busyId === dest.id}
+            onToggleEnabled={(enabled) => void handleToggle(dest, enabled)}
+            onToggleInterviewLink={(interviewId, isActive) =>
+              void handleToggleInterviewLink(dest.id, interviewId, isActive)
+            }
+            onTest={() => void handleTest(dest)}
+            onBackup={() =>
+              startDestinationBackup({
+                destinationId: dest.id,
+                destinationName: dest.name,
+                linkedInterviewIds,
+                initialPendingFiles: pendingCounts[dest.id]?.files ?? 0,
+              })
+            }
+            onCancelBackup={() => cancelDestinationBackup(dest.id)}
+            onDelete={() => void handleDelete(dest)}
+          />
+        );
+      })}
+    </GroupedList>
   );
 }

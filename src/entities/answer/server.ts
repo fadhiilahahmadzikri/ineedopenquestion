@@ -1,13 +1,19 @@
 import 'server-only';
 export {
-  commitAnswerTx,
+  countPendingBackupForDestinations,
   getAudioStorageStats,
-  listActiveAnswers,
-  listAllAnswersForSession,
-  listAllReferencedAudioPaths,
-  listAudioPathsForSession,
   listPurgeableArchivedAudio,
   listUnarchivedAudioCandidates,
   markAnswersAudioArchivedTx,
+} from './api/answer-archive.repo.server';
+export {
+  commitAnswerTx,
+  findAnswerAudioRecord,
+  listActiveAnswers,
+  listAllAnswersForSession,
+  listAnswersForSessionIds,
+  listAllReferencedAudioPaths,
+  listAudioPathsForInterview,
+  listAudioPathsForSession,
   type CommitAnswerInput,
 } from './api/answer.repo.server';

@@ -13,10 +13,8 @@ import {
   smallint,
   text,
   timestamp,
-  unique,
   uniqueIndex,
   uuid,
-  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 export const interviewStatusEnum = pgEnum('interview_status', ['draft', 'published', 'archived']);
@@ -51,38 +49,20 @@ export const interviews = pgTable(
     slug: text('slug').notNull().unique(),
     title: text('title').notNull(),
     status: interviewStatusEnum('status').notNull().default('draft'),
-    publishedVersionId: uuid('published_version_id'),
+    definition: jsonb('definition').$type<Record<string, unknown>>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check('interviews_slug_format_chk', sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`)],
 );
 
-export const interviewVersions = pgTable(
-  'interview_versions',
-  {
-    id: uuid('id').defaultRandom().primaryKey(),
-    interviewId: uuid('interview_id')
-      .notNull()
-      .references((): AnyPgColumn => interviews.id, { onDelete: 'cascade' }),
-    version: integer('version').notNull(),
-    definition: jsonb('definition').$type<Record<string, unknown>>().notNull(),
-    checksum: text('checksum').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    check('interview_versions_positive_chk', sql`${table.version} > 0`),
-    unique('interview_versions_interview_id_version_key').on(table.interviewId, table.version),
-  ],
-);
-
 export const interviewSessions = pgTable(
   'interview_sessions',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    interviewVersionId: uuid('interview_version_id')
+    interviewId: uuid('interview_id')
       .notNull()
-      .references(() => interviewVersions.id),
+      .references(() => interviews.id, { onDelete: 'cascade' }),
     status: sessionStatusEnum('status').notNull().default('in_progress'),
     tokenHash: text('token_hash').notNull(),
     locale: text('locale').notNull(),
@@ -96,8 +76,8 @@ export const interviewSessions = pgTable(
     completedAt: timestamp('completed_at', { withTimezone: true }),
   },
   (table) => [
-    index('interview_sessions_version_status_idx').on(
-      table.interviewVersionId,
+    index('interview_sessions_interview_status_idx').on(
+      table.interviewId,
       table.status,
       table.startedAt,
     ),
@@ -236,33 +216,39 @@ export const interviewArchiveDestinations = pgTable(
   ],
 );
 
-export const interviewsRelations = relations(interviews, ({ many, one }) => ({
-  versions: many(interviewVersions),
-  destinationLinks: many(interviewArchiveDestinations),
-  publishedVersion: one(interviewVersions, {
-    fields: [interviews.publishedVersionId],
-    references: [interviewVersions.id],
-  }),
-}));
+export const answerDestinationBackups = pgTable(
+  'answer_destination_backups',
+  {
+    answerId: uuid('answer_id')
+      .notNull()
+      .references(() => answers.id, { onDelete: 'cascade' }),
+    destinationId: uuid('destination_id')
+      .notNull()
+      .references(() => archiveDestinations.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id').references(() => archiveBatches.id, { onDelete: 'set null' }),
+    backedUpAt: timestamp('backed_up_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.answerId, table.destinationId] }),
+    index('answer_destination_backups_dest_idx').on(table.destinationId, table.answerId),
+  ],
+);
 
-export const interviewVersionsRelations = relations(interviewVersions, ({ one, many }) => ({
-  interview: one(interviews, {
-    fields: [interviewVersions.interviewId],
-    references: [interviews.id],
-  }),
+export const interviewsRelations = relations(interviews, ({ many }) => ({
   sessions: many(interviewSessions),
+  destinationLinks: many(interviewArchiveDestinations),
 }));
 
 export const interviewSessionsRelations = relations(interviewSessions, ({ one, many }) => ({
-  version: one(interviewVersions, {
-    fields: [interviewSessions.interviewVersionId],
-    references: [interviewVersions.id],
+  interview: one(interviews, {
+    fields: [interviewSessions.interviewId],
+    references: [interviews.id],
   }),
   answers: many(answers),
   events: many(sessionEvents),
 }));
 
-export const answersRelations = relations(answers, ({ one }) => ({
+export const answersRelations = relations(answers, ({ one, many }) => ({
   session: one(interviewSessions, {
     fields: [answers.sessionId],
     references: [interviewSessions.id],
@@ -271,6 +257,7 @@ export const answersRelations = relations(answers, ({ one }) => ({
     fields: [answers.audioArchiveBatchId],
     references: [archiveBatches.id],
   }),
+  destinationBackups: many(answerDestinationBackups),
 }));
 
 export const archiveBatchesRelations = relations(archiveBatches, ({ one, many }) => ({
@@ -290,6 +277,22 @@ export const sessionEventsRelations = relations(sessionEvents, ({ one }) => ({
 
 export const archiveDestinationsRelations = relations(archiveDestinations, ({ many }) => ({
   interviewLinks: many(interviewArchiveDestinations),
+  backupReceipts: many(answerDestinationBackups),
+}));
+
+export const answerDestinationBackupsRelations = relations(answerDestinationBackups, ({ one }) => ({
+  answer: one(answers, {
+    fields: [answerDestinationBackups.answerId],
+    references: [answers.id],
+  }),
+  destination: one(archiveDestinations, {
+    fields: [answerDestinationBackups.destinationId],
+    references: [archiveDestinations.id],
+  }),
+  batch: one(archiveBatches, {
+    fields: [answerDestinationBackups.batchId],
+    references: [archiveBatches.id],
+  }),
 }));
 
 export const interviewArchiveDestinationsRelations = relations(

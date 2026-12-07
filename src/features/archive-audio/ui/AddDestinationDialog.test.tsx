@@ -18,6 +18,7 @@ describe('AddDestinationDialog', () => {
 
     await user.click(screen.getByRole('button', { name: /Bot Telegram/i }));
     expect(screen.getByText('Hubungkan Bot Telegram')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Label di Aplikasi/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Token Bot/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Alamat Webhook Discord/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/ID Chat \/ Grup Tujuan/i)).not.toBeInTheDocument();

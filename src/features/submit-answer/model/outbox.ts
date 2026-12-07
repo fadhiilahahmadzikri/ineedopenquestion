@@ -20,6 +20,7 @@ export interface OutboxEntry {
   payload: CommitAnswerRequest;
   audioBlob: Blob | null;
   audioMime: string;
+  audioDurationMs?: number;
   audioUploaded: boolean;
   status: OutboxEntryStatus;
   attempts: number;
@@ -83,6 +84,7 @@ export async function enqueueOutboxAnswer(input: {
   payload: CommitAnswerRequest;
   audioBlob: Blob | null;
   audioMime: string;
+  audioDurationMs?: number;
   audioUploaded: boolean;
 }): Promise<void> {
   const existing = await readQueue(input.sessionId);
@@ -96,6 +98,7 @@ export async function enqueueOutboxAnswer(input: {
     payload: input.payload,
     audioBlob: input.audioBlob,
     audioMime: input.audioMime,
+    audioDurationMs: input.audioDurationMs,
     audioUploaded: input.audioUploaded,
     status: 'pending',
     attempts: 0,
@@ -160,7 +163,7 @@ export async function flushOutbox(sessionId: string): Promise<void> {
             audio: {
               path: uploaded.path,
               mime: uploaded.mime,
-              durationMs: next.payload.audio?.durationMs ?? 0,
+              durationMs: next.payload.audio?.durationMs ?? next.audioDurationMs ?? 0,
               sizeBytes: uploaded.sizeBytes,
             },
           };

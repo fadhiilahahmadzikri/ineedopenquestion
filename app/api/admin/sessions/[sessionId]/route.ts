@@ -1,1 +1,4 @@
-export { adminDeleteSessionHandler as DELETE } from '@/app/api-routes/admin/delete-session';
+export {
+  adminDeleteSessionHandler as DELETE,
+  adminGetSessionAnswersHandler as GET,
+} from '@/app/api-routes/admin/delete-session';

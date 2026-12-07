@@ -63,6 +63,7 @@ export const ARCHIVE_LIMITS = {
   FREE_STORAGE_QUOTA_BYTES: 1024 * 1024 * 1024, // 1 GiB Supabase Free Plan ceiling reference
   BATCH_MAX_FILES: 50,
   BATCH_MAX_RAW_BYTES: 24 * 1024 * 1024,
+  AUDIO_DOWNLOAD_CONCURRENCY: 6,
   FETCH_TIMEOUT_MS: 30_000,
   MAX_RETRY_ATTEMPTS: 2,
   TEST_PING_TEXT: 'open-question Archive Webhook connection test OK.',
@@ -83,11 +84,25 @@ export const ARCHIVE_EXTERNAL_HOSTS = {
   TELEGRAM_API_BASE: 'https://api.telegram.org' as const,
 } as const;
 
+export const ARCHIVE_BRAND_LOGOS = {
+  discord_webhook: '/brands/discord.svg',
+  telegram_bot: '/brands/telegram.svg',
+} as const;
+
 export const QUESTION_AUDIO_CONFIG = {
   MAX_BYTES: 4 * 1024 * 1024, // 4 MiB Vercel streaming ceiling
   FETCH_TIMEOUT_MS: 15_000,
   CACHE_CONTROL: 'public, s-maxage=3600, stale-while-revalidate=86400',
   GOOGLE_DRIVE_HOSTS: ['drive.google.com', 'docs.google.com', 'drive.usercontent.google.com'] as const,
+} as const;
+
+export const EXPORT_CONFIG = {
+  DEFAULT_SESSION_PAGE_SIZE: 50,
+  MAX_SESSION_PAGE_SIZE: 100,
+  AUDIO_DOWNLOAD_CONCURRENCY: 4,
+  XLSX_FILENAME: 'jawaban-wawancara.xlsx',
+  JSON_FILENAME: 'jawaban-wawancara.json',
+  MISSING_AUDIO_REPORT_FILENAME: 'audio-tidak-tersedia.txt',
 } as const;
 
 export const RATE_LIMIT_WINDOWS = {

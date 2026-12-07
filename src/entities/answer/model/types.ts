@@ -38,7 +38,6 @@ export interface UnarchivedAudioCandidate {
   sessionStatus: 'in_progress' | 'completed' | 'abandoned';
   interviewId: string;
   interviewSlug: string;
-  interviewVersion: number;
   definition: Record<string, unknown>;
   questionId: string;
   inputMethod: InputMethod;

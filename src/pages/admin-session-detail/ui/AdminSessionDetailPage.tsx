@@ -1,16 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { listAllAnswersForSession } from '@/entities/answer/server';
-import { findSessionWithVersionById } from '@/entities/session/server';
-import { DeleteSessionButton } from '@/features/export-responses';
-import {
-  AUDIO_BUCKET_NAME,
-  AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS,
-  PAGE_ROUTES,
-} from '@/shared/config';
-import { formatLocaleLabel, formatSessionStatusLabel } from '@/shared/i18n';
-import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
-import { Badge } from '@/shared/ui/badge';
+import { SessionActionsMenu } from '@/features/export-responses';
+import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
+import { PAGE_ROUTES } from '@/shared/config';
+import { formatSessionStatusLabel } from '@/shared/i18n';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,79 +12,93 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/shared/ui/breadcrumb';
-import { SessionTimeline } from '@/widgets/admin-session-viewer';
+import { SessionAnswersBrowser } from '@/widgets/admin-session-viewer';
 
 export async function AdminSessionDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
+  searchParams?: Promise<{ q?: string }>;
 }) {
   const { sessionId } = await params;
-  const session = await findSessionWithVersionById(sessionId);
-  if (!session) notFound();
+  const sp = (await searchParams) ?? {};
+  const initialQuery = sp.q?.trim() ?? '';
 
-  const attempts = await listAllAnswersForSession(sessionId);
+  const payload = await listSessionAnswersWithAudioUseCase(sessionId, initialQuery);
+  if (!payload) notFound();
 
-  const supabase = getSupabaseSecretClient();
-  const attemptsWithAudio = await Promise.all(
-    attempts.map(async (attempt) => {
-      let signedAudioUrl: string | null = null;
-      if (attempt.audioPath) {
-        const { data } = await supabase.storage
-          .from(AUDIO_BUCKET_NAME)
-          .createSignedUrl(attempt.audioPath, AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS);
-        signedAudioUrl = data?.signedUrl ?? null;
-      }
-      return { ...attempt, signedAudioUrl };
-    }),
-  );
+  const { session, totalCount, items } = payload;
 
   const respondentName =
     typeof session.metadata?.respondentName === 'string' && session.metadata.respondentName.trim()
       ? session.metadata.respondentName.trim()
       : null;
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbLink render={<Link href={PAGE_ROUTES.ADMIN_SESSIONS} />}>
-                  Jawaban Masuk
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbLink
-                  render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(session.interviewId)} />}
-                  className="max-w-xs truncate"
-                >
-                  {session.definition.title}
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>Detail Jawaban</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-          <h1 className="text-xl font-semibold tracking-tight">{session.definition.title}</h1>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {respondentName ? <Badge variant="secondary">{respondentName}</Badge> : null}
-            <Badge variant={session.status === 'completed' ? 'default' : 'secondary'}>
-              {formatSessionStatusLabel(session.status)}
-            </Badge>
-            <Badge variant="outline">{formatLocaleLabel(session.locale)}</Badge>
-            <span>Dimulai {session.startedAt.toLocaleString('id-ID')}</span>
-          </div>
-        </div>
+  const statusDotClass =
+    session.status === 'completed'
+      ? 'size-1.5 rounded-full bg-emerald-500'
+      : session.status === 'in_progress'
+        ? 'size-1.5 rounded-full bg-amber-400'
+        : 'size-1.5 rounded-full bg-muted-foreground/60';
 
-        <DeleteSessionButton sessionId={session.id} />
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink render={<Link href={PAGE_ROUTES.ADMIN_SESSIONS} />}>
+                Jawaban Masuk
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink
+                render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(session.interviewId)} />}
+                className="max-w-xs truncate"
+              >
+                {session.definition.title}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Detail Jawaban</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="text-xl font-semibold tracking-tight">{session.definition.title}</h1>
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+            {respondentName ? (
+              <>
+                <span className="font-medium text-foreground">{respondentName}</span>
+                <span>·</span>
+              </>
+            ) : null}
+            <span className="inline-flex items-center gap-1.5 text-foreground/90">
+              <span className={statusDotClass} aria-hidden="true" />
+              {formatSessionStatusLabel(session.status)}
+            </span>
+            <span>·</span>
+            <span>Dimulai {session.startedAt.toLocaleString('id-ID')}</span>
+          </p>
+        </div>
       </div>
 
-      <SessionTimeline definition={session.definition} attempts={attemptsWithAudio} />
+      <SessionAnswersBrowser
+        sessionId={session.id}
+        initialQuery={initialQuery}
+        initialData={{ totalCount, items }}
+        headerActions={
+          <SessionActionsMenu
+            sessionId={session.id}
+            interviewSlug={session.interviewSlug}
+            respondentName={respondentName}
+          />
+        }
+      />
     </div>
   );
 }

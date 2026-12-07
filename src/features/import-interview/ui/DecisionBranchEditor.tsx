@@ -67,7 +67,7 @@ export function DecisionBranchEditor({
             }
           }}
         >
-          <SelectTrigger id={`preset-${question.id}`} className="w-full sm:max-w-xs">
+          <SelectTrigger id={`preset-${question.id}`} className="w-full sm:w-80">
             <SelectValue>{currentPresetLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -82,7 +82,7 @@ export function DecisionBranchEditor({
       </Field>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+        <div className="flex flex-col gap-3 rounded-xl bg-muted/35 p-3.5">
           <Field>
             <FieldLabel htmlFor={`pos-label-${question.id}`}>Tombol Pilihan 1 (Pro / Ya)</FieldLabel>
             <Input
@@ -114,7 +114,7 @@ export function DecisionBranchEditor({
           </Field>
         </div>
 
-        <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+        <div className="flex flex-col gap-3 rounded-xl bg-muted/35 p-3.5">
           <Field>
             <FieldLabel htmlFor={`neg-label-${question.id}`}>Tombol Pilihan 2 (Kontra / Tidak)</FieldLabel>
             <Input

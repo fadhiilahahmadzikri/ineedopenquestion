@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SearchIcon, XIcon } from 'lucide-react';
-import { Button } from '@/shared/ui/button';
+import { useDebouncedValue } from '@/shared/lib/hooks';
+import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Input } from '@/shared/ui/input';
 import {
   Select,
@@ -13,7 +14,7 @@ import {
   SelectValue,
 } from '@/shared/ui/select';
 
-interface InterviewOption {
+export interface InterviewOption {
   id: string;
   title: string;
 }
@@ -23,6 +24,13 @@ interface AdminSessionsFilterBarProps {
   initialQuery?: string;
   initialStatus?: string;
   initialInterviewId?: string;
+  query?: string;
+  status?: string;
+  interviewId?: string;
+  onQueryChange?: (next: string) => void;
+  onStatusChange?: (next: string) => void;
+  onInterviewChange?: (next: string) => void;
+  onReset?: () => void;
 }
 
 const ALL_VALUE = '__all__';
@@ -39,14 +47,25 @@ export function AdminSessionsFilterBar({
   initialQuery = '',
   initialStatus = '',
   initialInterviewId = '',
+  query,
+  status,
+  interviewId,
+  onQueryChange,
+  onStatusChange,
+  onInterviewChange,
+  onReset,
 }: AdminSessionsFilterBarProps) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '/admin/sessions';
   const searchParams = useSearchParams();
-  const [queryText, setQueryText] = useState(initialQuery);
+  const isControlled = Boolean(onQueryChange);
 
-  const statusValue = initialStatus || ALL_VALUE;
-  const interviewValue = initialInterviewId || ALL_VALUE;
+  const [uncontrolledQuery, setUncontrolledQuery] = useState(initialQuery);
+  const queryValue = isControlled ? (query ?? '') : uncontrolledQuery;
+  const debouncedUncontrolled = useDebouncedValue(uncontrolledQuery, 250);
+
+  const statusValue = (isControlled ? status : initialStatus) || ALL_VALUE;
+  const interviewValue = (isControlled ? interviewId : initialInterviewId) || ALL_VALUE;
 
   function navigateWithParams(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams?.toString() ?? '');
@@ -59,46 +78,67 @@ export function AdminSessionsFilterBar({
       }
     }
     const qs = params.toString();
-    router.push(qs ? `${pathname}?${qs}` : (pathname ?? '/admin/sessions'));
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
+
+  useEffect(() => {
+    if (isControlled) return;
+    if (debouncedUncontrolled.trim() === initialQuery.trim()) return;
+    navigateWithParams({ q: debouncedUncontrolled.trim() || null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedUncontrolled, isControlled]);
 
   function handleSearchSubmit(e: FormEvent) {
     e.preventDefault();
-    navigateWithParams({ q: queryText.trim() || null });
+    if (!isControlled) {
+      navigateWithParams({ q: uncontrolledQuery.trim() || null });
+    }
   }
 
-  const hasFilters = Boolean(initialQuery || initialStatus || initialInterviewId);
+  const hasInterviewFilter = Boolean(interviews && interviews.length > 0 && interviewValue !== ALL_VALUE);
+  const hasFilters = Boolean(queryValue.trim() || statusValue !== ALL_VALUE || hasInterviewFilter);
   const selectedInterviewTitle =
     interviewValue === ALL_VALUE
       ? 'Semua Wawancara'
       : (interviews?.find((iv) => iv.id === interviewValue)?.title ?? 'Semua Wawancara');
 
   return (
-    <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2.5">
-      <div className="relative min-w-52 flex-1">
-        <Input
-          value={queryText}
-          onChange={(e) => setQueryText(e.target.value)}
-          placeholder="Cari nama narasumber atau isi jawaban..."
-          className="pr-9"
+    <form onSubmit={handleSearchSubmit} className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className="relative min-w-52 flex-1 sm:max-w-xs">
+        <SearchIcon
+          className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
         />
-        <Button
-          type="submit"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Cari jawaban"
-          className="absolute top-1/2 right-1 -translate-y-1/2"
-        >
-          <SearchIcon aria-hidden="true" />
-        </Button>
+        <Input
+          type="search"
+          value={queryValue}
+          onChange={(e) => {
+            const val = e.target.value;
+            if (isControlled) {
+              onQueryChange?.(val);
+            } else {
+              setUncontrolledQuery(val);
+            }
+          }}
+          placeholder="Cari nama atau isi jawaban…"
+          className="pl-10"
+          aria-label="Cari jawaban narasumber"
+        />
       </div>
 
       {interviews && interviews.length > 0 ? (
         <Select
           value={interviewValue}
-          onValueChange={(value) => navigateWithParams({ interviewId: value })}
+          onValueChange={(value) => {
+            const normalized = !value || value === ALL_VALUE ? '' : value;
+            if (isControlled && onInterviewChange) {
+              onInterviewChange(normalized);
+            } else {
+              navigateWithParams({ interviewId: normalized || null });
+            }
+          }}
         >
-          <SelectTrigger className="w-52">
+          <SelectTrigger className="w-full sm:w-48" aria-label="Filter wawancara">
             <SelectValue>{selectedInterviewTitle}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -112,8 +152,18 @@ export function AdminSessionsFilterBar({
         </Select>
       ) : null}
 
-      <Select value={statusValue} onValueChange={(value) => navigateWithParams({ status: value })}>
-        <SelectTrigger className="w-44">
+      <Select
+        value={statusValue}
+        onValueChange={(value) => {
+          const normalized = !value || value === ALL_VALUE ? '' : value;
+          if (isControlled && onStatusChange) {
+            onStatusChange(normalized);
+          } else {
+            navigateWithParams({ status: normalized || null });
+          }
+        }}
+      >
+        <SelectTrigger className="w-full sm:w-40" aria-label="Filter status sesi">
           <SelectValue>{STATUS_LABELS[statusValue] ?? 'Semua Status'}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -125,18 +175,18 @@ export function AdminSessionsFilterBar({
       </Select>
 
       {hasFilters ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
+        <ActionIconButton
+          label="Reset pencarian & filter"
           onClick={() => {
-            setQueryText('');
-            router.push(pathname ?? '/admin/sessions');
+            if (isControlled && onReset) {
+              onReset();
+            } else {
+              setUncontrolledQuery('');
+              router.replace(pathname, { scroll: false });
+            }
           }}
-        >
-          <XIcon data-icon="inline-start" aria-hidden="true" />
-          Reset
-        </Button>
+          icon={<XIcon className="size-4" aria-hidden="true" />}
+        />
       ) : null}
     </form>
   );

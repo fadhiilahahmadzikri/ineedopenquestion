@@ -1,14 +1,12 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import {
-  deleteInterviewIfUnused,
-  updateInterviewStatus,
-} from '@/entities/interview/server';
+import { updateInterviewStatus } from '@/entities/interview/server';
 import {
   replaceInterviewDestinationsUseCase,
   toggleInterviewDestinationLinkUseCase,
 } from '@/features/archive-audio/server';
+import { deleteInterviewAndPurgeUseCase } from '@/features/import-interview/server';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import {
   getRequestId,
@@ -74,7 +72,7 @@ export async function adminDeleteInterviewHandler(
     );
   }
 
-  const res = await deleteInterviewIfUnused(id);
+  const res = await deleteInterviewAndPurgeUseCase(id);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return new NextResponse(null, { status: 204 });

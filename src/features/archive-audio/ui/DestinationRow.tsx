@@ -1,25 +1,56 @@
 'use client';
 
-import { BellRingIcon, Trash2Icon } from 'lucide-react';
+import { useState } from 'react';
+import {
+  BellRingIcon,
+  CloudUploadIcon,
+  MoreVerticalIcon,
+  SquareIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
-import { formatBytes } from '@/shared/lib/utils';
-import { Badge } from '@/shared/ui/badge';
+import { cn, formatBytes } from '@/shared/lib/utils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+import { GroupedListItem } from '@/shared/ui/grouped-list';
 import { Spinner } from '@/shared/ui/spinner';
 import { Switch } from '@/shared/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { ArchiveOverviewData } from '../api/archive.client';
 import type { MaskedDestination } from '../model/types';
+import type { WebhookBackupJobState } from '../model/webhook-backup-provider';
+import { InterviewMultiSelectPopover } from './InterviewMultiSelectPopover';
+import { PlatformLogo } from './PlatformLogo';
 
 interface DestinationRowProps {
   destination: MaskedDestination;
   interviews: ArchiveOverviewData['interviews'];
   interviewLinks: ArchiveOverviewData['interviewLinks'];
+  pendingCount?: number;
+  backupJob?: WebhookBackupJobState | null;
   busy: boolean;
   onToggleEnabled: (enabled: boolean) => void;
   onToggleInterviewLink: (interviewId: string, isActive: boolean) => void;
   onTest: () => void;
+  onBackup: () => void;
+  onCancelBackup?: () => void;
   onDelete: () => void;
 }
 
@@ -27,43 +58,52 @@ export function DestinationRow({
   destination,
   interviews,
   interviewLinks,
+  pendingCount,
+  backupJob = null,
   busy,
   onToggleEnabled,
   onToggleInterviewLink,
   onTest,
+  onBackup,
+  onCancelBackup,
   onDelete,
 }: DestinationRowProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   const linkMap = new Map(
     interviewLinks
       .filter((link) => link.destinationId === destination.id)
       .map((link) => [link.interviewId, link.isActive]),
   );
+  const linkedInterviews = interviews.filter((interview) => linkMap.get(interview.id) === true);
+  const linkedIdSet = new Set(linkedInterviews.map((interview) => interview.id));
+
+  const isBackingUp = backupJob?.status === 'running';
+  const showProgressBar = backupJob !== null && backupJob !== undefined;
+  const isIndeterminate =
+    backupJob?.status === 'running' &&
+    backupJob.totalFiles === 0 &&
+    backupJob.processedFiles === 0;
+  const progressPct =
+    backupJob?.status === 'completed'
+      ? 100
+      : backupJob && backupJob.totalFiles > 0
+        ? Math.min(100, Math.round((backupJob.processedFiles / backupJob.totalFiles) * 100))
+        : 0;
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+    <GroupedListItem className="relative space-y-3 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Tooltip>
-            <TooltipTrigger render={<span className="inline-flex items-center" />}>
-              <Switch
-                checked={destination.isEnabled}
-                disabled={busy}
-                aria-label={`Aktifkan atau matikan ${destination.name}`}
-                onCheckedChange={(checked) => onToggleEnabled(checked)}
-              />
-            </TooltipTrigger>
-            <TooltipContent>
-              {destination.isEnabled ? 'Aktif (klik untuk nonaktifkan)' : 'Nonaktif'}
-            </TooltipContent>
-          </Tooltip>
+        <div className="flex min-w-0 items-center gap-3">
+          <PlatformLogo platform={destination.platform} dimmed={!destination.isEnabled} />
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">{destination.name}</span>
-              <Badge variant="secondary">{formatArchivePlatformLabel(destination.platform)}</Badge>
-              <Badge variant="outline">
-                Maks {formatBytes(ARCHIVE_LIMITS.PLATFORMS[destination.platform].maxPartBytes)}
-              </Badge>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-sm font-medium text-foreground">{destination.name}</span>
+              <span className="text-xs text-muted-foreground">
+                · {formatArchivePlatformLabel(destination.platform)} · Maks{' '}
+                {formatBytes(ARCHIVE_LIMITS.PLATFORMS[destination.platform].maxPartBytes)}
+              </span>
             </div>
             <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
               {destination.maskedTarget}
@@ -71,75 +111,167 @@ export function DestinationRow({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="max-md:size-11 md:size-8"
-                  disabled={busy}
-                  aria-label={`Coba kirim pesan uji ke ${destination.name}`}
-                  onClick={onTest}
-                />
-              }
-            >
-              {busy ? (
-                <Spinner className="size-4" />
-              ) : (
-                <BellRingIcon aria-hidden="true" />
-              )}
+            <TooltipTrigger render={<span className="inline-flex items-center" />}>
+              <Switch
+                checked={destination.isEnabled}
+                disabled={busy || isBackingUp}
+                aria-label={`Aktifkan atau matikan ${destination.name}`}
+                onCheckedChange={(checked) => onToggleEnabled(checked)}
+              />
             </TooltipTrigger>
-            <TooltipContent>Coba kirim pesan uji</TooltipContent>
+            <TooltipContent>
+              {destination.isEnabled ? 'Aktif · Klik untuk nonaktifkan' : 'Nonaktif'}
+            </TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="max-md:size-11 md:size-8"
-                  disabled={busy}
-                  aria-label={`Hapus ${destination.name}`}
-                  onClick={onDelete}
-                />
-              }
-            >
-              <Trash2Icon className="text-destructive" aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>Hapus saluran</TooltipContent>
-          </Tooltip>
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={busy}
+                        aria-label={`Menu saluran ${destination.name}`}
+                      />
+                    }
+                  />
+                }
+              >
+                {busy ? (
+                  <Spinner className="size-4" />
+                ) : (
+                  <MoreVerticalIcon className="size-4" aria-hidden="true" />
+                )}
+              </TooltipTrigger>
+              <TooltipContent>Opsi saluran</TooltipContent>
+            </Tooltip>
+
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem
+                disabled={busy || (!isBackingUp && !destination.isEnabled)}
+                onClick={isBackingUp ? onCancelBackup : onBackup}
+              >
+                {isBackingUp ? (
+                  <>
+                    <SquareIcon className="size-3.5 fill-current" aria-hidden="true" />
+                    Batalkan backup
+                  </>
+                ) : (
+                  <>
+                    <CloudUploadIcon aria-hidden="true" />
+                    Backup
+                  </>
+                )}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={busy || isBackingUp} onClick={onTest}>
+                <BellRingIcon aria-hidden="true" />
+                Tes kirim
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={busy || isBackingUp}
+                onClick={() => setConfirmOpen(true)}
+              >
+                <Trash2Icon aria-hidden="true" />
+                Hapus saluran
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      {interviews.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2.5 border-t border-border/70 pt-3 text-xs">
-          <span className="text-muted-foreground">Dipakai untuk wawancara:</span>
-          {interviews.map((interview) => {
-            const isLinked = linkMap.get(interview.id) ?? false;
-            return (
-              <label
-                key={interview.id}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-1.5"
-              >
-                <Switch
-                  size="sm"
-                  checked={isLinked}
-                  disabled={busy || !destination.isEnabled}
-                  onCheckedChange={(checked) => onToggleInterviewLink(interview.id, checked)}
-                />
-                <span className={destination.isEnabled ? 'text-foreground' : 'text-muted-foreground'}>
-                  {interview.title}
-                </span>
-              </label>
-            );
-          })}
+      {interviews.length > 0 || showProgressBar || typeof pendingCount === 'number' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3 text-xs">
+          {interviews.length > 0 ? (
+            <InterviewMultiSelectPopover
+              interviews={interviews}
+              linkedIds={linkedIdSet}
+              disabled={busy || isBackingUp || !destination.isEnabled}
+              onToggleInterviewLink={onToggleInterviewLink}
+            />
+          ) : (
+            <span />
+          )}
+
+          {backupJob?.status === 'running' ? (
+            <span className="font-mono text-[11px] text-primary">
+              {backupJob.totalFiles > 0
+                ? `Membackup ${backupJob.processedFiles}/${backupJob.totalFiles} file`
+                : 'Mengirim ZIP backup…'}
+            </span>
+          ) : backupJob?.status === 'completed' ? (
+            <span className="font-mono text-[11px] text-primary">
+              Terkirim {backupJob.processedFiles} file
+            </span>
+          ) : backupJob?.status === 'error' ? (
+            <span className="max-w-64 truncate text-[11px] text-destructive">
+              {backupJob.errorMessage ?? 'Gagal mengirim backup'}
+            </span>
+          ) : typeof pendingCount === 'number' && pendingCount > 0 ? (
+            <span className="font-mono text-[11px] text-muted-foreground">
+              {pendingCount} file siap backup
+            </span>
+          ) : null}
         </div>
       ) : null}
-    </div>
+
+      {showProgressBar ? (
+        <div
+          role="progressbar"
+          aria-label={`Progress backup ${destination.name}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPct}
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-primary/15"
+        >
+          <div
+            className={cn(
+              'h-full transition-all duration-300 ease-out',
+              backupJob?.status === 'error' ? 'bg-destructive' : 'bg-primary',
+              isIndeterminate ? 'w-1/3 animate-pulse' : '',
+            )}
+            style={
+              backupJob?.status === 'error'
+                ? { width: '100%' }
+                : isIndeterminate
+                  ? undefined
+                  : { width: `${progressPct}%` }
+            }
+          />
+        </div>
+      ) : null}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus saluran &ldquo;{destination.name}&rdquo;?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Saluran ini tidak akan menerima paket arsip audio lagi setelah dihapus. File arsip yang
+              sudah pernah terkirim sebelumnya tetap tersimpan di platform tujuan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={busy}
+              onClick={() => {
+                setConfirmOpen(false);
+                onDelete();
+              }}
+            >
+              Hapus Saluran
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </GroupedListItem>
   );
 }

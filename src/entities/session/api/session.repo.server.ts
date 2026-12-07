@@ -10,16 +10,14 @@ import {
   getDb,
   interviews,
   interviewSessions,
-  interviewVersions,
   sessionEvents,
 } from '@/shared/lib/db';
 import type { SessionStatus } from '../model/types';
 
-export interface SessionWithVersion {
+export interface SessionWithInterview {
   id: string;
   interviewId: string;
   interviewSlug: string;
-  interviewVersionId: string;
   status: SessionStatus;
   tokenHash: string;
   locale: string;
@@ -37,7 +35,6 @@ export interface AdminSessionListItem {
   interviewId: string;
   interviewTitle: string;
   interviewSlug: string;
-  version: number;
   status: SessionStatus;
   locale: string;
   respondentName: string | null;
@@ -57,7 +54,7 @@ export interface AdminSessionListResult {
 }
 
 export async function createSessionRecord(input: {
-  interviewVersionId: string;
+  interviewId: string;
   tokenHash: string;
   locale: string;
   consentTextVersion: string;
@@ -69,7 +66,7 @@ export async function createSessionRecord(input: {
   const [created] = await db
     .insert(interviewSessions)
     .values({
-      interviewVersionId: input.interviewVersionId,
+      interviewId: input.interviewId,
       status: 'in_progress',
       tokenHash: input.tokenHash,
       locale: input.locale,
@@ -87,16 +84,15 @@ export async function createSessionRecord(input: {
   return created;
 }
 
-export async function findSessionWithVersionById(
+export async function findSessionWithInterviewById(
   sessionId: string,
-): Promise<SessionWithVersion | null> {
+): Promise<SessionWithInterview | null> {
   const db = getDb();
   const rows = await db
     .select({
       id: interviewSessions.id,
       interviewId: interviews.id,
       interviewSlug: interviews.slug,
-      interviewVersionId: interviewSessions.interviewVersionId,
       status: interviewSessions.status,
       tokenHash: interviewSessions.tokenHash,
       locale: interviewSessions.locale,
@@ -106,11 +102,10 @@ export async function findSessionWithVersionById(
       lastSeenAt: interviewSessions.lastSeenAt,
       completedAt: interviewSessions.completedAt,
       metadata: interviewSessions.metadata,
-      definition: interviewVersions.definition,
+      definition: interviews.definition,
     })
     .from(interviewSessions)
-    .innerJoin(interviewVersions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
-    .innerJoin(interviews, eq(interviewVersions.interviewId, interviews.id))
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
     .where(eq(interviewSessions.id, sessionId))
     .limit(1);
 
@@ -152,17 +147,38 @@ export async function appendSessionEvents(
   );
 }
 
-export async function listSessionsForAdmin(filters: {
+export interface ExportableSessionRow {
+  sessionId: string;
+  interviewId: string;
+  interviewTitle: string;
+  interviewSlug: string;
+  respondentName: string | null;
+  status: SessionStatus;
+  startedAt: Date;
+  completedAt: Date | null;
+  definition: InterviewDefinition;
+}
+
+export interface ExportableSessionPageResult {
+  items: ExportableSessionRow[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+function buildAdminSessionWhereClause(filters: {
   interviewId?: string;
+  sessionId?: string;
   status?: SessionStatus;
   query?: string;
-  page?: number;
-  pageSize?: number | 'all';
-}): Promise<AdminSessionListResult> {
-  const db = getDb();
+}) {
   const conditions = [];
   if (filters.interviewId) {
     conditions.push(eq(interviews.id, filters.interviewId));
+  }
+  if (filters.sessionId) {
+    conditions.push(eq(interviewSessions.id, filters.sessionId));
   }
   if (filters.status) {
     conditions.push(eq(interviewSessions.status, filters.status));
@@ -183,14 +199,23 @@ export async function listSessionsForAdmin(filters: {
       ),
     );
   }
+  return conditions.length > 0 ? and(...conditions) : undefined;
+}
 
-  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+export async function listSessionsForAdmin(filters: {
+  interviewId?: string;
+  status?: SessionStatus;
+  query?: string;
+  page?: number;
+  pageSize?: number | 'all';
+}): Promise<AdminSessionListResult> {
+  const db = getDb();
+  const whereClause = buildAdminSessionWhereClause(filters);
 
   const [countRow] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(interviewSessions)
-    .innerJoin(interviewVersions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
-    .innerJoin(interviews, eq(interviewVersions.interviewId, interviews.id))
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
     .where(whereClause);
 
   const totalCount = countRow?.total ?? 0;
@@ -213,7 +238,6 @@ export async function listSessionsForAdmin(filters: {
       interviewId: interviews.id,
       interviewTitle: interviews.title,
       interviewSlug: interviews.slug,
-      version: interviewVersions.version,
       status: interviewSessions.status,
       locale: interviewSessions.locale,
       respondentName: sql<string | null>`nullif(trim(coalesce(${interviewSessions.metadata}->>'respondentName', '')), '')`,
@@ -233,11 +257,10 @@ export async function listSessionsForAdmin(filters: {
       activeAnswerCount: sql<number>`count(${answers.id}) filter (where ${answers.supersededAt} is null)::int`,
     })
     .from(interviewSessions)
-    .innerJoin(interviewVersions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
-    .innerJoin(interviews, eq(interviewVersions.interviewId, interviews.id))
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
     .leftJoin(answers, eq(answers.sessionId, interviewSessions.id))
     .where(whereClause)
-    .groupBy(interviewSessions.id, interviews.id, interviewVersions.version)
+    .groupBy(interviewSessions.id, interviews.id)
     .orderBy(desc(interviewSessions.startedAt));
 
   const items =
@@ -254,6 +277,105 @@ export async function listSessionsForAdmin(filters: {
   };
 }
 
+function parseDefinitionCached(
+  interviewId: string,
+  raw: unknown,
+  cache: Map<string, InterviewDefinition>,
+): InterviewDefinition {
+  const cached = cache.get(interviewId);
+  if (cached) return cached;
+  const parsed = interviewSchema.parse(raw);
+  cache.set(interviewId, parsed);
+  return parsed;
+}
+
+export async function listExportableSessionsPage(filters: {
+  interviewId?: string;
+  sessionId?: string;
+  status?: SessionStatus;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<ExportableSessionPageResult> {
+  const db = getDb();
+  const whereClause = buildAdminSessionWhereClause(filters);
+
+  const [countRow] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(interviewSessions)
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+    .where(whereClause);
+
+  const totalCount = countRow?.total ?? 0;
+  const effectivePageSize = Math.min(
+    ADMIN_SESSIONS_MAX_PAGE_SIZE,
+    Math.max(1, filters.pageSize ?? 50),
+  );
+  const totalPages = Math.max(1, Math.ceil(totalCount / effectivePageSize));
+  const safePage = Math.min(totalPages, Math.max(1, filters.page ?? 1));
+  const offset = (safePage - 1) * effectivePageSize;
+
+  const rows = await db
+    .select({
+      sessionId: interviewSessions.id,
+      interviewId: interviews.id,
+      interviewTitle: interviews.title,
+      interviewSlug: interviews.slug,
+      respondentName: sql<string | null>`nullif(trim(coalesce(${interviewSessions.metadata}->>'respondentName', '')), '')`,
+      status: interviewSessions.status,
+      startedAt: interviewSessions.startedAt,
+      completedAt: interviewSessions.completedAt,
+      definition: interviews.definition,
+    })
+    .from(interviewSessions)
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+    .where(whereClause)
+    .orderBy(desc(interviewSessions.startedAt))
+    .limit(effectivePageSize)
+    .offset(offset);
+
+  const definitionCache = new Map<string, InterviewDefinition>();
+  return {
+    items: rows.map((r) => ({
+      ...r,
+      definition: parseDefinitionCached(r.interviewId, r.definition, definitionCache),
+    })),
+    totalCount,
+    page: safePage,
+    pageSize: effectivePageSize,
+    totalPages,
+  };
+}
+
+export async function listExportableSessionsByIds(
+  sessionIds: string[],
+): Promise<ExportableSessionRow[]> {
+  if (sessionIds.length === 0) return [];
+  const db = getDb();
+  const rows = await db
+    .select({
+      sessionId: interviewSessions.id,
+      interviewId: interviews.id,
+      interviewTitle: interviews.title,
+      interviewSlug: interviews.slug,
+      respondentName: sql<string | null>`nullif(trim(coalesce(${interviewSessions.metadata}->>'respondentName', '')), '')`,
+      status: interviewSessions.status,
+      startedAt: interviewSessions.startedAt,
+      completedAt: interviewSessions.completedAt,
+      definition: interviews.definition,
+    })
+    .from(interviewSessions)
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+    .where(inArray(interviewSessions.id, sessionIds))
+    .orderBy(desc(interviewSessions.startedAt));
+
+  const definitionCache = new Map<string, InterviewDefinition>();
+  return rows.map((r) => ({
+    ...r,
+    definition: parseDefinitionCached(r.interviewId, r.definition, definitionCache),
+  }));
+}
+
 export async function deleteSessionRow(sessionId: string): Promise<void> {
   const db = getDb();
   await db.delete(interviewSessions).where(eq(interviewSessions.id, sessionId));
@@ -267,10 +389,10 @@ export async function findExpiredSessionsForRetention(): Promise<
     .select({
       id: interviewSessions.id,
       startedAt: interviewSessions.startedAt,
-      definition: interviewVersions.definition,
+      definition: interviews.definition,
     })
     .from(interviewSessions)
-    .innerJoin(interviewVersions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
     .where(lt(interviewSessions.startedAt, new Date(Date.now() - 24 * 60 * 60 * 1000)));
 
   const nowMs = Date.now();

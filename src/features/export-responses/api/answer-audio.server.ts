@@ -1,0 +1,61 @@
+import 'server-only';
+import { findAnswerAudioRecord } from '@/entities/answer/server';
+import {
+  AUDIO_BUCKET_NAME,
+  AUDIO_MAX_BYTES,
+  AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS,
+  QUESTION_AUDIO_CONFIG,
+} from '@/shared/config';
+import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
+import { proxyRangeAudioStream } from '@/shared/lib/http';
+import { err, type Result } from '@/shared/lib/result';
+import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
+import { baseMime, extensionForMime } from '@/shared/lib/voice';
+
+export async function streamAdminAnswerAudioUseCase(input: {
+  sessionId: string;
+  answerId: string;
+  rangeHeader: string | null;
+  download: boolean;
+}): Promise<Result<Response, AppError>> {
+  const row = await findAnswerAudioRecord(input.sessionId, input.answerId);
+  if (!row || !row.audioPath) {
+    return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Rekaman audio tidak ditemukan.', 404));
+  }
+
+  const supabase = getSupabaseSecretClient();
+  const { data, error } = await supabase.storage
+    .from(AUDIO_BUCKET_NAME)
+    .createSignedUrl(row.audioPath, AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS);
+
+  if (error || !data?.signedUrl) {
+    return err(
+      appError(
+        ERROR_CODES.AUDIO_UNACCESSIBLE,
+        error?.message ?? 'Gagal menyiapkan tautan streaming audio.',
+        502,
+      ),
+    );
+  }
+
+  const fallbackMime = row.audioMime ? baseMime(row.audioMime) : 'audio/webm';
+  const ext = extensionForMime(fallbackMime);
+  const safeQuestionId = row.questionId.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+  return proxyRangeAudioStream(data.signedUrl, {
+    rangeHeader: input.rangeHeader,
+    cacheControl: 'private, no-store',
+    maxBytes: AUDIO_MAX_BYTES,
+    fetchTimeoutMs: QUESTION_AUDIO_CONFIG.FETCH_TIMEOUT_MS,
+    resolveContentType: (upstreamContentType) => {
+      if (row.audioMime) return row.audioMime;
+      if (upstreamContentType && upstreamContentType !== 'application/octet-stream') {
+        return upstreamContentType;
+      }
+      return fallbackMime;
+    },
+    ...(input.download
+      ? { contentDisposition: `attachment; filename="jawaban-${safeQuestionId}.${ext}"` }
+      : {}),
+  });
+}

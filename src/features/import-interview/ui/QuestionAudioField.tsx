@@ -5,8 +5,8 @@ import { SquareIcon, Volume2Icon } from 'lucide-react';
 import { validateQuestionAudioUrl } from '@/entities/interview';
 import { API_ROUTES } from '@/shared/config';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
+import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
-import { Button } from '@/shared/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
@@ -119,7 +119,7 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
       <FieldLabel htmlFor={`q-audio-${questionId}`}>
         Audio Suara Pertanyaan (opsional, Google Drive / URL HTTPS)
       </FieldLabel>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex items-center gap-2">
         <Input
           id={`q-audio-${questionId}`}
           type="url"
@@ -131,22 +131,29 @@ export function QuestionAudioField({ questionId, value, onChange }: QuestionAudi
             onChange(e.target.value);
           }}
         />
-        <Button
-          type="button"
+        <ActionIconButton
+          label={
+            testingState === 'playing'
+              ? 'Hentikan uji audio'
+              : testingState === 'loading'
+                ? 'Memuat audio…'
+                : 'Uji putar audio'
+          }
           variant="outline"
+          size="icon"
           disabled={!trimmed || testingState === 'loading'}
           onClick={() => void handleTestAudio()}
-          className="shrink-0 sm:min-w-28"
-        >
-          {testingState === 'loading' ? (
-            <Spinner data-icon="inline-start" />
-          ) : testingState === 'playing' ? (
-            <SquareIcon data-icon="inline-start" aria-hidden="true" />
-          ) : (
-            <Volume2Icon data-icon="inline-start" aria-hidden="true" />
-          )}
-          {testingState === 'playing' ? 'Hentikan' : 'Uji Putar'}
-        </Button>
+          className="shrink-0"
+          icon={
+            testingState === 'loading' ? (
+              <Spinner />
+            ) : testingState === 'playing' ? (
+              <SquareIcon className="size-4" aria-hidden="true" />
+            ) : (
+              <Volume2Icon className="size-4" aria-hidden="true" />
+            )
+          }
+        />
       </div>
       {testingState === 'playing' ? (
         <div className="mt-1 rounded-lg border border-border bg-[#0b101b] px-3 py-2">

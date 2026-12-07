@@ -1,0 +1,35 @@
+'use client';
+
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { fetchAdminSessionsClient } from '../api/sessions.client';
+import type { AdminSessionListResponse, AdminSessionsQueryParams } from '../model/types';
+
+function normalizeParams(params: AdminSessionsQueryParams) {
+  return {
+    interviewId: params.interviewId?.trim() ?? '',
+    status: params.status?.trim() ?? '',
+    query: params.query?.trim() ?? '',
+    page: Math.max(1, params.page ?? 1),
+  };
+}
+
+export function useAdminSessionsQuery(
+  params: AdminSessionsQueryParams,
+  initialParams: AdminSessionsQueryParams,
+  initialData: AdminSessionListResponse,
+) {
+  const current = normalizeParams(params);
+  const initial = normalizeParams(initialParams);
+  const matchesInitial =
+    current.interviewId === initial.interviewId &&
+    current.status === initial.status &&
+    current.query === initial.query &&
+    current.page === initial.page;
+
+  return useQuery({
+    queryKey: ['admin-sessions', current] as const,
+    queryFn: ({ signal }) => fetchAdminSessionsClient(current, signal),
+    initialData: matchesInitial ? initialData : undefined,
+    placeholderData: keepPreviousData,
+  });
+}

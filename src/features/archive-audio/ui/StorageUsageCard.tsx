@@ -6,14 +6,7 @@ import type { AudioStorageStats } from '@/entities/answer';
 import { ARCHIVE_LIMITS, PAGE_ROUTES } from '@/shared/config';
 import { formatBytes } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/shared/ui/empty';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Progress } from '@/shared/ui/progress';
 import { Spinner } from '@/shared/ui/spinner';
 
@@ -36,82 +29,76 @@ export function StorageUsageCard({
     100,
     Math.round((stats.storedTotalBytes / ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES) * 1000) / 10,
   );
-  const archivableCount = stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount;
+  const readyArchiveCount = stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount;
+  const totalUnarchivedCount = readyArchiveCount + stats.unarchivedInProgressCount;
+  const hasActions = totalUnarchivedCount > 0 || stats.archivedStillInStorageCount > 0;
 
   return (
-    <Card>
-      <CardHeader className="gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <HardDriveIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <CardTitle className="text-base">Kapasitas Penyimpanan Audio</CardTitle>
-          </div>
-          <span className="font-mono text-xs text-muted-foreground">
-            {formatBytes(stats.storedTotalBytes)} /{' '}
-            {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)} ({quotaPct}%)
-          </span>
-        </div>
-        <CardDescription>
-          Batas penyimpanan gratis adalah 1 GB. Transkrip teks tetap aman tersimpan selamanya
-          meski file suara dihapus setelah diarsipkan.
-        </CardDescription>
-      </CardHeader>
+    <GroupedSection
+      title="Kapasitas Penyimpanan Audio"
+      description="Batas penyimpanan gratis adalah 1 GB. Transkrip teks tetap aman tersimpan meski file audio dibersihkan."
+      action={
+        <span className="font-mono text-xs text-muted-foreground">
+          {formatBytes(stats.storedTotalBytes)} /{' '}
+          {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)} ({quotaPct}%)
+        </span>
+      }
+    >
+      <GroupedList>
+        <GroupedListItem className="space-y-3.5">
+          <Progress value={quotaPct} aria-label={`Penggunaan penyimpanan ${quotaPct}%`} />
 
-      <CardContent className="flex flex-col gap-4">
-        <Progress value={quotaPct} />
-
-        {stats.storedFileCount === 0 ? (
-          <Empty className="border py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <HardDriveIcon aria-hidden="true" />
-              </EmptyMedia>
-              <EmptyTitle>Penyimpanan bersih</EmptyTitle>
-              <EmptyDescription>
-                Belum ada rekaman suara baru yang tersimpan untuk diarsipkan.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-muted-foreground">
+          {stats.storedFileCount === 0 ? (
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+              <HardDriveIcon className="size-4 shrink-0" aria-hidden="true" />
+              <span>Penyimpanan bersih. Belum ada rekaman suara baru untuk diarsipkan.</span>
+            </div>
+          ) : (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>
                 Tersimpan:{' '}
-                <strong className="text-foreground">
+                <strong className="font-medium text-foreground">
                   {stats.storedFileCount} file ({formatBytes(stats.storedTotalBytes)})
                 </strong>
               </span>
               {stats.unarchivedCompletedCount > 0 ? (
-                <span>
-                  Siap diarsip:{' '}
-                  <strong className="text-foreground">
-                    {stats.unarchivedCompletedCount} file (
-                    {formatBytes(stats.unarchivedCompletedBytes)})
-                  </strong>
-                </span>
+                <>
+                  <span>·</span>
+                  <span>
+                    Siap diarsip:{' '}
+                    <strong className="font-medium text-foreground">
+                      {stats.unarchivedCompletedCount} file (
+                      {formatBytes(stats.unarchivedCompletedBytes)})
+                    </strong>
+                  </span>
+                </>
               ) : null}
               {stats.unarchivedAbandonedCount > 0 ? (
-                <span>
-                  Tidak dilanjutkan:{' '}
-                  <strong className="text-foreground">{stats.unarchivedAbandonedCount} file</strong>
-                </span>
+                <>
+                  <span>·</span>
+                  <span>Tidak dilanjutkan: {stats.unarchivedAbandonedCount} file</span>
+                </>
               ) : null}
               {stats.unarchivedInProgressCount > 0 ? (
-                <span>
-                  Sedang berlangsung:{' '}
-                  <strong className="text-foreground">
-                    {stats.unarchivedInProgressCount} file
-                  </strong>
-                </span>
+                <>
+                  <span>·</span>
+                  <span>Sedang berlangsung: {stats.unarchivedInProgressCount} file</span>
+                </>
               ) : null}
-            </div>
+            </p>
+          )}
+        </GroupedListItem>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {archivableCount > 0 ? (
+        {hasActions ? (
+          <GroupedListItem className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {totalUnarchivedCount > 0 ? (
                 hasEnabledDestination ? (
                   <Button type="button" onClick={onOpenArchiveModal}>
                     <ArchiveIcon data-icon="inline-start" aria-hidden="true" />
-                    Arsipkan Rekaman ({archivableCount})
+                    {readyArchiveCount > 0
+                      ? `Backup & Arsipkan Rekaman (${readyArchiveCount})`
+                      : `Backup Rekaman Berjalan (${stats.unarchivedInProgressCount})`}
                   </Button>
                 ) : (
                   <Button
@@ -123,27 +110,27 @@ export function StorageUsageCard({
                   </Button>
                 )
               ) : null}
-
-              {stats.archivedStillInStorageCount > 0 ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={purging}
-                  onClick={onPurgeAlreadyArchived}
-                >
-                  {purging ? (
-                    <Spinner className="size-3.5" />
-                  ) : (
-                    <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-                  )}
-                  Bersihkan {stats.archivedStillInStorageCount} File Terarsip
-                </Button>
-              ) : null}
             </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+
+            {stats.archivedStillInStorageCount > 0 ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={purging}
+                onClick={onPurgeAlreadyArchived}
+              >
+                {purging ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+                )}
+                Bersihkan {stats.archivedStillInStorageCount} File Terarsip
+              </Button>
+            ) : null}
+          </GroupedListItem>
+        ) : null}
+      </GroupedList>
+    </GroupedSection>
   );
 }

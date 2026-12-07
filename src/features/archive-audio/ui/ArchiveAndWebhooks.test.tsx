@@ -1,0 +1,317 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/shared/ui/tooltip';
+import { WebhookBackupProvider } from '../model/webhook-backup-provider';
+import { AdminWebhooksConsole } from './AdminWebhooksConsole';
+import { ArchiveBatchHistory } from './ArchiveBatchHistory';
+import { ArchiveBatchRunner } from './ArchiveBatchRunner';
+import { DestinationRow } from './DestinationRow';
+import { StorageUsageCard } from './StorageUsageCard';
+
+describe('Archive and Webhooks refined UI', () => {
+  it('renders clean StorageUsageCard stats and archive triggers', async () => {
+    const user = userEvent.setup();
+    const onOpenArchiveModal = vi.fn();
+    const onPurgeAlreadyArchived = vi.fn();
+
+    render(
+      <StorageUsageCard
+        stats={{
+          storedFileCount: 3,
+          storedTotalBytes: 2048,
+          unarchivedCompletedCount: 2,
+          unarchivedCompletedBytes: 1536,
+          unarchivedAbandonedCount: 0,
+          unarchivedAbandonedBytes: 0,
+          unarchivedInProgressCount: 0,
+          unarchivedInProgressBytes: 0,
+          archivedStillInStorageCount: 1,
+          archivedStillInStorageBytes: 512,
+        }}
+        hasEnabledDestination
+        purging={false}
+        onOpenArchiveModal={onOpenArchiveModal}
+        onPurgeAlreadyArchived={onPurgeAlreadyArchived}
+      />,
+    );
+
+    expect(screen.getByText('Kapasitas Penyimpanan Audio')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Arsipkan Rekaman \(2\)/i }));
+    expect(onOpenArchiveModal).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /Bersihkan 1 File Terarsip/i }));
+    expect(onPurgeAlreadyArchived).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders flat ArchiveBatchHistory rows without table wrappers', () => {
+    const { container } = render(
+      <ArchiveBatchHistory
+        batches={[
+          {
+            id: 'b-1',
+            interviewId: null,
+            destinationIds: ['d-1'],
+            status: 'completed',
+            fileCount: 4,
+            totalAudioBytes: 4096,
+            zipPartCount: 1,
+            deletedFromStorage: true,
+            errorMessage: null,
+            createdAt: '2026-12-07T09:00:00.000Z',
+            completedAt: '2026-12-07T09:01:00.000Z',
+          },
+        ]}
+      />,
+    );
+
+    expect(container.querySelector('table')).toBeNull();
+    expect(screen.getByText('Riwayat Pengiriman Arsip (1)')).toBeInTheDocument();
+    expect(screen.getByText('Selesai')).toBeInTheDocument();
+    expect(screen.getByText(/4 file · 4\.00 KB · 1 ZIP · Storage dibersihkan/)).toBeInTheDocument();
+  });
+
+  it('renders platform brand logo, Switch + MoreVert menu only on trailing edge, and confirms deletion via menu', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    const onTest = vi.fn();
+
+    const { container } = render(
+      <TooltipProvider>
+        <DestinationRow
+          destination={{
+            id: 'dest-1',
+            name: 'Discord Riset',
+            platform: 'discord_webhook',
+            maskedTarget: 'https://discord.com/api/webhooks/...xyz',
+            isEnabled: true,
+            createdAt: '2026-12-07T08:00:00.000Z',
+          }}
+          interviews={[]}
+          interviewLinks={[]}
+          busy={false}
+          onToggleEnabled={vi.fn()}
+          onToggleInterviewLink={vi.fn()}
+          onTest={onTest}
+          onBackup={vi.fn()}
+          onDelete={onDelete}
+        />
+      </TooltipProvider>,
+    );
+
+    const logoImg = container.querySelector('img[src="/brands/discord.svg"]');
+    expect(logoImg).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tes Kirim' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Backup' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Menu saluran Discord Riset' }));
+    await user.click(await screen.findByText('Tes kirim'));
+    expect(onTest).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Menu saluran Discord Riset' }));
+    await user.click(await screen.findByText('Hapus saluran'));
+    expect(onDelete).not.toHaveBeenCalled();
+
+    expect(await screen.findByText(/Hapus saluran “Discord Riset”\?/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hapus Saluran' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits extra interview pills beside selector, triggers Backup & Batalkan via MoreVert, and renders bottom-border progress bar', async () => {
+    const user = userEvent.setup();
+    const onOpenArchiveModal = vi.fn();
+    const onToggleInterviewLink = vi.fn();
+    const onBackup = vi.fn();
+    const onCancelBackup = vi.fn();
+
+    const { container } = render(
+      <TooltipProvider>
+        <StorageUsageCard
+          stats={{
+            storedFileCount: 1,
+            storedTotalBytes: 1024,
+            unarchivedCompletedCount: 0,
+            unarchivedCompletedBytes: 0,
+            unarchivedAbandonedCount: 0,
+            unarchivedAbandonedBytes: 0,
+            unarchivedInProgressCount: 1,
+            unarchivedInProgressBytes: 1024,
+            archivedStillInStorageCount: 0,
+            archivedStillInStorageBytes: 0,
+          }}
+          hasEnabledDestination
+          purging={false}
+          onOpenArchiveModal={onOpenArchiveModal}
+          onPurgeAlreadyArchived={vi.fn()}
+        />
+        <DestinationRow
+          destination={{
+            id: 'dest-1',
+            name: 'Discord Riset',
+            platform: 'discord_webhook',
+            maskedTarget: 'https://discord.com/api/webhooks/...xyz',
+            isEnabled: true,
+            createdAt: '2026-12-07T08:00:00.000Z',
+          }}
+          interviews={[
+            {
+              id: 'int-1',
+              slug: 'pasien',
+              title: 'Pengalaman Pasien',
+              description: null,
+              status: 'published',
+              questionCount: 5,
+              estimatedMinutes: 3,
+              sessionCount: 1,
+              completedCount: 0,
+              activeWebhookCount: 1,
+              updatedAt: '2026-12-07T08:00:00.000Z',
+            },
+            {
+              id: 'int-2',
+              slug: 'klinik',
+              title: 'Website Klinik',
+              description: null,
+              status: 'published',
+              questionCount: 5,
+              estimatedMinutes: 3,
+              sessionCount: 1,
+              completedCount: 0,
+              activeWebhookCount: 1,
+              updatedAt: '2026-12-07T08:00:00.000Z',
+            },
+          ]}
+          interviewLinks={[
+            { interviewId: 'int-1', destinationId: 'dest-1', isActive: true },
+            { interviewId: 'int-2', destinationId: 'dest-1', isActive: true },
+          ]}
+          pendingCount={4}
+          busy={false}
+          onToggleEnabled={vi.fn()}
+          onToggleInterviewLink={onToggleInterviewLink}
+          onTest={vi.fn()}
+          onBackup={onBackup}
+          onDelete={vi.fn()}
+        />
+        <DestinationRow
+          destination={{
+            id: 'dest-2',
+            name: 'Telegram Klinik',
+            platform: 'telegram_bot',
+            maskedTarget: 'Chat -100123',
+            isEnabled: true,
+            createdAt: '2026-12-07T08:00:00.000Z',
+          }}
+          interviews={[]}
+          interviewLinks={[]}
+          backupJob={{
+            destinationId: 'dest-2',
+            status: 'running',
+            processedFiles: 3,
+            totalFiles: 6,
+            batchesSent: 1,
+            errorMessage: null,
+          }}
+          busy={false}
+          onToggleEnabled={vi.fn()}
+          onToggleInterviewLink={vi.fn()}
+          onTest={vi.fn()}
+          onBackup={vi.fn()}
+          onCancelBackup={onCancelBackup}
+          onDelete={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(container.querySelector('img[src="/brands/telegram.svg"]')).not.toBeNull();
+    expect(screen.queryByText(/Wawancara terhubung:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Pengalaman Pasien')).not.toBeInTheDocument();
+    expect(screen.getByText('4 file siap backup')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Backup Rekaman Berjalan \(1\)/i }));
+    expect(onOpenArchiveModal).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Cakupan wawancara' }));
+    await user.click(await screen.findByText('Pengalaman Pasien'));
+    expect(onToggleInterviewLink).toHaveBeenCalledWith('int-1', false);
+
+    await user.click(screen.getByRole('button', { name: 'Menu saluran Discord Riset' }));
+    await user.click(await screen.findByText('Backup'));
+    expect(onBackup).toHaveBeenCalledTimes(1);
+
+    const progress = screen.getByRole('progressbar', { name: 'Progress backup Telegram Klinik' });
+    expect(progress).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByText('Membackup 3/6 file')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Menu saluran Telegram Klinik' }));
+    await user.click(await screen.findByText('Batalkan backup'));
+    expect(onCancelBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits cross-page Buka Penyimpanan & Arsip button on AdminWebhooksConsole', () => {
+    render(
+      <TooltipProvider>
+        <WebhookBackupProvider>
+          <AdminWebhooksConsole
+            initialOverview={{
+              stats: {
+                storedFileCount: 0,
+                storedTotalBytes: 0,
+                unarchivedCompletedCount: 0,
+                unarchivedCompletedBytes: 0,
+                unarchivedAbandonedCount: 0,
+                unarchivedAbandonedBytes: 0,
+                unarchivedInProgressCount: 0,
+                unarchivedInProgressBytes: 0,
+                archivedStillInStorageCount: 0,
+                archivedStillInStorageBytes: 0,
+              },
+              destinations: [],
+              batches: [],
+              interviews: [],
+              interviewLinks: [],
+              pendingCounts: {},
+            }}
+          />
+        </WebhookBackupProvider>
+      </TooltipProvider>,
+    );
+
+    expect(screen.queryByText(/Buka Penyimpanan & Arsip/i)).not.toBeInTheDocument();
+  });
+
+  it('defaults ArchiveBatchRunner to Backup Saja when only in_progress recordings exist', () => {
+    render(
+      <ArchiveBatchRunner
+        stats={{
+          storedFileCount: 1,
+          storedTotalBytes: 1024,
+          unarchivedCompletedCount: 0,
+          unarchivedCompletedBytes: 0,
+          unarchivedAbandonedCount: 0,
+          unarchivedAbandonedBytes: 0,
+          unarchivedInProgressCount: 1,
+          unarchivedInProgressBytes: 1024,
+          archivedStillInStorageCount: 0,
+          archivedStillInStorageBytes: 0,
+        }}
+        interviews={[]}
+        destinations={[
+          {
+            id: 'dest-1',
+            name: 'Discord Riset',
+            platform: 'discord_webhook',
+            maskedTarget: 'https://discord.com/api/webhooks/...xyz',
+            isEnabled: true,
+            createdAt: '2026-12-07T08:00:00.000Z',
+          },
+        ]}
+        interviewLinks={[]}
+        onBatchFinished={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Sertakan sesi sedang mengisi \(1 file\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kirim Backup \(1 Paket\)/i })).toBeEnabled();
+  });
+});

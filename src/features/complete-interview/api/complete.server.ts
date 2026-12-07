@@ -4,13 +4,13 @@ import { deriveFlow } from '@/entities/interview';
 import {
   appendSessionEvents,
   markSessionCompleted,
-  type SessionWithVersion,
+  type SessionWithInterview,
 } from '@/entities/session/server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 
 export async function completeSessionUseCase(
-  session: SessionWithVersion,
+  session: SessionWithInterview,
 ): Promise<Result<{ ok: true }, AppError>> {
   if (session.status === 'completed') {
     return ok({ ok: true });

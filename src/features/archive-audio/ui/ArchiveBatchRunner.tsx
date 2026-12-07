@@ -6,9 +6,10 @@ import type { AudioStorageStats } from '@/entities/answer';
 import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
-import { formatBytes } from '@/shared/lib/utils';
+import { cn, formatBytes } from '@/shared/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Field, FieldLabel } from '@/shared/ui/field';
@@ -41,13 +42,18 @@ export function ArchiveBatchRunner({
   onBatchFinished,
 }: ArchiveBatchRunnerProps) {
   const enabledDestinations = destinations.filter((d) => d.isEnabled);
+  const hasCompletedOrAbandoned =
+    stats.unarchivedCompletedCount > 0 || stats.unarchivedAbandonedCount > 0;
+  const defaultBackupOnly = !hasCompletedOrAbandoned && stats.unarchivedInProgressCount > 0;
+
   const [selectedInterviewId, setSelectedInterviewId] = useState<string>(ALL_INTERVIEWS_VALUE);
   const [selectedDestIds, setSelectedDestIds] = useState<string[]>(() =>
     enabledDestinations.map((d) => d.id),
   );
   const [includeAbandoned, setIncludeAbandoned] = useState(false);
+  const [includeInProgress, setIncludeInProgress] = useState(defaultBackupOnly);
   const [includeSuperseded, setIncludeSuperseded] = useState(true);
-  const [deleteAfterSend, setDeleteAfterSend] = useState(true);
+  const [deleteAfterSend, setDeleteAfterSend] = useState(!defaultBackupOnly);
 
   const [running, setRunning] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
@@ -60,6 +66,15 @@ export function ArchiveBatchRunner({
     lastResult: ArchiveBatchRunResult;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  function handleSelectMode(nextDeleteAfterSend: boolean) {
+    setDeleteAfterSend(nextDeleteAfterSend);
+    if (nextDeleteAfterSend) {
+      setIncludeInProgress(false);
+    } else if (!hasCompletedOrAbandoned && stats.unarchivedInProgressCount > 0) {
+      setIncludeInProgress(true);
+    }
+  }
 
   function handleSelectInterview(nextId: string | null) {
     if (!nextId) return;
@@ -111,12 +126,14 @@ export function ArchiveBatchRunner({
 
     try {
       while (true) {
+        const effectiveIncludeInProgress = !deleteAfterSend && includeInProgress;
         const res = await runArchiveBatchClient({
           ...(selectedInterviewId !== ALL_INTERVIEWS_VALUE
             ? { interviewId: selectedInterviewId }
             : {}),
           destinationIds: effectiveSelectedDestIds,
           includeAbandoned,
+          includeInProgress: effectiveIncludeInProgress,
           includeSuperseded,
           deleteAfterSend,
         });
@@ -160,7 +177,8 @@ export function ArchiveBatchRunner({
 
   const hasCandidates =
     stats.unarchivedCompletedCount > 0 ||
-    (includeAbandoned && stats.unarchivedAbandonedCount > 0);
+    (includeAbandoned && stats.unarchivedAbandonedCount > 0) ||
+    (!deleteAfterSend && includeInProgress && stats.unarchivedInProgressCount > 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -173,14 +191,72 @@ export function ArchiveBatchRunner({
       {summary ? (
         <Alert>
           <AlertDescription>
-            Selesai {summary.batchesRun} paket: <strong>{summary.archivedFiles} file</strong>{' '}
-            diarsipkan ({summary.lastResult.partsSent} bagian ZIP),{' '}
-            <strong>{summary.deletedFiles} file</strong> dibersihkan (
-            {formatBytes(summary.freedBytes)} ruang dihemat). Tersisa{' '}
-            <strong>{summary.lastResult.remainingFiles} file</strong>.
+            {summary.deletedFiles > 0 ? (
+              <>
+                Selesai {summary.batchesRun} paket: <strong>{summary.archivedFiles} file</strong>{' '}
+                diarsipkan ({summary.lastResult.partsSent} bagian ZIP),{' '}
+                <strong>{summary.deletedFiles} file</strong> dibersihkan (
+                {formatBytes(summary.freedBytes)} ruang dihemat). Tersisa{' '}
+                <strong>{summary.lastResult.remainingFiles} file</strong>.
+              </>
+            ) : (
+              <>
+                Backup selesai ({summary.batchesRun} paket):{' '}
+                <strong>{summary.archivedFiles} file</strong> dikirim ({summary.lastResult.partsSent}{' '}
+                bagian ZIP). File audio asli di web tetap tersimpan. Tersisa{' '}
+                <strong>{summary.lastResult.remainingFiles} file</strong> belum dikirim.
+              </>
+            )}
           </AlertDescription>
         </Alert>
       ) : null}
+
+      <Field>
+        <FieldLabel>Mode Pengiriman</FieldLabel>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={running}
+            onClick={() => handleSelectMode(false)}
+            className={cn(
+              'rounded-xl border p-3 text-left transition-colors',
+              !deleteAfterSend
+                ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                : 'border-border bg-card hover:bg-muted/40',
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">Backup Saja</span>
+              {!deleteAfterSend ? <Badge>Dipilih</Badge> : null}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Kirim ZIP lengkap (.xlsx, .json &amp; audio). Rekaman di web tetap aman &amp; bisa
+              diputar.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            disabled={running}
+            onClick={() => handleSelectMode(true)}
+            className={cn(
+              'rounded-xl border p-3 text-left transition-colors',
+              deleteAfterSend
+                ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                : 'border-border bg-card hover:bg-muted/40',
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">Arsip &amp; Bersihkan</span>
+              {deleteAfterSend ? <Badge>Dipilih</Badge> : null}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Kirim ZIP ke webhook, lalu hapus file audio asli dari Supabase Storage untuk menghemat
+              kuota.
+            </p>
+          </button>
+        </div>
+      </Field>
 
       <Field>
         <FieldLabel>Pilih Wawancara</FieldLabel>
@@ -215,13 +291,32 @@ export function ArchiveBatchRunner({
               </span>
             </label>
           ))}
+          {selectedInterviewId !== ALL_INTERVIEWS_VALUE && effectiveSelectedDestIds.length === 0 ? (
+            <p className="pt-1 text-xs text-muted-foreground">
+              Belum ada saluran yang otomatis terhubung ke wawancara ini. Centang saluran tujuan
+              di atas atau atur tautannya di Integrasi Webhook.
+            </p>
+          ) : null}
         </div>
       </Field>
+
+      {!deleteAfterSend && stats.unarchivedInProgressCount > 0 ? (
+        <label className="flex items-center gap-2.5 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-sm">
+          <Checkbox
+            checked={includeInProgress}
+            disabled={running}
+            onCheckedChange={(c) => setIncludeInProgress(c === true)}
+          />
+          <span>
+            Sertakan sesi sedang mengisi ({stats.unarchivedInProgressCount} file) untuk di-backup
+          </span>
+        </label>
+      ) : null}
 
       <Accordion className="border-t border-border/60 pt-1">
         <AccordionItem value="advanced-options" className="border-b-0">
           <AccordionTrigger className="text-xs text-muted-foreground hover:text-foreground">
-            Opsi Pengaturan Tambahan
+            Opsi Cakupan Tambahan
           </AccordionTrigger>
           <AccordionContent>
             <div className="flex flex-col gap-2.5 pt-2 text-sm">
@@ -243,14 +338,12 @@ export function ArchiveBatchRunner({
                   Sertakan wawancara tidak dilanjutkan ({stats.unarchivedAbandonedCount} file)
                 </span>
               </label>
-              <label className="flex items-center gap-2.5 font-medium">
-                <Checkbox
-                  checked={deleteAfterSend}
-                  disabled={running}
-                  onCheckedChange={(c) => setDeleteAfterSend(c === true)}
-                />
-                <span>Otomatis hapus audio setelah ZIP sukses terkirim</span>
-              </label>
+              {deleteAfterSend && stats.unarchivedInProgressCount > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {stats.unarchivedInProgressCount} rekaman dari sesi sedang berlangsung dilindungi
+                  dari penghapusan otomatis. Pilih mode Backup Saja bila ingin mengirimkannya.
+                </p>
+              ) : null}
               <p className="text-xs text-muted-foreground">
                 Maksimal {ARCHIVE_LIMITS.BATCH_MAX_FILES} rekaman (
                 {formatBytes(ARCHIVE_LIMITS.BATCH_MAX_RAW_BYTES)}) per pengiriman.
@@ -271,7 +364,7 @@ export function ArchiveBatchRunner({
           ) : (
             <PlayIcon data-icon="inline-start" aria-hidden="true" />
           )}
-          Kirim 1 Paket
+          {deleteAfterSend ? 'Arsipkan 1 Paket' : 'Kirim Backup (1 Paket)'}
         </Button>
 
         <Button
@@ -285,7 +378,7 @@ export function ArchiveBatchRunner({
           ) : (
             <ArchiveIcon data-icon="inline-start" aria-hidden="true" />
           )}
-          Kirim Semua Otomatis
+          {deleteAfterSend ? 'Arsipkan Semua Otomatis' : 'Kirim Semua Backup'}
         </Button>
 
         {autoRunning ? (

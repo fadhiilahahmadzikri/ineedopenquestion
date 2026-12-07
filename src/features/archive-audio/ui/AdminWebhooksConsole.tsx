@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { PlusIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -16,7 +17,6 @@ export function AdminWebhooksConsole({
 }) {
   const [overview, setOverview] = useState<ArchiveOverviewData>(initialOverview);
   const [addOpen, setAddOpen] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const refreshOverview = useCallback(async () => {
@@ -32,18 +32,18 @@ export function AdminWebhooksConsole({
   }, []);
 
   async function handleCreated(message: string) {
-    setFeedback({ kind: 'ok', text: message });
+    toast.success(message);
     await refreshOverview();
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Integrasi Webhook</h1>
           <p className="text-sm text-muted-foreground">
-            Tambahkan saluran Discord, Bot Telegram, atau HTTP Custom lalu pilih wawancara yang
-            terhubung.
+            Tambahkan saluran Discord, Bot Telegram, atau HTTP lalu pilih wawancara dan klik Backup
+            langsung di baris saluran.
           </p>
         </div>
 
@@ -63,8 +63,7 @@ export function AdminWebhooksConsole({
         destinations={overview.destinations}
         interviews={overview.interviews}
         interviewLinks={overview.interviewLinks}
-        feedback={feedback}
-        onFeedback={setFeedback}
+        pendingCounts={overview.pendingCounts}
         onOpenAddModal={() => setAddOpen(true)}
         onRefresh={refreshOverview}
       />

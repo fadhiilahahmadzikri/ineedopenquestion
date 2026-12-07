@@ -2,34 +2,37 @@ import 'server-only';
 import { desc, eq } from 'drizzle-orm';
 import type { AudioStorageStats, UnarchivedAudioCandidate } from '@/entities/answer';
 import {
+  countPendingBackupForDestinations,
   getAudioStorageStats,
+  listAnswersForSessionIds,
   listPurgeableArchivedAudio,
   listUnarchivedAudioCandidates,
   markAnswersAudioArchivedTx,
 } from '@/entities/answer/server';
-import { interviewSchema } from '@/entities/interview';
 import { listInterviewsForAdmin, type AdminInterviewSummary } from '@/entities/interview/server';
+import {
+  buildAudioArchiveFilePath,
+  hydrateExportSessions,
+  listExportableSessionsByIds,
+  type ExportSessionRecord,
+} from '@/entities/session/server';
 import { ARCHIVE_LIMITS, AUDIO_BUCKET_NAME } from '@/shared/config';
 import { archiveBatches, getDb } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { downloadBucketObject, removeBucketObjects } from '@/shared/lib/supabase-server';
-import { formatBytes } from '@/shared/lib/utils';
-import { extensionForMime } from '@/shared/lib/voice';
-import {
-  buildArchiveManifestCsv,
-  buildZipArchive,
-  chunkArchiveItems,
-  type ArchiveManifestItem,
-  type ZipEntryInput,
-} from '../lib/zip';
 import type {
   ArchiveBatchRunResult,
   ArchiveBatchSummary,
   ArchiveDestinationConfig,
   MaskedDestination,
 } from '../model/types';
+import {
+  buildArchiveZipPayloads,
+  buildQuestionOrdinalMap,
+  type DownloadedCandidate,
+} from './archive-batch-zip.server';
 import type { RunArchiveBatchInput } from './contracts';
 import {
   listAllInterviewDestinationLinks,
@@ -38,47 +41,35 @@ import {
   type InterviewDestinationLink,
 } from './destinations.server';
 import { createArchiveTransport } from './transports/transport-factory';
-import type { ArchiveTransport, ZipPartPayload } from './transports/transport.interface';
+import type { ArchiveTransport } from './transports/transport.interface';
 
 export interface ArchiveBatchDeps {
   downloadAudio: (path: string) => Promise<Uint8Array | null>;
   removeAudio: (paths: string[]) => Promise<void>;
   createTransport: (config: ArchiveDestinationConfig) => ArchiveTransport;
+  loadSessionsForExport?: (
+    sessionIds: string[],
+    includeHistory: boolean,
+  ) => Promise<ExportSessionRecord[]>;
+}
+
+async function defaultLoadSessionsForExport(
+  sessionIds: string[],
+  includeHistory: boolean,
+): Promise<ExportSessionRecord[]> {
+  const [sessionRows, answersBySession] = await Promise.all([
+    listExportableSessionsByIds(sessionIds),
+    listAnswersForSessionIds(sessionIds, includeHistory),
+  ]);
+  return hydrateExportSessions(sessionRows, answersBySession);
 }
 
 const DEFAULT_ARCHIVE_DEPS: ArchiveBatchDeps = {
   downloadAudio: (objectPath) => downloadBucketObject(AUDIO_BUCKET_NAME, objectPath),
   removeAudio: (paths) => removeBucketObjects(AUDIO_BUCKET_NAME, paths),
   createTransport: createArchiveTransport,
+  loadSessionsForExport: defaultLoadSessionsForExport,
 };
-
-interface DownloadedCandidate {
-  candidate: UnarchivedAudioCandidate;
-  bytes: Uint8Array;
-  sizeBytes: number;
-  archiveFilePath: string;
-  questionPrompt: string;
-}
-
-function buildQuestionPromptMap(candidates: UnarchivedAudioCandidate[]): Map<string, string> {
-  const promptMap = new Map<string, string>();
-  const parsedSlugs = new Set<string>();
-
-  for (const c of candidates) {
-    const verKey = `${c.interviewId}:${c.interviewVersion}`;
-    if (parsedSlugs.has(verKey)) continue;
-    parsedSlugs.add(verKey);
-
-    const parsed = interviewSchema.safeParse(c.definition);
-    if (!parsed.success) continue;
-    for (const q of parsed.data.questions) {
-      if (q.type !== 'end') {
-        promptMap.set(`${verKey}:${q.id}`, q.prompt);
-      }
-    }
-  }
-  return promptMap;
-}
 
 function selectBoundedBatch(candidates: UnarchivedAudioCandidate[]): UnarchivedAudioCandidate[] {
   const selected: UnarchivedAudioCandidate[] = [];
@@ -145,6 +136,7 @@ export async function getArchiveOverviewUseCase(): Promise<{
   batches: ArchiveBatchSummary[];
   interviews: AdminInterviewSummary[];
   interviewLinks: InterviewDestinationLink[];
+  pendingCounts: Record<string, { files: number; bytes: number }>;
 }> {
   const [stats, destinations, batches, interviews, interviewLinks] = await Promise.all([
     getAudioStorageStats(),
@@ -154,7 +146,121 @@ export async function getArchiveOverviewUseCase(): Promise<{
     listAllInterviewDestinationLinks(),
   ]);
 
-  return { stats, destinations, batches, interviews, interviewLinks };
+  const linkedByDest = new Map<string, string[]>();
+  for (const link of interviewLinks) {
+    if (!link.isActive) continue;
+    const list = linkedByDest.get(link.destinationId) ?? [];
+    list.push(link.interviewId);
+    linkedByDest.set(link.destinationId, list);
+  }
+
+  const pendingCounts = await countPendingBackupForDestinations(
+    destinations.map((dest) => ({
+      id: dest.id,
+      linkedInterviewIds: linkedByDest.get(dest.id) ?? [],
+    })),
+  );
+
+  return { stats, destinations, batches, interviews, interviewLinks, pendingCounts };
+}
+
+function resolveTargetInterviewIds(input: RunArchiveBatchInput): string[] | undefined {
+  if (input.interviewIds && input.interviewIds.length > 0) {
+    return [...new Set(input.interviewIds)];
+  }
+  return input.interviewId ? [input.interviewId] : undefined;
+}
+
+async function downloadCandidatesConcurrently(
+  selected: UnarchivedAudioCandidate[],
+  questionMetaMap: Map<string, { number: number; prompt: string }>,
+  downloadAudio: (path: string) => Promise<Uint8Array | null>,
+): Promise<{ downloaded: DownloadedCandidate[]; missingIds: string[] }> {
+  const downloadedSlots: Array<DownloadedCandidate | null> = new Array(selected.length).fill(null);
+  const missingIds: string[] = [];
+  let cursor = 0;
+
+  async function runWorker() {
+    while (cursor < selected.length) {
+      const idx = cursor;
+      cursor += 1;
+      const candidate = selected[idx];
+      if (!candidate) continue;
+
+      const bytes = await downloadAudio(candidate.audioPath);
+      if (!bytes || bytes.length === 0) {
+        missingIds.push(candidate.answerId);
+        continue;
+      }
+
+      const metaKey = `${candidate.interviewId}:${candidate.questionId}`;
+      const qMeta = questionMetaMap.get(metaKey);
+      downloadedSlots[idx] = {
+        candidate,
+        bytes,
+        sizeBytes: bytes.length,
+        archiveFilePath: buildAudioArchiveFilePath({
+          interviewSlug: candidate.interviewSlug,
+          sessionId: candidate.sessionId,
+          questionNumber: qMeta?.number ?? 1,
+          questionId: candidate.questionId,
+          answerId: candidate.answerId,
+          audioMime: candidate.audioMime,
+        }),
+        questionPrompt: qMeta?.prompt ?? candidate.questionId,
+      };
+    }
+  }
+
+  const workerCount = Math.min(ARCHIVE_LIMITS.AUDIO_DOWNLOAD_CONCURRENCY, selected.length);
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+
+  return {
+    downloaded: downloadedSlots.filter((item): item is DownloadedCandidate => item !== null),
+    missingIds,
+  };
+}
+
+async function resolveRemainingCounts(options: {
+  backupTargetDestinationId?: string;
+  targetInterviewIds?: string[];
+  input: RunArchiveBatchInput;
+}): Promise<{ remainingFiles: number; remainingBytes: number }> {
+  if (options.backupTargetDestinationId) {
+    const counts = await countPendingBackupForDestinations([
+      {
+        id: options.backupTargetDestinationId,
+        linkedInterviewIds: options.targetInterviewIds ?? [],
+      },
+    ]);
+    const entry = counts[options.backupTargetDestinationId];
+    return {
+      remainingFiles: entry?.files ?? 0,
+      remainingBytes: entry?.bytes ?? 0,
+    };
+  }
+
+  return countRemainingForInput(
+    await getAudioStorageStats(options.targetInterviewIds),
+    options.input,
+  );
+}
+
+function countRemainingForInput(
+  stats: AudioStorageStats,
+  input: Pick<RunArchiveBatchInput, 'includeAbandoned' | 'includeInProgress'>,
+): { remainingFiles: number; remainingBytes: number } {
+  let remainingFiles = stats.unarchivedCompletedCount;
+  let remainingBytes = stats.unarchivedCompletedBytes;
+  if (input.includeAbandoned) {
+    remainingFiles += stats.unarchivedAbandonedCount;
+    remainingBytes += stats.unarchivedAbandonedBytes;
+  }
+  if (input.includeInProgress) {
+    remainingFiles += stats.unarchivedInProgressCount;
+    remainingBytes += stats.unarchivedInProgressBytes;
+  }
+  return { remainingFiles, remainingBytes };
 }
 
 export async function runAudioArchiveBatchUseCase(
@@ -162,6 +268,16 @@ export async function runAudioArchiveBatchUseCase(
   input: RunArchiveBatchInput,
   deps: ArchiveBatchDeps = DEFAULT_ARCHIVE_DEPS,
 ): Promise<Result<ArchiveBatchRunResult, AppError>> {
+  if (input.includeInProgress && input.deleteAfterSend) {
+    return err(
+      appError(
+        ERROR_CODES.VALIDATION_ERROR,
+        'Sesi yang masih berlangsung tidak boleh dihapus dari penyimpanan.',
+        400,
+      ),
+    );
+  }
+
   const destRows = await listDecryptedDestinationsByIds(input.destinationIds);
   const enabledDestinations = destRows.filter((d) => d.isEnabled);
   if (enabledDestinations.length === 0) {
@@ -170,15 +286,27 @@ export async function runAudioArchiveBatchUseCase(
     );
   }
 
+  const targetInterviewIds = resolveTargetInterviewIds(input);
+  const backupTargetDestinationId =
+    !input.deleteAfterSend && enabledDestinations.length === 1
+      ? enabledDestinations[0]?.id
+      : undefined;
+
   const rawCandidates = await listUnarchivedAudioCandidates({
-    interviewId: input.interviewId,
+    interviewIds: targetInterviewIds,
+    backupTargetDestinationId,
     includeAbandoned: input.includeAbandoned,
+    includeInProgress: input.includeInProgress,
     includeSuperseded: input.includeSuperseded,
     limit: ARCHIVE_LIMITS.BATCH_MAX_FILES,
   });
 
   if (rawCandidates.length === 0) {
-    const remaining = await getAudioStorageStats(input.interviewId);
+    const remaining = await resolveRemainingCounts({
+      backupTargetDestinationId,
+      targetInterviewIds,
+      input,
+    });
     return ok({
       batchId: '',
       archivedCount: 0,
@@ -186,8 +314,8 @@ export async function runAudioArchiveBatchUseCase(
       freedBytes: 0,
       partsSent: 0,
       missingFromStorageCount: 0,
-      remainingFiles: remaining.unarchivedCompletedCount + remaining.unarchivedAbandonedCount,
-      remainingBytes: remaining.unarchivedCompletedBytes + remaining.unarchivedAbandonedBytes,
+      remainingFiles: remaining.remainingFiles,
+      remainingBytes: remaining.remainingBytes,
     });
   }
 
@@ -204,7 +332,7 @@ export async function runAudioArchiveBatchUseCase(
   const [batchRow] = await db
     .insert(archiveBatches)
     .values({
-      interviewId: input.interviewId ?? null,
+      interviewId: targetInterviewIds?.length === 1 ? targetInterviewIds[0] : null,
       destinationIds: enabledDestinations.map((d) => d.id),
       status: 'sending',
       fileCount: selected.length,
@@ -217,111 +345,35 @@ export async function runAudioArchiveBatchUseCase(
     return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Failed to initialize archive batch.', 500));
   }
 
-  const promptMap = buildQuestionPromptMap(selected);
-  const downloaded: DownloadedCandidate[] = [];
-  const missingIds: string[] = [];
+  const questionMetaMap = buildQuestionOrdinalMap(selected);
 
   try {
-    for (const candidate of selected) {
-      const bytes = await deps.downloadAudio(candidate.audioPath);
-      if (!bytes || bytes.length === 0) {
-        missingIds.push(candidate.answerId);
-        continue;
-      }
+    const { downloaded, missingIds } = await downloadCandidatesConcurrently(
+      selected,
+      questionMetaMap,
+      deps.downloadAudio,
+    );
 
-      const ext = extensionForMime(candidate.audioMime);
-      const verKey = `${candidate.interviewId}:${candidate.interviewVersion}:${candidate.questionId}`;
-      downloaded.push({
-        candidate,
-        bytes,
-        sizeBytes: bytes.length,
-        archiveFilePath: `audio/${candidate.interviewSlug}/${candidate.sessionId}/${candidate.questionId}__${candidate.answerId.slice(0, 8)}.${ext}`,
-        questionPrompt: promptMap.get(verKey) ?? candidate.questionId,
-      });
-    }
+    const loadSessions = deps.loadSessionsForExport ?? defaultLoadSessionsForExport;
+    const batchSessionIds = [...new Set(downloaded.map((d) => d.candidate.sessionId))];
+    const batchSessions = await loadSessions(batchSessionIds, input.includeSuperseded);
+    const sessionsById = new Map(batchSessions.map((s) => [s.sessionId, s]));
 
-    const parts = chunkArchiveItems(downloaded, maxPartBytes);
-    const builtPayloads: ZipPartPayload[] = parts.map((group, idx) => {
-      const partNumber = idx + 1;
-      const totalParts = parts.length;
-      const manifestItems: ArchiveManifestItem[] = group.map((g) => ({
-        answerId: g.candidate.answerId,
-        sessionId: g.candidate.sessionId,
-        sessionStatus: g.candidate.sessionStatus,
-        interviewSlug: g.candidate.interviewSlug,
-        interviewVersion: g.candidate.interviewVersion,
-        questionId: g.candidate.questionId,
-        questionPrompt: g.questionPrompt,
-        inputMethod: g.candidate.inputMethod,
-        polarity: g.candidate.polarity,
-        transcript: g.candidate.transcript,
-        transcriptSource: g.candidate.transcriptSource,
-        audioMime: g.candidate.audioMime,
-        audioDurationMs: g.candidate.audioDurationMs,
-        audioSizeBytes: g.sizeBytes,
-        supersededAt: g.candidate.supersededAt,
-        createdAt: g.candidate.createdAt,
-        archiveFilePath: g.archiveFilePath,
-      }));
-
-      const metadataJson = {
-        batchId: batchRow.id,
-        partIndex: partNumber,
-        totalParts,
-        exportedAt: new Date().toISOString(),
-        fileCount: manifestItems.length,
-        items: manifestItems,
-      };
-
-      const entries: ZipEntryInput[] = [
-        {
-          name: 'manifest.json',
-          data: new TextEncoder().encode(JSON.stringify(metadataJson, null, 2)),
-          compress: true,
-        },
-        {
-          name: 'transcripts.csv',
-          data: new TextEncoder().encode(buildArchiveManifestCsv(manifestItems)),
-          compress: true,
-        },
-        ...group.map((g) => ({
-          name: g.archiveFilePath,
-          data: g.bytes,
-          compress: false,
-          mtime: new Date(g.candidate.createdAt),
-        })),
-      ];
-
-      const zipBytes = buildZipArchive(entries);
-      const rawBytesInPart = group.reduce((s, g) => s + g.sizeBytes, 0);
-      const slugs = [...new Set(group.map((g) => g.candidate.interviewSlug))].join(', ');
-      const filename = `open-question-archive-${batchRow.id.slice(0, 8)}-part-${String(partNumber).padStart(2, '0')}-of-${String(totalParts).padStart(2, '0')}.zip`;
-
-      const summaryText = [
-        `Archive Batch \`${batchRow.id.slice(0, 8)}\` (${partNumber}/${totalParts})`,
-        `Interview: ${slugs} | Audio: ${group.length} file (${formatBytes(rawBytesInPart)}) | ZIP: ${formatBytes(zipBytes.length)}`,
-        input.deleteAfterSend
-          ? 'Storage cleanup: audio source files will be removed after delivery.'
-          : 'Backup mode: audio files retained in Supabase Storage.',
-      ].join('\n');
-
-      return {
-        filename,
-        zipBytes,
-        partIndex: partNumber,
-        totalParts,
-        fileCount: group.length,
-        rawAudioBytes: rawBytesInPart,
-        summaryText,
-        metadataJson,
-      };
+    const builtPayloads = await buildArchiveZipPayloads({
+      batchId: batchRow.id,
+      downloaded,
+      sessionsById,
+      maxPartBytes,
+      deleteAfterSend: input.deleteAfterSend,
     });
 
-    for (const part of builtPayloads) {
-      for (const dest of transports) {
-        await dest.transport.sendZipPart(part);
-      }
-    }
+    await Promise.all(
+      transports.map(async (dest) => {
+        for (const part of builtPayloads) {
+          await dest.transport.sendZipPart(part);
+        }
+      }),
+    );
 
     await db
       .update(archiveBatches)
@@ -345,6 +397,7 @@ export async function runAudioArchiveBatchUseCase(
     await markAnswersAudioArchivedTx({
       batchId: batchRow.id,
       answerIds: allAnswerIds,
+      backupDestinationIds: enabledDestinations.map((d) => d.id),
       clearAudioPath,
       sessionEventsToLog: groupSessionEvents(
         selected.map((s) => ({
@@ -363,7 +416,11 @@ export async function runAudioArchiveBatchUseCase(
       })
       .where(eq(archiveBatches.id, batchRow.id));
 
-    const remaining = await getAudioStorageStats(input.interviewId);
+    const remaining = await resolveRemainingCounts({
+      backupTargetDestinationId,
+      targetInterviewIds,
+      input,
+    });
     serverLogger.info('Audio archive batch completed', {
       batchId: batchRow.id,
       archivedCount: downloaded.length,
@@ -378,8 +435,8 @@ export async function runAudioArchiveBatchUseCase(
       freedBytes: clearAudioPath ? freedBytes : 0,
       partsSent: builtPayloads.length,
       missingFromStorageCount: missingIds.length,
-      remainingFiles: remaining.unarchivedCompletedCount + remaining.unarchivedAbandonedCount,
-      remainingBytes: remaining.unarchivedCompletedBytes + remaining.unarchivedAbandonedBytes,
+      remainingFiles: remaining.remainingFiles,
+      remainingBytes: remaining.remainingBytes,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Archive batch failed.';

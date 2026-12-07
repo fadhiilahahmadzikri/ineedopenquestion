@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { unzipSync } from 'fflate';
 
 vi.mock('server-only', () => ({}));
 
@@ -33,7 +34,6 @@ const mockState = {
       sessionStatus: 'completed' as const,
       interviewId: '00000000-0000-4000-8000-0000000000i1',
       interviewSlug: 'patient-journey',
-      interviewVersion: 1,
       definition: {},
       questionId: 'P1',
       inputMethod: 'voice' as const,
@@ -51,6 +51,12 @@ const mockState = {
 };
 
 const markArchivedSpy = vi.fn().mockResolvedValue(undefined);
+const listCandidatesSpy = vi.fn().mockImplementation(async () => mockState.candidates);
+const countPendingSpy = vi
+  .fn()
+  .mockImplementation(async (dests: Array<{ id: string }>) =>
+    Object.fromEntries(dests.map((d) => [d.id, { files: 0, bytes: 0 }])),
+  );
 
 vi.mock('@/entities/answer/server', () => ({
   getAudioStorageStats: vi.fn().mockResolvedValue({
@@ -65,10 +71,21 @@ vi.mock('@/entities/answer/server', () => ({
     archivedStillInStorageCount: 0,
     archivedStillInStorageBytes: 0,
   }),
-  listUnarchivedAudioCandidates: vi.fn().mockImplementation(async () => mockState.candidates),
+  countPendingBackupForDestinations: (...args: unknown[]) =>
+    countPendingSpy(...(args as [Array<{ id: string }>])),
+  listUnarchivedAudioCandidates: (...args: unknown[]) => listCandidatesSpy(...args),
   listPurgeableArchivedAudio: vi.fn().mockResolvedValue([]),
+  listAnswersForSessionIds: vi.fn().mockResolvedValue(new Map()),
   markAnswersAudioArchivedTx: (...args: unknown[]) => markArchivedSpy(...args),
 }));
+
+vi.mock('@/entities/session/server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/entities/session/server')>();
+  return {
+    ...actual,
+    listExportableSessionsByIds: vi.fn().mockResolvedValue([]),
+  };
+});
 
 vi.mock('@/entities/interview/server', () => ({
   listInterviewsForAdmin: vi.fn().mockResolvedValue([]),
@@ -76,7 +93,11 @@ vi.mock('@/entities/interview/server', () => ({
 
 vi.mock('./destinations.server', () => ({
   listMaskedDestinations: vi.fn().mockResolvedValue([]),
-  listDecryptedDestinationsByIds: vi.fn().mockImplementation(async () => mockState.destinations),
+  listDecryptedDestinationsByIds: vi
+    .fn()
+    .mockImplementation(async (ids: string[]) =>
+      mockState.destinations.filter((d) => ids.includes(d.id)),
+    ),
   listAllInterviewDestinationLinks: vi.fn().mockResolvedValue([]),
 }));
 
@@ -107,12 +128,72 @@ vi.mock('@/shared/lib/db', () => ({
 
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { runAudioArchiveBatchUseCase } from './archive-batch.server';
+import { runArchiveBatchSchema } from './contracts';
 
 describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
   beforeEach(() => {
     mockState.batchUpdates = [];
     markArchivedSpy.mockClear();
+    listCandidatesSpy.mockClear();
+    countPendingSpy.mockClear();
   });
+
+  const loadSessionsForExport = vi.fn().mockResolvedValue([
+    {
+      sessionId: '00000000-0000-4000-8000-0000000000s1',
+      interviewId: '00000000-0000-4000-8000-0000000000i1',
+      interviewTitle: 'Patient Journey',
+      interviewSlug: 'patient-journey',
+      respondentName: 'Budi',
+      status: 'completed',
+      startedAt: '2026-12-07T00:00:00.000Z',
+      completedAt: '2026-12-07T00:05:00.000Z',
+      answers: [
+        {
+          answerId: '00000000-0000-4000-8000-0000000000a1',
+          questionNumber: 1,
+          questionId: 'P1',
+          questionPrompt: 'Siapa nama Anda?',
+          inputMethod: 'voice',
+          polarity: null,
+          polarityLabel: null,
+          transcript: 'Saya Budi',
+          transcriptSource: 'web_speech',
+          audioDurationMs: 2500,
+          audioMime: 'audio/webm',
+          audioSizeBytes: 128,
+          audioArchivedAt: null,
+          audioStreamUrl: '/api/admin/sessions/s1/answers/a1/audio',
+          audioDownloadUrl: '/api/admin/sessions/s1/answers/a1/audio?download=1',
+          audioFile: 'audio/patient-journey/00000000/01-P1__00000000.webm',
+          supersededAt: null,
+          supersededReason: null,
+          createdAt: '2026-12-07T00:00:00.000Z',
+        },
+        {
+          answerId: '00000000-0000-4000-8000-0000000000a2',
+          questionNumber: 2,
+          questionId: 'P2',
+          questionPrompt: 'Apakah puas?',
+          inputMethod: 'tap',
+          polarity: 'positive',
+          polarityLabel: 'Puas',
+          transcript: 'Puas',
+          transcriptSource: 'none',
+          audioDurationMs: null,
+          audioMime: null,
+          audioSizeBytes: null,
+          audioArchivedAt: null,
+          audioStreamUrl: null,
+          audioDownloadUrl: null,
+          audioFile: null,
+          supersededAt: null,
+          supersededReason: null,
+          createdAt: '2026-12-07T00:01:00.000Z',
+        },
+      ],
+    },
+  ]);
 
   it('never deletes Supabase Storage audio when any destination fails', async () => {
     const removeAudio = vi.fn().mockResolvedValue(undefined);
@@ -127,12 +208,14 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
           '00000000-0000-4000-8000-0000000000d2',
         ],
         includeAbandoned: false,
+        includeInProgress: false,
         includeSuperseded: false,
         deleteAfterSend: true,
       },
       {
         downloadAudio,
         removeAudio,
+        loadSessionsForExport,
         createTransport: (cfg) => ({
           platform: cfg.platform,
           maxPartBytes: cfg.platform === 'discord_webhook' ? 9_000_000 : 40_000_000,
@@ -162,6 +245,8 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     const downloadAudio = vi.fn().mockResolvedValue(new Uint8Array([5, 6, 7, 8]));
     const sentTo: string[] = [];
 
+    const sentZipFileNames: string[][] = [];
+
     const res = await runAudioArchiveBatchUseCase(
       '00000000-0000-4000-8000-0000000000u1',
       {
@@ -170,22 +255,37 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
           '00000000-0000-4000-8000-0000000000d2',
         ],
         includeAbandoned: false,
+        includeInProgress: false,
         includeSuperseded: false,
         deleteAfterSend: true,
       },
       {
         downloadAudio,
         removeAudio,
+        loadSessionsForExport,
         createTransport: (cfg) => ({
           platform: cfg.platform,
           maxPartBytes: cfg.platform === 'discord_webhook' ? 9_000_000 : 40_000_000,
           sendTestPing: vi.fn().mockResolvedValue(undefined),
           sendZipPart: async (part) => {
             expect(part.zipBytes.length).toBeGreaterThan(22);
+            const unpacked = unzipSync(part.zipBytes);
+            sentZipFileNames.push(Object.keys(unpacked));
+            const jsonText = new TextDecoder().decode(unpacked['jawaban-wawancara.json']);
+            expect(jsonText).toContain('Apakah puas?');
             sentTo.push(`${cfg.platform}:${part.filename}`);
           },
         }),
       },
+    );
+
+    expect(sentZipFileNames[0]).toEqual(
+      expect.arrayContaining([
+        'jawaban-wawancara.xlsx',
+        'jawaban-wawancara.json',
+        'manifest.json',
+        'audio/patient-journey/00000000/01-P1__00000000.webm',
+      ]),
     );
 
     expect(res.ok).toBe(true);
@@ -206,5 +306,105 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     });
     expect(mockState.batchUpdates.at(-1)?.deletedFromStorage).toBe(true);
     expect(mockState.batchUpdates.at(-1)?.status).toBe('completed');
+  });
+
+  it('rejects deleteAfterSend=true combined with includeInProgress=true and allows Backup mode cleanly', async () => {
+    const schemaCheck = runArchiveBatchSchema.safeParse({
+      destinationIds: ['00000000-0000-4000-8000-0000000000d1'],
+      includeAbandoned: false,
+      includeInProgress: true,
+      includeSuperseded: false,
+      deleteAfterSend: true,
+    });
+    expect(schemaCheck.success).toBe(false);
+
+    const removeAudio = vi.fn().mockResolvedValue(undefined);
+    const downloadAudio = vi.fn().mockResolvedValue(new Uint8Array([9, 8, 7]));
+
+    const res = await runAudioArchiveBatchUseCase(
+      '00000000-0000-4000-8000-0000000000u1',
+      {
+        destinationIds: ['00000000-0000-4000-8000-0000000000d1'],
+        includeAbandoned: false,
+        includeInProgress: true,
+        includeSuperseded: false,
+        deleteAfterSend: false,
+      },
+      {
+        downloadAudio,
+        removeAudio,
+        loadSessionsForExport,
+        createTransport: (cfg) => ({
+          platform: cfg.platform,
+          maxPartBytes: 9_000_000,
+          sendTestPing: vi.fn().mockResolvedValue(undefined),
+          sendZipPart: vi.fn().mockResolvedValue(undefined),
+        }),
+      },
+    );
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.archivedCount).toBe(1);
+      expect(res.value.deletedCount).toBe(0);
+      expect(res.value.freedBytes).toBe(0);
+    }
+    expect(removeAudio).not.toHaveBeenCalled();
+    expect(listCandidatesSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        backupTargetDestinationId: '00000000-0000-4000-8000-0000000000d1',
+        includeInProgress: true,
+      }),
+    );
+    expect(markArchivedSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clearAudioPath: false,
+        backupDestinationIds: ['00000000-0000-4000-8000-0000000000d1'],
+      }),
+    );
+    expect(mockState.batchUpdates.at(-1)?.deletedFromStorage).toBe(false);
+  });
+
+  it('supports multi-interview array scopes (interviewIds) and reports per-destination remaining count', async () => {
+    const interviewA = '00000000-0000-4000-8000-0000000000i1';
+    const interviewB = '00000000-0000-4000-8000-0000000000i2';
+    countPendingSpy.mockResolvedValueOnce({
+      '00000000-0000-4000-8000-0000000000d2': { files: 3, bytes: 1500 },
+    });
+
+    const res = await runAudioArchiveBatchUseCase(
+      '00000000-0000-4000-8000-0000000000u1',
+      {
+        interviewIds: [interviewA, interviewB],
+        destinationIds: ['00000000-0000-4000-8000-0000000000d2'],
+        includeAbandoned: true,
+        includeInProgress: true,
+        includeSuperseded: true,
+        deleteAfterSend: false,
+      },
+      {
+        downloadAudio: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
+        removeAudio: vi.fn(),
+        loadSessionsForExport,
+        createTransport: (cfg) => ({
+          platform: cfg.platform,
+          maxPartBytes: 40_000_000,
+          sendTestPing: vi.fn().mockResolvedValue(undefined),
+          sendZipPart: vi.fn().mockResolvedValue(undefined),
+        }),
+      },
+    );
+
+    expect(listCandidatesSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interviewIds: [interviewA, interviewB],
+        backupTargetDestinationId: '00000000-0000-4000-8000-0000000000d2',
+      }),
+    );
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.remainingFiles).toBe(3);
+      expect(res.value.remainingBytes).toBe(1500);
+    }
   });
 });

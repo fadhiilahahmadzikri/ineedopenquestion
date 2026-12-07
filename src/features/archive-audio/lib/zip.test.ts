@@ -1,6 +1,6 @@
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { buildArchiveManifestCsv, buildZipArchive, chunkArchiveItems } from './zip';
+import { buildZipArchive, chunkArchiveItems } from './zip';
 
 interface ParsedZipEntry {
   name: string;
@@ -43,42 +43,21 @@ function unzipForTest(zipBytes: Uint8Array): ParsedZipEntry[] {
 }
 
 describe('PKZIP builder and chunk splitter', () => {
-  it('writes valid local headers, CRC-32, DEFLATE text, and STORE audio bytes', () => {
-    const csv = buildArchiveManifestCsv([
-      {
-        answerId: 'ans-1',
-        sessionId: 'ses-1',
-        sessionStatus: 'completed',
-        interviewSlug: 'patient-journey',
-        interviewVersion: 1,
-        questionId: 'P1',
-        questionPrompt: 'Boleh saya tahu nama Bapak atau Ibu?',
-        inputMethod: 'voice',
-        polarity: null,
-        transcript: 'Nama saya "Budi", guru',
-        transcriptSource: 'web_speech',
-        audioMime: 'audio/webm',
-        audioDurationMs: 3200,
-        audioSizeBytes: 512,
-        supersededAt: null,
-        createdAt: '2026-12-07T00:00:00.000Z',
-        archiveFilePath: 'audio/patient-journey/ses-1/P1__ans-1.webm',
-      },
-    ]);
-
+  it('writes valid local headers, CRC-32, DEFLATE text/workbook, and STORE audio bytes', () => {
+    const metadata = Buffer.from('{"ok":true,"n":1}'.repeat(20));
+    const xlsxFake = Buffer.from('PK\x03\x04-xlsx-placeholder'.repeat(8));
     const audioFake = Uint8Array.from({ length: 512 }, (_, idx) => (idx * 7) % 256);
     const zip = buildZipArchive([
-      { name: 'manifest.json', data: Buffer.from('{"ok":true,"n":1}'.repeat(20)), compress: true },
-      { name: 'transcripts.csv', data: Buffer.from(csv, 'utf8'), compress: true },
-      { name: 'audio/patient-journey/ses-1/P1__ans-1.webm', data: audioFake, compress: false },
+      { name: 'manifest.json', data: metadata, compress: true },
+      { name: 'jawaban-wawancara.xlsx', data: xlsxFake, compress: true },
+      { name: 'audio/patient-journey/ses-1/01-P1__ans-1.webm', data: audioFake, compress: false },
     ]);
 
     const parsed = unzipForTest(zip);
     expect(parsed).toHaveLength(3);
     expect(parsed[0]?.name).toBe('manifest.json');
-    expect(parsed[1]?.name).toBe('transcripts.csv');
-    expect(parsed[1]?.data.toString('utf8')).toContain('"Nama saya ""Budi"", guru"');
-    expect(parsed[2]?.name).toBe('audio/patient-journey/ses-1/P1__ans-1.webm');
+    expect(parsed[1]?.name).toBe('jawaban-wawancara.xlsx');
+    expect(parsed[2]?.name).toBe('audio/patient-journey/ses-1/01-P1__ans-1.webm');
     expect(parsed[2]?.method).toBe(0);
     expect(new Uint8Array(parsed[2]?.data ?? [])).toEqual(audioFake);
   });
