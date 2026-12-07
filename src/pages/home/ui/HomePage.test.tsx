@@ -1,29 +1,40 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 import { HomePage } from './HomePage';
 
-describe('HomePage OAuth Verification Compliance', () => {
-  it('renders exact open-question brand heading, purpose overview, contact email, and legal links publicly', () => {
+describe('HomePage layout and OAuth compliance', () => {
+  it('renders ghost mascot hero, GitHub beside Admin Sign In in header, English-only copy, and footer legal links only', () => {
     render(<HomePage />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: APP_PUBLIC_INFO.APP_NAME }),
     ).toBeInTheDocument();
+    expect(screen.getByAltText('open-question mascot')).toBeInTheDocument();
+
+    const header = screen.getByRole('banner');
+    const headerGithub = within(header).getByRole('button', { name: /GitHub/i });
+    const headerSignIn = within(header).getByRole('button', { name: /Admin Sign In/i });
+    expect(headerGithub).toHaveAttribute('href', APP_PUBLIC_INFO.GITHUB_REPO_URL);
+    expect(headerSignIn).toHaveAttribute('href', PAGE_ROUTES.ADMIN_LOGIN);
+    expect(within(header).queryByText(/Privacy Policy/i)).not.toBeInTheDocument();
+
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('link', { name: /Privacy Policy/i })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.PRIVACY,
+    );
+    expect(within(footer).getByRole('link', { name: /Terms of Service/i })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.TERMS,
+    );
+    expect(within(footer).getByRole('link', { name: APP_PUBLIC_INFO.SUPPORT_EMAIL })).toHaveAttribute(
+      'href',
+      `mailto:${APP_PUBLIC_INFO.SUPPORT_EMAIL}`,
+    );
+
     expect(screen.getByText(/audio-only qualitative interview/i)).toBeInTheDocument();
     expect(screen.getAllByText(/drive\.file/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Non-Consensual Intimate Imagery/i)).toBeInTheDocument();
-
-    const privacyLinks = screen.getAllByRole('link', { name: /Privacy Policy/i });
-    expect(privacyLinks.some((el) => el.getAttribute('href') === PAGE_ROUTES.PRIVACY)).toBe(true);
-
-    const termsLinks = screen.getAllByRole('link', { name: /Terms of Service/i });
-    expect(termsLinks.some((el) => el.getAttribute('href') === PAGE_ROUTES.TERMS)).toBe(true);
-
-    const adminLink = screen.getByRole('button', { name: /Admin Sign In/i });
-    expect(adminLink).toHaveAttribute('href', PAGE_ROUTES.ADMIN_LOGIN);
-
-    const contactLink = screen.getByRole('link', { name: APP_PUBLIC_INFO.SUPPORT_EMAIL });
-    expect(contactLink).toHaveAttribute('href', `mailto:${APP_PUBLIC_INFO.SUPPORT_EMAIL}`);
   });
 });

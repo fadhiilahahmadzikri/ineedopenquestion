@@ -1,190 +1,229 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import {
-  FileSpreadsheetIcon,
-  HardDriveIcon,
-  LockKeyholeIcon,
-  MicIcon,
-  ShieldCheckIcon,
-} from 'lucide-react';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 import { Button } from '@/shared/ui/button';
 
-const CAPABILITIES = [
+const SESSION_STEPS = [
   {
-    icon: MicIcon,
-    title: 'Consent-First Voice Interviews',
+    step: '01',
+    title: 'Publish prompts and invite participants',
     description:
-      'Participants access curated interview sessions via dedicated invitation links, review clear consent disclosures, and record spoken or quick-tap responses from any modern mobile or desktop browser.',
+      'Organizers define spoken questions or binary choice branches and share a dedicated session link.',
   },
   {
-    icon: FileSpreadsheetIcon,
-    title: 'Structured Review & Exports',
+    step: '02',
+    title: 'Explicit consent and audio-only capture',
     description:
-      'Organizers review audio waveforms alongside transcripts and export complete records into Excel (.xlsx), structured JSON, or bundled ZIP packages with full-UUID audio directories.',
+      'Participants review the disclosure notice, grant permission, and record spoken answers in their browser. Zero images or video are captured.',
   },
   {
-    icon: HardDriveIcon,
-    title: 'Optional Google Drive Backup (drive.file)',
+    step: '03',
+    title: 'Inspect audio, export spreadsheets, and back up',
     description:
-      'Administrators can optionally authorize Google Drive using limited drive.file permissions so open-question uploads interview ZIP archives only into an application-managed folder without accessing other Drive files.',
+      'Organizers review audio waveforms alongside transcripts, download Excel, JSON, or ZIP packages, and can back up archives to Discord, Telegram, or their own Google Drive.',
   },
 ] as const;
 
+function GitHubMark() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="size-4 shrink-0"
+      aria-hidden="true"
+    >
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+    </svg>
+  );
+}
+
 export function HomePage() {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-5">
+    <div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-6 py-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-5">
         <Link href={PAGE_ROUTES.HOME} className="flex items-center gap-2.5 text-foreground">
-          <span className="flex size-8 items-center justify-center rounded-lg border border-border bg-secondary">
-            <MicIcon className="size-4" aria-hidden="true" />
-          </span>
+          <Image
+            src="/images/ghost-mascot.png"
+            alt=""
+            width={1280}
+            height={1229}
+            className="h-7 w-auto"
+          />
           <span className="text-base font-semibold tracking-tight">
             {APP_PUBLIC_INFO.APP_NAME}
           </span>
         </Link>
 
-        <nav
-          aria-label="Primary navigation"
-          className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground"
-        >
-          <Link href={PAGE_ROUTES.PRIVACY} className="hover:text-foreground">
-            Privacy Policy
-          </Link>
-          <Link href={PAGE_ROUTES.TERMS} className="hover:text-foreground">
-            Terms of Service
-          </Link>
+        <nav aria-label="Header links" className="flex flex-wrap items-center gap-2.5">
+          <Button
+            render={
+              <a
+                href={APP_PUBLIC_INFO.GITHUB_REPO_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+              />
+            }
+            nativeButton={false}
+            variant="outline"
+            className="min-h-11"
+          >
+            <GitHubMark />
+            GitHub
+          </Button>
           <Button
             render={<Link href={PAGE_ROUTES.ADMIN_LOGIN} />}
             nativeButton={false}
-            variant="outline"
-            size="sm"
+            className="min-h-11"
           >
             Admin Sign In
           </Button>
         </nav>
       </header>
 
-      <main className="flex flex-1 flex-col gap-10 py-10">
-        <section className="space-y-4">
-          <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
-            Voice Interview &amp; Structured Archive Platform
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            {APP_PUBLIC_INFO.APP_NAME}
-          </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> is an audio-only qualitative interview and
-            data archival platform for research teams and organizations. Organizers create
-            structured questionnaires, participants record consented spoken responses through unique
-            invitation links, and administrators review audio waveforms, export Excel/JSON/ZIP
-            reports, and optionally back up those archives to their own Google Drive.
-          </p>
-          <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-            Platform wawancara suara terstruktur (khusus audio &amp; transkrip): narasumber mengisi
-            persetujuan dan merekam jawaban suara melalui tautan undangan khusus, sementara admin
-            dapat meninjau waveform, mengekspor Excel/JSON/ZIP, serta mencadangkan arsip ke Google
-            Drive.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button render={<Link href={PAGE_ROUTES.PRIVACY} />} nativeButton={false} size="sm">
-              <ShieldCheckIcon data-icon="inline-start" aria-hidden="true" />
-              Read Privacy Policy
-            </Button>
-            <Button
-              render={<Link href={PAGE_ROUTES.TERMS} />}
-              nativeButton={false}
-              variant="outline"
-              size="sm"
-            >
-              Terms of Service
-            </Button>
-          </div>
-        </section>
-
-        <section aria-labelledby="how-it-works-heading" className="space-y-4">
-          <h2 id="how-it-works-heading" className="text-lg font-semibold tracking-tight">
-            Core Functionality &amp; Data Transparency
-          </h2>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            {CAPABILITIES.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-card p-4"
-                >
-                  <div className="flex size-8 items-center justify-center rounded-lg border border-border/70 bg-secondary">
-                    <Icon className="size-4 text-foreground" aria-hidden="true" />
-                  </div>
-                  <h3 className="text-sm font-medium text-foreground">{item.title}</h3>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{item.description}</p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-5 text-xs leading-relaxed text-muted-foreground">
-          <div className="flex items-start gap-3">
-            <LockKeyholeIcon className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden="true" />
-            <div className="space-y-2">
-              <h2 className="text-sm font-medium text-foreground">
-                How It Works, Google Drive Scope &amp; Acceptable Use
-              </h2>
-              <p>
-                <strong>How Data Flows:</strong> (1) An administrator publishes an interview script
-                in <strong>{APP_PUBLIC_INFO.APP_NAME}</strong>. (2) Invited respondents review
-                informed consent and record audio-only responses or tap choices. (3) The
-                administrator exports structured transcripts and audio bundles locally or via an
-                explicitly connected backup destination.
-              </p>
-              <p>
-                <strong>Minimal Google Drive Permission:</strong>{' '}
-                <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> requests only{' '}
-                <code>https://www.googleapis.com/auth/drive.file</code> when an administrator links
-                Google Drive. We only create backup folders and upload interview ZIP archives
-                generated by this app—never reading, listing, modifying, or sharing any other files
-                in your Google Drive.
-              </p>
-              <p>
-                <strong>Google APIs Terms &amp; Strict Acceptable Use Policy:</strong>{' '}
-                <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> is strictly an audio-and-text interview
-                archival tool. It provides zero image or video generation features, never uses Google
-                APIs for training external models or generating synthetic imagery, and strictly
-                prohibits any non-consensual content, including AI-generated Non-Consensual Intimate
-                Imagery (NCII), in full compliance with the Google APIs Terms of Service.
-              </p>
+      <main className="flex flex-1 flex-col gap-16 py-12 sm:py-16">
+        <section className="grid items-center gap-10 md:grid-cols-[1.2fr_0.8fr]">
+          <div className="space-y-5">
+            <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+              {APP_PUBLIC_INFO.APP_NAME}
+            </h1>
+            <p className="max-w-xl text-base leading-relaxed text-foreground/90 sm:text-lg">
+              Collect consented voice answers through private links, inspect audio waveforms with
+              transcripts, and export clean archives to your own storage.
+            </p>
+            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+              Built as an audio-only qualitative interview tool for organizers who want clean Excel,
+              JSON, and ZIP exports alongside optional Google Drive backups without third-party data
+              lock-in.
+            </p>
+            <div className="pt-1">
+              <a
+                href="#workflow"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+              >
+                See how a session works
+              </a>
             </div>
+          </div>
+
+          <div className="relative mx-auto flex w-full max-w-xs items-center justify-center py-4 md:max-w-sm md:justify-end">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-4 rounded-full bg-[radial-gradient(circle_at_center,oklch(0.98_0_0_/_0.14)_0%,transparent_70%)]"
+            />
+            <div className="relative transition-transform duration-200 hover:-translate-y-1">
+              <Image
+                src="/images/ghost-mascot.png"
+                alt="open-question mascot"
+                width={1280}
+                height={1229}
+                priority
+                fetchPriority="high"
+                className="h-auto w-56 select-none drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] sm:w-72"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="workflow"
+          aria-labelledby="workflow-heading"
+          className="grid gap-8 border-t border-border/50 pt-12 md:grid-cols-[0.36fr_0.64fr]"
+        >
+          <div className="space-y-2">
+            <h2 id="workflow-heading" className="text-xl font-semibold tracking-tight text-foreground">
+              How a session runs
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Structured voice collection from invite link to verified archive.
+            </p>
+          </div>
+
+          <ol className="divide-y divide-border/50 border-t border-border/50 md:border-t-0">
+            {SESSION_STEPS.map((item) => (
+              <li
+                key={item.step}
+                className="flex items-start gap-4 py-5 first:pt-5 md:first:pt-0"
+              >
+                <span className="mt-0.5 font-mono text-xs text-muted-foreground">{item.step}</span>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-medium text-foreground">{item.title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {item.description}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section
+          aria-labelledby="compliance-heading"
+          className="grid gap-8 border-t border-border/50 pt-12 md:grid-cols-2"
+        >
+          <div className="space-y-2">
+            <h2
+              id="compliance-heading"
+              className="text-base font-semibold tracking-tight text-foreground"
+            >
+              Google Drive scope (drive.file)
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              When an administrator optionally links Google Drive,{' '}
+              <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> requests only{' '}
+              <code>https://www.googleapis.com/auth/drive.file</code>. It only creates backup
+              folders and uploads ZIP archives generated by this app, without reading or altering
+              any other Drive files.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              Audio-only scope and Google APIs Terms
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> collects only participant-consented spoken
+              audio and structured text transcripts. It provides zero image or video generation
+              features and prohibits non-consensual content, including AI-generated Non-Consensual
+              Intimate Imagery (NCII), in full compliance with the Google APIs Terms of Service.
+            </p>
           </div>
         </section>
       </main>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5 text-xs text-muted-foreground">
-        <span>
-          {APP_PUBLIC_INFO.APP_NAME} · Contact:{' '}
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-border/50 pt-6 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-medium text-foreground">{APP_PUBLIC_INFO.APP_NAME}</span>
+          <span>·</span>
           <a
             href={`mailto:${APP_PUBLIC_INFO.SUPPORT_EMAIL}`}
-            className="underline underline-offset-4 hover:text-foreground"
+            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
           >
             {APP_PUBLIC_INFO.SUPPORT_EMAIL}
           </a>
-        </span>
-        <div className="flex items-center gap-4">
+        </div>
+
+        <nav aria-label="Footer legal and source links" className="flex flex-wrap items-center gap-5">
+          <a
+            href={APP_PUBLIC_INFO.GITHUB_REPO_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
+          >
+            GitHub
+          </a>
           <Link
             href={PAGE_ROUTES.PRIVACY}
-            className="underline underline-offset-4 hover:text-foreground"
+            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
           >
             Privacy Policy
           </Link>
           <Link
             href={PAGE_ROUTES.TERMS}
-            className="underline underline-offset-4 hover:text-foreground"
+            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
           >
             Terms of Service
           </Link>
-        </div>
+        </nav>
       </footer>
     </div>
   );

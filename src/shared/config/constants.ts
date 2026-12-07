@@ -4,6 +4,7 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 export const APP_PUBLIC_INFO = {
   APP_NAME: 'open-question' as const,
   CANONICAL_ORIGIN: 'https://ineedopenquestion.vercel.app' as const,
+  GITHUB_REPO_URL: 'https://github.com/fadhiilahahmadzikri/ineedopenquestion' as const,
   SUPPORT_EMAIL: 'maganghealthcare666@gmail.com' as const,
   LEGAL_EFFECTIVE_DATE: '2026-12-07' as const,
 } as const;

@@ -16,7 +16,7 @@ export default function PrivacyPolicyPage() {
           {APP_PUBLIC_INFO.APP_NAME} · {APP_PUBLIC_INFO.CANONICAL_ORIGIN}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Privacy Policy — {APP_PUBLIC_INFO.APP_NAME}
+          Privacy Policy: {APP_PUBLIC_INFO.APP_NAME}
         </h1>
         <p className="text-xs text-muted-foreground">
           Effective Date: {APP_PUBLIC_INFO.LEGAL_EFFECTIVE_DATE} · Last Updated:{' '}
