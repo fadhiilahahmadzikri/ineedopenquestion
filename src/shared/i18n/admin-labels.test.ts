@@ -15,7 +15,8 @@ import {
 
 describe('admin Indonesian label formatters', () => {
   it('maps technical enums into friendly Indonesian labels without leaking camelCase or snake_case', () => {
-    expect(formatSessionStatusLabel('in_progress')).toBe('Sedang mengisi');
+    expect(formatSessionStatusLabel('in_progress')).toBe('Belum selesai');
+    expect(formatSessionStatusLabel('in_progress', { isLiveActive: true })).toBe('Sedang aktif');
     expect(formatSessionStatusLabel('completed')).toBe('Selesai');
     expect(formatSessionStatusLabel('abandoned')).toBe('Tidak dilanjutkan');
 

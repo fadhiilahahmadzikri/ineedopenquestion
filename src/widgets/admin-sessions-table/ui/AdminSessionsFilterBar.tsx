@@ -38,7 +38,7 @@ const ALL_VALUE = '__all__';
 const STATUS_LABELS: Record<string, string> = {
   [ALL_VALUE]: 'Semua Status',
   completed: 'Selesai',
-  in_progress: 'Sedang mengisi',
+  in_progress: 'Belum selesai',
   abandoned: 'Tidak dilanjutkan',
 };
 
@@ -169,7 +169,7 @@ export function AdminSessionsFilterBar({
         <SelectContent>
           <SelectItem value={ALL_VALUE}>Semua Status</SelectItem>
           <SelectItem value="completed">Selesai</SelectItem>
-          <SelectItem value="in_progress">Sedang mengisi</SelectItem>
+          <SelectItem value="in_progress">Belum selesai</SelectItem>
           <SelectItem value="abandoned">Tidak dilanjutkan</SelectItem>
         </SelectContent>
       </Select>

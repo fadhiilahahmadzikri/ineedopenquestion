@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { answers, getDb, interviewSessions } from '@/shared/lib/db';
 import type { SupabaseDatabaseQuotaStats, SupabaseTableSizeEntry } from '../model/types';
@@ -10,15 +10,63 @@ export interface PurgeableSessionCandidate {
   answerCount: number;
 }
 
+function buildLiveProtectionFilter(protectedSessionIds: string[]) {
+  return protectedSessionIds.length > 0
+    ? sql`and not (s.id = any(${protectedSessionIds}::uuid[]))`
+    : sql``;
+}
+
+function buildPurgeSafetyPredicate(protectedSessionIds: string[]) {
+  return sql`
+    1 = 1
+    ${buildLiveProtectionFilter(protectedSessionIds)}
+    and not exists (
+      select 1 from public.answers a_pending
+      where a_pending.session_id = s.id
+        and a_pending.audio_path is not null
+        and a_pending.audio_archived_at is null
+        and not exists (
+          select 1 from public.answer_destination_backups b
+          where b.answer_id = a_pending.id
+        )
+    )
+    and (
+      exists (
+        select 1 from public.answers a_has
+        where a_has.session_id = s.id
+          and (
+            a_has.audio_archived_at is not null
+            or exists (
+              select 1 from public.answer_destination_backups b
+              where b.answer_id = a_has.id
+            )
+          )
+      )
+      or not exists (
+        select 1 from public.answers a_any
+        where a_any.session_id = s.id
+      )
+    )
+  `;
+}
+
 /**
  * Live Supabase PostgreSQL quota usage (`pg_database_size` + `pg_stat_user_tables`) and
- * count of completed/abandoned sessions whose audio is completely backed up and safe to purge.
+ * count of non-live sessions eligible for purge (backed-up answers or empty ghost sessions).
  */
-export async function getSupabaseDatabaseQuotaStats(): Promise<SupabaseDatabaseQuotaStats> {
+export async function getSupabaseDatabaseQuotaStats(
+  protectedSessionIds: string[] = [],
+): Promise<SupabaseDatabaseQuotaStats> {
   const db = getDb();
+  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds);
 
-  const [sizeRows, tableRows, purgeableCountRows] = await Promise.all([
+  const [sizeRows, publicTotalRows, tableRows, purgeableCountRows] = await Promise.all([
     db.execute(sql`select pg_database_size(current_database())::bigint as db_bytes`),
+    db.execute(sql`
+      select coalesce(sum(pg_total_relation_size(relid)), 0)::bigint as public_bytes
+      from pg_stat_user_tables
+      where schemaname = 'public'
+    `),
     db.execute(sql`
       select
         relname as table_name,
@@ -33,28 +81,7 @@ export async function getSupabaseDatabaseQuotaStats(): Promise<SupabaseDatabaseQ
       with purgeable_sessions as (
         select s.id
         from public.interview_sessions s
-        where s.status in ('completed', 'abandoned')
-          and exists (
-            select 1 from public.answers a_has
-            where a_has.session_id = s.id
-              and (
-                a_has.audio_archived_at is not null
-                or exists (
-                  select 1 from public.answer_destination_backups b
-                  where b.answer_id = a_has.id
-                )
-              )
-          )
-          and not exists (
-            select 1 from public.answers a_pending
-            where a_pending.session_id = s.id
-              and a_pending.audio_path is not null
-              and a_pending.audio_archived_at is null
-              and not exists (
-                select 1 from public.answer_destination_backups b
-                where b.answer_id = a_pending.id
-              )
-          )
+        where ${safePredicate}
       )
       select
         (select count(*)::int from purgeable_sessions) as session_count,
@@ -71,6 +98,7 @@ export async function getSupabaseDatabaseQuotaStats(): Promise<SupabaseDatabaseQ
   ]);
 
   const dbRow = sizeRows[0] as { db_bytes?: string | number } | undefined;
+  const publicRow = publicTotalRows[0] as { public_bytes?: string | number } | undefined;
   const countsRow = purgeableCountRows[0] as
     | {
         session_count?: string | number;
@@ -78,6 +106,10 @@ export async function getSupabaseDatabaseQuotaStats(): Promise<SupabaseDatabaseQ
         audio_path_count?: string | number;
       }
     | undefined;
+
+  const databaseBytes = Number(dbRow?.db_bytes ?? 0);
+  const publicSchemaBytes = Number(publicRow?.public_bytes ?? 0);
+  const systemOverheadBytes = Math.max(0, databaseBytes - publicSchemaBytes);
 
   const tableSizes: SupabaseTableSizeEntry[] = tableRows.map((raw) => {
     const row = raw as {
@@ -93,26 +125,33 @@ export async function getSupabaseDatabaseQuotaStats(): Promise<SupabaseDatabaseQ
   });
 
   return {
-    databaseBytes: Number(dbRow?.db_bytes ?? 0),
+    databaseBytes,
     quotaBytes: ARCHIVE_LIMITS.FREE_DB_QUOTA_BYTES,
+    publicSchemaBytes,
+    systemOverheadBytes,
     tableSizes,
     purgeableBackedUpSessionsCount: Number(countsRow?.session_count ?? 0),
     purgeableBackedUpAnswersCount: Number(countsRow?.answer_count ?? 0),
     purgeableBackedUpAudioPathsCount: Number(countsRow?.audio_path_count ?? 0),
+    activeLiveSessionsCount: protectedSessionIds.length,
   };
 }
 
 /**
- * Lists completed/abandoned sessions that are safe to purge: every answer with audio in
- * those sessions has a confirmed backup receipt or archive timestamp.
+ * Lists non-live sessions safe to purge: every answer with audio has a confirmed backup
+ * receipt/archive timestamp, or the session has 0 answers and no active respondent online.
  */
 export async function listPurgeableBackedUpSessions(input?: {
   interviewIds?: string[];
   olderThanDays?: number;
+  protectedSessionIds?: string[];
   limit?: number;
 }): Promise<PurgeableSessionCandidate[]> {
   const db = getDb();
   const limit = Math.min(Math.max(input?.limit ?? 500, 1), 1000);
+  const protectedSessionIds = input?.protectedSessionIds ?? [];
+  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds);
+
   const interviewFilter =
     input?.interviewIds && input.interviewIds.length > 0
       ? sql`and s.interview_id = any(${input.interviewIds}::uuid[])`
@@ -125,30 +164,9 @@ export async function listPurgeableBackedUpSessions(input?: {
   const sessionRows = await db.execute(sql`
     select s.id as session_id
     from public.interview_sessions s
-    where s.status in ('completed', 'abandoned')
+    where ${safePredicate}
       ${interviewFilter}
       ${ageFilter}
-      and exists (
-        select 1 from public.answers a_has
-        where a_has.session_id = s.id
-          and (
-            a_has.audio_archived_at is not null
-            or exists (
-              select 1 from public.answer_destination_backups b
-              where b.answer_id = a_has.id
-            )
-          )
-      )
-      and not exists (
-        select 1 from public.answers a_pending
-        where a_pending.session_id = s.id
-          and a_pending.audio_path is not null
-          and a_pending.audio_archived_at is null
-          and not exists (
-            select 1 from public.answer_destination_backups b
-            where b.answer_id = a_pending.id
-          )
-      )
     order by s.started_at asc
     limit ${limit}
   `);
@@ -186,33 +204,27 @@ export async function listPurgeableBackedUpSessions(input?: {
 }
 
 /**
- * Atomically deletes only verified non-in-progress backed-up sessions (ON DELETE CASCADE removes
- * answers, session_events, and answer_destination_backups).
+ * Atomically deletes only verified non-live sessions whose audio is safely backed up
+ * (or 0-answer empty sessions). `ON DELETE CASCADE` removes answers and events.
  */
 export async function deleteBackedUpSessionsTx(
   sessionIds: string[],
+  protectedSessionIds: string[] = [],
 ): Promise<{ deletedSessions: number; deletedAnswers: number }> {
   if (sessionIds.length === 0) {
     return { deletedSessions: 0, deletedAnswers: 0 };
   }
 
   const db = getDb();
+  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds);
+
   return db.transaction(async (tx) => {
     const verifiedRows = await tx.execute(sql`
       select s.id as session_id
       from public.interview_sessions s
       where s.id = any(${sessionIds}::uuid[])
-        and s.status <> 'in_progress'
-        and not exists (
-          select 1 from public.answers a_pending
-          where a_pending.session_id = s.id
-            and a_pending.audio_path is not null
-            and a_pending.audio_archived_at is null
-            and not exists (
-              select 1 from public.answer_destination_backups b
-              where b.answer_id = a_pending.id
-            )
-        )
+        and ${safePredicate}
+      for update of s
     `);
 
     const verifiedIds = verifiedRows
@@ -227,9 +239,14 @@ export async function deleteBackedUpSessionsTx(
       .from(answers)
       .where(and(inArray(answers.sessionId, verifiedIds), isNotNull(answers.id)));
 
+    const deleteConds = [inArray(interviewSessions.id, verifiedIds)];
+    if (protectedSessionIds.length > 0) {
+      deleteConds.push(notInArray(interviewSessions.id, protectedSessionIds));
+    }
+
     const deleted = await tx
       .delete(interviewSessions)
-      .where(and(inArray(interviewSessions.id, verifiedIds), ne(interviewSessions.status, 'in_progress')))
+      .where(and(...deleteConds))
       .returning({ id: interviewSessions.id });
 
     return {

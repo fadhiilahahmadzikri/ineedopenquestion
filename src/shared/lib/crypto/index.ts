@@ -1,5 +1,6 @@
 export {
   buildSessionCookieValue,
+  computeSessionPresenceKey,
   decryptArchiveSecret,
   encryptArchiveSecret,
   generateSessionSecret,

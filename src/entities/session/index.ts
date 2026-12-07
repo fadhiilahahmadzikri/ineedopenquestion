@@ -19,4 +19,12 @@ export type {
   ExportSessionsPagePayload,
 } from './lib/export-types';
 export { buildExportWorkbookSheets, buildStructuredExportJson } from './lib/export-workbook';
+export { useInterviewPresence } from './model/use-interview-presence';
 export type { SessionStatus } from './model/types';
+export {
+  AdminLivePresenceProvider,
+  summarizePresenceState,
+  useAdminLivePresence,
+} from './ui/AdminLivePresenceProvider';
+export { LiveInterviewBadge } from './ui/LiveInterviewBadge';
+export { LiveSessionStatusBadge } from './ui/LiveSessionStatusBadge';

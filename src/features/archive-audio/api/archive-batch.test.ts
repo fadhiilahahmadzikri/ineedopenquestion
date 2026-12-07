@@ -62,6 +62,11 @@ const deletePurgeableSessionsTxSpy = vi
   .fn()
   .mockResolvedValue({ deletedSessions: 0, deletedAnswers: 0 });
 
+const listOrphansSpy = vi.fn().mockResolvedValue([]);
+const resolveProtectedSpy = vi.fn().mockResolvedValue({ ok: true, value: [] as string[] });
+const listPurgeableArchivedSpy = vi.fn().mockResolvedValue([]);
+const listAllReferencedSpy = vi.fn().mockResolvedValue(new Set<string>());
+
 vi.mock('@/entities/answer/server', () => ({
   getAudioStorageStats: vi.fn().mockResolvedValue({
     storedFileCount: 0,
@@ -78,15 +83,19 @@ vi.mock('@/entities/answer/server', () => ({
   getSupabaseDatabaseQuotaStats: vi.fn().mockResolvedValue({
     databaseBytes: 12_000_000,
     quotaBytes: 500 * 1024 * 1024,
+    publicSchemaBytes: 568_000,
+    systemOverheadBytes: 11_432_000,
     tableSizes: [],
     purgeableBackedUpSessionsCount: 0,
     purgeableBackedUpAnswersCount: 0,
     purgeableBackedUpAudioPathsCount: 0,
+    activeLiveSessionsCount: 0,
   }),
   countPendingBackupForDestinations: (...args: unknown[]) =>
     countPendingSpy(...(args as [Array<{ id: string }>])),
   listUnarchivedAudioCandidates: (...args: unknown[]) => listCandidatesSpy(...args),
-  listPurgeableArchivedAudio: vi.fn().mockResolvedValue([]),
+  listPurgeableArchivedAudio: (...args: unknown[]) => listPurgeableArchivedSpy(...args),
+  listAllReferencedAudioPaths: (...args: unknown[]) => listAllReferencedSpy(...args),
   listPurgeableBackedUpSessions: (...args: unknown[]) => listPurgeableSessionsSpy(...args),
   deleteBackedUpSessionsTx: (...args: unknown[]) => deletePurgeableSessionsTxSpy(...args),
   listAnswersForSessionIds: vi.fn().mockResolvedValue(new Map()),
@@ -98,6 +107,8 @@ vi.mock('@/entities/session/server', async (importOriginal) => {
   return {
     ...actual,
     listExportableSessionsByIds: vi.fn().mockResolvedValue([]),
+    listLiveProtectedSessionIdsBestEffort: vi.fn().mockResolvedValue([]),
+    resolveProtectedLiveSessionIds: (...args: unknown[]) => resolveProtectedSpy(...args),
   };
 });
 
@@ -141,7 +152,10 @@ vi.mock('@/shared/lib/db', () => ({
 }));
 
 import { ERROR_CODES } from '@/shared/lib/errors';
-import { runAudioArchiveBatchUseCase } from './archive-batch.server';
+import {
+  purgeAlreadyArchivedStorageUseCase,
+  runAudioArchiveBatchUseCase,
+} from './archive-batch.server';
 import { purgeBackedUpSessionsUseCase } from './archive-purge.server';
 import { purgeBackedUpSessionsSchema, runArchiveBatchSchema } from './contracts';
 
@@ -153,6 +167,9 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     countPendingSpy.mockClear();
     listPurgeableSessionsSpy.mockClear();
     deletePurgeableSessionsTxSpy.mockClear();
+    listPurgeableArchivedSpy.mockClear();
+    listOrphansSpy.mockClear();
+    resolveProtectedSpy.mockReset().mockResolvedValue({ ok: true, value: [] });
   });
 
   const loadSessionsForExport = vi.fn().mockResolvedValue([
@@ -430,9 +447,10 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     }
   });
 
-  it('requires confirm=true for purgeBackedUpSessions and deletes storage before DB rows', async () => {
+  it('requires confirm=true for purgeBackedUpSessions, passes live protected IDs, and fails closed when Realtime is unavailable', async () => {
     expect(purgeBackedUpSessionsSchema.safeParse({ confirm: false }).success).toBe(false);
 
+    const protectedId = '00000000-0000-4000-8000-0000000000aa';
     const callOrder: string[] = [];
     listPurgeableSessionsSpy.mockResolvedValueOnce([
       {
@@ -452,12 +470,71 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
         removeAudio: async (paths) => {
           callOrder.push(`storage:${paths.join(',')}`);
         },
+        resolveProtectedSessions: async () => ({ ok: true, value: [protectedId] }),
       },
     );
 
     expect(callOrder).toEqual(['storage:i1/s9/a1.webm', 'db']);
-    expect(res.deletedSessions).toBe(1);
-    expect(res.deletedAnswers).toBe(2);
-    expect(res.deletedAudioFiles).toBe(1);
+    expect(listPurgeableSessionsSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ protectedSessionIds: [protectedId] }),
+    );
+    expect(deletePurgeableSessionsTxSpy).toHaveBeenCalledWith(
+      ['00000000-0000-4000-8000-0000000000s9'],
+      [protectedId],
+    );
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.deletedSessions).toBe(1);
+      expect(res.value.deletedAnswers).toBe(2);
+      expect(res.value.deletedAudioFiles).toBe(1);
+      expect(res.value.protectedActiveSessionsCount).toBe(1);
+    }
+
+    const failClosed = await purgeBackedUpSessionsUseCase(
+      { confirm: true },
+      {
+        removeAudio: vi.fn(),
+        resolveProtectedSessions: async () => ({
+          ok: false,
+          error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Realtime offline', status: 503 },
+        }),
+      },
+    );
+    expect(failClosed.ok).toBe(false);
+    if (!failClosed.ok) expect(failClosed.error.status).toBe(503);
+  });
+
+  it('clears archived storage and unreferenced orphan audio while protecting live sessions', async () => {
+    const protectedId = '00000000-0000-4000-8000-0000000000bb';
+    const removedBatches: string[][] = [];
+    listPurgeableArchivedSpy.mockResolvedValueOnce([
+      {
+        answerId: '00000000-0000-4000-8000-0000000000a5',
+        sessionId: '00000000-0000-4000-8000-0000000000s5',
+        audioPath: 'i1/s5/a5.webm',
+      },
+    ]);
+    listOrphansSpy.mockResolvedValueOnce(['i1/s5/orphan-redo.webm']);
+
+    const res = await purgeAlreadyArchivedStorageUseCase({
+      removeAudio: async (paths) => {
+        removedBatches.push(paths);
+      },
+      resolveProtectedSessions: async () => ({ ok: true, value: [protectedId] }),
+      listOrphans: listOrphansSpy,
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.deletedCount).toBe(2);
+      expect(res.value.deletedOrphanCount).toBe(1);
+      expect(res.value.protectedActiveSessionsCount).toBe(1);
+    }
+    expect(removedBatches).toEqual([['i1/s5/a5.webm'], ['i1/s5/orphan-redo.webm']]);
+    expect(listOrphansSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        excludeSessionIds: new Set([protectedId]),
+      }),
+    );
   });
 });

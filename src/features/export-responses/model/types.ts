@@ -15,6 +15,7 @@ export interface SessionAnswersResponse {
 
 export interface AdminSessionListItemDto {
   id: string;
+  presenceKey: string;
   interviewId: string;
   interviewTitle: string;
   interviewSlug: string;

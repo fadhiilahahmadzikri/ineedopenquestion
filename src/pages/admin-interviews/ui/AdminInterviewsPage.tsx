@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ClipboardListIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import { listInterviewsForAdmin } from '@/entities/interview/server';
+import { LiveInterviewBadge } from '@/entities/session';
 import { InterviewRowActions } from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatInterviewStatusLabel } from '@/shared/i18n';
@@ -122,6 +123,7 @@ export async function AdminInterviewsPage({
                       />
                       {formatInterviewStatusLabel(item.status)}
                     </span>
+                    <LiveInterviewBadge interviewId={item.id} />
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
                     <span className="font-mono">/i/{item.slug}</span>

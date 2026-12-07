@@ -2,6 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { desc, eq, sql } from 'drizzle-orm';
 import { getAudioStorageStats, getSupabaseDatabaseQuotaStats } from '@/entities/answer/server';
+import { listLiveProtectedSessionIdsBestEffort } from '@/entities/session/server';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { dbBackupRuns, getDb, keepalive } from '@/shared/lib/db';
 import { getServerEnv } from '@/shared/lib/env-server';
@@ -50,10 +51,11 @@ function mapBackupRunRow(row: typeof dbBackupRuns.$inferSelect): DbBackupRunReco
 
 export async function getSystemMonitorOverviewUseCase(): Promise<SystemMonitorOverview> {
   const db = getDb();
+  const protectedSessionIds = await listLiveProtectedSessionIdsBestEffort();
 
   const [storage, database, keepaliveRows, runRows] = await Promise.all([
-    getAudioStorageStats(),
-    getSupabaseDatabaseQuotaStats(),
+    getAudioStorageStats(undefined, protectedSessionIds),
+    getSupabaseDatabaseQuotaStats(protectedSessionIds),
     db.select().from(keepalive).where(eq(keepalive.id, 1)).limit(1),
     db.select().from(dbBackupRuns).orderBy(desc(dbBackupRuns.finishedAt)).limit(30),
   ]);

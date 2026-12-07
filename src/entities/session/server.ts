@@ -1,5 +1,9 @@
 import 'server-only';
 export {
+  listLiveProtectedSessionIdsBestEffort,
+  resolveProtectedLiveSessionIds,
+} from './api/session-live.server';
+export {
   readSessionCookieForId,
   readSessionCookieForSlug,
   setSessionCookie,
@@ -12,6 +16,7 @@ export {
   findSessionWithInterviewById,
   listExportableSessionsByIds,
   listExportableSessionsPage,
+  listInProgressSessionPresenceMap,
   listSessionsForAdmin,
   markSessionCompleted,
   type AdminSessionListItem,

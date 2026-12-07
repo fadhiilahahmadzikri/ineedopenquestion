@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { HardDriveIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
-import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -18,6 +17,7 @@ import {
 import { Label } from '@/shared/ui/label';
 import { Spinner } from '@/shared/ui/spinner';
 import { purgeArchivedStorageClient, purgeBackedUpSessionsClient } from '../api/archive.client';
+import { notifySessionPurgeOutcome, notifyStoragePurgeOutcome } from '../lib/purge-feedback';
 import type { LastCompletedBackupEvent } from '../model/webhook-backup-provider';
 
 interface PostBackupCleanupDialogProps {
@@ -47,9 +47,7 @@ export function PostBackupCleanupDialog({
     setErrorMsg(null);
     try {
       const res = await purgeArchivedStorageClient();
-      toast.success(
-        `${res.deletedCount} file audio ter-backup dibersihkan dari Supabase Storage. Transkrip tetap aman di database.`,
-      );
+      notifyStoragePurgeOutcome(res);
       await onCleaned();
       setConfirmPurgeDb(false);
       onDismiss();
@@ -75,9 +73,7 @@ export function PostBackupCleanupDialog({
           ? { interviewIds: event.linkedInterviewIds }
           : {}),
       });
-      toast.success(
-        `Berhasil purge ${res.deletedSessions} sesi (${res.deletedAnswers} jawaban, ${res.deletedAudioFiles} file audio) yang sudah ter-backup.`,
-      );
+      notifySessionPurgeOutcome(res);
       await onCleaned();
       setConfirmPurgeDb(false);
       onDismiss();
@@ -101,7 +97,7 @@ export function PostBackupCleanupDialog({
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Backup Selesai — Kelola Penyimpanan Supabase</DialogTitle>
+          <DialogTitle>Backup Selesai: Kelola Penyimpanan Supabase</DialogTitle>
           <DialogDescription>
             {event
               ? `${event.processedFiles} file dari saluran "${event.destinationName}" telah terkirim. Pilih tindakan terhadap data sumber di Supabase.`
@@ -151,9 +147,9 @@ export function PostBackupCleanupDialog({
                     Purge Penuh Sesi &amp; Jawaban Ter-backup (Bebaskan kuota DB 500 MB)
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Menghapus permanen sesi selesai/berhenti beserta seluruh jawaban &amp; audio yang
-                    sudah tercatat ter-backup. Sesi yang masih berlangsung atau audio belum ter-backup
-                    tidak pernah disentuh.
+                    Menghapus permanen sesi tidak aktif (selesai, belum selesai, atau kosong) beserta
+                    jawaban &amp; audio yang sudah ter-backup. Responden yang sedang aktif membuka
+                    halaman wawancara tetap dilindungi.
                   </p>
                 </div>
 

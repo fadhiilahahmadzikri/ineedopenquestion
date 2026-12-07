@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ActivityIcon,
@@ -13,6 +13,7 @@ import {
   XCircleIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS, PAGE_ROUTES } from '@/shared/config';
 import { formatBytes } from '@/shared/lib/utils';
@@ -33,6 +34,7 @@ export function SystemMonitorConsole({
 }: {
   initialOverview: SystemMonitorOverview;
 }) {
+  const { subscribeDbChanges } = useAdminLivePresence();
   const [overview, setOverview] = useState<SystemMonitorOverview>(initialOverview);
   const [pinging, setPinging] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,6 +52,11 @@ export function SystemMonitorConsole({
       setRefreshing(false);
     }
   }, []);
+
+  useEffect(
+    () => subscribeDbChanges(() => void refreshOverview()),
+    [refreshOverview, subscribeDbChanges],
+  );
 
   async function handlePingNow() {
     setPinging(true);
@@ -194,6 +201,18 @@ export function SystemMonitorConsole({
               </span>
             </div>
             <Progress value={dbPct} aria-label={`Supabase Postgres ${dbPct}%`} />
+
+            <p className="text-xs text-muted-foreground">
+              Data aplikasi (<code>public</code>):{' '}
+              <strong className="font-medium text-foreground">
+                {formatBytes(overview.database.publicSchemaBytes)}
+              </strong>{' '}
+              · Sistem PostgreSQL/Supabase:{' '}
+              <strong className="font-medium text-foreground">
+                {formatBytes(overview.database.systemOverheadBytes)}
+              </strong>{' '}
+              (tidak berkurang saat purge)
+            </p>
 
             {overview.database.tableSizes.length > 0 ? (
               <div className="grid gap-1.5 pt-1 text-xs text-muted-foreground sm:grid-cols-2">

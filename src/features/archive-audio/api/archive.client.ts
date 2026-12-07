@@ -34,6 +34,8 @@ const storageStatsSchema = z.object({
 const dbQuotaStatsSchema = z.object({
   databaseBytes: z.number(),
   quotaBytes: z.number(),
+  publicSchemaBytes: z.number(),
+  systemOverheadBytes: z.number(),
   tableSizes: z.array(
     z.object({
       tableName: z.string(),
@@ -44,6 +46,7 @@ const dbQuotaStatsSchema = z.object({
   purgeableBackedUpSessionsCount: z.number(),
   purgeableBackedUpAnswersCount: z.number(),
   purgeableBackedUpAudioPathsCount: z.number(),
+  activeLiveSessionsCount: z.number(),
 });
 
 const batchSummarySchema: z.ZodType<ArchiveBatchSummary> = z.object({
@@ -121,6 +124,8 @@ const batchRunResultSchema: z.ZodType<ArchiveBatchRunResult> = z.object({
 
 const purgeResponseSchema = z.object({
   deletedCount: z.number(),
+  deletedOrphanCount: z.number(),
+  protectedActiveSessionsCount: z.number(),
   stats: storageStatsSchema,
 });
 
@@ -128,6 +133,7 @@ const purgeSessionsResponseSchema = z.object({
   deletedSessions: z.number(),
   deletedAnswers: z.number(),
   deletedAudioFiles: z.number(),
+  protectedActiveSessionsCount: z.number(),
   stats: storageStatsSchema,
   dbStats: dbQuotaStatsSchema,
 });
@@ -198,10 +204,7 @@ export async function runArchiveBatchClient(
   });
 }
 
-export async function purgeArchivedStorageClient(): Promise<{
-  deletedCount: number;
-  stats: z.infer<typeof storageStatsSchema>;
-}> {
+export async function purgeArchivedStorageClient(): Promise<z.infer<typeof purgeResponseSchema>> {
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_PURGE, purgeResponseSchema, {
     method: 'POST',
   });

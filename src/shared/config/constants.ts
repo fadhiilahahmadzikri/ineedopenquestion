@@ -23,8 +23,15 @@ export const ADMIN_SESSIONS_DEFAULT_PAGE_SIZE = 20 as const;
 export const ADMIN_SESSIONS_MAX_PAGE_SIZE = 100 as const;
 export const AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS = 60;
 export const AUDIO_ORPHAN_MIN_AGE_HOURS = 24;
+export const AUDIO_ORPHAN_MANUAL_MIN_AGE_MS = 5 * 60_000;
 export const AUDIO_RECORDER_BITRATE = 32_000;
 export const AUDIO_TIMESLICE_MS = 1000;
+
+export const REALTIME_CHANNELS = {
+  INTERVIEW_PRESENCE: 'presence:open-question-interviews',
+  ADMIN_DB_CHANGES: 'db:open-question-admin',
+  PRESENCE_SNAPSHOT_TIMEOUT_MS: 4_000,
+} as const;
 
 export const ALLOWED_AUDIO_BASE_MIMES = [
   'audio/webm',

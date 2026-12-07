@@ -40,4 +40,33 @@ describe('AdminSessionsTable', () => {
     );
     expect(screen.getByText('Menampilkan 1-1 dari 1 sesi')).toBeInTheDocument();
   });
+
+  it('distinguishes unfinished offline sessions as Belum selesai', () => {
+    render(
+      <TooltipProvider>
+        <AdminSessionsTable
+          sessions={[
+            {
+              id: '22222222-2222-4222-8222-222222222222',
+              presenceKey: 'offline-key-1',
+              interviewTitle: 'Survei Klinik',
+              status: 'in_progress',
+              respondentName: null,
+              firstAnswerPreview: null,
+              activeAnswerCount: 0,
+              startedAt: '2026-12-07T09:00:00.000Z',
+            },
+          ]}
+          totalCount={1}
+          page={1}
+          pageSize={20}
+          totalPages={1}
+          basePath="/admin/sessions"
+        />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByText('Belum selesai')).toBeInTheDocument();
+    expect(screen.getByText('Sesi belum berjawab')).toBeInTheDocument();
+  });
 });

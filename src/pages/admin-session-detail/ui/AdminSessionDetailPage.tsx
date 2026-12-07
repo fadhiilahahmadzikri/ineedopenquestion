@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { LiveSessionStatusBadge } from '@/entities/session';
 import { SessionActionsMenu } from '@/features/export-responses';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
 import { PAGE_ROUTES } from '@/shared/config';
-import { formatSessionStatusLabel } from '@/shared/i18n';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -34,13 +34,6 @@ export async function AdminSessionDetailPage({
     typeof session.metadata?.respondentName === 'string' && session.metadata.respondentName.trim()
       ? session.metadata.respondentName.trim()
       : null;
-
-  const statusDotClass =
-    session.status === 'completed'
-      ? 'size-1.5 rounded-full bg-emerald-500'
-      : session.status === 'in_progress'
-        ? 'size-1.5 rounded-full bg-amber-400'
-        : 'size-1.5 rounded-full bg-muted-foreground/60';
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -77,10 +70,11 @@ export async function AdminSessionDetailPage({
                 <span>·</span>
               </>
             ) : null}
-            <span className="inline-flex items-center gap-1.5 text-foreground/90">
-              <span className={statusDotClass} aria-hidden="true" />
-              {formatSessionStatusLabel(session.status)}
-            </span>
+            <LiveSessionStatusBadge
+              status={session.status}
+              presenceKey={session.presenceKey}
+              className="text-foreground/90"
+            />
             <span>·</span>
             <span>Dimulai {session.startedAt.toLocaleString('id-ID')}</span>
           </p>

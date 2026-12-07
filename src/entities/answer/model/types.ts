@@ -41,10 +41,13 @@ export interface SupabaseTableSizeEntry {
 export interface SupabaseDatabaseQuotaStats {
   databaseBytes: number;
   quotaBytes: number;
+  publicSchemaBytes: number;
+  systemOverheadBytes: number;
   tableSizes: SupabaseTableSizeEntry[];
   purgeableBackedUpSessionsCount: number;
   purgeableBackedUpAnswersCount: number;
   purgeableBackedUpAudioPathsCount: number;
+  activeLiveSessionsCount: number;
 }
 
 export interface UnarchivedAudioCandidate {

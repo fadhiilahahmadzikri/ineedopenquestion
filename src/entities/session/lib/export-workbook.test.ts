@@ -58,7 +58,7 @@ describe('shared export serializers', () => {
 
     expect(parsed.totalSessions).toBe(1);
     expect(parsed.totalAnswers).toBe(1);
-    expect(parsed.sessions[0]?.statusLabel).toBe('Sedang mengisi');
+    expect(parsed.sessions[0]?.statusLabel).toBe('Belum selesai');
     expect(parsed.sessions[0]?.answers[0]).toMatchObject({
       questionNumber: 1,
       questionPrompt: 'Boleh saya tahu nama Bapak atau Ibu?',
@@ -87,6 +87,6 @@ describe('shared export serializers', () => {
     expect(combinedText).toContain('Boleh saya tahu nama Bapak atau Ibu?');
     expect(combinedText).toContain('Nama saya Fadilah Ahmad Zikri');
     expect(combinedText).toContain('audio/apa-aja/8d4fbd76/01-p1__b87aac7a.webm');
-    expect(combinedText).toContain('Sedang mengisi');
+    expect(combinedText).toContain('Belum selesai');
   });
 });

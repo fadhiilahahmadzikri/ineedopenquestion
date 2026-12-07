@@ -308,7 +308,7 @@ export function ArchiveBatchRunner({
             onCheckedChange={(c) => setIncludeInProgress(c === true)}
           />
           <span>
-            Sertakan sesi sedang mengisi ({stats.unarchivedInProgressCount} file) untuk di-backup
+            Sertakan rekaman sesi belum selesai ({stats.unarchivedInProgressCount} file) untuk di-backup
           </span>
         </label>
       ) : null}

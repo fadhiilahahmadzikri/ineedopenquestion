@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -18,6 +19,7 @@ export function AdminWebhooksConsole({
   initialOverview: ArchiveOverviewData;
 }) {
   const { lastCompletedBackup, dismissLastCompletedBackup } = useWebhookBackup();
+  const { subscribeDbChanges } = useAdminLivePresence();
   const [overview, setOverview] = useState<ArchiveOverviewData>(initialOverview);
   const [addOpen, setAddOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -33,6 +35,11 @@ export function AdminWebhooksConsole({
       );
     }
   }, []);
+
+  useEffect(
+    () => subscribeDbChanges(() => void refreshOverview()),
+    [refreshOverview, subscribeDbChanges],
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

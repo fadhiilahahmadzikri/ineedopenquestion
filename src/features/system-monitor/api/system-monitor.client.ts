@@ -26,6 +26,8 @@ const systemOverviewSchema: z.ZodType<SystemMonitorOverview> = z.object({
   database: z.object({
     databaseBytes: z.number(),
     quotaBytes: z.number(),
+    publicSchemaBytes: z.number(),
+    systemOverheadBytes: z.number(),
     tableSizes: z.array(
       z.object({
         tableName: z.string(),
@@ -36,6 +38,7 @@ const systemOverviewSchema: z.ZodType<SystemMonitorOverview> = z.object({
     purgeableBackedUpSessionsCount: z.number(),
     purgeableBackedUpAnswersCount: z.number(),
     purgeableBackedUpAudioPathsCount: z.number(),
+    activeLiveSessionsCount: z.number(),
   }),
   keepalive: keepaliveStatusSchema.nullable(),
   backupRuns: z.array(

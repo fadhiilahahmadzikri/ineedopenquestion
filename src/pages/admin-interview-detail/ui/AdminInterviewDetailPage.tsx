@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeftIcon } from 'lucide-react';
 import { getInterviewByIdForAdmin } from '@/entities/interview/server';
 import type { SessionStatus } from '@/entities/session';
+import { LiveInterviewBadge } from '@/entities/session';
 import { listSessionsForAdmin } from '@/entities/session/server';
 import {
   listAllInterviewDestinationLinks,
@@ -102,6 +103,7 @@ export async function AdminInterviewDetailPage({
               <span>{allSessionsCount.totalCount} sesi</span>
               <span>·</span>
               <span>{linkedDestinationIds.length} webhook aktif</span>
+              <LiveInterviewBadge interviewId={interview.id} />
             </p>
           </div>
 

@@ -1,21 +1,27 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
+import { notifySessionPurgeOutcome, notifyStoragePurgeOutcome } from '../lib/purge-feedback';
 import { WebhookBackupProvider } from '../model/webhook-backup-provider';
 import { AdminWebhooksConsole } from './AdminWebhooksConsole';
 import { ArchiveBatchHistory } from './ArchiveBatchHistory';
 import { ArchiveBatchRunner } from './ArchiveBatchRunner';
 import { DestinationRow } from './DestinationRow';
+import { PostBackupCleanupDialog } from './PostBackupCleanupDialog';
 import { StorageUsageCard } from './StorageUsageCard';
 
 const SAMPLE_DB_STATS = {
   databaseBytes: 12_000_000,
   quotaBytes: 500 * 1024 * 1024,
+  publicSchemaBytes: 600_000,
+  systemOverheadBytes: 11_400_000,
   tableSizes: [{ tableName: 'answers', totalBytes: 2_000_000, rowEstimate: 42 }],
   purgeableBackedUpSessionsCount: 2,
   purgeableBackedUpAnswersCount: 6,
   purgeableBackedUpAudioPathsCount: 1,
+  activeLiveSessionsCount: 1,
 };
 
 describe('Archive and Webhooks refined UI', () => {
@@ -52,6 +58,9 @@ describe('Archive and Webhooks refined UI', () => {
 
     expect(screen.getByText('Kapasitas Supabase Storage (interview-audio)')).toBeInTheDocument();
     expect(screen.getByText('Kapasitas Supabase Postgres Database')).toBeInTheDocument();
+    expect(screen.getByText(/Data aplikasi/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sistem PostgreSQL\/Supabase/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 sesi aktif dilindungi/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Arsipkan Rekaman \(2\)/i }));
     expect(onOpenArchiveModal).toHaveBeenCalledTimes(1);
 
@@ -336,8 +345,49 @@ describe('Archive and Webhooks refined UI', () => {
       />,
     );
 
-    expect(screen.getByText(/Sertakan sesi sedang mengisi \(1 file\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sertakan rekaman sesi belum selesai \(1 file\)/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Kirim Backup \(1 Paket\)/i })).toBeEnabled();
+  });
+
+  it('never triggers toast.success when 0 sessions or 0 files are purged and omits em dashes in cleanup dialog', () => {
+    const successSpy = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    const infoSpy = vi.spyOn(toast, 'info').mockImplementation(() => '');
+
+    notifySessionPurgeOutcome({
+      deletedSessions: 0,
+      deletedAnswers: 0,
+      deletedAudioFiles: 0,
+      protectedActiveSessionsCount: 1,
+    });
+    notifyStoragePurgeOutcome({
+      deletedCount: 0,
+      deletedOrphanCount: 0,
+      protectedActiveSessionsCount: 0,
+    });
+
+    expect(successSpy).not.toHaveBeenCalled();
+    expect(infoSpy).toHaveBeenCalledTimes(2);
+    expect(infoSpy.mock.calls[0]?.[0]).toContain('1 sesi masih sedang aktif');
+
+    render(
+      <PostBackupCleanupDialog
+        event={{
+          destinationId: 'd-1',
+          destinationName: 'Gdrive arch',
+          linkedInterviewIds: [],
+          processedFiles: 1,
+          batchesSent: 1,
+          completedAt: '2026-12-07T16:32:00.000Z',
+        }}
+        onDismiss={vi.fn()}
+        onCleaned={vi.fn()}
+      />,
+    );
+
+    const dialogTitle = screen.getByRole('heading', { name: /Backup Selesai/i });
+    expect(dialogTitle.textContent).not.toContain('—');
+    successSpy.mockRestore();
+    infoSpy.mockRestore();
   });
 
   it('shows Hubungkan ulang Google option inside MoreVert menu for google_drive destinations', async () => {

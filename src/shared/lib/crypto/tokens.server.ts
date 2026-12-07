@@ -93,3 +93,15 @@ export function verifySessionSecret(secret: string, expectedHash: string): boole
   if (a.length === 0 || a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }
+
+/**
+ * Derives an irreversible opaque key for Realtime WebSocket presence so raw session UUIDs
+ * are never exposed on public WebSocket presence topics.
+ */
+export function computeSessionPresenceKey(sessionId: string): string {
+  const { SESSION_TOKEN_PEPPER } = getServerEnv();
+  return createHmac('sha256', SESSION_TOKEN_PEPPER)
+    .update(`presence:${sessionId}`)
+    .digest('hex')
+    .slice(0, 24);
+}

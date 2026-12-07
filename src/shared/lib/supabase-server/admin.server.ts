@@ -42,3 +42,50 @@ export async function downloadBucketObject(bucket: string, objectPath: string): 
   const ab = await data.arrayBuffer();
   return new Uint8Array(ab);
 }
+
+/**
+ * Finds unreferenced audio objects (`<interviewId>/<sessionId>/<answerId>.webm`) older than
+ * `minAgeMs` while skipping folders belonging to protected active sessions.
+ */
+export async function listOrphanBucketObjects(options: {
+  bucket: string;
+  referencedPaths: Set<string>;
+  minAgeMs: number;
+  excludeSessionIds?: Set<string>;
+}): Promise<string[]> {
+  const supabase = getSupabaseSecretClient();
+  const orphanPaths: string[] = [];
+  const cutoffMs = Date.now() - options.minAgeMs;
+
+  const { data: rootEntries } = await supabase.storage.from(options.bucket).list('', {
+    limit: 200,
+  });
+
+  for (const interviewFolder of rootEntries ?? []) {
+    if (!interviewFolder.name || interviewFolder.id) continue;
+    const { data: sessionFolders } = await supabase.storage
+      .from(options.bucket)
+      .list(interviewFolder.name, { limit: 500 });
+
+    for (const sessionFolder of sessionFolders ?? []) {
+      if (!sessionFolder.name || sessionFolder.id) continue;
+      if (options.excludeSessionIds?.has(sessionFolder.name)) continue;
+
+      const prefix = `${interviewFolder.name}/${sessionFolder.name}`;
+      const { data: files } = await supabase.storage.from(options.bucket).list(prefix, {
+        limit: 200,
+      });
+
+      for (const file of files ?? []) {
+        if (!file.name || !file.id) continue;
+        const fullPath = `${prefix}/${file.name}`;
+        const createdMs = file.created_at ? new Date(file.created_at).getTime() : Date.now();
+        if (!options.referencedPaths.has(fullPath) && createdMs < cutoffMs) {
+          orphanPaths.push(fullPath);
+        }
+      }
+    }
+  }
+
+  return orphanPaths;
+}

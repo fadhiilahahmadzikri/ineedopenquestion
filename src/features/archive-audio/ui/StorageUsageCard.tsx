@@ -119,7 +119,7 @@ export function StorageUsageCard({
                 {stats.unarchivedInProgressCount > 0 ? (
                   <>
                     <span>·</span>
-                    <span>Sedang berlangsung: {stats.unarchivedInProgressCount} file</span>
+                    <span>Belum selesai: {stats.unarchivedInProgressCount} file</span>
                   </>
                 ) : null}
               </p>
@@ -197,20 +197,39 @@ export function StorageUsageCard({
               </Alert>
             ) : null}
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <DatabaseIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                Siap di-purge (sudah ter-backup):{' '}
+            <div className="space-y-1.5 text-xs text-muted-foreground">
+              <p>
+                Data aplikasi (<code>public</code>):{' '}
                 <strong className="font-medium text-foreground">
-                  {dbStats.purgeableBackedUpSessionsCount} sesi (
-                  {dbStats.purgeableBackedUpAnswersCount} jawaban)
-                </strong>
-              </span>
-              {dbStats.tableSizes.slice(0, 3).map((tbl) => (
-                <span key={tbl.tableName} className="font-mono">
-                  · {tbl.tableName}: {formatBytes(tbl.totalBytes)}
+                  {formatBytes(dbStats.publicSchemaBytes)}
+                </strong>{' '}
+                · Sistem PostgreSQL/Supabase:{' '}
+                <strong className="font-medium text-foreground">
+                  {formatBytes(dbStats.systemOverheadBytes)}
+                </strong>{' '}
+                (tidak berkurang saat purge)
+              </p>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <DatabaseIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                  Siap di-purge (sudah ter-backup / kosong):{' '}
+                  <strong className="font-medium text-foreground">
+                    {dbStats.purgeableBackedUpSessionsCount} sesi (
+                    {dbStats.purgeableBackedUpAnswersCount} jawaban)
+                  </strong>
                 </span>
-              ))}
+                {dbStats.activeLiveSessionsCount > 0 ? (
+                  <span>
+                    · {dbStats.activeLiveSessionsCount} sesi aktif dilindungi
+                  </span>
+                ) : null}
+                {dbStats.tableSizes.slice(0, 3).map((tbl) => (
+                  <span key={tbl.tableName} className="font-mono">
+                    · {tbl.tableName}: {formatBytes(tbl.totalBytes)}
+                  </span>
+                ))}
+              </div>
             </div>
           </GroupedListItem>
 

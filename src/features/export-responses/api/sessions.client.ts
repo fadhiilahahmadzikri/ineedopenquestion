@@ -10,6 +10,7 @@ import type {
 
 const adminSessionItemSchema = z.object({
   id: z.string(),
+  presenceKey: z.string(),
   interviewId: z.string(),
   interviewTitle: z.string(),
   interviewSlug: z.string(),

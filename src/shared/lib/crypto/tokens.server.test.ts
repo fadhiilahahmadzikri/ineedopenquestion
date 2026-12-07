@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { decryptArchiveSecret, encryptArchiveSecret } from './tokens.server';
+import {
+  computeSessionPresenceKey,
+  decryptArchiveSecret,
+  encryptArchiveSecret,
+  hashSessionSecret,
+} from './tokens.server';
 
 describe('archive AES-256-GCM encryption', () => {
   const prevEnv = { ...process.env };
@@ -32,5 +37,16 @@ describe('archive AES-256-GCM encryption', () => {
 
     const tampered = `${enc1.slice(0, -4)}AAAA`;
     expect(() => decryptArchiveSecret(tampered)).toThrow();
+  });
+
+  it('derives deterministic 24-char opaque presence keys distinct from raw session secrets', () => {
+    const k1a = computeSessionPresenceKey('11111111-1111-4111-8111-111111111111');
+    const k1b = computeSessionPresenceKey('11111111-1111-4111-8111-111111111111');
+    const k2 = computeSessionPresenceKey('22222222-2222-4222-8222-222222222222');
+
+    expect(k1a).toMatch(/^[0-9a-f]{24}$/);
+    expect(k1a).toBe(k1b);
+    expect(k1a).not.toBe(k2);
+    expect(k1a).not.toBe(hashSessionSecret('11111111-1111-4111-8111-111111111111'));
   });
 });

@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon, MessageSquareTextIcon } from 'lucide-react';
+import { LiveSessionStatusBadge } from '@/entities/session';
 import { PAGE_ROUTES } from '@/shared/config';
-import { formatSessionStatusLabel } from '@/shared/i18n';
 import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import {
@@ -18,6 +18,7 @@ import { GroupedList, GroupedListItem } from '@/shared/ui/grouped-list';
 
 export interface AdminSessionRowItem {
   id: string;
+  presenceKey?: string;
   interviewTitle: string;
   status: string;
   respondentName: string | null;
@@ -56,12 +57,6 @@ function buildPageHref(
   if (page > 1) params.set('page', String(page));
   const qs = params.toString();
   return qs ? `${basePath}?${qs}` : basePath;
-}
-
-function statusDotClass(status: string): string {
-  if (status === 'completed') return 'size-1.5 rounded-full bg-emerald-500';
-  if (status === 'in_progress') return 'size-1.5 rounded-full bg-amber-400';
-  return 'size-1.5 rounded-full bg-muted-foreground/60';
 }
 
 export function AdminSessionsTable({
@@ -147,10 +142,7 @@ export function AdminSessionsTable({
                 >
                   {primaryLabel}
                 </Link>
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className={statusDotClass(s.status)} aria-hidden="true" />
-                  {formatSessionStatusLabel(s.status)}
-                </span>
+                <LiveSessionStatusBadge status={s.status} presenceKey={s.presenceKey} />
               </div>
 
               <p className="truncate text-xs text-muted-foreground">

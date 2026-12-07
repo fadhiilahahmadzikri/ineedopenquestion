@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, notExists, notInArray, sql } from 'drizzle-orm';
 import {
   answerDestinationBackups,
   answers,
@@ -22,9 +22,14 @@ function buildInterviewScopeConditions(interviewScope?: string | string[]) {
 
 export async function getAudioStorageStats(
   interviewScope?: string | string[],
+  protectedSessionIds: string[] = [],
 ): Promise<AudioStorageStats> {
   const db = getDb();
   const baseConds = [isNotNull(answers.audioPath), ...buildInterviewScopeConditions(interviewScope)];
+  const archivedPurgeCondition =
+    protectedSessionIds.length > 0
+      ? sql`${answers.audioArchivedAt} is not null and not (${interviewSessions.id} = any(${protectedSessionIds}::uuid[]))`
+      : sql`${answers.audioArchivedAt} is not null`;
 
   const [row] = await db
     .select({
@@ -36,8 +41,8 @@ export async function getAudioStorageStats(
       unarchivedAbandonedBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'abandoned'), 0)::bigint`,
       unarchivedInProgressCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'in_progress')::int`,
       unarchivedInProgressBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'in_progress'), 0)::bigint`,
-      archivedStillInStorageCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is not null and ${interviewSessions.status} <> 'in_progress')::int`,
-      archivedStillInStorageBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is not null and ${interviewSessions.status} <> 'in_progress'), 0)::bigint`,
+      archivedStillInStorageCount: sql<number>`count(*) filter (where ${archivedPurgeCondition})::int`,
+      archivedStillInStorageBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${archivedPurgeCondition}), 0)::bigint`,
     })
     .from(answers)
     .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
@@ -227,10 +232,18 @@ export async function countPendingBackupForDestinations(
   return result;
 }
 
-export async function listPurgeableArchivedAudio(limit = 500): Promise<
-  Array<{ answerId: string; sessionId: string; audioPath: string }>
-> {
+export async function listPurgeableArchivedAudio(options?: {
+  limit?: number;
+  protectedSessionIds?: string[];
+}): Promise<Array<{ answerId: string; sessionId: string; audioPath: string }>> {
   const db = getDb();
+  const limit = options?.limit ?? 500;
+  const protectedSessionIds = options?.protectedSessionIds ?? [];
+  const conds = [isNotNull(answers.audioPath), isNotNull(answers.audioArchivedAt)];
+  if (protectedSessionIds.length > 0) {
+    conds.push(notInArray(interviewSessions.id, protectedSessionIds));
+  }
+
   const rows = await db
     .select({
       answerId: answers.id,
@@ -239,13 +252,7 @@ export async function listPurgeableArchivedAudio(limit = 500): Promise<
     })
     .from(answers)
     .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-    .where(
-      and(
-        isNotNull(answers.audioPath),
-        isNotNull(answers.audioArchivedAt),
-        ne(interviewSessions.status, 'in_progress'),
-      ),
-    )
+    .where(and(...conds))
     .orderBy(asc(answers.createdAt))
     .limit(limit);
 

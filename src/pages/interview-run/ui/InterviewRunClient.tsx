@@ -9,6 +9,7 @@ import {
   type ActiveAnswer,
   type InterviewDefinition,
 } from '@/entities/interview';
+import { useInterviewPresence } from '@/entities/session';
 import { completeSessionClient } from '@/features/complete-interview';
 import { usePromptAudio } from '@/features/play-question-audio';
 import { useOutboxStatus } from '@/features/submit-answer';
@@ -22,6 +23,8 @@ import { InterviewStage, type InterviewStageHandle } from '@/widgets/interview-s
 
 interface InterviewRunClientProps {
   sessionId: string;
+  interviewId: string;
+  presenceKey: string;
   slug: string;
   definition: InterviewDefinition;
   questionAudioMap: Record<string, string>;
@@ -30,6 +33,8 @@ interface InterviewRunClientProps {
 
 export function InterviewRunClient({
   sessionId,
+  interviewId,
+  presenceKey,
   slug,
   definition,
   questionAudioMap,
@@ -42,6 +47,7 @@ export function InterviewRunClient({
   const autoCompletingRef = useRef(false);
   const stageRef = useRef<InterviewStageHandle | null>(null);
   const outbox = useOutboxStatus(sessionId);
+  useInterviewPresence({ presenceKey, interviewId });
 
   const questionById = useMemo(
     () => new Map(definition.questions.map((q) => [q.id, q] as const)),

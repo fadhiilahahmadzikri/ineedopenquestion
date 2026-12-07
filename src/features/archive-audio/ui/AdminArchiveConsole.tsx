@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import {
@@ -9,6 +10,7 @@ import {
   purgeArchivedStorageClient,
   type ArchiveOverviewData,
 } from '../api/archive.client';
+import { notifyStoragePurgeOutcome } from '../lib/purge-feedback';
 import { ArchiveBatchDialog } from './ArchiveBatchDialog';
 import { ArchiveBatchHistory } from './ArchiveBatchHistory';
 import { ArchiveMergeDialog } from './ArchiveMergeDialog';
@@ -20,6 +22,7 @@ export function AdminArchiveConsole({
 }: {
   initialOverview: ArchiveOverviewData;
 }) {
+  const { subscribeDbChanges } = useAdminLivePresence();
   const [overview, setOverview] = useState<ArchiveOverviewData>(initialOverview);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
@@ -39,12 +42,17 @@ export function AdminArchiveConsole({
     }
   }, []);
 
+  useEffect(
+    () => subscribeDbChanges(() => void refreshOverview()),
+    [refreshOverview, subscribeDbChanges],
+  );
+
   async function handlePurgeArchived() {
     setPurging(true);
     setErrorMsg(null);
     try {
-      await purgeArchivedStorageClient();
-      toast.success('File audio yang sudah terarsipkan berhasil dibersihkan.');
+      const res = await purgeArchivedStorageClient();
+      notifyStoragePurgeOutcome(res);
       await refreshOverview();
     } catch (error) {
       const message =

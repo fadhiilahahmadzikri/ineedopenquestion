@@ -9,7 +9,7 @@ import {
 } from '@/entities/session/server';
 import { AUDIO_BUCKET_NAME, AUDIO_ORPHAN_MIN_AGE_HOURS } from '@/shared/config';
 import { serverLogger } from '@/shared/lib/logger';
-import { getSupabaseSecretClient, removeBucketObjects } from '@/shared/lib/supabase-server';
+import { listOrphanBucketObjects, removeBucketObjects } from '@/shared/lib/supabase-server';
 
 export async function deleteSessionAndAudioUseCase(sessionId: string): Promise<void> {
   const paths = await listAudioPathsForSession(sessionId);
@@ -28,37 +28,12 @@ export async function runRetentionCleanupUseCase(): Promise<{
   }
 
   // Sweep unreferenced orphan audio files older than 24 hours.
-  const supabase = getSupabaseSecretClient();
   const referenced = await listAllReferencedAudioPaths();
-  const orphanPaths: string[] = [];
-  const cutoffMs = Date.now() - AUDIO_ORPHAN_MIN_AGE_HOURS * 60 * 60 * 1000;
-
-  const { data: rootEntries } = await supabase.storage.from(AUDIO_BUCKET_NAME).list('', {
-    limit: 200,
+  const orphanPaths = await listOrphanBucketObjects({
+    bucket: AUDIO_BUCKET_NAME,
+    referencedPaths: referenced,
+    minAgeMs: AUDIO_ORPHAN_MIN_AGE_HOURS * 60 * 60 * 1000,
   });
-  for (const interviewFolder of rootEntries ?? []) {
-    if (!interviewFolder.name || interviewFolder.id) continue;
-    const { data: sessionFolders } = await supabase.storage
-      .from(AUDIO_BUCKET_NAME)
-      .list(interviewFolder.name, { limit: 500 });
-
-    for (const sessionFolder of sessionFolders ?? []) {
-      if (!sessionFolder.name || sessionFolder.id) continue;
-      const prefix = `${interviewFolder.name}/${sessionFolder.name}`;
-      const { data: files } = await supabase.storage
-        .from(AUDIO_BUCKET_NAME)
-        .list(prefix, { limit: 200 });
-
-      for (const file of files ?? []) {
-        if (!file.name || !file.id) continue;
-        const fullPath = `${prefix}/${file.name}`;
-        const createdMs = file.created_at ? new Date(file.created_at).getTime() : Date.now();
-        if (!referenced.has(fullPath) && createdMs < cutoffMs) {
-          orphanPaths.push(fullPath);
-        }
-      }
-    }
-  }
 
   await removeBucketObjects(AUDIO_BUCKET_NAME, orphanPaths);
   serverLogger.info('Retention job finished', {

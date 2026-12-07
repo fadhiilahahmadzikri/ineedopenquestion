@@ -33,8 +33,10 @@ export async function adminArchivePurgeHandler(request: NextRequest) {
   const admin = await requireAdminRoute(request, { checkOrigin: true });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
-  const summary = await purgeAlreadyArchivedStorageUseCase();
-  return NextResponse.json(summary);
+  const res = await purgeAlreadyArchivedStorageUseCase();
+  if (!res.ok) return problemResponse(res.error, requestId);
+
+  return NextResponse.json(res.value);
 }
 
 export async function adminArchivePurgeSessionsHandler(request: NextRequest) {
@@ -45,6 +47,8 @@ export async function adminArchivePurgeSessionsHandler(request: NextRequest) {
   const parsed = await parseJsonBody(request, purgeBackedUpSessionsSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const summary = await purgeBackedUpSessionsUseCase(parsed.value);
-  return NextResponse.json(summary);
+  const res = await purgeBackedUpSessionsUseCase(parsed.value);
+  if (!res.ok) return problemResponse(res.error, requestId);
+
+  return NextResponse.json(res.value);
 }

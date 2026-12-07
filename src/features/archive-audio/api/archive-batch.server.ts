@@ -9,6 +9,7 @@ import {
   countPendingBackupForDestinations,
   getAudioStorageStats,
   getSupabaseDatabaseQuotaStats,
+  listAllReferencedAudioPaths,
   listAnswersForSessionIds,
   listPurgeableArchivedAudio,
   listUnarchivedAudioCandidates,
@@ -19,14 +20,24 @@ import {
   buildAudioArchiveFilePath,
   hydrateExportSessions,
   listExportableSessionsByIds,
+  listLiveProtectedSessionIdsBestEffort,
+  resolveProtectedLiveSessionIds,
   type ExportSessionRecord,
 } from '@/entities/session/server';
-import { ARCHIVE_LIMITS, AUDIO_BUCKET_NAME } from '@/shared/config';
+import {
+  ARCHIVE_LIMITS,
+  AUDIO_BUCKET_NAME,
+  AUDIO_ORPHAN_MANUAL_MIN_AGE_MS,
+} from '@/shared/config';
 import { archiveBatches, getDb } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
-import { downloadBucketObject, removeBucketObjects } from '@/shared/lib/supabase-server';
+import {
+  downloadBucketObject,
+  listOrphanBucketObjects,
+  removeBucketObjects,
+} from '@/shared/lib/supabase-server';
 import type {
   ArchiveBatchRunResult,
   ArchiveBatchSummary,
@@ -144,9 +155,10 @@ export async function getArchiveOverviewUseCase(): Promise<{
   interviewLinks: InterviewDestinationLink[];
   pendingCounts: Record<string, { files: number; bytes: number }>;
 }> {
+  const protectedSessionIds = await listLiveProtectedSessionIdsBestEffort();
   const [stats, dbStats, destinations, batches, interviews, interviewLinks] = await Promise.all([
-    getAudioStorageStats(),
-    getSupabaseDatabaseQuotaStats(),
+    getAudioStorageStats(undefined, protectedSessionIds),
+    getSupabaseDatabaseQuotaStats(protectedSessionIds),
     listMaskedDestinations(),
     listArchiveBatches(),
     listInterviewsForAdmin(),
@@ -465,26 +477,72 @@ export async function runAudioArchiveBatchUseCase(
   }
 }
 
+export interface PurgeStorageDeps {
+  removeAudio: (paths: string[]) => Promise<void>;
+  resolveProtectedSessions?: () => Promise<Result<string[], AppError>>;
+  listOrphans?: (options: {
+    referencedPaths: Set<string>;
+    excludeSessionIds: Set<string>;
+  }) => Promise<string[]>;
+}
+
+export interface PurgeArchivedStorageResult {
+  deletedCount: number;
+  deletedOrphanCount: number;
+  protectedActiveSessionsCount: number;
+  stats: AudioStorageStats;
+}
+
 export async function purgeAlreadyArchivedStorageUseCase(
-  deps: Pick<ArchiveBatchDeps, 'removeAudio'> = DEFAULT_ARCHIVE_DEPS,
-): Promise<{ deletedCount: number; stats: AudioStorageStats }> {
-  const candidates = await listPurgeableArchivedAudio(500);
-  if (candidates.length === 0) {
-    return { deletedCount: 0, stats: await getAudioStorageStats() };
+  deps: PurgeStorageDeps = DEFAULT_ARCHIVE_DEPS,
+): Promise<Result<PurgeArchivedStorageResult, AppError>> {
+  const resolveProtected = deps.resolveProtectedSessions ?? resolveProtectedLiveSessionIds;
+  const protectedRes = await resolveProtected();
+  if (!protectedRes.ok) {
+    return protectedRes;
   }
 
-  await deps.removeAudio(candidates.map((c) => c.audioPath));
-  await markAnswersAudioArchivedTx({
-    batchId: null,
-    answerIds: candidates.map((c) => c.answerId),
-    clearAudioPath: true,
-    sessionEventsToLog: groupSessionEvents(
-      candidates.map((c) => ({ sessionId: c.sessionId, audioSizeBytes: 0 })),
-    ),
+  const protectedSessionIds = protectedRes.value;
+  const candidates = await listPurgeableArchivedAudio({
+    limit: 500,
+    protectedSessionIds,
   });
 
-  return {
-    deletedCount: candidates.length,
-    stats: await getAudioStorageStats(),
-  };
+  if (candidates.length > 0) {
+    await deps.removeAudio(candidates.map((c) => c.audioPath));
+    await markAnswersAudioArchivedTx({
+      batchId: null,
+      answerIds: candidates.map((c) => c.answerId),
+      clearAudioPath: true,
+      sessionEventsToLog: groupSessionEvents(
+        candidates.map((c) => ({ sessionId: c.sessionId, audioSizeBytes: 0 })),
+      ),
+    });
+  }
+
+  const referencedPaths = await listAllReferencedAudioPaths();
+  const findOrphans =
+    deps.listOrphans ??
+    ((opts: { referencedPaths: Set<string>; excludeSessionIds: Set<string> }) =>
+      listOrphanBucketObjects({
+        bucket: AUDIO_BUCKET_NAME,
+        referencedPaths: opts.referencedPaths,
+        minAgeMs: AUDIO_ORPHAN_MANUAL_MIN_AGE_MS,
+        excludeSessionIds: opts.excludeSessionIds,
+      }));
+
+  const orphanPaths = await findOrphans({
+    referencedPaths,
+    excludeSessionIds: new Set(protectedSessionIds),
+  });
+  if (orphanPaths.length > 0) {
+    await deps.removeAudio(orphanPaths);
+  }
+
+  return ok({
+    deletedCount: candidates.length + orphanPaths.length,
+    deletedOrphanCount: orphanPaths.length,
+    protectedActiveSessionsCount: protectedSessionIds.length,
+    stats: await getAudioStorageStats(undefined, protectedSessionIds),
+  });
 }

@@ -5,6 +5,7 @@ import {
   ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
   ADMIN_SESSIONS_MAX_PAGE_SIZE,
 } from '@/shared/config';
+import { computeSessionPresenceKey } from '@/shared/lib/crypto';
 import {
   answers,
   getDb,
@@ -16,6 +17,7 @@ import type { SessionStatus } from '../model/types';
 
 export interface SessionWithInterview {
   id: string;
+  presenceKey: string;
   interviewId: string;
   interviewSlug: string;
   status: SessionStatus;
@@ -32,6 +34,7 @@ export interface SessionWithInterview {
 
 export interface AdminSessionListItem {
   id: string;
+  presenceKey: string;
   interviewId: string;
   interviewTitle: string;
   interviewSlug: string;
@@ -114,6 +117,7 @@ export async function findSessionWithInterviewById(
 
   return {
     ...row,
+    presenceKey: computeSessionPresenceKey(row.id),
     definition: interviewSchema.parse(row.definition),
   };
 }
@@ -269,12 +273,29 @@ export async function listSessionsForAdmin(filters: {
       : await baseQuery.limit(effectivePageSize).offset(offset);
 
   return {
-    items,
+    items: items.map((item) => ({
+      ...item,
+      presenceKey: computeSessionPresenceKey(item.id),
+    })),
     totalCount,
     page: safePage,
     pageSize: effectivePageSize,
     totalPages,
   };
+}
+
+/**
+ * Returns `sessionId -> opaque presenceKey` for currently unfinished sessions (`in_progress`)
+ * so server purge checks can match against live WebSocket presence keys.
+ */
+export async function listInProgressSessionPresenceMap(): Promise<Map<string, string>> {
+  const db = getDb();
+  const rows = await db
+    .select({ id: interviewSessions.id })
+    .from(interviewSessions)
+    .where(eq(interviewSessions.status, 'in_progress'));
+
+  return new Map(rows.map((r) => [r.id, computeSessionPresenceKey(r.id)]));
 }
 
 function parseDefinitionCached(

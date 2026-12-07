@@ -28,6 +28,8 @@ export async function InterviewRunPage({
     <div lang={getHtmlLang(session.definition.locale)} className="flex flex-1 flex-col">
       <InterviewRunClient
         sessionId={session.id}
+        interviewId={session.interviewId}
+        presenceKey={session.presenceKey}
         slug={slug}
         definition={session.definition}
         questionAudioMap={resolveQuestionAudioMap(slug, session.definition)}

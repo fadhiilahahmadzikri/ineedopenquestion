@@ -1,5 +1,5 @@
 const SESSION_STATUS_LABELS: Record<'in_progress' | 'completed' | 'abandoned', string> = {
-  in_progress: 'Sedang mengisi',
+  in_progress: 'Belum selesai',
   completed: 'Selesai',
   abandoned: 'Tidak dilanjutkan',
 };
@@ -68,7 +68,13 @@ const LOCALE_LABELS: Record<'id' | 'en', string> = {
   en: 'Bahasa Inggris',
 };
 
-export function formatSessionStatusLabel(status: string): string {
+export function formatSessionStatusLabel(
+  status: string,
+  options?: { isLiveActive?: boolean },
+): string {
+  if (status === 'in_progress' && options?.isLiveActive) {
+    return 'Sedang aktif';
+  }
   return SESSION_STATUS_LABELS[status as keyof typeof SESSION_STATUS_LABELS] ?? status;
 }
 
