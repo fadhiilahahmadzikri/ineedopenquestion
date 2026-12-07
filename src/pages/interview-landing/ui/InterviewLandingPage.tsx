@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { estimateInterviewMinutes } from '@/entities/interview';
 import { getPublishedInterviewBySlug } from '@/entities/interview/server';
-import { readSessionCookieForId } from '@/entities/session/server';
+import { readSessionCookieForSlug } from '@/entities/session/server';
 import { ConsentForm } from '@/features/start-interview';
 import { getHtmlLang } from '@/shared/i18n';
 
@@ -16,12 +16,15 @@ export async function InterviewLandingPage({
     notFound();
   }
 
-  const existing = await readSessionCookieForId();
-  const hasExistingSession =
-    Boolean(existing) &&
-    !existing!.expired &&
-    existing!.interviewSlug === slug &&
-    existing!.status === 'in_progress';
+  const existing = await readSessionCookieForSlug(slug);
+  let existingSessionState: 'none' | 'in_progress' | 'completed' = 'none';
+  if (existing && !existing.expired && existing.interviewSlug === slug) {
+    if (existing.status === 'completed') {
+      existingSessionState = 'completed';
+    } else if (existing.status === 'in_progress') {
+      existingSessionState = 'in_progress';
+    }
+  }
 
   const def = published.definition;
 
@@ -34,7 +37,8 @@ export async function InterviewLandingPage({
         estimatedMinutes={def.estimatedMinutes ?? estimateInterviewMinutes(def)}
         locale={def.locale}
         consent={def.settings.consent}
-        hasExistingSession={hasExistingSession}
+        collectRespondentName={Boolean(def.settings.collectRespondentName)}
+        existingSessionState={existingSessionState}
       />
     </div>
   );

@@ -4,7 +4,6 @@ export {
   getInterviewByIdForAdmin,
   getPublishedInterviewBySlug,
   listInterviewsForAdmin,
-  listPublishedInterviews,
   publishInterviewVersion,
   updateInterviewStatus,
   type AdminInterviewSummary,

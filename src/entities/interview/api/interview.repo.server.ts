@@ -69,35 +69,6 @@ export async function getPublishedInterviewBySlug(
   };
 }
 
-export async function listPublishedInterviews(): Promise<
-  Array<{ id: string; slug: string; title: string; description?: string; estimatedMinutes?: number; locale: string }>
-> {
-  const db = getDb();
-  const rows = await db
-    .select({
-      id: interviews.id,
-      slug: interviews.slug,
-      title: interviews.title,
-      definition: interviewVersions.definition,
-    })
-    .from(interviews)
-    .innerJoin(interviewVersions, eq(interviews.publishedVersionId, interviewVersions.id))
-    .where(eq(interviews.status, 'published'))
-    .orderBy(desc(interviews.updatedAt));
-
-  return rows.map((row) => {
-    const def = interviewSchema.parse(row.definition);
-    return {
-      id: row.id,
-      slug: row.slug,
-      title: def.title,
-      description: def.description,
-      estimatedMinutes: def.estimatedMinutes ?? estimateInterviewMinutes(def),
-      locale: def.locale,
-    };
-  });
-}
-
 export async function getInterviewByIdForAdmin(interviewId: string): Promise<{
   id: string;
   slug: string;

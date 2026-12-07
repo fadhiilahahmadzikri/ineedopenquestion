@@ -7,6 +7,7 @@ import type { InterviewDefinition } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -163,7 +164,8 @@ export function InterviewBuilderForm({
             <CardHeader>
               <CardTitle className="text-base">Informasi Umum</CardTitle>
               <CardDescription>
-                Atur judul, deskripsi, bahasa, dan perkiraan waktu untuk narasumber.
+                Setiap wawancara memiliki tautan unik `/i/...` untuk dibagikan langsung ke
+                narasumber.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -208,7 +210,7 @@ export function InterviewBuilderForm({
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel>Bahasa Narasumber</FieldLabel>
+                  <FieldLabel>Bahasa Suara &amp; Tombol Sistem</FieldLabel>
                   <Select
                     value={draft.locale}
                     onValueChange={(value) => {
@@ -227,6 +229,10 @@ export function InterviewBuilderForm({
                       <SelectItem value="en-US">English</SelectItem>
                     </SelectContent>
                   </Select>
+                  <FieldDescription>
+                    Mengatur bahasa pengenalan suara &amp; tombol layar narasumber (teks pertanyaan
+                    tetap mengikuti bahasa yang Anda ketik).
+                  </FieldDescription>
                 </Field>
 
                 <Field>
@@ -274,6 +280,23 @@ export function InterviewBuilderForm({
                   </div>
                 </Field>
               </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5 text-sm">
+                <div className="flex flex-col">
+                  <span className="font-medium">Minta nama panggilan sebelum mulai</span>
+                  <span className="text-xs text-muted-foreground">
+                    Menampilkan kolom opsional di layar pembuka agar tiap sesi mudah dibedakan di
+                    tabel admin.
+                  </span>
+                </div>
+                <Switch
+                  checked={draft.collectRespondentName}
+                  aria-label="Minta nama panggilan sebelum mulai"
+                  onCheckedChange={(checked) =>
+                    setDraft((prev) => ({ ...prev, collectRespondentName: checked }))
+                  }
+                />
+              </div>
             </CardContent>
           </Card>
 
@@ -293,71 +316,133 @@ export function InterviewBuilderForm({
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Pembuka, Penutup &amp; Pengaturan</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="iv-consent-title">Judul Layar Pembuka</FieldLabel>
-                  <Input
-                    id="iv-consent-title"
-                    value={draft.consentTitle}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, consentTitle: e.target.value }))
-                    }
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="iv-end-title">Judul Layar Terima Kasih</FieldLabel>
-                  <Input
-                    id="iv-end-title"
-                    value={draft.endTitle}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, endTitle: e.target.value }))}
-                  />
-                </Field>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="iv-consent-body">Teks Persetujuan Perekaman</FieldLabel>
-                  <Input
-                    id="iv-consent-body"
-                    value={draft.consentBody}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, consentBody: e.target.value }))
-                    }
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="iv-end-msg">Pesan Penutup</FieldLabel>
-                  <Input
-                    id="iv-end-msg"
-                    value={draft.endMessage}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, endMessage: e.target.value }))}
-                  />
-                </Field>
-              </div>
+            <CardContent className="pt-4">
+              <Accordion>
+                <AccordionItem value="advanced-settings" className="border-b-0">
+                  <AccordionTrigger className="py-1 text-sm font-medium">
+                    Pengaturan Lanjutan (Layar Pembuka, Penutup, Batas Rekam &amp; Retensi)
+                  </AccordionTrigger>
+                  <AccordionContent className="flex flex-col gap-4 pt-3">
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <Field>
+                        <FieldLabel htmlFor="iv-max-sec">Batas Rekam Bawaan (detik)</FieldLabel>
+                        <Input
+                          id="iv-max-sec"
+                          type="number"
+                          min={10}
+                          max={300}
+                          value={draft.defaultMaxAnswerSeconds}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              defaultMaxAnswerSeconds: Math.min(
+                                300,
+                                Math.max(10, Number.parseInt(e.target.value, 10) || 90),
+                              ),
+                            }))
+                          }
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="iv-retention">Simpan Data (hari)</FieldLabel>
+                        <Input
+                          id="iv-retention"
+                          type="number"
+                          min={1}
+                          max={3650}
+                          value={draft.retentionDays}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              retentionDays: Math.min(
+                                3650,
+                                Math.max(1, Number.parseInt(e.target.value, 10) || 365),
+                              ),
+                            }))
+                          }
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="iv-consent-ver">Versi Persetujuan</FieldLabel>
+                        <Input
+                          id="iv-consent-ver"
+                          value={draft.consentVersion}
+                          onChange={(e) =>
+                            setDraft((prev) => ({ ...prev, consentVersion: e.target.value }))
+                          }
+                        />
+                      </Field>
+                    </div>
 
-              <div className="flex flex-wrap gap-5 pt-1 text-sm">
-                <label className="flex items-center gap-2">
-                  <Checkbox
-                    checked={draft.perAnswerConfirm}
-                    onCheckedChange={(c) =>
-                      setDraft((prev) => ({ ...prev, perAnswerConfirm: c === true }))
-                    }
-                  />
-                  <span>Konfirmasi tiap jawaban sebelum lanjut</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <Checkbox
-                    checked={draft.finalReview}
-                    onCheckedChange={(c) =>
-                      setDraft((prev) => ({ ...prev, finalReview: c === true }))
-                    }
-                  />
-                  <span>Tampilkan ringkasan akhir sebelum selesai</span>
-                </label>
-              </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="iv-consent-title">Judul Layar Pembuka</FieldLabel>
+                        <Input
+                          id="iv-consent-title"
+                          value={draft.consentTitle}
+                          onChange={(e) =>
+                            setDraft((prev) => ({ ...prev, consentTitle: e.target.value }))
+                          }
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="iv-end-title">Judul Layar Terima Kasih</FieldLabel>
+                        <Input
+                          id="iv-end-title"
+                          value={draft.endTitle}
+                          onChange={(e) =>
+                            setDraft((prev) => ({ ...prev, endTitle: e.target.value }))
+                          }
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="iv-consent-body">Teks Persetujuan Perekaman</FieldLabel>
+                        <Input
+                          id="iv-consent-body"
+                          value={draft.consentBody}
+                          onChange={(e) =>
+                            setDraft((prev) => ({ ...prev, consentBody: e.target.value }))
+                          }
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="iv-end-msg">Pesan Penutup</FieldLabel>
+                        <Input
+                          id="iv-end-msg"
+                          value={draft.endMessage}
+                          onChange={(e) =>
+                            setDraft((prev) => ({ ...prev, endMessage: e.target.value }))
+                          }
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="flex flex-wrap gap-5 pt-1 text-sm">
+                      <label className="flex items-center gap-2">
+                        <Checkbox
+                          checked={draft.perAnswerConfirm}
+                          onCheckedChange={(c) =>
+                            setDraft((prev) => ({ ...prev, perAnswerConfirm: c === true }))
+                          }
+                        />
+                        <span>Konfirmasi tiap jawaban sebelum lanjut</span>
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <Checkbox
+                          checked={draft.finalReview}
+                          onCheckedChange={(c) =>
+                            setDraft((prev) => ({ ...prev, finalReview: c === true }))
+                          }
+                        />
+                        <span>Tampilkan ringkasan akhir sebelum selesai</span>
+                      </label>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
             </CardContent>
           </Card>
 

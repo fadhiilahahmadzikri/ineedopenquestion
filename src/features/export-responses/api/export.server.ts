@@ -5,6 +5,7 @@ import { escapeCsvCell } from '@/shared/lib/utils';
 
 export interface ExportRow {
   sessionId: string;
+  respondentName: string | null;
   interviewSlug: string;
   version: number;
   sessionStatus: string;
@@ -26,9 +27,9 @@ export async function buildExportData(options: {
   interviewId?: string;
   includeHistory: boolean;
 }): Promise<ExportRow[]> {
-  const sessions = await listSessionsForAdmin({
+  const { items: sessions } = await listSessionsForAdmin({
     interviewId: options.interviewId,
-    limit: 500,
+    pageSize: 'all',
   });
 
   const rows: ExportRow[] = [];
@@ -41,6 +42,7 @@ export async function buildExportData(options: {
     for (const a of filtered) {
       rows.push({
         sessionId: s.id,
+        respondentName: s.respondentName,
         interviewSlug: s.interviewSlug,
         version: s.version,
         sessionStatus: s.status,
@@ -66,6 +68,7 @@ export async function buildExportData(options: {
 export function formatExportCsv(rows: ExportRow[]): string {
   const header = [
     'sessionId',
+    'respondentName',
     'interviewSlug',
     'version',
     'sessionStatus',
@@ -88,6 +91,7 @@ export function formatExportCsv(rows: ExportRow[]): string {
     lines.push(
       [
         r.sessionId,
+        r.respondentName,
         r.interviewSlug,
         r.version,
         r.sessionStatus,

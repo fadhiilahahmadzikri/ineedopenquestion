@@ -1,5 +1,9 @@
 import 'server-only';
-export { readSessionCookieForId, setSessionCookie } from './api/cookie.server';
+export {
+  readSessionCookieForId,
+  readSessionCookieForSlug,
+  setSessionCookie,
+} from './api/cookie.server';
 export {
   appendSessionEvents,
   createSessionRecord,
@@ -8,5 +12,7 @@ export {
   findSessionWithVersionById,
   listSessionsForAdmin,
   markSessionCompleted,
+  type AdminSessionListItem,
+  type AdminSessionListResult,
   type SessionWithVersion,
 } from './api/session.repo.server';

@@ -1,4 +1,9 @@
 import {
+  AUDIO_DEFAULT_MAX_SECONDS,
+  DEFAULT_CONSENT_VERSION,
+  DEFAULT_RETENTION_DAYS,
+} from '@/shared/config';
+import {
   estimateInterviewMinutes,
   validateInterview,
   type InterviewDefinition,
@@ -37,11 +42,16 @@ export interface InterviewBuilderDraft {
   locale: 'id-ID' | 'en-US';
   durationMode: 'auto' | 'manual';
   manualMinutes: number;
+  collectRespondentName: boolean;
+  consentVersion: string;
   consentTitle: string;
   consentBody: string;
   defaultMaxAnswerSeconds: number;
+  retentionDays: number;
   perAnswerConfirm: boolean;
   finalReview: boolean;
+  startId?: string;
+  endId: string;
   endTitle: string;
   endMessage: string;
   questions: BuilderQuestion[];
@@ -69,12 +79,16 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
     locale: 'id-ID',
     durationMode: 'auto',
     manualMinutes: 3,
+    collectRespondentName: false,
+    consentVersion: DEFAULT_CONSENT_VERSION,
     consentTitle: 'Sebelum kita mulai',
     consentBody:
       'Suara dan jawaban Anda direkam untuk membantu tim kami memahami masukan Anda dengan lebih baik.',
-    defaultMaxAnswerSeconds: 90,
+    defaultMaxAnswerSeconds: AUDIO_DEFAULT_MAX_SECONDS,
+    retentionDays: DEFAULT_RETENTION_DAYS,
     perAnswerConfirm: true,
     finalReview: true,
+    endId: END_NODE_ID,
     endTitle: 'Terima kasih!',
     endMessage: 'Semua jawaban Anda sudah tersimpan dengan aman.',
     questions: [
@@ -93,7 +107,7 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
         prompt: 'Ceritakan pengalaman atau pendapat Anda mengenai topik ini.',
         helper: '',
         optional: false,
-        maxAnswerSeconds: 90,
+        maxAnswerSeconds: AUDIO_DEFAULT_MAX_SECONDS,
         next: END_NODE_ID,
       },
     ],
@@ -138,11 +152,16 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     locale: def.locale,
     durationMode: def.estimatedMinutes ? 'manual' : 'auto',
     manualMinutes: def.estimatedMinutes ?? estimateInterviewMinutes(def),
+    collectRespondentName: Boolean(def.settings.collectRespondentName),
+    consentVersion: def.settings.consent.version,
     consentTitle: def.settings.consent.title,
     consentBody: def.settings.consent.body,
     defaultMaxAnswerSeconds: def.settings.maxAnswerSeconds,
+    retentionDays: def.settings.retentionDays,
     perAnswerConfirm: def.settings.review.perAnswerConfirm,
     finalReview: def.settings.review.finalReview,
+    startId: def.start,
+    endId,
     endTitle: endNode && endNode.type === 'end' ? endNode.title : 'Terima kasih!',
     endMessage:
       endNode && endNode.type === 'end'
@@ -162,7 +181,18 @@ function splitKeywords(raw: string): string[] | undefined {
 
 export function builderDraftToDefinition(draft: InterviewBuilderDraft): InterviewDefinition {
   const slug = slugifyTitle(draft.slug.trim() || draft.title);
-  const startId = draft.questions[0]?.id ?? 'p1';
+  const questionIds = new Set(draft.questions.map((q) => q.id));
+  const startId =
+    draft.startId && questionIds.has(draft.startId)
+      ? draft.startId
+      : (draft.questions[0]?.id ?? 'p1');
+  const resolvedEndId =
+    draft.endId && /^[a-z][a-z0-9_]*$/.test(draft.endId) ? draft.endId : END_NODE_ID;
+
+  const mapTarget = (target: string) => {
+    if (!target || target === END_NODE_ID) return resolvedEndId;
+    return target;
+  };
 
   const questions: Question[] = draft.questions.map((q) => {
     if (q.type === 'open') {
@@ -175,7 +205,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         ...(q.maxAnswerSeconds !== draft.defaultMaxAnswerSeconds
           ? { maxAnswerSeconds: q.maxAnswerSeconds }
           : {}),
-        next: q.next || END_NODE_ID,
+        next: mapTarget(q.next),
       };
     }
 
@@ -190,18 +220,18 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       positive: {
         label: q.positiveLabel.trim() || 'Ya',
         ...(posKw ? { keywords: posKw } : {}),
-        next: q.positiveNext || END_NODE_ID,
+        next: mapTarget(q.positiveNext),
       },
       negative: {
         label: q.negativeLabel.trim() || 'Tidak',
         ...(negKw ? { keywords: negKw } : {}),
-        next: q.negativeNext || END_NODE_ID,
+        next: mapTarget(q.negativeNext),
       },
     };
   });
 
   questions.push({
-    id: END_NODE_ID,
+    id: resolvedEndId,
     type: 'end',
     title: draft.endTitle.trim() || 'Terima kasih!',
     message: draft.endMessage.trim() || 'Semua jawaban Anda sudah tersimpan dengan aman.',
@@ -219,10 +249,11 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         perAnswerConfirm: draft.perAnswerConfirm,
         finalReview: draft.finalReview,
       },
-      maxAnswerSeconds: draft.defaultMaxAnswerSeconds,
-      retentionDays: 365,
+      ...(draft.collectRespondentName ? { collectRespondentName: true } : {}),
+      maxAnswerSeconds: Math.min(300, Math.max(10, draft.defaultMaxAnswerSeconds)),
+      retentionDays: Math.min(3650, Math.max(1, draft.retentionDays)),
       consent: {
-        version: 'v1',
+        version: draft.consentVersion.trim() || DEFAULT_CONSENT_VERSION,
         title: draft.consentTitle.trim() || 'Sebelum kita mulai',
         body:
           draft.consentBody.trim() ||

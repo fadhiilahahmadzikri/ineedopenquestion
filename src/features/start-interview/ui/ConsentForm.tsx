@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2Icon } from 'lucide-react';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
@@ -18,6 +20,7 @@ import {
 } from '@/shared/ui/card';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Field, FieldLabel } from '@/shared/ui/field';
+import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { startSessionClient } from '../api/start.client';
 
@@ -32,7 +35,8 @@ interface ConsentFormProps {
     title: string;
     body: string;
   };
-  hasExistingSession?: boolean;
+  collectRespondentName?: boolean;
+  existingSessionState?: 'none' | 'in_progress' | 'completed';
 }
 
 export function ConsentForm({
@@ -42,11 +46,14 @@ export function ConsentForm({
   estimatedMinutes,
   locale,
   consent,
-  hasExistingSession = false,
+  collectRespondentName = false,
+  existingSessionState = 'none',
 }: ConsentFormProps) {
   const t = useT(locale);
   const router = useRouter();
+  const [respondentName, setRespondentName] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const [showFreshStart, setShowFreshStart] = useState(existingSessionState === 'none');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -56,10 +63,12 @@ export function ConsentForm({
     setErrorMsg(null);
     try {
       const capability = detectCapabilities();
+      const trimmedName = respondentName.trim();
       await startSessionClient({
         slug,
         consent: { version: consent.version },
         capability: capability as unknown as Record<string, unknown>,
+        ...(trimmedName ? { metadata: { respondentName: trimmedName.slice(0, 80) } } : {}),
       });
       if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
         void navigator.storage.persist().catch(() => {});
@@ -86,22 +95,55 @@ export function ConsentForm({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4">
-        <div className="rounded-lg border border-border/80 bg-background/60 p-4">
-          <h2 className="mb-1.5 text-sm font-medium text-foreground">{consent.title}</h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">{consent.body}</p>
-        </div>
+        {existingSessionState === 'in_progress' ? (
+          <Alert>
+            <AlertDescription>{t.resumeNotice}</AlertDescription>
+          </Alert>
+        ) : null}
 
-        <Field orientation="horizontal" className="items-start gap-3">
-          <Checkbox
-            id="consent-checkbox"
-            checked={agreed}
-            onCheckedChange={(checked) => setAgreed(checked === true)}
-            className="mt-0.5 size-5"
-          />
-          <FieldLabel htmlFor="consent-checkbox" className="text-sm leading-snug font-normal">
-            {t.consentCheckboxLabel}
-          </FieldLabel>
-        </Field>
+        {existingSessionState === 'completed' ? (
+          <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <CheckCircle2Icon className="size-4 text-primary" aria-hidden="true" />
+              <span>{t.alreadyCompletedTitle}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">{t.alreadyCompletedBody}</p>
+          </div>
+        ) : null}
+
+        {showFreshStart ? (
+          <>
+            {collectRespondentName ? (
+              <Field>
+                <FieldLabel htmlFor="respondent-name">{t.respondentNameLabel}</FieldLabel>
+                <Input
+                  id="respondent-name"
+                  maxLength={80}
+                  placeholder={t.respondentNamePlaceholder}
+                  value={respondentName}
+                  onChange={(e) => setRespondentName(e.target.value)}
+                />
+              </Field>
+            ) : null}
+
+            <div className="rounded-lg border border-border/80 bg-background/60 p-4">
+              <h2 className="mb-1.5 text-sm font-medium text-foreground">{consent.title}</h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">{consent.body}</p>
+            </div>
+
+            <Field orientation="horizontal" className="items-start gap-3">
+              <Checkbox
+                id="consent-checkbox"
+                checked={agreed}
+                onCheckedChange={(checked) => setAgreed(checked === true)}
+                className="mt-0.5 size-5"
+              />
+              <FieldLabel htmlFor="consent-checkbox" className="text-sm leading-snug font-normal">
+                {t.consentCheckboxLabel}
+              </FieldLabel>
+            </Field>
+          </>
+        ) : null}
 
         {errorMsg ? (
           <Alert variant="destructive">
@@ -111,7 +153,7 @@ export function ConsentForm({
       </CardContent>
 
       <CardFooter className="flex flex-col gap-2.5">
-        {hasExistingSession ? (
+        {existingSessionState === 'in_progress' ? (
           <Button
             type="button"
             size="lg"
@@ -122,17 +164,38 @@ export function ConsentForm({
           </Button>
         ) : null}
 
-        <Button
-          type="button"
-          size="lg"
-          variant={hasExistingSession ? 'secondary' : 'default'}
-          className="h-12 w-full rounded-xl"
-          disabled={!agreed || submitting}
-          onClick={handleStart}
-        >
-          {submitting ? <Spinner data-icon="inline-start" /> : null}
-          {t.start}
-        </Button>
+        {existingSessionState === 'completed' ? (
+          <Button
+            render={<Link href={PAGE_ROUTES.INTERVIEW_DONE(slug)} />}
+            nativeButton={false}
+            size="lg"
+            className="h-12 w-full rounded-xl"
+          >
+            {t.viewCompletionSummary}
+          </Button>
+        ) : null}
+
+        {showFreshStart ? (
+          <Button
+            type="button"
+            size="lg"
+            variant={existingSessionState === 'none' ? 'default' : 'secondary'}
+            className="h-12 w-full rounded-xl"
+            disabled={!agreed || submitting}
+            onClick={handleStart}
+          >
+            {submitting ? <Spinner data-icon="inline-start" /> : null}
+            {t.start}
+          </Button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowFreshStart(true)}
+            className="mt-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            {t.startFreshSession}
+          </button>
+        )}
       </CardFooter>
     </Card>
   );

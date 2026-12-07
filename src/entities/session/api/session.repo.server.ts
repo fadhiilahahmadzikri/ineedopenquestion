@@ -1,6 +1,10 @@
 import 'server-only';
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, lt, or, sql } from 'drizzle-orm';
 import { interviewSchema, type InterviewDefinition } from '@/entities/interview/@x/session';
+import {
+  ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
+  ADMIN_SESSIONS_MAX_PAGE_SIZE,
+} from '@/shared/config';
 import {
   answers,
   getDb,
@@ -24,7 +28,32 @@ export interface SessionWithVersion {
   startedAt: Date;
   lastSeenAt: Date;
   completedAt: Date | null;
+  metadata: Record<string, unknown>;
   definition: InterviewDefinition;
+}
+
+export interface AdminSessionListItem {
+  id: string;
+  interviewId: string;
+  interviewTitle: string;
+  interviewSlug: string;
+  version: number;
+  status: SessionStatus;
+  locale: string;
+  respondentName: string | null;
+  firstAnswerPreview: string | null;
+  startedAt: Date;
+  lastSeenAt: Date;
+  completedAt: Date | null;
+  activeAnswerCount: number;
+}
+
+export interface AdminSessionListResult {
+  items: AdminSessionListItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export async function createSessionRecord(input: {
@@ -76,6 +105,7 @@ export async function findSessionWithVersionById(
       startedAt: interviewSessions.startedAt,
       lastSeenAt: interviewSessions.lastSeenAt,
       completedAt: interviewSessions.completedAt,
+      metadata: interviewSessions.metadata,
       definition: interviewVersions.definition,
     })
     .from(interviewSessions)
@@ -125,8 +155,10 @@ export async function appendSessionEvents(
 export async function listSessionsForAdmin(filters: {
   interviewId?: string;
   status?: SessionStatus;
-  limit?: number;
-}) {
+  query?: string;
+  page?: number;
+  pageSize?: number | 'all';
+}): Promise<AdminSessionListResult> {
   const db = getDb();
   const conditions = [];
   if (filters.interviewId) {
@@ -135,8 +167,47 @@ export async function listSessionsForAdmin(filters: {
   if (filters.status) {
     conditions.push(eq(interviewSessions.status, filters.status));
   }
+  const search = filters.query?.trim();
+  if (search) {
+    const pattern = `%${search}%`;
+    conditions.push(
+      or(
+        ilike(interviews.title, pattern),
+        sql`coalesce(${interviewSessions.metadata}->>'respondentName', '') ilike ${pattern}`,
+        sql`exists (
+          select 1 from ${answers} a_search
+          where a_search.session_id = ${interviewSessions.id}
+            and a_search.superseded_at is null
+            and coalesce(a_search.transcript, '') ilike ${pattern}
+        )`,
+      ),
+    );
+  }
 
-  const rows = await db
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [countRow] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(interviewSessions)
+    .innerJoin(interviewVersions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
+    .innerJoin(interviews, eq(interviewVersions.interviewId, interviews.id))
+    .where(whereClause);
+
+  const totalCount = countRow?.total ?? 0;
+  const effectivePageSize =
+    filters.pageSize === 'all'
+      ? Math.max(1, totalCount)
+      : Math.min(
+          ADMIN_SESSIONS_MAX_PAGE_SIZE,
+          Math.max(1, filters.pageSize ?? ADMIN_SESSIONS_DEFAULT_PAGE_SIZE),
+        );
+  const totalPages =
+    filters.pageSize === 'all' ? 1 : Math.max(1, Math.ceil(totalCount / effectivePageSize));
+  const safePage =
+    filters.pageSize === 'all' ? 1 : Math.min(totalPages, Math.max(1, filters.page ?? 1));
+  const offset = (safePage - 1) * effectivePageSize;
+
+  const baseQuery = db
     .select({
       id: interviewSessions.id,
       interviewId: interviews.id,
@@ -145,6 +216,17 @@ export async function listSessionsForAdmin(filters: {
       version: interviewVersions.version,
       status: interviewSessions.status,
       locale: interviewSessions.locale,
+      respondentName: sql<string | null>`nullif(trim(coalesce(${interviewSessions.metadata}->>'respondentName', '')), '')`,
+      firstAnswerPreview: sql<string | null>`(
+        select nullif(trim(a_first.transcript), '')
+        from ${answers} a_first
+        where a_first.session_id = ${interviewSessions.id}
+          and a_first.superseded_at is null
+          and a_first.transcript is not null
+          and length(trim(a_first.transcript)) > 0
+        order by a_first.created_at asc
+        limit 1
+      )`,
       startedAt: interviewSessions.startedAt,
       lastSeenAt: interviewSessions.lastSeenAt,
       completedAt: interviewSessions.completedAt,
@@ -154,12 +236,22 @@ export async function listSessionsForAdmin(filters: {
     .innerJoin(interviewVersions, eq(interviewSessions.interviewVersionId, interviewVersions.id))
     .innerJoin(interviews, eq(interviewVersions.interviewId, interviews.id))
     .leftJoin(answers, eq(answers.sessionId, interviewSessions.id))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .where(whereClause)
     .groupBy(interviewSessions.id, interviews.id, interviewVersions.version)
-    .orderBy(desc(interviewSessions.startedAt))
-    .limit(filters.limit ?? 100);
+    .orderBy(desc(interviewSessions.startedAt));
 
-  return rows;
+  const items =
+    filters.pageSize === 'all'
+      ? await baseQuery
+      : await baseQuery.limit(effectivePageSize).offset(offset);
+
+  return {
+    items,
+    totalCount,
+    page: safePage,
+    pageSize: effectivePageSize,
+    totalPages,
+  };
 }
 
 export async function deleteSessionRow(sessionId: string): Promise<void> {

@@ -55,6 +55,9 @@
           ],
           "additionalProperties": false
         },
+        "collectRespondentName": {
+          "type": "boolean"
+        },
         "maxAnswerSeconds": {
           "default": 90,
           "type": "integer",

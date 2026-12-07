@@ -57,6 +57,7 @@ export const interviewSchema = z.strictObject({
       perAnswerConfirm: z.boolean().default(true),
       finalReview: z.boolean().default(true),
     }),
+    collectRespondentName: z.boolean().optional(),
     maxAnswerSeconds: z.number().int().min(10).max(300).default(90),
     retentionDays: z.number().int().min(1).max(3650).default(365),
     consent: z.strictObject({

@@ -5,6 +5,13 @@ export interface TranslationDictionary {
   loading: string;
   start: string;
   resumeInterview: string;
+  resumeNotice: string;
+  alreadyCompletedTitle: string;
+  alreadyCompletedBody: string;
+  viewCompletionSummary: string;
+  startFreshSession: string;
+  respondentNameLabel: string;
+  respondentNamePlaceholder: string;
   consentRequiredHint: string;
   consentCheckboxLabel: string;
   estimatedDuration: (minutes: number) => string;

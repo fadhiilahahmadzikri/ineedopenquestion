@@ -126,6 +126,9 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
         name: 'Bagaimana cara Bapak/Ibu selama ini mencari informasi jadwal dan lokasi klinik?',
       }),
     ).toBeVisible();
+    // Going back to landing page mid-interview shows single-focus resume state
+    await page.goto(SAMPLE_INTERVIEW_URL, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('button', { name: 'Lanjutkan Wawancara' })).toBeVisible();
   });
 
   test('non-admin user cannot reach admin data or routes', async ({ page }) => {
@@ -144,7 +147,8 @@ test.describe('Voice Interview E2E (mobile Pixel 7 + FakeSpeechEngine)', () => {
     expect(loginOverflow).toBe(false);
 
     await page.goto('/');
-    await expect(page.getByText('Pusat Wawancara')).toBeVisible();
+    await expect(page.getByText('Platform Wawancara Suara')).toBeVisible();
+    await expect(page.getByText('Pengalaman Pasien & Website Klinik')).toBeHidden();
     const homeOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

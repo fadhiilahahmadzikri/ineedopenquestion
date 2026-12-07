@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ExternalLinkIcon } from 'lucide-react';
 import { getInterviewByIdForAdmin } from '@/entities/interview/server';
+import type { SessionStatus } from '@/entities/session';
 import { listSessionsForAdmin } from '@/entities/session/server';
 import {
   listAllInterviewDestinationLinks,
@@ -23,17 +24,29 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import { AdminSessionsTable } from '@/widgets/admin-sessions-table';
+import { AdminSessionsFilterBar, AdminSessionsTable } from '@/widgets/admin-sessions-table';
+
+const VALID_STATUSES = new Set<SessionStatus>(['in_progress', 'completed', 'abandoned']);
 
 export async function AdminInterviewDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ interviewId: string }>;
+  searchParams?: Promise<{ page?: string; status?: string; q?: string }>;
 }) {
   const { interviewId } = await params;
-  const [interview, sessions, destinations, links] = await Promise.all([
+  const sp = (await searchParams) ?? {};
+  const page = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1);
+  const status = sp.status && VALID_STATUSES.has(sp.status as SessionStatus)
+    ? (sp.status as SessionStatus)
+    : undefined;
+  const query = sp.q?.trim() || undefined;
+
+  const [interview, sessionsResult, allSessionsCount, destinations, links] = await Promise.all([
     getInterviewByIdForAdmin(interviewId),
-    listSessionsForAdmin({ interviewId, limit: 100 }),
+    listSessionsForAdmin({ interviewId, status, query, page }),
+    listSessionsForAdmin({ interviewId, pageSize: 1 }),
     listMaskedDestinations(),
     listAllInterviewDestinationLinks(),
   ]);
@@ -43,6 +56,8 @@ export async function AdminInterviewDetailPage({
   const linkedDestinationIds = links
     .filter((link) => link.interviewId === interview.id && link.isActive)
     .map((link) => link.destinationId);
+
+  const hasActiveFilters = Boolean(status || query);
 
   return (
     <div className="flex flex-col gap-6">
@@ -78,7 +93,7 @@ export async function AdminInterviewDetailPage({
             interviewId={interview.id}
             slug={interview.slug}
             status={interview.status}
-            sessionCount={sessions.length}
+            sessionCount={allSessionsCount.totalCount}
             showManageLink={false}
           />
           {interview.status === 'published' ? (
@@ -97,19 +112,33 @@ export async function AdminInterviewDetailPage({
 
       <Tabs defaultValue="responses">
         <TabsList>
-          <TabsTrigger value="responses">Jawaban Masuk ({sessions.length})</TabsTrigger>
+          <TabsTrigger value="responses">
+            Jawaban Masuk ({allSessionsCount.totalCount})
+          </TabsTrigger>
           <TabsTrigger value="builder">Ubah Pertanyaan &amp; Webhook</TabsTrigger>
         </TabsList>
 
         <TabsContent value="responses" className="pt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/60">
-              <CardTitle className="text-base">Daftar Narasumber ({sessions.length})</CardTitle>
-              <ExportResponsesPopover interviewId={interview.id} />
+            <CardHeader className="flex flex-col gap-3 border-b border-border/60">
+              <div className="flex flex-row items-center justify-between gap-3">
+                <CardTitle className="text-base">
+                  Daftar Narasumber ({sessionsResult.totalCount})
+                </CardTitle>
+                <ExportResponsesPopover interviewId={interview.id} />
+              </div>
+              <AdminSessionsFilterBar initialQuery={query} initialStatus={status} />
             </CardHeader>
             <CardContent className="p-0">
               <AdminSessionsTable
-                sessions={sessions}
+                sessions={sessionsResult.items}
+                totalCount={sessionsResult.totalCount}
+                page={sessionsResult.page}
+                pageSize={sessionsResult.pageSize}
+                totalPages={sessionsResult.totalPages}
+                basePath={PAGE_ROUTES.ADMIN_INTERVIEW(interview.id)}
+                queryParams={{ status, q: query }}
+                hasActiveFilters={hasActiveFilters}
                 showInterviewColumn={false}
                 emptyMessage="Belum ada responden yang mengisi wawancara ini."
               />

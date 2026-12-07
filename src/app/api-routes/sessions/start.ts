@@ -33,6 +33,6 @@ export async function startSessionHandler(request: NextRequest) {
   if (!result.ok) return problemResponse(result.error, requestId);
 
   const response = NextResponse.json({ sessionId: result.value.sessionId }, { status: 201 });
-  setSessionCookie(response, result.value.sessionId, result.value.tokenSecret);
+  setSessionCookie(response, parsed.value.slug, result.value.sessionId, result.value.tokenSecret);
   return response;
 }

@@ -97,4 +97,49 @@ describe('interview visual builder model', () => {
     const draft = createEmptyBuilderDraft();
     expect(nextAvailableQuestionId(draft.questions)).toBe('p3');
   });
+
+  it('preserves advanced settings losslessly on JSON round-trip (retention, consent version, respondent name, end id, start id)', () => {
+    const importedDef = builderDraftToDefinition({
+      slug: 'studi-khusus',
+      title: 'Studi Khusus',
+      description: 'Deskripsi lengkap',
+      locale: 'en-US',
+      durationMode: 'manual',
+      manualMinutes: 8,
+      collectRespondentName: true,
+      consentVersion: 'v2-2026',
+      consentTitle: 'Before starting',
+      consentBody: 'We record your voice.',
+      defaultMaxAnswerSeconds: 120,
+      retentionDays: 180,
+      perAnswerConfirm: false,
+      finalReview: false,
+      startId: 'intro',
+      endId: 'thanks',
+      endTitle: 'Done',
+      endMessage: 'Thank you',
+      questions: [
+        {
+          id: 'intro',
+          type: 'open',
+          prompt: 'Tell us about your work.',
+          helper: 'Keep it brief',
+          optional: true,
+          maxAnswerSeconds: 120,
+          next: END_NODE_ID,
+        },
+      ],
+    });
+
+    expect(importedDef.start).toBe('intro');
+    expect(importedDef.settings.retentionDays).toBe(180);
+    expect(importedDef.settings.maxAnswerSeconds).toBe(120);
+    expect(importedDef.settings.consent.version).toBe('v2-2026');
+    expect(importedDef.settings.collectRespondentName).toBe(true);
+    expect(importedDef.questions[1]?.id).toBe('thanks');
+
+    const roundTrippedDraft = definitionToBuilderDraft(importedDef);
+    const reExportedDef = builderDraftToDefinition(roundTrippedDraft);
+    expect(reExportedDef).toEqual(importedDef);
+  });
 });

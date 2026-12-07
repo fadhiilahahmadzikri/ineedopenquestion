@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { listActiveAnswers } from '@/entities/answer/server';
-import { readSessionCookieForId } from '@/entities/session/server';
+import { readSessionCookieForSlug } from '@/entities/session/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { getHtmlLang } from '@/shared/i18n';
 import { InterviewRunClient } from './InterviewRunClient';
@@ -11,7 +11,7 @@ export async function InterviewRunPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const session = await readSessionCookieForId();
+  const session = await readSessionCookieForSlug(slug);
 
   if (!session || session.expired || session.interviewSlug !== slug) {
     redirect(PAGE_ROUTES.INTERVIEW_LANDING(slug));

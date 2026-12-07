@@ -70,6 +70,7 @@ Gunakan panduan skema dan aturan di bawah ini saat menyusun definisi wawancara d
 - \`settings\`:
   - \`review.perAnswerConfirm\`: boolean (\`true\` disarankan agar narasumber dapat meninjau ulang tiap jawaban).
   - \`review.finalReview\`: boolean (\`true\` disarankan untuk ringkasan akhir).
+  - \`collectRespondentName\`: boolean opsional (\`true\` jika ingin menampilkan kolom nama panggilan opsional di layar pembuka).
   - \`maxAnswerSeconds\`: bilangan bulat antara \`10\` sampai \`300\` (bawaan \`90\`).
   - \`retentionDays\`: bilangan bulat \`1\` sampai \`3650\` (bawaan \`365\`).
   - \`consent\`: \`{ "version": "v1", "title": "...", "body": "..." }\` (teks layar persetujuan perekaman).

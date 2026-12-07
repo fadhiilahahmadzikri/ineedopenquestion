@@ -46,6 +46,11 @@ export async function AdminSessionDetailPage({
     }),
   );
 
+  const respondentName =
+    typeof session.metadata?.respondentName === 'string' && session.metadata.respondentName.trim()
+      ? session.metadata.respondentName.trim()
+      : null;
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -74,6 +79,7 @@ export async function AdminSessionDetailPage({
           </Breadcrumb>
           <h1 className="text-xl font-semibold tracking-tight">{session.definition.title}</h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {respondentName ? <Badge variant="secondary">{respondentName}</Badge> : null}
             <Badge variant={session.status === 'completed' ? 'default' : 'secondary'}>
               {formatSessionStatusLabel(session.status)}
             </Badge>
