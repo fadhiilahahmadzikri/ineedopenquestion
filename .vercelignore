@@ -2,7 +2,7 @@ node_modules
 .next
 .next-e2e
 .git
-.env*.local
+.env*
 secret
 test-results
 playwright-report
