@@ -179,12 +179,63 @@ export const QUESTION_AUDIO_CONFIG = {
 
 export const QUESTION_SRT_CONFIG = {
   GROQ_API_URL: 'https://api.groq.com/openai/v1/audio/transcriptions' as const,
-  MODEL: 'whisper-large-v3-turbo' as const,
+  MODEL: 'whisper-large-v3' as const,
   TIMEOUT_MS: 45_000,
   MAX_CUE_CHARS: 44,
   MAX_CUE_WORDS: 7,
   BUBBLE_PAGE_CHARS: 56,
   BUBBLE_PAGE_INTERVAL_MS: 2600,
+} as const;
+
+export const GROQ_PIPELINE_CONFIG = {
+  SOURCE_MAX_BYTES: 24 * 1024 * 1024,
+  CHUNK_UPLOAD_HARD_BYTES: 25 * 1024 * 1024,
+  CHUNK_UPLOAD_GUARD_BYTES: 20 * 1024 * 1024,
+  CHUNK_CORE_MS: 600_000,
+  CHUNK_PAD_MS: 10_000,
+  CHUNK_MIN_MS: 60_000,
+  MIN_BILLED_SECONDS: 10,
+  SNAP_WINDOW_MS: 20_000,
+  SNAP_MIN_SILENCE_MS: 300,
+  SEAM_SEARCH_HALF_WINDOW_MS: 5_000,
+  SEAM_MIN_GAP_MS: 120,
+  SEAM_MAX_HOLE_MS: 8_000,
+  SEAM_DIVERGENCE_THRESHOLD: 0.6,
+  DUPLICATE_NGRAM_MIN_WORDS: 3,
+  RETRY_MAX_ATTEMPTS: 5,
+  RETRY_BASE_DELAY_MS: 800,
+  RETRY_MAX_DELAY_MS: 8_000,
+  DURATION_BOUNDARY_TOLERANCE_MS: 500,
+  PROMPT_MAX_CHARS: 480,
+  FLAC_SAMPLE_RATE: 16_000,
+  FLAC_CHANNELS: 1,
+  SILENCE_NOISE_DB: '-32dB',
+  QUALITY_THRESHOLDS: {
+    COMPRESSION_RATIO_MAX: 2.4,
+    AVG_LOGPROB_MIN: -1.0,
+    NO_SPEECH_PROB_MAX: 0.6,
+    HOLE_NO_SPEECH_MAX: 0.3,
+  },
+  RENDER_PRESETS: {
+    mascot_bubble: {
+      maxLines: 3,
+      maxCharsPerLine: 28,
+      maxCharsPerCue: 56,
+      minDurMs: 700,
+      maxDurMs: 7_000,
+      maxCps: 24,
+      minGapMs: 80,
+    },
+    standard_subtitle: {
+      maxLines: 2,
+      maxCharsPerLine: 42,
+      maxCharsPerCue: 84,
+      minDurMs: 1_000,
+      maxDurMs: 7_000,
+      maxCps: 20,
+      minGapMs: 80,
+    },
+  },
 } as const;
 
 export const EXPORT_CONFIG = {

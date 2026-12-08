@@ -15,6 +15,7 @@ import { usePromptAudio } from '@/features/play-question-audio';
 import { fetchSessionSnapshotAnswersClient, useOutboxStatus } from '@/features/submit-answer';
 import { PAGE_ROUTES, REVIEW_POLL_INTERVAL_MS } from '@/shared/config';
 import { useT } from '@/shared/i18n';
+import type { TimedSrtWord } from '@/shared/lib/stt';
 import { staggeredToast } from '@/shared/lib/toast';
 import { Spinner } from '@/shared/ui/spinner';
 import { AnswerReview } from '@/widgets/answer-review';
@@ -28,6 +29,7 @@ interface InterviewRunClientProps {
   slug: string;
   definition: InterviewDefinition;
   questionAudioMap: Record<string, string>;
+  questionAudioWordsMap?: Record<string, TimedSrtWord[]>;
   initialAnswers: ActiveAnswerRecord[];
 }
 
@@ -38,6 +40,7 @@ export function InterviewRunClient({
   slug,
   definition,
   questionAudioMap,
+  questionAudioWordsMap = {},
   initialAnswers,
 }: InterviewRunClientProps) {
   const t = useT(definition.locale);
@@ -310,6 +313,7 @@ export function InterviewRunClient({
         hasPromptAudio={promptAudio.hasAudio}
         isPromptAudioPlaying={promptAudio.isPlaying}
         promptAudioTimeSec={promptAudio.currentTimeSec}
+        promptAudioWords={questionAudioWordsMap[targetQuestion.id]}
         onReplayPromptAudio={promptAudio.replayAudio}
         onStopPromptAudio={promptAudio.stopAudio}
         onRetryOutbox={outbox.retry}

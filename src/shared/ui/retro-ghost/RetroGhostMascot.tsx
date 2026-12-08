@@ -16,9 +16,7 @@ import { useRetroGhostEngine } from './use-retro-ghost-engine';
 
 /**
  * Reusable interactive 2.5D retro pixel ghost mascot.
- * Starts centered on its anchor slot, performs subtle idle micro-motion,
- * responds to desktop cursor and mobile thumb decoys before returning home,
- * and occasionally wanders across the viewport.
+ * Supports both viewport-wide overlay positioning and container-local modal/card positioning.
  */
 export function RetroGhostMascot({
   color = DEFAULT_GHOST_COLOR,
@@ -34,6 +32,7 @@ export function RetroGhostMascot({
   confinement = 'viewport',
   voiceReactive = false,
   voiceLevel = 0,
+  positioning = 'viewport',
   elevatedOverlay = false,
   externalBubble,
   anchorRef,
@@ -41,6 +40,7 @@ export function RetroGhostMascot({
   ariaLabel = 'Maskot hantu retro',
 }: RetroGhostMascotProps) {
   const localAnchorRef = useRef<HTMLDivElement | null>(null);
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const resolvedAnchorRef = anchorRef ?? localAnchorRef;
 
   const engine = useRetroGhostEngine({
@@ -57,9 +57,11 @@ export function RetroGhostMascot({
     confinement,
     voiceReactive,
     voiceLevel,
+    positioning,
     elevatedOverlay,
     externalBubble,
     anchorRef: resolvedAnchorRef,
+    containerRef: stageContainerRef,
   });
 
   const displayedBubble =
@@ -70,9 +72,60 @@ export function RetroGhostMascot({
             text: externalBubble.text,
             variant: 'subtitle' as const,
             tailSide: engine.externalTailSide,
+            cueStartSec: externalBubble.cueStartSec,
+            cueEndSec: externalBubble.cueEndSec,
+            words: externalBubble.words,
+            currentTimeSec: externalBubble.currentTimeSec,
           }
         : null
       : engine.activeBubble;
+
+  const overlayNodes = (
+    <>
+      <RetroGhostSpriteCanvas
+        wrapperRef={engine.wrapperRef}
+        canvasRef={engine.canvasRef}
+        fxCanvasRef={engine.fxCanvasRef}
+        trailWrapRefs={engine.trailWrapRefs}
+        trailCanvasRefs={engine.trailCanvasRefs}
+        streakRef={engine.streakRef}
+        size={size}
+        positioning={positioning}
+        ariaLabel={ariaLabel}
+      />
+
+      <RetroGhostBubble
+        bubble={displayedBubble}
+        bubbleWrapRef={engine.bubbleWrapRef}
+        positioning={positioning}
+        onBubbleOpen={engine.handleBubbleOpen}
+        onTypeChar={engine.handleTypeChar}
+      />
+    </>
+  );
+
+  if (positioning === 'container') {
+    return (
+      <div
+        ref={stageContainerRef}
+        data-slot="retro-ghost-stage"
+        className={cn(
+          'relative flex h-64 w-full items-end justify-center pb-2 select-none',
+          className,
+        )}
+      >
+        {anchorRef ? null : (
+          <div
+            ref={localAnchorRef}
+            data-slot="retro-ghost-anchor"
+            aria-hidden="true"
+            className="pointer-events-none flex h-44 w-full max-w-sm items-center justify-center"
+          />
+        )}
+        {overlayNodes}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -87,24 +140,7 @@ export function RetroGhostMascot({
           )}
         />
       )}
-
-      <RetroGhostSpriteCanvas
-        wrapperRef={engine.wrapperRef}
-        canvasRef={engine.canvasRef}
-        fxCanvasRef={engine.fxCanvasRef}
-        trailWrapRefs={engine.trailWrapRefs}
-        trailCanvasRefs={engine.trailCanvasRefs}
-        streakRef={engine.streakRef}
-        size={size}
-        ariaLabel={ariaLabel}
-      />
-
-      <RetroGhostBubble
-        bubble={displayedBubble}
-        bubbleWrapRef={engine.bubbleWrapRef}
-        onBubbleOpen={engine.handleBubbleOpen}
-        onTypeChar={engine.handleTypeChar}
-      />
+      {overlayNodes}
     </>
   );
 }

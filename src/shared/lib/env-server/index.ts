@@ -13,6 +13,12 @@ const serverEnvSchema = z.object({
   STT_PROVIDER: z.enum(['none', 'claude_ws', 'deepgram', 'openai']).default('none'),
   STT_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
+  GROQ_STT_MODEL: z.enum(['whisper-large-v3', 'whisper-large-v3-turbo']).default('whisper-large-v3'),
+  GROQ_RPM_LIMIT: z.coerce.number().int().positive().default(20),
+  GROQ_RPD_LIMIT: z.coerce.number().int().positive().default(2000),
+  GROQ_ASH_LIMIT: z.coerce.number().int().positive().default(7200),
+  GROQ_ASD_LIMIT: z.coerce.number().int().positive().default(28800),
+  GROQ_HEADROOM_PCT: z.coerce.number().min(0).max(50).default(15),
   CLAUDE_ORGANIZATION_UUID: z.uuid().optional(),
   CLAUDE_COOKIE: z.string().optional(),
   CLAUDE_USER_AGENT: z

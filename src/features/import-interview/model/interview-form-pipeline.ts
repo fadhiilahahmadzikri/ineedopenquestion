@@ -57,6 +57,11 @@ const openQuestionDraftSchema = z.object({
       `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
     )
     .optional(),
+  promptAudioCacheKey: z
+    .string()
+    .trim()
+    .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
+    .optional(),
   optional: z.boolean(),
   maxAnswerSeconds: z
     .number()
@@ -98,6 +103,11 @@ const binaryQuestionDraftSchema = z.object({
       INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX,
       `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
     )
+    .optional(),
+  promptAudioCacheKey: z
+    .string()
+    .trim()
+    .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
     .optional(),
   positiveLabel: z
     .string()

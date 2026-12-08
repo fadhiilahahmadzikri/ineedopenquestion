@@ -4,7 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PauseIcon, PlayIcon, RotateCcwIcon } from 'lucide-react';
 import { validateQuestionAudioUrl } from '@/entities/interview';
 import { API_ROUTES } from '@/shared/config';
-import { findActiveSrtCue, parseSrtCues } from '@/shared/lib/stt';
+import {
+  deriveCueWordsWithTimings,
+  findActiveSrtCue,
+  parseSrtCues,
+} from '@/shared/lib/stt';
 import { ambientAudioSource, attachAudioElementAnalyser } from '@/shared/lib/voice';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
@@ -23,7 +27,6 @@ function ActivePreviewStage({
   srt,
   fallbackPrompt,
 }: Omit<QuestionMascotPreviewModalProps, 'open' | 'onOpenChange'>) {
-  const anchorRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -134,11 +137,34 @@ function ActivePreviewStage({
   };
 
   const activeCue = useMemo(() => {
-    if (!isPlaying) return null;
-    if (cues.length > 0) {
-      const cue = findActiveSrtCue(cues, currentTimeSec);
-      return cue ? { id: cue.index, text: cue.text } : null;
+    if (isPlaying) {
+      if (cues.length > 0) {
+        const cue = findActiveSrtCue(cues, currentTimeSec);
+        if (!cue) return null;
+        return {
+          id: cue.index,
+          text: cue.text,
+          cueStartSec: cue.startSec,
+          cueEndSec: cue.endSec,
+          words: deriveCueWordsWithTimings(cue),
+          currentTimeSec,
+        };
+      }
+      const cleanFallback = fallbackPrompt.trim();
+      return cleanFallback ? { id: 'fallback', text: cleanFallback } : null;
     }
+
+    if (cues.length > 0) {
+      const first = cues[0]!;
+      return {
+        id: first.index,
+        text: first.text,
+        cueStartSec: first.startSec,
+        cueEndSec: first.endSec,
+        words: deriveCueWordsWithTimings(first),
+      };
+    }
+
     const cleanFallback = fallbackPrompt.trim();
     return cleanFallback ? { id: 'fallback', text: cleanFallback } : null;
   }, [cues, currentTimeSec, fallbackPrompt, isPlaying]);
@@ -146,21 +172,19 @@ function ActivePreviewStage({
   const displayedError = !validUrlResult.ok ? validUrlResult.error.message : playbackError;
 
   return (
-    <div className="flex flex-col items-center gap-4 pt-20 pb-2">
-      <div ref={anchorRef} className="h-44 w-full shrink-0" aria-hidden="true" />
-
+    <div className="flex flex-col items-center gap-4 pb-1">
       <RetroGhostMascot
+        positioning="container"
+        className="h-72 w-full"
         confinement="strip"
-        anchorRef={anchorRef}
         decoyEnabled={false}
         wanderEnabled={false}
         enableBubble
         externalBubble={activeCue}
         voiceReactive={isPlaying}
         voiceLevel={0}
-        elevatedOverlay
         fogColorHex="#060911"
-        size={{ mobile: 168, desktop: 184 }}
+        size={{ mobile: 164, desktop: 180 }}
         ariaLabel="Pratinjau maskot membacakan pertanyaan"
       />
 

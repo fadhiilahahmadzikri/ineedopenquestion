@@ -27,6 +27,7 @@ import {
   pingKeepaliveNowClient,
 } from '../api/system-monitor.client';
 import type { SystemMonitorOverview } from '../model/types';
+import { GroqQuotaMonitorSection } from './GroqQuotaMonitorSection';
 
 export function SystemMonitorConsole({
   initialOverview,
@@ -171,6 +172,8 @@ export function SystemMonitorConsole({
       >
         <SupabaseQuotaKpiGrid stats={overview.storage} dbStats={overview.database} />
       </GroupedSection>
+
+      <GroqQuotaMonitorSection budget={overview.groqBudget} />
 
       <GroupedSection
         title="Riwayat Full DB Backup (GitHub Actions)"

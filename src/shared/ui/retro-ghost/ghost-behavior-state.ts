@@ -60,6 +60,7 @@ export interface GhostKinematicState {
   currentGazePitch: number;
 
   rightBounceProgress: number;
+  bounceDirection: -1 | 1;
   prevHopPx: number;
   blinkCooldown: number;
   blinkPhase: number;
@@ -136,6 +137,7 @@ export function createInitialGhostState(anchorX: number, anchorY: number): Ghost
     currentGazeYaw: 0,
     currentGazePitch: 0,
     rightBounceProgress: 1.0,
+    bounceDirection: 1,
     prevHopPx: 0,
     blinkCooldown: 2.2,
     blinkPhase: -1,
@@ -158,6 +160,7 @@ export function triggerSpoofSequence(
   state.targetY = vh * 0.46 + (Math.random() - 0.5) * 40;
   state.targetZ = 0.96;
   state.rightBounceProgress = 0.0;
+  state.bounceDirection = state.bounceDirection === 1 ? -1 : 1;
 }
 
 export function advanceGazeStep(
@@ -175,7 +178,8 @@ export function advanceGazeStep(
   state.targetGazePitch = step.pitch;
   state.gazeTimer = step.hold + (Math.random() - 0.5) * 0.45;
 
-  if (step.yaw > 0.4) {
+  if (Math.abs(step.yaw) > 0.4) {
+    state.bounceDirection = step.yaw < 0 ? -1 : 1;
     state.rightBounceProgress = 0.0;
     if (playBounceAudio) {
       onPlayBounce();

@@ -1,4 +1,5 @@
 import type { AudioStorageStats, SupabaseDatabaseQuotaStats } from '@/entities/answer';
+import type { GroqBudgetOverview } from '@/shared/lib/stt';
 
 export interface KeepaliveStatus {
   lastPingAt: string;
@@ -34,4 +35,5 @@ export interface SystemMonitorOverview {
   database: SupabaseDatabaseQuotaStats;
   keepalive: KeepaliveStatus | null;
   backupRuns: DbBackupRunRecord[];
+  groqBudget: GroqBudgetOverview;
 }

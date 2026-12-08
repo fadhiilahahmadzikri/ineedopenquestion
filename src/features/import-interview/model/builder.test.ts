@@ -135,6 +135,7 @@ describe('interview visual builder model', () => {
           helper: 'Keep it brief',
           promptAudioUrl: 'https://cdn.example.com/audio/intro.mp3',
           promptAudioSrt: '1\n00:00:00,000 --> 00:00:01,500\nTell us about your work.',
+          promptAudioCacheKey: '0123456789abcdef0123456789abcdef',
           optional: true,
           maxAnswerSeconds: 120,
           next: END_NODE_ID,

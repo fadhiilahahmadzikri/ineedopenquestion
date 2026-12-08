@@ -41,6 +41,9 @@ describe('QuestionAudioField', () => {
       cueCount: 1,
       durationSec: 1.8,
       savedToDb: true,
+      cacheKey: '0123456789abcdef0123456789abcdef',
+      cacheHit: false,
+      model: 'whisper-large-v3',
     });
 
     rerender(
@@ -51,6 +54,7 @@ describe('QuestionAudioField', () => {
           questionId="p1"
           questionPrompt="Nama kamu siapa?"
           value="https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view"
+          cacheKeyValue="0123456789abcdef0123456789abcdef"
           onChange={vi.fn()}
           onSrtGenerated={onSrtGenerated}
         />
@@ -73,12 +77,16 @@ describe('QuestionAudioField', () => {
         questionId: 'p1',
       });
     });
-    expect(onSrtGenerated).toHaveBeenCalledWith(
-      '1\n00:00:00,000 --> 00:00:01,800\nNama kamu siapa?',
-    );
+    expect(onSrtGenerated).toHaveBeenCalledWith({
+      srt: '1\n00:00:00,000 --> 00:00:01,800\nNama kamu siapa?',
+      cacheKey: '0123456789abcdef0123456789abcdef',
+    });
     expect(
-      await screen.findByText('SRT AI siap (1 baris waktu) dan tersimpan ke database.'),
+      await screen.findByText('SRT AI siap via whisper-large-v3 (1 baris waktu) dan tersimpan.'),
     ).toBeInTheDocument();
+
+    expect(screen.getByRole('link', { name: 'SRT 2x42' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'VTT' })).toBeInTheDocument();
 
     await user.click(previewBtn);
     expect(await screen.findByText('Pratinjau Maskot Pertanyaan')).toBeInTheDocument();

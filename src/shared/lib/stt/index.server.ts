@@ -10,7 +10,17 @@ import type { SrtGenerationProvider } from './srt-provider';
 
 export type { SttInput, SttOutput, SttProvider } from './provider';
 export type { SrtGenerationInput, SrtGenerationOutput, SrtGenerationProvider } from './srt-provider';
-export { generateSrtFromAudioService, type GenerateSrtServiceInput } from './srt-service.server';
+export {
+  exportCachedTranscriptService,
+  generateSrtFromAudioService,
+  type ExportedTranscriptArtifact,
+  type GenerateSrtServiceInput,
+} from './srt-service.server';
+export {
+  getCachedGroqTranscription,
+  getGroqBudgetOverview,
+} from './groq-budget.server';
+export type { GroqBudgetOverview } from './groq-types';
 
 export function getSrtProvider(): SrtGenerationProvider {
   const env = getServerEnv();

@@ -144,6 +144,10 @@
                 "type": "string",
                 "maxLength": 25000
               },
+              "promptAudioCacheKey": {
+                "type": "string",
+                "maxLength": 128
+              },
               "type": {
                 "type": "string",
                 "const": "open"
@@ -195,6 +199,10 @@
               "promptAudioSrt": {
                 "type": "string",
                 "maxLength": 25000
+              },
+              "promptAudioCacheKey": {
+                "type": "string",
+                "maxLength": 128
               },
               "type": {
                 "type": "string",

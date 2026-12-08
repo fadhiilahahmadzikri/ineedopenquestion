@@ -71,5 +71,11 @@ export const API_ROUTES = {
   ADMIN_QUESTION_AUDIO_PREVIEW: (url: string) =>
     `/api/admin/media/question-audio?url=${encodeURIComponent(url)}`,
   ADMIN_QUESTION_AUDIO_SRT: '/api/admin/media/question-audio/srt',
+  ADMIN_GROQ_CACHE_EXPORT: (
+    cacheKey: string,
+    format: 'srt' | 'vtt' | 'txt' | 'json',
+    preset: 'mascot_bubble' | 'standard_subtitle' = 'standard_subtitle',
+  ) =>
+    `/api/admin/groq/cache/${encodeURIComponent(cacheKey)}/export?format=${encodeURIComponent(format)}&preset=${encodeURIComponent(preset)}`,
   CRON_RETENTION: '/api/cron/retention',
 } as const;

@@ -1,7 +1,14 @@
 'use client';
 
 import type { CSSProperties, RefObject } from 'react';
-import { DEFAULT_GHOST_SIZE, GRID_SIZE, TRAIL_COUNT, type RetroGhostSize } from './constants';
+import { cn } from 'cn';
+import {
+  DEFAULT_GHOST_SIZE,
+  GRID_SIZE,
+  TRAIL_COUNT,
+  type RetroGhostPositioning,
+  type RetroGhostSize,
+} from './constants';
 
 interface RetroGhostSpriteCanvasProps {
   wrapperRef: RefObject<HTMLDivElement | null>;
@@ -11,6 +18,7 @@ interface RetroGhostSpriteCanvasProps {
   trailCanvasRefs: RefObject<(HTMLCanvasElement | null)[]>;
   streakRef: RefObject<HTMLDivElement | null>;
   size?: RetroGhostSize;
+  positioning?: RetroGhostPositioning;
   ariaLabel: string;
 }
 
@@ -26,8 +34,10 @@ export function RetroGhostSpriteCanvas({
   trailCanvasRefs,
   streakRef,
   size,
+  positioning = 'viewport',
   ariaLabel,
 }: RetroGhostSpriteCanvasProps) {
+  const posClass = positioning === 'container' ? 'absolute' : 'fixed';
   const mobilePx = size?.mobile ?? DEFAULT_GHOST_SIZE.mobile;
   const desktopPx = size?.desktop ?? DEFAULT_GHOST_SIZE.desktop;
   const boxVars = {
@@ -40,7 +50,7 @@ export function RetroGhostSpriteCanvas({
       <canvas
         ref={fxCanvasRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-10 h-full w-full"
+        className={cn('pointer-events-none inset-0 z-10 h-full w-full', posClass)}
         style={{ imageRendering: 'pixelated' }}
       />
 
@@ -50,8 +60,11 @@ export function RetroGhostSpriteCanvas({
           ref={(el) => {
             trailWrapRefs.current[i] = el;
           }}
-          style={boxVars}
-          className="retro-ghost-box pointer-events-none fixed top-0 left-0 z-10 opacity-0 will-change-transform select-none"
+          style={{ ...boxVars, transformOrigin: '50% 62%' }}
+          className={cn(
+            'retro-ghost-box pointer-events-none top-0 left-0 z-10 opacity-0 will-change-transform select-none',
+            posClass,
+          )}
           aria-hidden="true"
         >
           <canvas
@@ -69,7 +82,10 @@ export function RetroGhostSpriteCanvas({
       <div
         ref={streakRef}
         aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-0 z-10 -mt-[1.5px] h-[3px] w-[86px] opacity-0 will-change-transform"
+        className={cn(
+          'pointer-events-none top-0 left-0 z-10 -mt-[1.5px] h-[3px] w-[86px] opacity-0 will-change-transform',
+          posClass,
+        )}
         style={{
           background:
             'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(210,220,255,0.75) 55%, rgba(255,255,255,0.95) 100%)',
@@ -81,8 +97,11 @@ export function RetroGhostSpriteCanvas({
         ref={wrapperRef}
         role="img"
         aria-label={ariaLabel}
-        style={boxVars}
-        className="retro-ghost-box pointer-events-none fixed top-0 left-0 z-20 will-change-transform select-none"
+        style={{ ...boxVars, transformOrigin: '50% 62%' }}
+        className={cn(
+          'retro-ghost-box pointer-events-none top-0 left-0 z-20 will-change-transform select-none',
+          posClass,
+        )}
       >
         <canvas
           ref={canvasRef}

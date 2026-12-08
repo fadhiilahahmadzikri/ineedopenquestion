@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import type { TimedSrtWord } from '@/shared/lib/stt';
 
 export const GRID_SIZE = 112;
 export const BUBBLE_W = 112;
@@ -70,6 +71,7 @@ export const GAZE_SEQUENCE: readonly GazeStep[] = [
 export type BubbleVariant = 'idle' | 'spoof' | 'subtitle';
 export type BubbleTailSide = 'left' | 'right';
 export type RetroGhostConfinement = 'viewport' | 'strip';
+export type RetroGhostPositioning = 'viewport' | 'container';
 
 export const BUBBLE_DIMENSIONS = {
   mobile: { width: 256, height: 116 },
@@ -79,6 +81,10 @@ export const BUBBLE_DIMENSIONS = {
 export interface ExternalGhostBubble {
   id: string | number;
   text: string;
+  cueStartSec?: number;
+  cueEndSec?: number;
+  words?: readonly TimedSrtWord[];
+  currentTimeSec?: number;
 }
 
 export interface RetroBubbleMeta {
@@ -86,6 +92,10 @@ export interface RetroBubbleMeta {
   text: string;
   variant: BubbleVariant;
   tailSide: BubbleTailSide;
+  cueStartSec?: number;
+  cueEndSec?: number;
+  words?: readonly TimedSrtWord[];
+  currentTimeSec?: number;
 }
 
 export interface RetroGhostSize {
@@ -124,6 +134,8 @@ export interface RetroGhostMascotProps {
   voiceReactive?: boolean;
   /** External normalized voice/mic level (0..1) used when recording user speech. */
   voiceLevel?: number;
+  /** Positioning space: viewport fixed overlay or local relative container box. */
+  positioning?: RetroGhostPositioning;
   /** Elevates non-interactive sprite layer above drawer backdrop during active recording. */
   elevatedOverlay?: boolean;
   /** Controlled real-time speech bubble text (e.g., synchronized SRT subtitle cues). */

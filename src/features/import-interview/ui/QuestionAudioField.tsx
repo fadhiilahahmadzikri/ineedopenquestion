@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EyeIcon, SparklesIcon, SquareIcon, Volume2Icon } from 'lucide-react';
+import { DownloadIcon, EyeIcon, SparklesIcon, SquareIcon, Volume2Icon } from 'lucide-react';
 import { validateQuestionAudioUrl } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { API_ROUTES } from '@/shared/config';
@@ -22,8 +22,9 @@ interface QuestionAudioFieldProps {
   questionPrompt?: string;
   value: string;
   srtValue?: string;
+  cacheKeyValue?: string;
   onChange: (nextValue: string) => void;
-  onSrtGenerated?: (nextSrt: string) => void;
+  onSrtGenerated?: (next: { srt: string; cacheKey?: string }) => void;
   error?: string;
   onBlur?: () => void;
 }
@@ -35,6 +36,7 @@ export function QuestionAudioField({
   questionPrompt = '',
   value,
   srtValue = '',
+  cacheKeyValue = '',
   onChange,
   onSrtGenerated,
   error,
@@ -167,12 +169,17 @@ export function QuestionAudioField({
         interviewId,
         questionId,
       });
-      onSrtGenerated?.(res.srt);
+      onSrtGenerated?.({ srt: res.srt, cacheKey: res.cacheKey });
       setStatusIsError(false);
+      const sourceNote = res.cacheHit ? ' dari cache IR (0 kuota)' : res.model ? ` via ${res.model}` : '';
+      const seamNote =
+        res.seamWarnings && res.seamWarnings.length > 0
+          ? ` Peringatan sambungan: ${res.seamWarnings.join(', ')}.`
+          : '';
       setStatusMessage(
         res.savedToDb
-          ? `SRT AI siap (${res.cueCount} baris waktu) dan tersimpan ke database.`
-          : `SRT AI siap (${res.cueCount} baris waktu). Simpan perubahan wawancara untuk menetapkannya.`,
+          ? `SRT AI siap${sourceNote} (${res.cueCount} baris waktu) dan tersimpan.${seamNote}`
+          : `SRT AI siap${sourceNote} (${res.cueCount} baris waktu). Simpan perubahan wawancara untuk menetapkannya.${seamNote}`,
       );
     } catch (err) {
       setStatusIsError(true);
@@ -275,6 +282,36 @@ export function QuestionAudioField({
         <p className="text-xs text-muted-foreground">
           Teks SRT aktif ({srtCues.length} baris waktu).
         </p>
+      ) : null}
+
+      {trimmed && cacheKeyValue.trim() ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <DownloadIcon className="size-3.5" aria-hidden="true" />
+            Ekspor IR (0 kuota):
+          </span>
+          {(
+            [
+              { fmt: 'srt', label: 'SRT 2x42', preset: 'standard_subtitle' },
+              { fmt: 'vtt', label: 'VTT', preset: 'standard_subtitle' },
+              { fmt: 'txt', label: 'TXT', preset: 'standard_subtitle' },
+              { fmt: 'json', label: 'IR JSON', preset: 'standard_subtitle' },
+            ] as const
+          ).map((item) => (
+            <a
+              key={item.fmt}
+              href={API_ROUTES.ADMIN_GROQ_CACHE_EXPORT(
+                cacheKeyValue.trim(),
+                item.fmt,
+                item.preset,
+              )}
+              download
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              {item.label}
+            </a>
+          ))}
+        </div>
       ) : null}
 
       <QuestionMascotPreviewModal

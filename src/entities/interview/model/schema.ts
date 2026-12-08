@@ -22,6 +22,7 @@ export const INTERVIEW_FIELD_LIMITS = {
   HELPER_MAX: 500,
   AUDIO_URL_MAX: 1500,
   AUDIO_SRT_MAX: 25_000,
+  AUDIO_CACHE_KEY_MAX: 128,
   BRANCH_LABEL_MIN: 1,
   BRANCH_LABEL_MAX: 100,
   END_TITLE_MIN: 1,
@@ -96,6 +97,13 @@ const baseQuestionFields = {
     .max(
       INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX,
       `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
+    )
+    .optional(),
+  promptAudioCacheKey: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX,
+      `Kunci cache audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX} karakter.`,
     )
     .optional(),
 };

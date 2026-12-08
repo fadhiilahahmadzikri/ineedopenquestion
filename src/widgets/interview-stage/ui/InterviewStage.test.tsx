@@ -402,7 +402,7 @@ describe('InterviewStage background transcription and saved-answer flow', () => 
         outboxFirstFailedCode={null}
         hasPromptAudio
         isPromptAudioPlaying
-        promptAudioTimeSec={1.0}
+        promptAudioTimeSec={2.4}
         onReplayPromptAudio={onReplay}
         onStopPromptAudio={vi.fn()}
         onRetryOutbox={vi.fn()}
@@ -413,7 +413,8 @@ describe('InterviewStage background transcription and saved-answer flow', () => 
 
     const heading = screen.getByRole('heading', { name: 'Bagaimana pelayanan kami?' });
     expect(heading).toHaveClass('sr-only');
-    expect(screen.getByText('Halo, bagaimana pelayanan kami?')).toBeInTheDocument();
+    expect(screen.getByText('Halo,')).toBeInTheDocument();
+    expect(screen.getByText('kami?')).toBeInTheDocument();
 
     const viewTextBtn = screen.getByRole('button', { name: 'Lihat Teks Pertanyaan' });
     await user.click(viewTextBtn);

@@ -172,14 +172,22 @@ export function QuestionRowEditor({
             questionPrompt={q.prompt}
             value={q.promptAudioUrl}
             srtValue={q.promptAudioSrt ?? ''}
+            cacheKeyValue={q.promptAudioCacheKey ?? ''}
             error={audioError}
             onChange={(nextUrl) =>
               onPatch({
                 promptAudioUrl: nextUrl,
-                ...(nextUrl.trim() !== q.promptAudioUrl.trim() ? { promptAudioSrt: '' } : {}),
+                ...(nextUrl.trim() !== q.promptAudioUrl.trim()
+                  ? { promptAudioSrt: '', promptAudioCacheKey: '' }
+                  : {}),
               })
             }
-            onSrtGenerated={(nextSrt) => onPatch({ promptAudioSrt: nextSrt })}
+            onSrtGenerated={(next) =>
+              onPatch({
+                promptAudioSrt: next.srt,
+                ...(next.cacheKey ? { promptAudioCacheKey: next.cacheKey } : {}),
+              })
+            }
             onBlur={() => onTouchField?.(`questions.${idx}.promptAudioUrl`)}
           />
 

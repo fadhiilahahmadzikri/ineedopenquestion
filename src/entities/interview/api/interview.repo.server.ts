@@ -281,6 +281,7 @@ export async function saveQuestionAudioSrt(
   interviewId: string,
   questionId: string,
   srt: string,
+  cacheKey?: string,
 ): Promise<Result<{ saved: boolean }, AppError>> {
   const db = getDb();
 
@@ -304,7 +305,11 @@ export async function saveQuestionAudioSrt(
     const updatedQuestions = parsed.data.questions.map((q) => {
       if (q.type !== 'end' && q.id === questionId) {
         matched = true;
-        return { ...q, promptAudioSrt: srt };
+        return {
+          ...q,
+          promptAudioSrt: srt,
+          ...(cacheKey ? { promptAudioCacheKey: cacheKey } : {}),
+        };
       }
       return q;
     });

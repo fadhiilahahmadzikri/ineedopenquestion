@@ -17,6 +17,10 @@ const questionAudioSrtResponseSchema = z.object({
   cueCount: z.number(),
   durationSec: z.number().nullable(),
   savedToDb: z.boolean(),
+  cacheKey: z.string().optional(),
+  cacheHit: z.boolean().optional(),
+  model: z.string().optional(),
+  seamWarnings: z.array(z.string()).optional(),
 });
 
 export async function generateQuestionAudioSrtClient(input: {

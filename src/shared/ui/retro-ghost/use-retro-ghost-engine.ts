@@ -15,6 +15,7 @@ import {
   type ExternalGhostBubble,
   type RetroBubbleMeta,
   type RetroGhostConfinement,
+  type RetroGhostPositioning,
   type RetroGhostSize,
 } from './constants';
 import { createInitialGhostState, stepGhostBehavior } from './ghost-behavior-stepper';
@@ -25,6 +26,7 @@ import {
   isOverlayDialogOpen,
   measureHomeAnchor,
   measureStripBounds,
+  resolveGhostFrameSpace,
   type GhostStripBounds,
   type TrailSnapshot,
 } from './motion-helpers';
@@ -51,9 +53,11 @@ export interface UseRetroGhostEngineOptions {
   confinement?: RetroGhostConfinement;
   voiceReactive?: boolean;
   voiceLevel?: number;
+  positioning?: RetroGhostPositioning;
   elevatedOverlay?: boolean;
   externalBubble?: ExternalGhostBubble | null;
   anchorRef: RefObject<HTMLElement | null>;
+  containerRef?: RefObject<HTMLElement | null>;
 }
 
 function resolveSpriteSizePx(vw: number, size?: RetroGhostSize): number {
@@ -80,9 +84,11 @@ export function useRetroGhostEngine({
   confinement = 'viewport',
   voiceReactive = false,
   voiceLevel = 0,
+  positioning = 'viewport',
   elevatedOverlay = false,
   externalBubble,
   anchorRef,
+  containerRef,
 }: UseRetroGhostEngineOptions) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -105,6 +111,7 @@ export function useRetroGhostEngine({
   const confinementRef = useRef(confinement);
   const voiceReactiveRef = useRef(voiceReactive);
   const voiceLevelRef = useRef(voiceLevel);
+  const positioningRef = useRef(positioning);
   const elevatedOverlayRef = useRef(elevatedOverlay);
   const externalBubbleRef = useRef(externalBubble);
   const externalTailSideRef = useRef<BubbleTailSide>('left');
@@ -127,6 +134,7 @@ export function useRetroGhostEngine({
     confinementRef.current = confinement;
     voiceReactiveRef.current = voiceReactive;
     voiceLevelRef.current = voiceLevel;
+    positioningRef.current = positioning;
     elevatedOverlayRef.current = elevatedOverlay;
     externalBubbleRef.current = externalBubble;
   }, [
@@ -142,6 +150,7 @@ export function useRetroGhostEngine({
     confinement,
     voiceReactive,
     voiceLevel,
+    positioning,
     elevatedOverlay,
     externalBubble,
   ]);
@@ -175,19 +184,30 @@ export function useRetroGhostEngine({
     const soundEngine = createRetroSoundEngine();
     soundEngineRef.current = soundEngine;
 
+    const getSpace = () =>
+      resolveGhostFrameSpace(
+        positioningRef.current === 'container' ? (containerRef?.current ?? null) : null,
+      );
+
     const resizeFxCanvas = () => {
       if (!fxCanvas || typeof window === 'undefined') return;
-      fxCanvas.width = Math.max(1, Math.ceil(window.innerWidth / FX_PIXEL_RATIO));
-      fxCanvas.height = Math.max(1, Math.ceil(window.innerHeight / FX_PIXEL_RATIO));
+      const space = getSpace();
+      fxCanvas.width = Math.max(1, Math.ceil(space.vw / FX_PIXEL_RATIO));
+      fxCanvas.height = Math.max(1, Math.ceil(space.vh / FX_PIXEL_RATIO));
     };
     resizeFxCanvas();
 
     const imageData = ctx.createImageData(GRID_SIZE, GRID_SIZE);
     const currentRgb: [number, number, number] = [...targetRgbRef.current];
 
-    const initW = typeof window !== 'undefined' ? window.innerWidth : 900;
-    const initH = typeof window !== 'undefined' ? window.innerHeight : 640;
-    const initAnchor = measureHomeAnchor(anchorRef.current, initW, initH);
+    const initSpace = getSpace();
+    const initAnchor = measureHomeAnchor(
+      anchorRef.current,
+      initSpace.vw,
+      initSpace.vh,
+      initSpace.originX,
+      initSpace.originY,
+    );
     const state = createInitialGhostState(initAnchor.x, initAnchor.y);
 
     const trailHistory: TrailSnapshot[] = [];
@@ -199,7 +219,9 @@ export function useRetroGhostEngine({
             anchorRef.current,
             initAnchor.x,
             initAnchor.y,
-            resolveSpriteSizePx(initW, sizeRef.current) / 2,
+            resolveSpriteSizePx(initSpace.vw, sizeRef.current) / 2,
+            initSpace.originX,
+            initSpace.originY,
           )
         : null;
 
@@ -212,19 +234,28 @@ export function useRetroGhostEngine({
 
     const updateHomeAnchor = () => {
       if (typeof window === 'undefined') return;
+      const space = getSpace();
       if (confinementRef.current === 'strip') {
         stripBounds = measureStripBounds(
           anchorRef.current,
           state.anchorX,
           state.anchorY,
-          resolveSpriteSizePx(window.innerWidth, sizeRef.current) / 2,
+          resolveSpriteSizePx(space.vw, sizeRef.current) / 2,
+          space.originX,
+          space.originY,
         );
         state.anchorX = (stripBounds.left + stripBounds.right) / 2;
         state.anchorY = stripBounds.centerY;
         return;
       }
       stripBounds = null;
-      const next = measureHomeAnchor(anchorRef.current, window.innerWidth, window.innerHeight);
+      const next = measureHomeAnchor(
+        anchorRef.current,
+        space.vw,
+        space.vh,
+        space.originX,
+        space.originY,
+      );
       state.anchorX = next.x;
       state.anchorY = next.y;
     };
@@ -265,6 +296,9 @@ export function useRetroGhostEngine({
     if (anchorRef.current) {
       resizeObserver?.observe(anchorRef.current);
     }
+    if (containerRef?.current) {
+      resizeObserver?.observe(containerRef.current);
+    }
 
     const detachWindowListeners = attachGhostWindowListeners({
       state,
@@ -290,8 +324,9 @@ export function useRetroGhostEngine({
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const elapsed = (now - startTime) / 1000;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const space = getSpace();
+      const vw = space.vw;
+      const vh = space.vh;
 
       if (confinementRef.current === 'strip') {
         stripBounds = measureStripBounds(
@@ -299,6 +334,8 @@ export function useRetroGhostEngine({
           state.anchorX,
           state.anchorY,
           resolveSpriteSizePx(vw, sizeRef.current) / 2,
+          space.originX,
+          space.originY,
         );
         state.anchorX = (stripBounds.left + stripBounds.right) / 2;
         state.anchorY = stripBounds.centerY;
@@ -382,7 +419,16 @@ export function useRetroGhostEngine({
       const renderBubbleMeta: RetroBubbleMeta | null =
         extBubble !== undefined
           ? extBubble
-            ? { id: extBubble.id, text: extBubble.text, variant: 'subtitle', tailSide: currentTailSide }
+            ? {
+                id: extBubble.id,
+                text: extBubble.text,
+                variant: 'subtitle',
+                tailSide: currentTailSide,
+                cueStartSec: extBubble.cueStartSec,
+                cueEndSec: extBubble.cueEndSec,
+                words: extBubble.words,
+                currentTimeSec: extBubble.currentTimeSec,
+              }
             : null
           : activeBubbleMetaRef.current;
 
@@ -403,6 +449,7 @@ export function useRetroGhostEngine({
         activeBubbleMeta: renderBubbleMeta,
         elevatedOverlay: elevatedOverlayRef.current,
         spriteHeadOffsetPx: spritePx * 0.28,
+        isContained: space.isContained,
       });
 
       updateAndDrawAnimeSmoke(fxState, fxCtx, fxCanvas, dt);
@@ -417,7 +464,7 @@ export function useRetroGhostEngine({
       soundEngine.dispose();
       soundEngineRef.current = null;
     };
-  }, [anchorRef]);
+  }, [anchorRef, containerRef]);
 
   return {
     wrapperRef,

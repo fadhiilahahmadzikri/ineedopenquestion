@@ -214,5 +214,26 @@ describe('stepGhostBehavior state machine', () => {
     expect(state.posY).toBeGreaterThanOrEqual(stripBounds.minY);
     expect(state.posY).toBeLessThanOrEqual(stripBounds.maxY);
     expect(latestResult.eyeWideFactor).toBeGreaterThan(1.1);
+
+    // Bidirectional jelly bounce shifts lean left when gaze points left
+    state.pointerX = 40;
+    state.rightBounceProgress = 0.96;
+    latestResult = stepGhostBehavior({
+      state,
+      nowMs: 1700,
+      dt: 0.02,
+      elapsed: 1.5,
+      vw: 900,
+      vh: 700,
+      decoyEnabled: true,
+      wanderEnabled: true,
+      idleTimeoutMs: 1500,
+      overlayOpen: false,
+      stripBounds,
+      voiceEnergy: 0.5,
+      effects,
+    });
+    expect(state.bounceDirection).toBe(-1);
+    expect(Math.abs(latestResult.rightStretch)).toBeGreaterThan(0);
   });
 });

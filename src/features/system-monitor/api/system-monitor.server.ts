@@ -9,6 +9,7 @@ import { getServerEnv } from '@/shared/lib/env-server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
+import { getGroqBudgetOverview } from '@/shared/lib/stt/index.server';
 import type { DbBackupRunRecord, KeepaliveStatus, SystemMonitorOverview } from '../model/types';
 import { backupReportPayloadSchema } from './contracts';
 
@@ -53,11 +54,12 @@ export async function getSystemMonitorOverviewUseCase(): Promise<SystemMonitorOv
   const db = getDb();
   const protectedIdsPromise = listLiveProtectedSessionIdsBestEffort();
 
-  const [storage, database, keepaliveRows, runRows] = await Promise.all([
+  const [storage, database, keepaliveRows, runRows, groqBudget] = await Promise.all([
     protectedIdsPromise.then((ids) => getAudioStorageStats(undefined, ids)),
     protectedIdsPromise.then((ids) => getSupabaseDatabaseQuotaStats(ids)),
     db.select().from(keepalive).where(eq(keepalive.id, 1)).limit(1),
     db.select().from(dbBackupRuns).orderBy(desc(dbBackupRuns.finishedAt)).limit(30),
+    getGroqBudgetOverview(),
   ]);
 
   const kaRow = keepaliveRows[0];
@@ -66,6 +68,7 @@ export async function getSystemMonitorOverviewUseCase(): Promise<SystemMonitorOv
     database,
     keepalive: kaRow ? computeKeepaliveStatus(kaRow.lastPingAt, kaRow.pingCount) : null,
     backupRuns: runRows.map(mapBackupRunRow),
+    groqBudget,
   };
 }
 

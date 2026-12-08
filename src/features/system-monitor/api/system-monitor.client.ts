@@ -64,6 +64,52 @@ const systemOverviewSchema: z.ZodType<SystemMonitorOverview> = z.object({
       stale: z.boolean(),
     }),
   ),
+  groqBudget: z.object({
+    configured: z.boolean(),
+    limits: z.object({
+      model: z.enum(['whisper-large-v3', 'whisper-large-v3-turbo']),
+      headroomPct: z.number(),
+      rpmLimit: z.number(),
+      rpmEffective: z.number(),
+      rpdLimit: z.number(),
+      rpdEffective: z.number(),
+      ashLimit: z.number(),
+      ashEffective: z.number(),
+      asdLimit: z.number(),
+      asdEffective: z.number(),
+    }),
+    used: z.object({
+      rpm: z.number(),
+      rpd: z.number(),
+      ashSeconds: z.number(),
+      asdSeconds: z.number(),
+    }),
+    remaining: z.object({
+      rpm: z.number(),
+      rpd: z.number(),
+      ashSeconds: z.number(),
+      asdSeconds: z.number(),
+    }),
+    pausedUntil: z.string().nullable(),
+    last429At: z.string().nullable(),
+    lastReason: z.string().nullable(),
+    cacheStats: z.object({
+      entriesCount: z.number(),
+      totalHits: z.number(),
+      savedBilledSeconds: z.number(),
+    }),
+    recentAttempts: z.array(
+      z.object({
+        id: z.string(),
+        model: z.string(),
+        statusCode: z.number(),
+        billedSeconds: z.number(),
+        latencyMs: z.number(),
+        errorCode: z.string().nullable(),
+        createdAt: z.string(),
+      }),
+    ),
+  }),
 });
 
 export async function fetchSystemMonitorOverviewClient(): Promise<SystemMonitorOverview> {

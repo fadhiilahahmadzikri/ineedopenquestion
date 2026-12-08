@@ -277,6 +277,58 @@ export const answerDestinationBackups = pgTable(
   ],
 );
 
+export const groqUsageLedger = pgTable(
+  'groq_usage_ledger',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    chunkIndex: integer('chunk_index').notNull().default(0),
+    model: text('model').notNull(),
+    statusCode: integer('status_code').notNull(),
+    audioDurationMs: integer('audio_duration_ms').notNull().default(0),
+    billedSeconds: integer('billed_seconds').notNull(),
+    latencyMs: integer('latency_ms').notNull().default(0),
+    retryAfterSec: integer('retry_after_sec'),
+    errorCode: text('error_code'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('groq_usage_ledger_created_idx').on(table.createdAt),
+    check('groq_usage_ledger_billed_nonneg_chk', sql`${table.billedSeconds} >= 0`),
+  ],
+);
+
+export const groqBudgetState = pgTable(
+  'groq_budget_state',
+  {
+    id: smallint('id').primaryKey().default(1),
+    pausedUntil: timestamp('paused_until', { withTimezone: true }),
+    last429At: timestamp('last_429_at', { withTimezone: true }),
+    lastReason: text('last_reason'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check('groq_budget_state_id_singleton_chk', sql`${table.id} = 1`)],
+);
+
+export const groqTranscriptionCache = pgTable(
+  'groq_transcription_cache',
+  {
+    cacheKey: text('cache_key').primaryKey(),
+    audioSha256: text('audio_sha256').notNull(),
+    model: text('model').notNull(),
+    language: text('language').notNull(),
+    paramsHash: text('params_hash').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    manifestJson: jsonb('manifest_json').$type<Record<string, unknown>>().notNull().default({}),
+    rawChunksJson: jsonb('raw_chunks_json').$type<unknown[]>().notNull().default([]),
+    irJson: jsonb('ir_json').$type<Record<string, unknown>>().notNull().default({}),
+    promptHint: text('prompt_hint'),
+    hitCount: integer('hit_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastAccessedAt: timestamp('last_accessed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('groq_transcription_cache_sha_idx').on(table.audioSha256)],
+);
+
 export const interviewsRelations = relations(interviews, ({ many }) => ({
   sessions: many(interviewSessions),
   destinationLinks: many(interviewArchiveDestinations),

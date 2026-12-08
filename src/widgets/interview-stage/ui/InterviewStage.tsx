@@ -12,7 +12,12 @@ import {
   UnsupportedBrowser,
 } from '@/features/record-answer';
 import { useT } from '@/shared/i18n';
-import { findActiveSrtCue, parseSrtCues } from '@/shared/lib/stt';
+import {
+  deriveCueWordsWithTimings,
+  findActiveSrtCue,
+  parseSrtCues,
+  type TimedSrtWord,
+} from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -39,6 +44,7 @@ interface InterviewStageProps {
   hasPromptAudio?: boolean;
   isPromptAudioPlaying?: boolean;
   promptAudioTimeSec?: number;
+  promptAudioWords?: readonly TimedSrtWord[];
   onReplayPromptAudio?: () => void;
   onStopPromptAudio: () => void;
   onRetryOutbox: () => void;
@@ -61,6 +67,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       hasPromptAudio = false,
       isPromptAudioPlaying = false,
       promptAudioTimeSec = 0,
+      promptAudioWords,
       onReplayPromptAudio,
       onStopPromptAudio,
       onRetryOutbox,
@@ -81,8 +88,16 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     const activeSrtBubble = useMemo(() => {
       if (!hideCenterPrompt || !isPromptAudioPlaying) return null;
       const cue = findActiveSrtCue(srtCues, promptAudioTimeSec);
-      return cue ? { id: cue.index, text: cue.text } : null;
-    }, [hideCenterPrompt, isPromptAudioPlaying, promptAudioTimeSec, srtCues]);
+      if (!cue) return null;
+      return {
+        id: cue.index,
+        text: cue.text,
+        cueStartSec: cue.startSec,
+        cueEndSec: cue.endSec,
+        words: deriveCueWordsWithTimings(cue, promptAudioWords),
+        currentTimeSec: promptAudioTimeSec,
+      };
+    }, [hideCenterPrompt, isPromptAudioPlaying, promptAudioTimeSec, promptAudioWords, srtCues]);
 
     const ctrl = useInterviewStageController({
       sessionId,

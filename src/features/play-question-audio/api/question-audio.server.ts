@@ -1,4 +1,5 @@
 import 'server-only';
+import { inArray } from 'drizzle-orm';
 import {
   buildGoogleDriveDirectDownloadUrl,
   extractGoogleDriveFileId,
@@ -9,10 +10,12 @@ import {
 } from '@/entities/interview';
 import { getPublishedInterviewBySlug, saveQuestionAudioSrt } from '@/entities/interview/server';
 import { readSessionCookieForSlug } from '@/entities/session/server';
-import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { GROQ_PIPELINE_CONFIG, QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { getDb, groqTranscriptionCache } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { fetchExternalAudioBuffer, proxyRangeAudioStream } from '@/shared/lib/http';
 import { err, ok, type Result } from '@/shared/lib/result';
+import type { CanonicalTranscriptIr, TimedSrtWord } from '@/shared/lib/stt';
 import { generateSrtFromAudioService } from '@/shared/lib/stt/index.server';
 import { assertSafeExternalUrl } from '@/shared/lib/url/index.server';
 
@@ -129,6 +132,10 @@ export interface GenerateQuestionAudioSrtOutput {
   cueCount: number;
   durationSec: number | null;
   savedToDb: boolean;
+  cacheKey?: string;
+  cacheHit?: boolean;
+  model?: string;
+  seamWarnings?: string[];
 }
 
 export async function generateQuestionAudioSrtUseCase(
@@ -138,10 +145,11 @@ export async function generateQuestionAudioSrtUseCase(
   if (!resolved.ok) return resolved;
 
   const fetched = await fetchExternalAudioBuffer(resolved.value, {
-    maxBytes: QUESTION_AUDIO_CONFIG.MAX_BYTES,
+    maxBytes: GROQ_PIPELINE_CONFIG.SOURCE_MAX_BYTES,
     fetchTimeoutMs: QUESTION_AUDIO_CONFIG.FETCH_TIMEOUT_MS,
     resolveContentType: inferAudioContentType,
     ...AUDIO_FETCH_MESSAGES,
+    tooLargeMessage: 'Ukuran file audio melebihi batas analisis 24 MB.',
   });
   if (!fetched.ok) return fetched;
 
@@ -151,6 +159,7 @@ export async function generateQuestionAudioSrtUseCase(
     locale: input.locale ?? 'id-ID',
     filename: input.questionId ? `${input.questionId}.webm` : 'question-audio.webm',
     promptHint: input.promptHint,
+    preset: 'mascot_bubble',
   });
   if (!srtResult.ok) return srtResult;
 
@@ -160,6 +169,7 @@ export async function generateQuestionAudioSrtUseCase(
       input.interviewId,
       input.questionId,
       srtResult.value.srt,
+      srtResult.value.cacheKey,
     );
     if (!saveRes.ok) return saveRes;
     savedToDb = saveRes.value.saved;
@@ -170,5 +180,55 @@ export async function generateQuestionAudioSrtUseCase(
     cueCount: srtResult.value.cueCount,
     durationSec: srtResult.value.durationSec,
     savedToDb,
+    cacheKey: srtResult.value.cacheKey,
+    cacheHit: srtResult.value.cacheHit,
+    model: srtResult.value.model,
+    seamWarnings: srtResult.value.seamWarnings,
   });
+}
+
+export async function resolveQuestionAudioWordsMap(
+  definition: InterviewDefinition,
+): Promise<Record<string, TimedSrtWord[]>> {
+  const questionCacheKeys = definition.questions
+    .filter((q): q is Extract<InterviewDefinition['questions'][number], { type: 'open' | 'binary' }> =>
+      q.type !== 'end' && Boolean(q.promptAudioCacheKey),
+    )
+    .map((q) => ({ questionId: q.id, cacheKey: q.promptAudioCacheKey! }));
+
+  if (questionCacheKeys.length === 0) return {};
+
+  const uniqueKeys = Array.from(new Set(questionCacheKeys.map((x) => x.cacheKey)));
+  const db = getDb();
+  const rows = await db
+    .select({
+      cacheKey: groqTranscriptionCache.cacheKey,
+      irJson: groqTranscriptionCache.irJson,
+    })
+    .from(groqTranscriptionCache)
+    .where(inArray(groqTranscriptionCache.cacheKey, uniqueKeys));
+
+  const wordsByKey = new Map<string, TimedSrtWord[]>();
+  for (const row of rows) {
+    const ir = row.irJson as unknown as CanonicalTranscriptIr | null;
+    if (ir && Array.isArray(ir.words)) {
+      wordsByKey.set(
+        row.cacheKey,
+        ir.words.map((w) => ({
+          text: w.text,
+          startSec: Number((w.startMs / 1000).toFixed(3)),
+          endSec: Number((w.endMs / 1000).toFixed(3)),
+        })),
+      );
+    }
+  }
+
+  const out: Record<string, TimedSrtWord[]> = {};
+  for (const item of questionCacheKeys) {
+    const words = wordsByKey.get(item.cacheKey);
+    if (words && words.length > 0) {
+      out[item.questionId] = words;
+    }
+  }
+  return out;
 }

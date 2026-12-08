@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['ffmpeg-static', 'ws', 'postgres'],
   outputFileTracingIncludes: {
     '/api/sessions/*/transcribe': ['./node_modules/ffmpeg-static/**/*'],
+    '/api/admin/media/question-audio/srt': ['./node_modules/ffmpeg-static/**/*'],
   },
   turbopack: {
     rules: {

@@ -75,7 +75,8 @@ function stepDecoyChase(
   const lookDx = state.pointerX - state.posX;
   const lookDy = state.pointerY - state.posY;
   const nextYaw = clamp(lookDx / 120, -1, 1);
-  if (nextYaw > 0.45 && state.targetGazeYaw <= 0.35 && state.rightBounceProgress >= 0.95) {
+  if (Math.abs(nextYaw) > 0.45 && state.rightBounceProgress >= 0.95) {
+    state.bounceDirection = nextYaw < 0 ? -1 : 1;
     state.rightBounceProgress = 0.0;
   }
   state.targetGazeYaw = nextYaw;
@@ -274,23 +275,25 @@ export function stepGhostBehavior(params: {
   state.currentGazePitch = lerp(state.currentGazePitch, state.targetGazePitch, gazeLerp);
 
   let rightHopPx = 0;
-  let rightTiltDeg = 0;
-  let rightStretch = 0;
+  let rightTiltDeg = Math.sin(elapsed * 1.4) * 2.4;
+  let rightStretch = Math.sin(elapsed * 2.2) * 0.028;
+
   if (state.rightBounceProgress < 1.0) {
-    state.rightBounceProgress = Math.min(1.0, state.rightBounceProgress + dt * 1.65);
+    state.rightBounceProgress = Math.min(1.0, state.rightBounceProgress + dt * 1.45);
     const p = state.rightBounceProgress;
-    const env = Math.sin(p * Math.PI);
-    const damped = Math.sin(p * Math.PI * 2.0) * Math.exp(-p * 2.2);
-    rightHopPx = -(env * 14 + damped * 4.5);
-    rightTiltDeg = env * 6.5;
-    rightStretch = Math.sin(p * Math.PI * 2.0) * Math.exp(-p * 2.6) * 0.07;
+    const arch = Math.sin(p * Math.PI);
+    const elastic = Math.sin(p * Math.PI * 2.5) * Math.exp(-p * 2.4);
+    rightHopPx = -(arch * 7.5) + elastic * 2.5;
+    rightTiltDeg += state.bounceDirection * arch * 3.8;
+    rightStretch += elastic * 0.055;
   }
 
   const clampedVoice = clamp(voiceEnergy, 0, 1);
-  if (clampedVoice > 0.05) {
-    rightHopPx -= Math.sin(elapsed * 4.2) * (0.8 + clampedVoice * 2.4);
-    rightTiltDeg += Math.sin(elapsed * 2.8) * clampedVoice * 1.8;
-    rightStretch += Math.sin(elapsed * 5.0) * clampedVoice * 0.02;
+  if (clampedVoice > 0.04) {
+    const speakPhase = elapsed * 4.4;
+    rightHopPx -= (0.5 - 0.5 * Math.cos(speakPhase)) * (1.2 + clampedVoice * 3.0);
+    rightTiltDeg += Math.sin(elapsed * 2.3) * clampedVoice * 2.8;
+    rightStretch += Math.sin(speakPhase) * clampedVoice * 0.05;
   }
 
   const hopVelY = (rightHopPx - state.prevHopPx) / Math.max(dt, 0.001);

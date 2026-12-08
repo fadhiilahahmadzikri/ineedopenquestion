@@ -15,27 +15,103 @@ vi.mock('@/shared/lib/env-server', () => ({
 }));
 
 vi.mock('@/entities/answer/server', () => ({
-  getAudioStorageStats: vi.fn(),
-  getSupabaseDatabaseQuotaStats: vi.fn(),
+  getAudioStorageStats: vi.fn(async () => ({
+    storedFileCount: 1,
+    storedTotalBytes: 2048,
+    unarchivedCompletedCount: 0,
+    unarchivedCompletedBytes: 0,
+    unarchivedAbandonedCount: 0,
+    unarchivedAbandonedBytes: 0,
+    unarchivedInProgressCount: 0,
+    unarchivedInProgressBytes: 0,
+    archivedStillInStorageCount: 0,
+    archivedStillInStorageBytes: 0,
+  })),
+  getSupabaseDatabaseQuotaStats: vi.fn(async () => ({
+    databaseBytes: 12_000_000,
+    quotaBytes: 500_000_000,
+    publicSchemaBytes: 4_000_000,
+    systemOverheadBytes: 8_000_000,
+    tableSizes: [],
+    purgeableBackedUpSessionsCount: 0,
+    purgeableBackedUpAnswersCount: 0,
+    purgeableBackedUpAudioPathsCount: 0,
+    activeLiveSessionsCount: 0,
+  })),
 }));
 
-vi.mock('@/shared/lib/db', () => ({
-  dbBackupRuns: { runId: 'run_id', finishedAt: 'finished_at' },
-  keepalive: { id: 'id' },
-  executeKeepalivePing: vi.fn(),
-  getDb: () => ({
-    insert: () => ({
-      values: (vals: Record<string, unknown>) => ({
-        onConflictDoUpdate: async () => {
-          dbMockState.upsertedRows.push(vals);
+vi.mock('@/entities/session/server', () => ({
+  listLiveProtectedSessionIdsBestEffort: vi.fn(async () => []),
+}));
+
+const groqBudgetMock = {
+  configured: true,
+  limits: {
+    model: 'whisper-large-v3' as const,
+    headroomPct: 0.15,
+    rpmLimit: 20,
+    rpmEffective: 17,
+    rpdLimit: 2000,
+    rpdEffective: 1700,
+    ashLimit: 7200,
+    ashEffective: 6120,
+    asdLimit: 28800,
+    asdEffective: 24480,
+  },
+  used: { rpm: 1, rpd: 4, ashSeconds: 60, asdSeconds: 180 },
+  remaining: { rpm: 16, rpd: 1696, ashSeconds: 6060, asdSeconds: 24300 },
+  pausedUntil: null,
+  last429At: null,
+  lastReason: null,
+  cacheStats: { entriesCount: 2, totalHits: 5, savedBilledSeconds: 120 },
+  recentAttempts: [],
+};
+
+vi.mock('@/shared/lib/stt/index.server', () => ({
+  getGroqBudgetOverview: vi.fn(async () => groqBudgetMock),
+}));
+
+vi.mock('@/shared/lib/db', () => {
+  const dbBackupRunsTable = { runId: 'run_id', finishedAt: 'finished_at' };
+  const keepaliveTable = { id: 'id' };
+  return {
+    dbBackupRuns: dbBackupRunsTable,
+    keepalive: keepaliveTable,
+    executeKeepalivePing: vi.fn(),
+    getDb: () => ({
+      select: () => ({
+        from: (table: unknown) => {
+          if (table === keepaliveTable) {
+            return {
+              where: () => ({
+                limit: async () => [{ lastPingAt: new Date('2026-12-08T12:00:00.000Z'), pingCount: 12 }],
+              }),
+            };
+          }
+          return {
+            orderBy: () => ({
+              limit: async () => [],
+            }),
+          };
         },
       }),
+      insert: () => ({
+        values: (vals: Record<string, unknown>) => ({
+          onConflictDoUpdate: async () => {
+            dbMockState.upsertedRows.push(vals);
+          },
+        }),
+      }),
     }),
-  }),
-}));
+  };
+});
 
 import { ERROR_CODES } from '@/shared/lib/errors';
-import { recordDbBackupReportUseCase, verifyBackupReportHmac } from './system-monitor.server';
+import {
+  getSystemMonitorOverviewUseCase,
+  recordDbBackupReportUseCase,
+  verifyBackupReportHmac,
+} from './system-monitor.server';
 
 describe('system-monitor backup report verification', () => {
   beforeEach(() => {
@@ -122,5 +198,13 @@ describe('system-monitor backup report verification', () => {
       status: 'success',
       drillPassed: true,
     });
+  });
+
+  it('aggregates storage, database, keepalive, and Groq budget overview in parallel', async () => {
+    const overview = await getSystemMonitorOverviewUseCase();
+    expect(overview.keepalive?.pingCount).toBe(12);
+    expect(overview.groqBudget).toEqual(groqBudgetMock);
+    expect(overview.storage.storedFileCount).toBe(1);
+    expect(overview.database.databaseBytes).toBe(12_000_000);
   });
 });

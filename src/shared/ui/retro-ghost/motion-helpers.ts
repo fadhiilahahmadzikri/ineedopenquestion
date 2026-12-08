@@ -50,17 +50,41 @@ export function isOverlayDialogOpen(): boolean {
  * Measures the home center point from an anchor element or falls back to
  * balanced viewport center coordinates.
  */
+export interface GhostFrameSpace {
+  vw: number;
+  vh: number;
+  originX: number;
+  originY: number;
+  isContained: boolean;
+}
+
+export function resolveGhostFrameSpace(containerEl: HTMLElement | null): GhostFrameSpace {
+  if (containerEl) {
+    const rect = containerEl.getBoundingClientRect();
+    const vw = containerEl.clientWidth || rect.width || 360;
+    const vh = containerEl.clientHeight || rect.height || 260;
+    return { vw, vh, originX: rect.left, originY: rect.top, isContained: true };
+  }
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 900;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 640;
+  return { vw, vh, originX: 0, originY: 0, isContained: false };
+}
+
 export function measureHomeAnchor(
   anchorEl: HTMLElement | null,
   vw: number,
   vh: number,
+  originX = 0,
+  originY = 0,
 ): { x: number; y: number } {
   if (anchorEl) {
     const rect = anchorEl.getBoundingClientRect();
     if (rect.width > 0 || rect.height > 0) {
+      const localX = rect.left - originX + rect.width / 2;
+      const localY = rect.top - originY + rect.height / 2;
       return {
-        x: clamp(rect.left + rect.width / 2, 56, Math.max(56, vw - 56)),
-        y: clamp(rect.top + rect.height / 2, 72, Math.max(72, vh - 96)),
+        x: clamp(localX, 40, Math.max(40, vw - 40)),
+        y: clamp(localY, 48, Math.max(48, vh - 40)),
       };
     }
   }
@@ -76,14 +100,16 @@ export function measureStripBounds(
   anchorX: number,
   anchorY: number,
   halfSpritePx = 44,
+  originX = 0,
+  originY = 0,
 ): GhostStripBounds {
   if (anchorEl) {
     const rect = anchorEl.getBoundingClientRect();
     if (rect.width > 0 || rect.height > 0) {
       const padX = Math.min(rect.width * 0.28, Math.max(24, halfSpritePx));
-      const left = rect.left + padX;
-      const right = Math.max(left, rect.right - padX);
-      const centerY = rect.top + rect.height / 2;
+      const left = rect.left - originX + padX;
+      const right = Math.max(left, rect.right - originX - padX);
+      const centerY = rect.top - originY + rect.height / 2;
       return {
         left,
         right,
@@ -145,6 +171,7 @@ export function computeBubbleTransform(params: {
   vw: number;
   vh: number;
   spriteHeadOffsetPx?: number;
+  isContained?: boolean;
 }): { opacity: string; transform: string } {
   const {
     posX,
@@ -156,8 +183,9 @@ export function computeBubbleTransform(params: {
     vw,
     vh,
     spriteHeadOffsetPx = 58,
+    isContained = false,
   } = params;
-  const isWide = vw >= 640;
+  const isWide = isContained ? false : vw >= 640;
   const { width: bubbleW, height: bubbleH } = isWide
     ? BUBBLE_DIMENSIONS.desktop
     : BUBBLE_DIMENSIONS.mobile;
@@ -175,8 +203,8 @@ export function computeBubbleTransform(params: {
   const clampedAnchorX = clamp(anchorX, minAnchorX, Math.max(minAnchorX, maxAnchorX));
 
   const scaledH = bubbleH * bubbleScale;
-  const minAnchorY = 12 + scaledH;
-  const maxAnchorY = vh - 120;
+  const minAnchorY = isContained ? 4 + scaledH : 12 + scaledH;
+  const maxAnchorY = isContained ? vh - 12 : vh - 120;
   const clampedAnchorY = clamp(anchorY, minAnchorY, Math.max(minAnchorY, maxAnchorY));
 
   const finalBx = clampedAnchorX - bubbleW * tipRatioX;
@@ -210,6 +238,7 @@ export function applyGhostDomTransforms(params: {
   activeBubbleMeta: RetroBubbleMeta | null;
   elevatedOverlay?: boolean;
   spriteHeadOffsetPx?: number;
+  isContained?: boolean;
 }): void {
   const {
     state,
@@ -228,6 +257,7 @@ export function applyGhostDomTransforms(params: {
     activeBubbleMeta,
     elevatedOverlay = false,
     spriteHeadOffsetPx = 58,
+    isContained = false,
   } = params;
 
   const vyWithHop = state.velY + step.hopVelY;
@@ -235,13 +265,15 @@ export function applyGhostDomTransforms(params: {
   const hRatio = effectiveSpeed > 1 ? Math.abs(state.velX) / effectiveSpeed : 1;
   const vRatio = effectiveSpeed > 1 ? Math.abs(vyWithHop) / effectiveSpeed : 0;
   const dashStretch = clamp(effectiveSpeed / 1900, 0, 0.24);
-  const tiltDeg = clamp(state.smoothVelX * 0.022, -16, 16) + step.rightTiltDeg;
+  const tiltDeg = clamp(state.smoothVelX * 0.022, -14, 14) + step.rightTiltDeg;
+  const squishFactor = clamp(step.rightStretch, -0.1, 0.1);
   const scaleX =
-    depthScale * (1 + dashStretch * hRatio - dashStretch * 0.35 * vRatio - step.rightStretch * 0.5);
+    depthScale * (1 + dashStretch * hRatio - dashStretch * 0.35 * vRatio - squishFactor * 0.85);
   const scaleY =
-    depthScale * (1 + dashStretch * 0.78 * vRatio - dashStretch * 0.4 * hRatio + step.rightStretch);
+    depthScale * (1 + dashStretch * 0.78 * vRatio - dashStretch * 0.4 * hRatio + squishFactor);
   const renderY = state.posY + step.rightHopPx * depthScale;
 
+  wrapper.style.transformOrigin = '50% 62%';
   wrapper.style.transform = `translate3d(${state.posX.toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
   wrapper.style.zIndex = elevatedOverlay ? '55' : clampedZ > 0.35 ? '25' : '20';
 
@@ -302,6 +334,7 @@ export function applyGhostDomTransforms(params: {
         vw,
         vh,
         spriteHeadOffsetPx,
+        isContained,
       });
       bubbleWrapEl.style.opacity = layout.opacity;
       bubbleWrapEl.style.transform = layout.transform;
