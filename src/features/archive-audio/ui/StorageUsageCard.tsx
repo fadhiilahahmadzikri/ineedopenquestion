@@ -15,9 +15,10 @@ import {
 } from '@/entities/answer';
 import { formatBytes } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Card, CardContent } from '@/shared/ui/card';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { GroupedSection } from '@/shared/ui/grouped-list';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 
 interface StorageUsageCardProps {
@@ -78,45 +79,40 @@ export function StorageUsageCard({
 
   return (
     <div className="space-y-6">
-      <GroupedSection
-        title="Ringkasan Kuota Supabase"
-        description="Pemakaian kapasitas Storage bucket audio dan Postgres database pada project Supabase."
-      >
-        <SupabaseQuotaKpiGrid
-          stats={stats}
-          dbStats={dbStats}
-          storageAction={
-            stats.archivedStillInStorageCount > 0 ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={purging}
-                onClick={() => setConfirmCleanupOpen(true)}
-              >
-                {purging ? (
-                  <Spinner className="size-3.5" />
-                ) : (
-                  <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-                )}
-                Bersihkan {stats.archivedStillInStorageCount} File Terarsip
-              </Button>
-            ) : null
-          }
-          databaseAction={
+      <SupabaseQuotaKpiGrid
+        stats={stats}
+        dbStats={dbStats}
+        storageAction={
+          stats.archivedStillInStorageCount > 0 ? (
             <Button
               type="button"
               variant="destructive"
               size="sm"
-              disabled={dbStats.purgeableBackedUpSessionsCount === 0}
-              onClick={onOpenPurgeSessions}
+              disabled={purging}
+              onClick={() => setConfirmCleanupOpen(true)}
             >
-              <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-              Purge Sesi Ter-backup ({dbStats.purgeableBackedUpSessionsCount})
+              {purging ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+              )}
+              Bersihkan {stats.archivedStillInStorageCount} File Terarsip
             </Button>
-          }
-        />
-      </GroupedSection>
+          ) : null
+        }
+        databaseAction={
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={dbStats.purgeableBackedUpSessionsCount === 0}
+            onClick={onOpenPurgeSessions}
+          >
+            <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+            Purge Sesi Ter-backup ({dbStats.purgeableBackedUpSessionsCount})
+          </Button>
+        }
+      />
 
       <GroupedSection
         title="Status File & Sesi"
@@ -127,21 +123,19 @@ export function StorageUsageCard({
             const Icon = item.icon;
             return (
               <Card key={item.label} size="sm">
-                <CardHeader className="pb-0">
-                  <CardTitle className="text-xs font-medium text-muted-foreground">
-                    {item.label}
-                  </CardTitle>
-                  <CardAction>
-                    <div className="flex size-8 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground">
-                      <Icon className="size-4" aria-hidden="true" />
-                    </div>
-                  </CardAction>
-                </CardHeader>
-                <CardContent className="space-y-0.5 pt-1">
-                  <p className="text-lg font-semibold tracking-tight tabular-nums text-foreground">
-                    {item.value}
-                  </p>
-                  <p className="font-mono text-xs text-muted-foreground">{item.detail}</p>
+                <CardContent className="flex items-start gap-3 p-3.5">
+                  <SkeuomorphicShelter size="sm">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </SkeuomorphicShelter>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                    <p className="text-lg font-semibold tracking-tight tabular-nums text-foreground">
+                      {item.value}
+                    </p>
+                    <p className="truncate font-mono text-xs text-muted-foreground">
+                      {item.detail}
+                    </p>
+                  </div>
                 </CardContent>
               </Card>
             );

@@ -303,7 +303,7 @@ export async function saveQuestionAudioSrt(
 
     let matched = false;
     const updatedQuestions = parsed.data.questions.map((q) => {
-      if (q.type !== 'end' && q.id === questionId) {
+      if (q.id === questionId) {
         matched = true;
         return {
           ...q,

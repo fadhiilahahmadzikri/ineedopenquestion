@@ -33,7 +33,8 @@ describe('AdminSessionsTable', () => {
       '/admin/sessions/11111111-1111-4111-8111-111111111111',
     );
     expect(screen.getByText('Selesai')).toBeInTheDocument();
-    expect(screen.getByText(/Survei Klinik · 4 pertanyaan/)).toBeInTheDocument();
+    expect(screen.getByText('Survei Klinik')).toBeInTheDocument();
+    expect(screen.getByText('4 pertanyaan')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lihat detail jawaban' })).toHaveAttribute(
       'href',
       '/admin/sessions/11111111-1111-4111-8111-111111111111',

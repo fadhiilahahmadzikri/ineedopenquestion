@@ -111,3 +111,35 @@ ${exampleJson}
 \`\`\`
 `;
 }
+
+export function buildAudioPatchTemplate() {
+  return {
+    patchVersion: 1 as const,
+    questions: [
+      {
+        id: 'p1',
+        promptAudioUrl: 'https://drive.google.com/file/d/CONTOH_FILE_ID_AUDIO/view',
+      },
+      {
+        id: 'p2',
+        promptAudioUrl: 'https://drive.google.com/file/d/CONTOH_FILE_ID_AUDIO_2/view',
+      },
+    ],
+  };
+}
+
+export function buildTextPatchTemplate() {
+  return {
+    patchVersion: 1 as const,
+    interview: {
+      title: 'Judul Baru Wawancara',
+    },
+    questions: [
+      {
+        id: 'p1',
+        prompt: 'Tulis ulang teks pertanyaan pertama di sini.',
+        helper: 'Petunjuk singkat opsional.',
+      },
+    ],
+  };
+}

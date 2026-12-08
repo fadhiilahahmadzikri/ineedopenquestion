@@ -15,6 +15,20 @@ const badgeVariants = cva(
           "border-border/50 bg-muted/60 text-muted-foreground [a]:hover:bg-muted",
         destructive:
           "bg-destructive/15 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:text-red-300 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/25",
+        success:
+          "border-emerald-500/35 bg-emerald-950/80 text-emerald-300 [a]:hover:bg-emerald-950",
+        squircleNeutral:
+          "rounded-lg border-border/70 bg-zinc-900/90 text-zinc-200 px-2 py-0.5",
+        squircleSky:
+          "rounded-lg border-sky-500/30 bg-sky-950/75 text-sky-300 px-2 py-0.5",
+        squircleViolet:
+          "rounded-lg border-indigo-500/30 bg-indigo-950/75 text-indigo-300 px-2 py-0.5",
+        squircleAmber:
+          "rounded-lg border-amber-500/35 bg-amber-950/75 text-amber-300 px-2 py-0.5",
+        squircleEmerald:
+          "rounded-lg border-emerald-500/35 bg-emerald-950/80 text-emerald-300 px-2 py-0.5",
+        squircleDestructive:
+          "rounded-lg border-red-500/35 bg-red-950/75 text-red-300 px-2 py-0.5",
         outline:
           "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost:

@@ -127,6 +127,9 @@ describe('interview visual builder model', () => {
       endId: 'thanks',
       endTitle: 'Done',
       endMessage: 'Thank you',
+      endAudioUrl: '',
+      endActionLabel: '',
+      endActionUrl: '',
       questions: [
         {
           id: 'intro',

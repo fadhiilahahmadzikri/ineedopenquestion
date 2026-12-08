@@ -29,6 +29,7 @@ export const INTERVIEW_FIELD_LIMITS = {
   END_TITLE_MAX: 200,
   END_MESSAGE_MIN: 1,
   END_MESSAGE_MAX: 2000,
+  END_ACTION_LABEL_MAX: 60,
   CONSENT_VERSION_MIN: 1,
   CONSENT_VERSION_MAX: 60,
   CONSENT_TITLE_MIN: 1,
@@ -151,6 +152,24 @@ export const endQuestionSchema = z.strictObject({
       INTERVIEW_FIELD_LIMITS.END_MESSAGE_MAX,
       `Pesan layar penutup maksimal ${INTERVIEW_FIELD_LIMITS.END_MESSAGE_MAX} karakter.`,
     ),
+  promptAudioUrl: baseQuestionFields.promptAudioUrl,
+  promptAudioSrt: baseQuestionFields.promptAudioSrt,
+  promptAudioCacheKey: baseQuestionFields.promptAudioCacheKey,
+  actionLabel: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.END_ACTION_LABEL_MAX,
+      `Label tombol penutup maksimal ${INTERVIEW_FIELD_LIMITS.END_ACTION_LABEL_MAX} karakter.`,
+    )
+    .optional(),
+  actionUrl: z
+    .string()
+    .url('URL aksi penutup harus berupa tautan yang valid.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX,
+      `URL aksi penutup maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX} karakter.`,
+    )
+    .optional(),
 });
 
 export const questionSchema = z.discriminatedUnion('type', [

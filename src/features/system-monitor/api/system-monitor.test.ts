@@ -5,12 +5,16 @@ vi.mock('server-only', () => ({}));
 
 const dbMockState = {
   secret: 'test-backup-secret-hex' as string | undefined,
+  dispatchToken: undefined as string | undefined,
+  workflowRepo: 'fadhiilahahmadzikri/ineedopenquestion',
   upsertedRows: [] as Array<Record<string, unknown>>,
 };
 
 vi.mock('@/shared/lib/env-server', () => ({
   getServerEnv: () => ({
     BACKUP_REPORT_SECRET: dbMockState.secret,
+    GITHUB_BACKUP_DISPATCH_TOKEN: dbMockState.dispatchToken,
+    GITHUB_BACKUP_WORKFLOW_REPO: dbMockState.workflowRepo,
   }),
 }));
 
@@ -110,13 +114,16 @@ import { ERROR_CODES } from '@/shared/lib/errors';
 import {
   getSystemMonitorOverviewUseCase,
   recordDbBackupReportUseCase,
+  triggerDbBackupUseCase,
   verifyBackupReportHmac,
 } from './system-monitor.server';
 
 describe('system-monitor backup report verification', () => {
   beforeEach(() => {
     dbMockState.secret = 'test-backup-secret-hex';
+    dbMockState.dispatchToken = undefined;
     dbMockState.upsertedRows = [];
+    vi.unstubAllGlobals();
   });
 
   it('validates HMAC-SHA256 timestamped signatures and rejects tampered/expired payloads', () => {
@@ -206,5 +213,25 @@ describe('system-monitor backup report verification', () => {
     expect(overview.groqBudget).toEqual(groqBudgetMock);
     expect(overview.storage.storedFileCount).toBe(1);
     expect(overview.database.databaseBytes).toBe(12_000_000);
+  });
+
+  it('rejects manual backup trigger when dispatch token is absent and dispatches workflow when configured', async () => {
+    const missingTokenRes = await triggerDbBackupUseCase({ drill: true });
+    expect(missingTokenRes.ok).toBe(false);
+    if (!missingTokenRes.ok) expect(missingTokenRes.error.status).toBe(503);
+
+    dbMockState.dispatchToken = 'ghp_testtoken';
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const okRes = await triggerDbBackupUseCase({ drill: true });
+    expect(okRes.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://api.github.com/repos/fadhiilahahmadzikri/ineedopenquestion/actions/workflows/supabase-db-backup.yml/dispatches',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ ref: 'main', inputs: { drill: 'true' } }),
+      }),
+    );
   });
 });

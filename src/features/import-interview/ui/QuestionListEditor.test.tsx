@@ -1,9 +1,17 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { END_NODE_ID, type BuilderQuestion } from '../model/builder';
 import { QuestionListEditor } from './QuestionListEditor';
+
+const { bulkSrtSpy } = vi.hoisted(() => ({
+  bulkSrtSpy: vi.fn(),
+}));
+
+vi.mock('../api/interview.client', () => ({
+  generateQuestionAudioSrtClient: (...args: unknown[]) => bulkSrtSpy(...args),
+}));
 
 const SAMPLE_QUESTIONS: BuilderQuestion[] = [
   {
@@ -11,7 +19,7 @@ const SAMPLE_QUESTIONS: BuilderQuestion[] = [
     type: 'open',
     prompt: 'Bagaimana pengalaman Anda saat mendaftar?',
     helper: '',
-    promptAudioUrl: '',
+    promptAudioUrl: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view',
     optional: false,
     maxAnswerSeconds: 90,
     next: 'p2',
@@ -40,7 +48,7 @@ const SAMPLE_QUESTIONS: BuilderQuestion[] = [
 ];
 
 describe('QuestionListEditor', () => {
-  it('filters questions by search query and expands only the clicked question', async () => {
+  it('filters questions, opens edit dialog modal without layout shift, and appends typed question', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
@@ -56,7 +64,7 @@ describe('QuestionListEditor', () => {
 
     expect(screen.getByText('Bagaimana pengalaman Anda saat mendaftar?')).toBeInTheDocument();
     expect(screen.getByText('Saran perbaikan website klinik?')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Teks Pertanyaan')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     const searchInput = screen.getByRole('searchbox', { name: 'Cari pertanyaan wawancara' });
     await user.type(searchInput, 'website');
@@ -65,10 +73,54 @@ describe('QuestionListEditor', () => {
     expect(screen.getByText('Saran perbaikan website klinik?')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ubah pertanyaan' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByLabelText('Teks Pertanyaan')).toHaveValue('Saran perbaikan website klinik?');
 
-    await user.click(screen.getByRole('button', { name: 'Pertanyaan Suara' }));
+    await user.click(screen.getByRole('button', { name: 'Selesai' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Membutuhkan Suara' }));
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(searchInput).toHaveValue('');
+  });
+
+  it('runs sequential bulk SRT generation for questions with audio URLs', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    bulkSrtSpy.mockResolvedValue({
+      srt: '1\n00:00:00,000 --> 00:00:02,000\nBagaimana pengalaman Anda saat mendaftar?',
+      cueCount: 1,
+      durationSec: 2,
+      savedToDb: false,
+      cacheKey: 'abcdef1234567890abcdef1234567890',
+    });
+
+    render(
+      <TooltipProvider>
+        <QuestionListEditor
+          questions={SAMPLE_QUESTIONS}
+          defaultMaxAnswerSeconds={90}
+          onChange={onChange}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Buat SRT Massal \(1\)/i }));
+
+    await waitFor(() => {
+      expect(bulkSrtSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      await screen.findByText('Selesai: 1 SRT audio berhasil dibuat berurutan.'),
+    ).toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'p1',
+          promptAudioSrt:
+            '1\n00:00:00,000 --> 00:00:02,000\nBagaimana pengalaman Anda saat mendaftar?',
+        }),
+      ]),
+    );
   });
 });

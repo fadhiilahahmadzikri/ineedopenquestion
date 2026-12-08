@@ -170,6 +170,10 @@ export const ARCHIVE_BRAND_LOGOS = {
   supabase: '/brands/supabase.svg',
 } as const;
 
+export const PUBLIC_SOUND_ASSETS = {
+  INTERVIEW_COMPLETE: '/sounds/success.wav',
+} as const;
+
 export const QUESTION_AUDIO_CONFIG = {
   MAX_BYTES: 4 * 1024 * 1024, // 4 MiB Vercel streaming ceiling
   FETCH_TIMEOUT_MS: 15_000,

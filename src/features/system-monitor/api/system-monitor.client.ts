@@ -116,8 +116,23 @@ export async function fetchSystemMonitorOverviewClient(): Promise<SystemMonitorO
   return fetchJson(API_ROUTES.ADMIN_SYSTEM_STATUS, systemOverviewSchema, { method: 'GET' });
 }
 
+const backupTriggerResponseSchema = z.object({
+  triggeredAt: z.string(),
+  workflow: z.string(),
+  repo: z.string(),
+  drill: z.boolean(),
+});
+
 export async function pingKeepaliveNowClient(): Promise<KeepaliveStatus> {
   return fetchJson(API_ROUTES.ADMIN_SYSTEM_KEEPALIVE_PING, keepaliveStatusSchema, {
     method: 'POST',
+  });
+}
+
+export async function triggerDbBackupClient(drill = false) {
+  return fetchJson(API_ROUTES.ADMIN_SYSTEM_BACKUP_TRIGGER, backupTriggerResponseSchema, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ drill }),
   });
 }

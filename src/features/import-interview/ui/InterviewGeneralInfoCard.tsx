@@ -153,50 +153,53 @@ export function InterviewGeneralInfoCard({
           </Select>
         </GroupedListItem>
 
-        <GroupedListItem className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <p className="text-sm font-medium text-foreground">Hitung Perkiraan Durasi Otomatis</p>
-            <p className="text-xs text-muted-foreground">
-              {draft.durationMode === 'auto'
-                ? `Dihitung otomatis dari jumlah pertanyaan (~${autoMinutes} menit).`
-                : 'Menggunakan durasi manual untuk ditampilkan di halaman pembuka.'}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {draft.durationMode === 'manual' && (
-              <Field data-invalid={Boolean(manualMinutesError)} className="w-fit">
-                <InputGroup className="h-9 w-36">
-                  <InputGroupInput
-                    type="number"
-                    min={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN}
-                    max={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX}
-                    aria-label="Durasi manual dalam menit"
-                    aria-invalid={Boolean(manualMinutesError) || undefined}
-                    value={formatNumberInput(draft.manualMinutes)}
-                    onChange={(e) =>
-                      onUpdateDraft({
-                        manualMinutes: parseNumberInput(e.target.value),
-                      })
-                    }
-                    onBlur={() => onTouchField?.('manualMinutes')}
-                  />
-                  <InputGroupAddon align="inline-end" className="text-xs">
-                    menit
-                  </InputGroupAddon>
-                </InputGroup>
-                <FieldError
-                  errors={manualMinutesError ? [{ message: manualMinutesError }] : undefined}
-                />
-              </Field>
-            )}
+        <GroupedListItem className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-foreground">
+                Atur perkiraan durasi secara manual
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {draft.durationMode === 'auto'
+                  ? `Dihitung otomatis oleh sistem (~${autoMinutes} menit).`
+                  : 'Menampilkan angka durasi manual pada halaman pembuka.'}
+              </p>
+            </div>
             <Switch
-              checked={draft.durationMode === 'auto'}
-              aria-label="Hitung durasi otomatis"
+              checked={draft.durationMode === 'manual'}
+              aria-label="Atur perkiraan durasi secara manual"
               onCheckedChange={(checked) =>
-                onUpdateDraft({ durationMode: checked ? 'auto' : 'manual' })
+                onUpdateDraft({ durationMode: checked ? 'manual' : 'auto' })
               }
             />
           </div>
+
+          {draft.durationMode === 'manual' ? (
+            <Field data-invalid={Boolean(manualMinutesError)} className="w-fit pt-1">
+              <InputGroup className="h-9 w-40">
+                <InputGroupInput
+                  type="number"
+                  min={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN}
+                  max={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX}
+                  aria-label="Durasi manual dalam menit"
+                  aria-invalid={Boolean(manualMinutesError) || undefined}
+                  value={formatNumberInput(draft.manualMinutes)}
+                  onChange={(e) =>
+                    onUpdateDraft({
+                      manualMinutes: parseNumberInput(e.target.value),
+                    })
+                  }
+                  onBlur={() => onTouchField?.('manualMinutes')}
+                />
+                <InputGroupAddon align="inline-end" className="text-xs">
+                  menit
+                </InputGroupAddon>
+              </InputGroup>
+              <FieldError
+                errors={manualMinutesError ? [{ message: manualMinutesError }] : undefined}
+              />
+            </Field>
+          ) : null}
         </GroupedListItem>
 
         <GroupedListItem interactive className="flex items-center justify-between gap-4">

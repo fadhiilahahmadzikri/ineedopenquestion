@@ -33,7 +33,7 @@ export function resolveQuestionAudioMap(
 ): Record<string, string> {
   const map: Record<string, string> = {};
   for (const q of definition.questions) {
-    if (q.type === 'end' || !q.promptAudioUrl) continue;
+    if (!q.promptAudioUrl) continue;
     const src = resolveBackendQuestionAudioSrc(slug, q.id, q.promptAudioUrl);
     if (src) {
       map[q.id] = src;
@@ -91,7 +91,7 @@ export async function streamPublicQuestionAudioUseCase(
   }
 
   const question = definition.questions.find((q) => q.id === questionId);
-  if (!question || question.type === 'end' || !question.promptAudioUrl) {
+  if (!question || !question.promptAudioUrl) {
     return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Question audio not configured.', 404));
   }
 
@@ -191,9 +191,7 @@ export async function resolveQuestionAudioWordsMap(
   definition: InterviewDefinition,
 ): Promise<Record<string, TimedSrtWord[]>> {
   const questionCacheKeys = definition.questions
-    .filter((q): q is Extract<InterviewDefinition['questions'][number], { type: 'open' | 'binary' }> =>
-      q.type !== 'end' && Boolean(q.promptAudioCacheKey),
-    )
+    .filter((q) => Boolean(q.promptAudioCacheKey))
     .map((q) => ({ questionId: q.id, cacheKey: q.promptAudioCacheKey! }));
 
   if (questionCacheKeys.length === 0) return {};

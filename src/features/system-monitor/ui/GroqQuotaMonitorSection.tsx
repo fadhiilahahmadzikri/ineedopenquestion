@@ -5,6 +5,7 @@ import type { GroqBudgetOverview } from '@/shared/lib/stt';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 
 function QuotaMetricTile({
   label,
@@ -53,7 +54,7 @@ export function GroqQuotaMonitorSection({ budget }: { budget: GroqBudgetOverview
             <CpuIcon className="mr-1 size-3" aria-hidden="true" />
             {limits.model}
           </Badge>
-          <Badge variant={budget.configured ? (pausedUntil ? 'destructive' : 'secondary') : 'outline'}>
+          <Badge variant={budget.configured ? (pausedUntil ? 'destructive' : 'success') : 'outline'}>
             {!budget.configured ? 'Key Belum Disetel' : pausedUntil ? 'Jeda 429 Aktif' : 'Siap'}
           </Badge>
         </div>
@@ -102,8 +103,10 @@ export function GroqQuotaMonitorSection({ budget }: { budget: GroqBudgetOverview
 
       <GroupedList>
         <GroupedListItem className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm">
-            <DatabaseZapIcon className="size-4 text-primary" aria-hidden="true" />
+          <div className="flex items-center gap-3 text-sm">
+            <SkeuomorphicShelter size="sm">
+              <DatabaseZapIcon className="size-4" aria-hidden="true" />
+            </SkeuomorphicShelter>
             <span className="font-medium text-foreground">
               Cache IR SHA-256 ({cacheStats.entriesCount} audio unik)
             </span>
@@ -120,7 +123,7 @@ export function GroqQuotaMonitorSection({ budget }: { budget: GroqBudgetOverview
                 className="flex flex-wrap items-center justify-between gap-2 text-xs"
               >
                 <div className="flex items-center gap-2">
-                  <Badge variant={item.statusCode === 200 ? 'secondary' : 'destructive'}>
+                  <Badge variant={item.statusCode === 200 ? 'success' : 'destructive'}>
                     HTTP {item.statusCode}
                   </Badge>
                   <span className="font-mono text-foreground">{item.model}</span>

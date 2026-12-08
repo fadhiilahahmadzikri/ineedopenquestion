@@ -65,6 +65,7 @@ export const API_ROUTES = {
   ADMIN_ARCHIVE_GDRIVE_CALLBACK: '/api/admin/archive/google-drive/callback',
   ADMIN_SYSTEM_STATUS: '/api/admin/system/status',
   ADMIN_SYSTEM_KEEPALIVE_PING: '/api/admin/system/keepalive/ping',
+  ADMIN_SYSTEM_BACKUP_TRIGGER: '/api/admin/system/backup/trigger',
   BACKUP_REPORT: '/api/backup/report',
   PUBLIC_QUESTION_AUDIO: (slug: string, questionId: string) =>
     `/api/media/question-audio?slug=${encodeURIComponent(slug)}&questionId=${encodeURIComponent(questionId)}`,

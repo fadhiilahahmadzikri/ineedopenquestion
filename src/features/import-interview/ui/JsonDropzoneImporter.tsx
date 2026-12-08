@@ -3,58 +3,75 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   CheckCircle2Icon,
-  CheckIcon,
   CopyIcon,
-  DownloadIcon,
   FileCode2Icon,
-  FileJsonIcon,
-  FileTextIcon,
+  MoreVerticalIcon,
+  SendIcon,
+  SlidersHorizontalIcon,
+  Trash2Icon,
   UploadCloudIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  estimateInterviewMinutes,
   validateInterview,
   type InterviewDefinition,
   type ValidationIssue,
 } from '@/entities/interview';
-import { useZodValidationPipeline } from '@/shared/model';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
-import { Field, FieldError } from '@/shared/ui/field';
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/shared/ui/popover';
-import { Spinner } from '@/shared/ui/spinner';
-import { Textarea } from '@/shared/ui/textarea';
-import { interviewJsonImportPipeline } from '../model/interview-form-pipeline';
-import { buildFormatGuideMarkdown, buildStarterJsonTemplate } from '../model/json-template';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+import type { InterviewBuilderDraft } from '../model/builder';
+import { applyPartialJsonPatchToDraft, type AppliedPatchSummary } from '../model/json-patch';
+import { JsonManualPasteDialog } from './JsonManualPasteDialog';
+import { JsonPatchDialog } from './JsonPatchDialog';
+import { JsonTemplatePopover } from './JsonTemplatePopover';
 
 interface JsonDropzoneImporterProps {
   initialJson?: string;
+  currentDraft?: InterviewBuilderDraft;
   submitting: boolean;
   onLoadToVisual: (def: InterviewDefinition) => void;
+  onApplyPartialPatch?: (nextDraft: InterviewBuilderDraft) => void;
   onPublishJson: (def: InterviewDefinition) => Promise<void>;
 }
 
 type ParseState =
   | { status: 'empty' }
   | { status: 'error'; title: string; issues: string[] }
-  | { status: 'valid'; definition: InterviewDefinition; warnings: ValidationIssue[]; fileName?: string };
+  | {
+      status: 'valid-full';
+      definition: InterviewDefinition;
+      warnings: ValidationIssue[];
+      fileName?: string;
+      rawText: string;
+    }
+  | {
+      status: 'valid-patch';
+      summary: AppliedPatchSummary;
+      fileName?: string;
+      rawText: string;
+    };
 
-function downloadTextFile(filename: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+function isPatchShape(parsed: unknown): boolean {
+  if (Array.isArray(parsed)) return true;
+  if (typeof parsed !== 'object' || parsed === null) return false;
+  const obj = parsed as Record<string, unknown>;
+  return 'patchVersion' in obj || 'interview' in obj || (!('schemaVersion' in obj) && 'questions' in obj);
 }
 
-function parseAndValidateText(rawText: string, fileName?: string): ParseState {
+function parseJsonInput(
+  rawText: string,
+  currentDraft?: InterviewBuilderDraft,
+  fileName?: string,
+): ParseState {
   if (!rawText.trim()) return { status: 'empty' };
 
   let parsed: unknown;
@@ -65,6 +82,23 @@ function parseAndValidateText(rawText: string, fileName?: string): ParseState {
       status: 'error',
       title: 'File atau teks bukan format JSON yang valid.',
       issues: [error instanceof Error ? error.message : 'Periksa tanda kurung, koma, atau tanda kutip.'],
+    };
+  }
+
+  if (currentDraft && isPatchShape(parsed)) {
+    const patchRes = applyPartialJsonPatchToDraft(currentDraft, rawText);
+    if (patchRes.ok) {
+      return {
+        status: 'valid-patch',
+        summary: patchRes.value,
+        fileName,
+        rawText,
+      };
+    }
+    return {
+      status: 'error',
+      title: 'JSON patch belum sesuai.',
+      issues: [patchRes.error],
     };
   }
 
@@ -82,27 +116,50 @@ function parseAndValidateText(rawText: string, fileName?: string): ParseState {
   }
 
   return {
-    status: 'valid',
+    status: 'valid-full',
     definition: res.value.definition,
     warnings: res.value.warnings,
     fileName,
+    rawText,
   };
 }
 
 export function JsonDropzoneImporter({
   initialJson = '',
+  currentDraft,
   submitting,
   onLoadToVisual,
+  onApplyPartialPatch,
   onPublishJson,
 }: JsonDropzoneImporterProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [copiedGuide, setCopiedGuide] = useState(false);
   const [manualText, setManualText] = useState(initialJson);
-  const [parseState, setParseState] = useState<ParseState>(() => parseAndValidateText(initialJson));
-  const jsonValidation = useZodValidationPipeline(interviewJsonImportPipeline, {
-    jsonText: manualText,
-  });
+  const [manualOpen, setManualOpen] = useState(false);
+  const [patchDialogOpen, setPatchDialogOpen] = useState(false);
+  const [parseState, setParseState] = useState<ParseState>(() =>
+    initialJson.trim() ? parseJsonInput(initialJson) : { status: 'empty' },
+  );
+
+  function evaluateText(text: string, fileName?: string): boolean {
+    const nextState = parseJsonInput(text, currentDraft, fileName);
+    setParseState(nextState);
+    if (nextState.status === 'error') {
+      toast.error(nextState.issues[0] ?? nextState.title);
+      return false;
+    }
+    if (nextState.status === 'valid-patch') {
+      toast.success(
+        `Patch siap: ${nextState.summary.updatedQuestionIds.length} pertanyaan dapat diterapkan lewat menu aksi.`,
+      );
+      return true;
+    }
+    if (nextState.status === 'valid-full') {
+      toast.success('JSON valid dan siap diproses lewat menu aksi.');
+      return true;
+    }
+    return false;
+  }
 
   async function processFile(file: File) {
     if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
@@ -117,18 +174,12 @@ export function JsonDropzoneImporter({
 
     const text = await file.text();
     setManualText(text);
-    const nextState = parseAndValidateText(text, file.name);
-    setParseState(nextState);
-    if (nextState.status === 'error') {
-      toast.error(nextState.issues[0] ?? nextState.title);
-    }
+    evaluateText(text, file.name);
   }
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (file) {
-      void processFile(file);
-    }
+    if (file) void processFile(file);
     e.target.value = '';
   }
 
@@ -136,100 +187,48 @@ export function JsonDropzoneImporter({
     e.preventDefault();
     setDragging(false);
     const file = e.dataTransfer.files[0];
-    if (file) {
-      void processFile(file);
-    }
-  }
-
-  async function handleCopyGuide() {
-    await navigator.clipboard?.writeText(buildFormatGuideMarkdown());
-    setCopiedGuide(true);
-    setTimeout(() => setCopiedGuide(false), 1800);
+    if (file) void processFile(file);
   }
 
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <CardTitle className="text-base">Impor JSON</CardTitle>
+          <CardTitle className="text-base">Impor &amp; Patch JSON</CardTitle>
           <CardDescription>
-            Unduh template beserta panduan formatnya, lalu jatuhkan file .json hasil penyusunan Anda
-            ke area di bawah ini.
+            Unggah JSON definisi lengkap atau file patch parsial per field. Aksi penerapan tersedia
+            pada menu kontekstual di sebelah hasil validasi.
           </CardDescription>
         </div>
 
-        <Popover>
-          <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>
-            <DownloadIcon data-icon="inline-start" aria-hidden="true" />
-            Unduh Template
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-2">
-            <PopoverHeader className="px-2 py-1">
-              <PopoverTitle className="text-xs font-medium text-muted-foreground">
-                Template &amp; Panduan Format
-              </PopoverTitle>
-            </PopoverHeader>
-            <div className="flex flex-col gap-1 pt-1">
-              <button
-                type="button"
-                className="flex items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-                onClick={() =>
-                  downloadTextFile(
-                    'panduan-format-wawancara.md',
-                    buildFormatGuideMarkdown(),
-                    'text/markdown;charset=utf-8',
-                  )
-                }
-              >
-                <FileTextIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="flex flex-col">
-                  <span className="font-medium">Panduan Format &amp; Skema (.md)</span>
-                  <span className="text-xs text-muted-foreground">
-                    Aturan skema, tipe pertanyaan, dan contoh
-                  </span>
-                </span>
-              </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {currentDraft && onApplyPartialPatch ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setPatchDialogOpen(true)}
+            >
+              <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
+              Ekspor / Patch Field
+            </Button>
+          ) : null}
 
-              <button
-                type="button"
-                className="flex items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-                onClick={() =>
-                  downloadTextFile(
-                    'template-wawancara.json',
-                    JSON.stringify(buildStarterJsonTemplate(), null, 2),
-                    'application/json',
-                  )
-                }
-              >
-                <FileJsonIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="flex flex-col">
-                  <span className="font-medium">Contoh Template JSON (.json)</span>
-                  <span className="text-xs text-muted-foreground">
-                    Struktur siap pakai dengan cabang biner
-                  </span>
-                </span>
-              </button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setManualOpen(true)}
+          >
+            <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
+            Tempel JSON Manual
+          </Button>
 
-              <button
-                type="button"
-                className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-                onClick={() => void handleCopyGuide()}
-              >
-                {copiedGuide ? (
-                  <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                ) : (
-                  <CopyIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                )}
-                <span className="font-medium">
-                  {copiedGuide ? 'Panduan Tersalin' : 'Salin Panduan Format'}
-                </span>
-              </button>
-            </div>
-          </PopoverContent>
-        </Popover>
+          <JsonTemplatePopover />
+        </div>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-3">
         <input
           ref={fileInputRef}
           type="file"
@@ -247,7 +246,7 @@ export function JsonDropzoneImporter({
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
-          className={`flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+          className={`flex min-h-40 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
             dragging
               ? 'border-primary bg-accent/50'
               : 'border-border bg-muted/20 hover:border-foreground/40 hover:bg-muted/35'
@@ -258,127 +257,123 @@ export function JsonDropzoneImporter({
             Jatuhkan file .json di sini, atau klik untuk memilih
           </span>
           <span className="text-xs text-muted-foreground">
-            Sistem langsung memeriksa struktur skema dan alur percabangan secara otomatis
+            Mendukung definisi wawancara penuh maupun patch parsial per ID pertanyaan
           </span>
         </button>
 
-        {parseState.status === 'valid' ? (
-          <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/20 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm font-medium">{parseState.definition.title}</span>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {parseState.fileName ? (
-                      <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-foreground/90">
-                        {parseState.fileName}
-                      </span>
-                    ) : null}
-                    <span>
-                      {parseState.definition.questions.filter((q) => q.type !== 'end').length}{' '}
-                      pertanyaan
-                    </span>
-                    <span>
-                      ~
-                      {parseState.definition.estimatedMinutes ??
-                        estimateInterviewMinutes(parseState.definition)}{' '}
-                      menit
-                    </span>
-                    <span>
-                      {parseState.definition.locale === 'en-US' ? 'English' : 'Bahasa Indonesia'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {parseState.warnings.length > 0 ? (
-              <Alert>
-                <AlertDescription className="text-xs">
-                  Catatan ringan: {parseState.warnings.map((w) => w.message).join(' ')}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                disabled={submitting}
-                onClick={() => void onPublishJson(parseState.definition)}
-              >
-                {submitting ? <Spinner data-icon="inline-start" /> : null}
-                Terbitkan Wawancara
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={submitting}
-                onClick={() => onLoadToVisual(parseState.definition)}
-              >
-                <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
-                Buka di Editor Visual
-              </Button>
-            </div>
-          </div>
+        {parseState.status === 'error' ? (
+          <Alert variant="destructive">
+            <AlertDescription className="space-y-1 text-xs">
+              <p className="font-medium">{parseState.title}</p>
+              {parseState.issues.map((issue) => (
+                <p key={issue}>{issue}</p>
+              ))}
+            </AlertDescription>
+          </Alert>
         ) : null}
 
-        <Accordion className="border-t border-border/60 pt-2">
-          <AccordionItem value="manual-json" className="border-b-0">
-            <AccordionTrigger className="text-xs text-muted-foreground hover:text-foreground">
-              Tempel teks JSON secara manual
-            </AccordionTrigger>
-            <AccordionContent>
-              <div className="flex flex-col gap-3 pt-2">
-                <Field data-invalid={Boolean(jsonValidation.getError('jsonText'))}>
-                  <Textarea
-                    rows={10}
-                    value={manualText}
-                    aria-invalid={Boolean(jsonValidation.getError('jsonText')) || undefined}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setManualText(next);
-                      const checked = parseAndValidateText(next);
-                      if (checked.status === 'valid') setParseState(checked);
+        {parseState.status === 'valid-full' || parseState.status === 'valid-patch' ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+              <CheckCircle2Icon className="size-4 shrink-0 text-emerald-400" aria-hidden="true" />
+              {parseState.fileName ? (
+                <Badge variant="squircleNeutral" className="font-mono">
+                  {parseState.fileName}
+                </Badge>
+              ) : null}
+              {parseState.status === 'valid-full' ? (
+                <span className="text-muted-foreground">
+                  Siap ({parseState.definition.questions.filter((q) => q.type !== 'end').length}{' '}
+                  pertanyaan{parseState.warnings.length > 0 ? `, ${parseState.warnings.length} catatan` : ''})
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  Patch siap ({parseState.summary.updatedQuestionIds.length} pertanyaan,{' '}
+                  {parseState.summary.updatedGeneralFields.length} field umum)
+                </span>
+              )}
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    disabled={submitting}
+                    aria-label="Menu aksi hasil JSON"
+                  />
+                }
+              >
+                <MoreVerticalIcon className="size-4" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {parseState.status === 'valid-full' ? (
+                  <>
+                    <DropdownMenuItem onClick={() => onLoadToVisual(parseState.definition)}>
+                      <FileCode2Icon aria-hidden="true" />
+                      Buka di Editor Visual
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void onPublishJson(parseState.definition)}>
+                      <SendIcon aria-hidden="true" />
+                      Terbitkan Wawancara
+                    </DropdownMenuItem>
+                  </>
+                ) : onApplyPartialPatch ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      onApplyPartialPatch(parseState.summary.nextDraft);
+                      toast.success('Patch berhasil diterapkan ke editor visual.');
                     }}
-                    onBlur={() => jsonValidation.touch('jsonText')}
-                    placeholder='{"schemaVersion": 1, ...}'
-                    className="font-mono text-xs"
-                  />
-                  <FieldError
-                    errors={
-                      jsonValidation.getError('jsonText')
-                        ? [{ message: jsonValidation.getError('jsonText') }]
-                        : undefined
-                    }
-                  />
-                </Field>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={!manualText.trim()}
-                  className="self-start"
+                  >
+                    <SlidersHorizontalIcon aria-hidden="true" />
+                    Terapkan Patch ke Draf
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
                   onClick={() => {
-                    const res = jsonValidation.submit({ jsonText: manualText });
-                    if (!res.ok) {
-                      toast.error(res.firstError ?? 'Periksa format JSON Anda.');
-                      return;
-                    }
-                    const nextState = parseAndValidateText(manualText);
-                    setParseState(nextState);
-                    if (nextState.status === 'valid') {
-                      toast.success('Struktur JSON valid dan siap diterbitkan.');
-                    }
+                    void navigator.clipboard?.writeText(parseState.rawText);
+                    toast.success('Teks JSON disalin.');
                   }}
                 >
-                  Periksa Teks JSON
-                </Button>
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
+                  <CopyIcon aria-hidden="true" />
+                  Salin Teks JSON
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => {
+                    setManualText('');
+                    setParseState({ status: 'empty' });
+                  }}
+                >
+                  <Trash2Icon aria-hidden="true" />
+                  Bersihkan Hasil Muatan
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : null}
       </CardContent>
+
+      <JsonManualPasteDialog
+        open={manualOpen}
+        onOpenChange={setManualOpen}
+        value={manualText}
+        onChange={setManualText}
+        canApplyPatch={Boolean(currentDraft && onApplyPartialPatch)}
+        onApplyText={(raw) => evaluateText(raw)}
+      />
+
+      {currentDraft && onApplyPartialPatch ? (
+        <JsonPatchDialog
+          open={patchDialogOpen}
+          onOpenChange={setPatchDialogOpen}
+          draft={currentDraft}
+          onApplyDraft={onApplyPartialPatch}
+        />
+      ) : null}
     </Card>
   );
 }

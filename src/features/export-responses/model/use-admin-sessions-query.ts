@@ -9,6 +9,8 @@ function normalizeParams(params: AdminSessionsQueryParams) {
     interviewId: params.interviewId?.trim() ?? '',
     status: params.status?.trim() ?? '',
     query: params.query?.trim() ?? '',
+    dateFrom: params.dateFrom?.trim() ?? '',
+    dateTo: params.dateTo?.trim() ?? '',
     page: Math.max(1, params.page ?? 1),
   };
 }
@@ -24,6 +26,8 @@ export function useAdminSessionsQuery(
     current.interviewId === initial.interviewId &&
     current.status === initial.status &&
     current.query === initial.query &&
+    current.dateFrom === initial.dateFrom &&
+    current.dateTo === initial.dateTo &&
     current.page === initial.page;
 
   return useQuery({

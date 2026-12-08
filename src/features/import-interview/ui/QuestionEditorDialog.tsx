@@ -1,0 +1,234 @@
+'use client';
+
+import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
+import { formatNumberInput, parseNumberInput } from '@/shared/model';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { Checkbox } from '@/shared/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
+import { Input } from '@/shared/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { Textarea } from '@/shared/ui/textarea';
+import { END_NODE_ID, type BuilderQuestion } from '../model/builder';
+import { DecisionBranchEditor } from './DecisionBranchEditor';
+import { QuestionAudioField } from './QuestionAudioField';
+
+interface QuestionEditorDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  interviewId?: string;
+  locale?: 'id-ID' | 'en-US';
+  question: BuilderQuestion | null;
+  index: number;
+  questions: BuilderQuestion[];
+  targetLabel: (targetId: string) => string;
+  onPatch: (patch: Partial<BuilderQuestion>) => void;
+  getError?: (path: string) => string | undefined;
+  onTouchField?: (path: string) => void;
+}
+
+export function QuestionEditorDialog({
+  open,
+  onOpenChange,
+  interviewId,
+  locale = 'id-ID',
+  question: q,
+  index: idx,
+  questions,
+  targetLabel,
+  onPatch,
+  getError,
+  onTouchField,
+}: QuestionEditorDialogProps) {
+  if (!q) return null;
+
+  const promptError = getError?.(`questions.${idx}.prompt`);
+  const audioError = getError?.(`questions.${idx}.promptAudioUrl`);
+  const nextError = getError?.(`questions.${idx}.next`);
+  const helperError = getError?.(`questions.${idx}.helper`);
+  const maxSecondsError = getError?.(`questions.${idx}.maxAnswerSeconds`);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
+          <div className="flex items-center gap-3">
+            <SkeuomorphicShelter size="sm">{idx + 1}</SkeuomorphicShelter>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <DialogTitle className="text-base">Ubah Pertanyaan #{idx + 1}</DialogTitle>
+                <Badge variant="squircleNeutral" className="font-mono">
+                  {q.id}
+                </Badge>
+                <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
+                  {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
+                </Badge>
+              </div>
+              <DialogDescription>
+                Atur teks, suara maskot, cabang pertanyaan, dan batas jawaban tanpa menggeser daftar.
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <Field data-invalid={Boolean(promptError)}>
+            <FieldLabel htmlFor={`q-prompt-${q.id}`}>Teks Pertanyaan</FieldLabel>
+            <Textarea
+              id={`q-prompt-${q.id}`}
+              rows={3}
+              placeholder="Tulis pertanyaan atau pernyataan yang akan ditampilkan..."
+              value={q.prompt}
+              aria-invalid={Boolean(promptError) || undefined}
+              onChange={(e) => onPatch({ prompt: e.target.value })}
+              onBlur={() => onTouchField?.(`questions.${idx}.prompt`)}
+            />
+            <FieldError errors={promptError ? [{ message: promptError }] : undefined} />
+          </Field>
+
+          <QuestionAudioField
+            interviewId={interviewId}
+            locale={locale}
+            questionId={q.id}
+            questionPrompt={q.prompt}
+            value={q.promptAudioUrl}
+            srtValue={q.promptAudioSrt ?? ''}
+            cacheKeyValue={q.promptAudioCacheKey ?? ''}
+            error={audioError}
+            onChange={(nextUrl) =>
+              onPatch({
+                promptAudioUrl: nextUrl,
+                ...(nextUrl.trim() !== q.promptAudioUrl.trim()
+                  ? { promptAudioSrt: '', promptAudioCacheKey: '' }
+                  : {}),
+              })
+            }
+            onSrtGenerated={(next) =>
+              onPatch({
+                promptAudioSrt: next.srt,
+                ...(next.cacheKey ? { promptAudioCacheKey: next.cacheKey } : {}),
+              })
+            }
+            onSrtChange={(nextSrt) => onPatch({ promptAudioSrt: nextSrt })}
+            onBlur={() => onTouchField?.(`questions.${idx}.promptAudioUrl`)}
+          />
+
+          {q.type === 'open' ? (
+            <Field data-invalid={Boolean(nextError)} className="sm:w-80">
+              <FieldLabel>Setelah terjawab, lanjut ke</FieldLabel>
+              <Select
+                value={q.next}
+                onValueChange={(value) => {
+                  if (value) {
+                    onPatch({ next: value });
+                    onTouchField?.(`questions.${idx}.next`);
+                  }
+                }}
+              >
+                <SelectTrigger className="w-full" aria-invalid={Boolean(nextError) || undefined}>
+                  <SelectValue>{targetLabel(q.next)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {questions
+                    .filter((other) => other.id !== q.id)
+                    .map((other) => (
+                      <SelectItem key={other.id} value={other.id}>
+                        {targetLabel(other.id)}
+                      </SelectItem>
+                    ))}
+                  <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FieldError errors={nextError ? [{ message: nextError }] : undefined} />
+            </Field>
+          ) : (
+            <DecisionBranchEditor
+              question={q}
+              questionIndex={idx}
+              allQuestions={questions}
+              targetLabel={targetLabel}
+              onPatch={onPatch}
+              getError={getError}
+              onTouchField={onTouchField}
+            />
+          )}
+
+          <div className="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-4">
+            <p className="text-xs font-medium text-muted-foreground">Pengaturan Tambahan Pertanyaan</p>
+            <Field data-invalid={Boolean(helperError)}>
+              <FieldLabel htmlFor={`q-helper-${q.id}`}>Petunjuk singkat (opsional)</FieldLabel>
+              <Input
+                id={`q-helper-${q.id}`}
+                placeholder="Contoh: Sebutkan 1-2 hal paling berkesan"
+                value={q.helper}
+                aria-invalid={Boolean(helperError) || undefined}
+                onChange={(e) => onPatch({ helper: e.target.value })}
+                onBlur={() => onTouchField?.(`questions.${idx}.helper`)}
+              />
+              <FieldError errors={helperError ? [{ message: helperError }] : undefined} />
+            </Field>
+
+            {q.type === 'open' ? (
+              <div className="flex flex-wrap items-start gap-4">
+                <label className="flex cursor-pointer items-center gap-2 pt-2 text-xs">
+                  <Checkbox
+                    checked={q.optional}
+                    onCheckedChange={(c) => onPatch({ optional: c === true })}
+                  />
+                  <span>Pertanyaan boleh dilewati narasumber</span>
+                </label>
+                <Field data-invalid={Boolean(maxSecondsError)} className="w-fit">
+                  <FieldLabel
+                    htmlFor={`q-max-sec-${q.id}`}
+                    className="text-xs text-muted-foreground"
+                  >
+                    Batas waktu rekam (detik):
+                  </FieldLabel>
+                  <Input
+                    id={`q-max-sec-${q.id}`}
+                    type="number"
+                    min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
+                    max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
+                    className="w-24"
+                    aria-invalid={Boolean(maxSecondsError) || undefined}
+                    value={formatNumberInput(q.maxAnswerSeconds)}
+                    onChange={(e) =>
+                      onPatch({
+                        maxAnswerSeconds: parseNumberInput(e.target.value),
+                      })
+                    }
+                    onBlur={() => onTouchField?.(`questions.${idx}.maxAnswerSeconds`)}
+                  />
+                  <FieldError
+                    errors={maxSecondsError ? [{ message: maxSecondsError }] : undefined}
+                  />
+                </Field>
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <DialogFooter className="border-t border-border/60 px-5 py-3">
+          <Button type="button" onClick={() => onOpenChange(false)}>
+            Selesai
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

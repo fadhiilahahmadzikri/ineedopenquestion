@@ -8,7 +8,6 @@ import { formatBytes } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -16,6 +15,7 @@ import {
   CardTitle,
 } from '@/shared/ui/card';
 import { Progress } from '@/shared/ui/progress';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import type { AudioStorageStats, SupabaseDatabaseQuotaStats } from '../model/types';
 
 interface SupabaseQuotaKpiGridProps {
@@ -34,7 +34,7 @@ function getQuotaAlertLevel(pct: number): 'critical' | 'warn' | null {
 
 function SupabaseBrandMark() {
   return (
-    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted/50 ring-1 ring-border/50">
+    <SkeuomorphicShelter size="md">
       <Image
         src={ARCHIVE_BRAND_LOGOS.supabase}
         alt=""
@@ -44,6 +44,15 @@ function SupabaseBrandMark() {
         aria-hidden="true"
         className="size-4.5"
       />
+    </SkeuomorphicShelter>
+  );
+}
+
+function AtomicSubMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-lg border border-border/50 bg-muted/25 px-2.5 py-2">
+      <span className="text-[11px] text-muted-foreground">{label}</span>
+      <span className="font-mono text-xs font-medium text-foreground">{value}</span>
     </div>
   );
 }
@@ -65,19 +74,20 @@ export function SupabaseQuotaKpiGrid({
   );
   const storageAlert = getQuotaAlertLevel(storagePct);
   const dbAlert = getQuotaAlertLevel(dbPct);
+  const pendingArchiveCount = stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount;
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card>
-        <CardHeader>
-          <CardTitle>Kapasitas Supabase Storage</CardTitle>
-          <CardDescription>
-            Bucket <code>interview-audio</code> · Batas gratis{' '}
-            {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)}
-          </CardDescription>
-          <CardAction>
-            <SupabaseBrandMark />
-          </CardAction>
+        <CardHeader className="flex flex-row items-start gap-3">
+          <SupabaseBrandMark />
+          <div className="min-w-0 flex-1 space-y-1">
+            <CardTitle>Kapasitas Supabase Storage</CardTitle>
+            <CardDescription>
+              Bucket <code>interview-audio</code> · Batas gratis{' '}
+              {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)}
+            </CardDescription>
+          </div>
         </CardHeader>
 
         <CardContent className="flex flex-1 flex-col gap-3.5">
@@ -103,29 +113,22 @@ export function SupabaseQuotaKpiGrid({
             </Alert>
           ) : null}
 
-          <div className="space-y-1 text-xs text-muted-foreground">
-            {stats.storedFileCount === 0 ? (
-              <p>Bucket bersih. Belum ada file rekaman suara tersimpan.</p>
-            ) : (
-              <>
-                <p>
-                  Tersimpan:{' '}
-                  <strong className="font-medium text-foreground">
-                    {stats.storedFileCount} file ({formatBytes(stats.storedTotalBytes)})
-                  </strong>
-                </p>
-                <p>
-                  Belum diarsip:{' '}
-                  <strong className="font-medium text-foreground">
-                    {stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount} file
-                  </strong>
-                  {stats.unarchivedInProgressCount > 0
-                    ? ` · ${stats.unarchivedInProgressCount} sesi berjalan`
-                    : ''}
-                </p>
-              </>
-            )}
-          </div>
+          {stats.storedFileCount === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Bucket bersih. Belum ada file rekaman suara tersimpan.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <AtomicSubMetric
+                label="Tersimpan di Bucket"
+                value={`${stats.storedFileCount} file`}
+              />
+              <AtomicSubMetric
+                label="Belum Diarsipkan"
+                value={`${pendingArchiveCount} file`}
+              />
+            </div>
+          )}
         </CardContent>
 
         {storageAction ? (
@@ -134,14 +137,14 @@ export function SupabaseQuotaKpiGrid({
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Kapasitas Supabase Postgres Database</CardTitle>
-          <CardDescription>
-            Batas gratis {formatBytes(dbStats.quotaBytes)} (PostgreSQL)
-          </CardDescription>
-          <CardAction>
-            <SupabaseBrandMark />
-          </CardAction>
+        <CardHeader className="flex flex-row items-start gap-3">
+          <SupabaseBrandMark />
+          <div className="min-w-0 flex-1 space-y-1">
+            <CardTitle>Kapasitas Supabase Postgres Database</CardTitle>
+            <CardDescription>
+              Batas gratis {formatBytes(dbStats.quotaBytes)} (PostgreSQL)
+            </CardDescription>
+          </div>
         </CardHeader>
 
         <CardContent className="flex flex-1 flex-col gap-3.5">
@@ -165,42 +168,38 @@ export function SupabaseQuotaKpiGrid({
             </Alert>
           ) : null}
 
-          <div className="space-y-1.5 text-xs text-muted-foreground">
-            <p>
-              Data aplikasi (<code>public</code>):{' '}
-              <strong className="font-medium text-foreground">
-                {formatBytes(dbStats.publicSchemaBytes)}
-              </strong>{' '}
-              · Sistem PostgreSQL/Supabase:{' '}
-              <strong className="font-medium text-foreground">
-                {formatBytes(dbStats.systemOverheadBytes)}
-              </strong>
-            </p>
-            <p>
-              Siap di-purge:{' '}
-              <strong className="font-medium text-foreground">
-                {dbStats.purgeableBackedUpSessionsCount} sesi (
-                {dbStats.purgeableBackedUpAnswersCount} jawaban)
-              </strong>
-              {dbStats.activeLiveSessionsCount > 0
-                ? ` · ${dbStats.activeLiveSessionsCount} sesi aktif dilindungi`
-                : ''}
-            </p>
-
-            {showTableBreakdown && dbStats.tableSizes.length > 0 ? (
-              <div className="grid gap-1.5 pt-1 sm:grid-cols-2">
-                {dbStats.tableSizes.slice(0, 4).map((tbl) => (
-                  <div
-                    key={tbl.tableName}
-                    className="flex items-center justify-between rounded-md bg-muted/40 px-2 py-1 font-mono text-[11px]"
-                  >
-                    <span className="truncate">{tbl.tableName}</span>
-                    <span>{formatBytes(tbl.totalBytes)}</span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
+          <div className="grid grid-cols-2 gap-2">
+            <AtomicSubMetric
+              label="Data Aplikasi (public)"
+              value={formatBytes(dbStats.publicSchemaBytes)}
+            />
+            <AtomicSubMetric
+              label="Sistem Supabase"
+              value={formatBytes(dbStats.systemOverheadBytes)}
+            />
+            <AtomicSubMetric
+              label="Siap Di-purge"
+              value={`${dbStats.purgeableBackedUpSessionsCount} sesi (${dbStats.purgeableBackedUpAnswersCount} jwb)`}
+            />
+            <AtomicSubMetric
+              label="Sesi Aktif Dilindungi"
+              value={`${dbStats.activeLiveSessionsCount} sesi`}
+            />
           </div>
+
+          {showTableBreakdown && dbStats.tableSizes.length > 0 ? (
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {dbStats.tableSizes.slice(0, 4).map((tbl) => (
+                <div
+                  key={tbl.tableName}
+                  className="flex items-center justify-between rounded-md bg-muted/40 px-2 py-1 font-mono text-[11px] text-muted-foreground"
+                >
+                  <span className="truncate">{tbl.tableName}</span>
+                  <span className="text-foreground">{formatBytes(tbl.totalBytes)}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </CardContent>
 
         {databaseAction ? (

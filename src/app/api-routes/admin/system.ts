@@ -1,10 +1,12 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
 import {
   getSystemMonitorOverviewUseCase,
   pingKeepaliveNowUseCase,
+  triggerDbBackupUseCase,
 } from '@/features/system-monitor/server';
-import { getRequestId, problemResponse, requireAdminRoute } from '../_lib/handler';
+import { getRequestId, parseJsonBody, problemResponse, requireAdminRoute } from '../_lib/handler';
 
 export async function adminSystemStatusHandler(request: NextRequest) {
   const requestId = getRequestId(request);
@@ -24,4 +26,22 @@ export async function adminSystemKeepalivePingHandler(request: NextRequest) {
   if (!pinged.ok) return problemResponse(pinged.error, requestId);
 
   return NextResponse.json(pinged.value);
+}
+
+const triggerBackupBodySchema = z.object({
+  drill: z.boolean().optional(),
+});
+
+export async function adminSystemBackupTriggerHandler(request: NextRequest) {
+  const requestId = getRequestId(request);
+  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  if (!admin.ok) return problemResponse(admin.error, requestId);
+
+  const bodyRes = await parseJsonBody(request, triggerBackupBodySchema);
+  if (!bodyRes.ok) return problemResponse(bodyRes.error, requestId);
+
+  const triggered = await triggerDbBackupUseCase({ drill: bodyRes.value.drill });
+  if (!triggered.ok) return problemResponse(triggered.error, requestId);
+
+  return NextResponse.json(triggered.value);
 }

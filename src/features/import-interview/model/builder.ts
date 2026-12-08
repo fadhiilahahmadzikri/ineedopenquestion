@@ -59,6 +59,11 @@ export interface InterviewBuilderDraft {
   endId: string;
   endTitle: string;
   endMessage: string;
+  endAudioUrl: string;
+  endAudioSrt?: string;
+  endAudioCacheKey?: string;
+  endActionLabel: string;
+  endActionUrl: string;
   questions: BuilderQuestion[];
 }
 
@@ -100,6 +105,9 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
     endId: END_NODE_ID,
     endTitle: 'Terima kasih!',
     endMessage: 'Semua jawaban Anda sudah tersimpan dengan aman.',
+    endAudioUrl: '',
+    endActionLabel: '',
+    endActionUrl: '',
     questions: [
       {
         id: 'p1',
@@ -182,6 +190,11 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
       endNode && endNode.type === 'end'
         ? endNode.message
         : 'Semua jawaban Anda sudah tersimpan dengan aman.',
+    endAudioUrl: endNode && endNode.type === 'end' ? (endNode.promptAudioUrl ?? '') : '',
+    endAudioSrt: endNode && endNode.type === 'end' ? endNode.promptAudioSrt : undefined,
+    endAudioCacheKey: endNode && endNode.type === 'end' ? endNode.promptAudioCacheKey : undefined,
+    endActionLabel: endNode && endNode.type === 'end' ? (endNode.actionLabel ?? '') : '',
+    endActionUrl: endNode && endNode.type === 'end' ? (endNode.actionUrl ?? '') : '',
     questions: mapped,
   };
 }
@@ -241,11 +254,22 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     };
   });
 
+  const endAudioTrimmed = draft.endAudioUrl.trim();
+  const endSrtTrimmed = draft.endAudioSrt?.trim() ?? '';
+  const endCacheKeyTrimmed = draft.endAudioCacheKey?.trim() ?? '';
+  const endActionLabelTrimmed = draft.endActionLabel.trim();
+  const endActionUrlTrimmed = draft.endActionUrl.trim();
+
   questions.push({
     id: resolvedEndId,
     type: 'end',
     title: draft.endTitle.trim() || 'Terima kasih!',
     message: draft.endMessage.trim() || 'Semua jawaban Anda sudah tersimpan dengan aman.',
+    ...(endAudioTrimmed ? { promptAudioUrl: endAudioTrimmed } : {}),
+    ...(endAudioTrimmed && endSrtTrimmed ? { promptAudioSrt: endSrtTrimmed } : {}),
+    ...(endAudioTrimmed && endCacheKeyTrimmed ? { promptAudioCacheKey: endCacheKeyTrimmed } : {}),
+    ...(endActionLabelTrimmed ? { actionLabel: endActionLabelTrimmed } : {}),
+    ...(endActionUrlTrimmed ? { actionUrl: endActionUrlTrimmed } : {}),
   });
 
   return {

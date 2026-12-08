@@ -41,5 +41,7 @@ export interface AdminSessionsQueryParams {
   interviewId?: string;
   status?: string;
   query?: string;
+  dateFrom?: string;
+  dateTo?: string;
   page?: number;
 }

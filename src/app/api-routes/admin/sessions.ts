@@ -7,10 +7,14 @@ import { ADMIN_SESSIONS_DEFAULT_PAGE_SIZE, ADMIN_SESSIONS_MAX_PAGE_SIZE } from '
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { getRequestId, problemResponse, requireAdminRoute } from '../_lib/handler';
 
+const DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 const querySchema = z.object({
   q: z.string().trim().max(200).optional(),
   status: z.enum(['in_progress', 'completed', 'abandoned']).optional(),
   interviewId: z.uuid().optional(),
+  dateFrom: z.string().regex(DATE_PARAM_RE).optional(),
+  dateTo: z.string().regex(DATE_PARAM_RE).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce
     .number()
@@ -30,6 +34,8 @@ export async function adminListSessionsHandler(request: NextRequest) {
     q: sp.get('q') || undefined,
     status: sp.get('status') || undefined,
     interviewId: sp.get('interviewId') || undefined,
+    dateFrom: sp.get('dateFrom') || undefined,
+    dateTo: sp.get('dateTo') || undefined,
     page: sp.get('page') || 1,
     pageSize: sp.get('pageSize') || ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
   });
@@ -45,6 +51,8 @@ export async function adminListSessionsHandler(request: NextRequest) {
     query: parsed.data.q,
     status: parsed.data.status,
     interviewId: parsed.data.interviewId,
+    dateFrom: parsed.data.dateFrom,
+    dateTo: parsed.data.dateTo,
     page: parsed.data.page,
     pageSize: parsed.data.pageSize,
   });

@@ -1,7 +1,30 @@
 'use client';
 
-import { useState } from 'react';
-import { GitBranchIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import {
+  GitBranchIcon,
+  PlusIcon,
+  SearchIcon,
+  SparklesIcon,
+  SquareIcon,
+  XIcon,
+} from 'lucide-react';
+import { validateQuestionAudioUrl } from '@/entities/interview';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -14,12 +37,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select';
+import { Spinner } from '@/shared/ui/spinner';
+import { generateQuestionAudioSrtClient } from '../api/interview.client';
 import {
   END_NODE_ID,
   nextAvailableQuestionId,
   type BuilderQuestion,
 } from '../model/builder';
-import { QuestionRowEditor } from './QuestionRowEditor';
+import { QuestionEditorDialog } from './QuestionEditorDialog';
+import { QuestionRowEditor, type QuestionBulkSrtStatus } from './QuestionRowEditor';
 
 interface QuestionListEditorProps {
   interviewId?: string;
@@ -34,8 +60,8 @@ interface QuestionListEditorProps {
 
 const TYPE_FILTER_LABELS: Record<'all' | 'open' | 'binary', string> = {
   all: 'Semua tipe',
-  open: 'Pertanyaan Suara',
-  binary: 'Pilihan Ya / Tidak',
+  open: 'Membutuhkan suara',
+  binary: 'Membutuhkan pilihan',
 };
 
 export function QuestionListEditor({
@@ -50,10 +76,23 @@ export function QuestionListEditor({
 }: QuestionListEditorProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'open' | 'binary'>('all');
-  const [expandedId, setExpandedId] = useState<string | null>(() =>
-    questions.length <= 2 ? (questions[0]?.id ?? null) : null,
-  );
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
   const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(null);
+  const [bulkStatusById, setBulkStatusById] = useState<Record<string, QuestionBulkSrtStatus>>({});
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
+  const [bulkSummary, setBulkSummary] = useState<string | null>(null);
+  const bulkCancelRef = useRef(false);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   function targetLabel(targetId: string): string {
     if (targetId === END_NODE_ID) return 'Selesai (Halaman Terima Kasih)';
@@ -107,7 +146,7 @@ export function QuestionListEditor({
     onChange([...updatedPrev, added]);
     setSearchQuery('');
     setTypeFilter('all');
-    setExpandedId(newId);
+    setEditingQuestionId(newId);
   }
 
   function removeAt(idx: number) {
@@ -128,20 +167,91 @@ export function QuestionListEditor({
       });
     onChange(nextList);
     onQuestionRemoved?.(idx);
-    if (expandedId === removedId) {
-      setExpandedId(null);
+    if (editingQuestionId === removedId) {
+      setEditingQuestionId(null);
     }
     setDeleteTargetIndex(null);
   }
 
-  function moveAt(idx: number, dir: -1 | 1) {
-    const target = idx + dir;
-    if (target < 0 || target >= questions.length) return;
-    const clone = [...questions];
-    const [picked] = clone.splice(idx, 1);
-    if (!picked) return;
-    clone.splice(target, 0, picked);
-    onChange(clone);
+  function handleDragEnd(event: DragEndEvent) {
+    if (isFiltered || bulkRunning) return;
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = questions.findIndex((q) => q.id === active.id);
+    const newIndex = questions.findIndex((q) => q.id === over.id);
+    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
+    onChange(arrayMove(questions, oldIndex, newIndex));
+  }
+
+  async function runBulkSrt(targets: BuilderQuestion[]) {
+    if (targets.length === 0 || bulkRunning) return;
+
+    bulkCancelRef.current = false;
+    setBulkRunning(true);
+    setBulkSummary(null);
+    setBulkProgress({ done: 0, total: targets.length });
+    setBulkStatusById((prev) => {
+      const next = { ...prev };
+      for (const item of targets) next[item.id] = 'idle';
+      return next;
+    });
+
+    let working = [...questions];
+    let okCount = 0;
+    let failCount = 0;
+
+    for (let i = 0; i < targets.length; i++) {
+      if (bulkCancelRef.current) break;
+      const target = targets[i];
+      if (!target) continue;
+
+      setBulkStatusById((prev) => ({ ...prev, [target.id]: 'processing' }));
+      const validUrl = validateQuestionAudioUrl(target.promptAudioUrl.trim());
+      if (!validUrl.ok) {
+        failCount += 1;
+        setBulkStatusById((prev) => ({ ...prev, [target.id]: 'error' }));
+        setBulkProgress({ done: i + 1, total: targets.length });
+        continue;
+      }
+
+      try {
+        const res = await generateQuestionAudioSrtClient({
+          promptAudioUrl: validUrl.value,
+          locale,
+          promptHint: target.prompt.trim() || undefined,
+          interviewId,
+          questionId: target.id,
+        });
+        working = working.map((q) =>
+          q.id === target.id
+            ? {
+                ...q,
+                promptAudioSrt: res.srt,
+                ...(res.cacheKey ? { promptAudioCacheKey: res.cacheKey } : {}),
+              }
+            : q,
+        );
+        onChangeRef.current([...working]);
+        okCount += 1;
+        setBulkStatusById((prev) => ({ ...prev, [target.id]: 'done' }));
+      } catch {
+        failCount += 1;
+        setBulkStatusById((prev) => ({ ...prev, [target.id]: 'error' }));
+      }
+
+      setBulkProgress({ done: i + 1, total: targets.length });
+    }
+
+    const cancelled = bulkCancelRef.current;
+    setBulkRunning(false);
+    setBulkProgress(null);
+    setBulkSummary(
+      cancelled
+        ? `Dihentikan: ${okCount} SRT selesai, ${failCount} gagal.`
+        : failCount === 0
+          ? `Selesai: ${okCount} SRT audio berhasil dibuat berurutan.`
+          : `Selesai dengan catatan: ${okCount} berhasil, ${failCount} gagal.`,
+    );
   }
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -158,116 +268,186 @@ export function QuestionListEditor({
       );
     });
 
+  const audioQuestions = questions.filter((q) => Boolean(q.promptAudioUrl.trim()));
+  const missingSrtQuestions = audioQuestions.filter((q) => !q.promptAudioSrt?.trim());
+  const bulkTargets =
+    missingSrtQuestions.length > 0 ? missingSrtQuestions : audioQuestions;
+
+  const editingIndex = editingQuestionId
+    ? questions.findIndex((q) => q.id === editingQuestionId)
+    : -1;
+  const editingQuestion = editingIndex >= 0 ? (questions[editingIndex] ?? null) : null;
+
   return (
     <GroupedSection
       title={`Daftar Pertanyaan (${questions.length})`}
-      description="Ketuk salah satu pertanyaan untuk mengubah isi, audio, atau alur lanjutannya."
+      description="Ketuk baris untuk mengubah isi dalam modal, atau seret pegangan kanan untuk menyusun urutan."
     >
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative min-w-52 flex-1 sm:max-w-xs">
-          <SearchIcon
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari pertanyaan atau ID…"
-            className="pl-10"
-            aria-label="Cari pertanyaan wawancara"
-          />
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-52 flex-1 sm:max-w-xs">
+            <SearchIcon
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari pertanyaan atau ID…"
+              className="pl-10"
+              aria-label="Cari pertanyaan wawancara"
+            />
+          </div>
 
-        <Select
-          value={typeFilter}
-          onValueChange={(value) => {
-            if (value === 'all' || value === 'open' || value === 'binary') {
-              setTypeFilter(value);
-            }
-          }}
-        >
-          <SelectTrigger className="w-44" aria-label="Filter tipe pertanyaan">
-            <SelectValue>{TYPE_FILTER_LABELS[typeFilter]}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Semua tipe</SelectItem>
-            <SelectItem value="open">Pertanyaan Suara</SelectItem>
-            <SelectItem value="binary">Pilihan Ya / Tidak</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {isFiltered && (
-          <ActionIconButton
-            label="Reset pencarian pertanyaan"
-            onClick={() => {
-              setSearchQuery('');
-              setTypeFilter('all');
+          <Select
+            value={typeFilter}
+            onValueChange={(value) => {
+              if (value === 'all' || value === 'open' || value === 'binary') {
+                setTypeFilter(value);
+              }
             }}
-            icon={<XIcon className="size-4" aria-hidden="true" />}
-          />
-        )}
-      </div>
+          >
+            <SelectTrigger className="w-48" aria-label="Filter tipe pertanyaan">
+              <SelectValue>{TYPE_FILTER_LABELS[typeFilter]}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua tipe</SelectItem>
+              <SelectItem value="open">Membutuhkan suara</SelectItem>
+              <SelectItem value="binary">Membutuhkan pilihan</SelectItem>
+            </SelectContent>
+          </Select>
 
-      <GroupedList>
-        {visibleQuestions.length === 0 ? (
-          <GroupedListItem className="flex flex-wrap items-center justify-between gap-3 py-6">
-            <p className="text-sm text-muted-foreground">
-              Tidak ada pertanyaan yang cocok dengan kata kunci pencarian.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
+          {isFiltered ? (
+            <ActionIconButton
+              label="Reset pencarian pertanyaan"
               onClick={() => {
                 setSearchQuery('');
                 setTypeFilter('all');
               }}
-            >
-              Reset Filter
-            </Button>
-          </GroupedListItem>
-        ) : (
-          visibleQuestions.map(({ question: q, index: idx }) => (
-            <QuestionRowEditor
-              key={q.id}
-              interviewId={interviewId}
-              locale={locale}
-              question={q}
-              index={idx}
-              questions={questions}
-              isExpanded={expandedId === q.id}
-              isFiltered={isFiltered}
-              targetLabel={targetLabel}
-              onToggleExpand={() => setExpandedId(expandedId === q.id ? null : q.id)}
-              onMove={(dir) => moveAt(idx, dir)}
-              onRequestDelete={() => setDeleteTargetIndex(idx)}
-              onPatch={(patch) => updateAt(idx, patch)}
-              getError={getError}
-              onTouchField={onTouchField}
+              icon={<XIcon className="size-4" aria-hidden="true" />}
             />
-          ))
-        )}
-
-        <div className="grid grid-cols-1 gap-[2px] bg-border/40 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => addQuestion('open')}
-            className="flex h-12 items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/55 hover:text-foreground focus-visible:bg-accent/55 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          >
-            <PlusIcon className="size-4" aria-hidden="true" />
-            Pertanyaan Suara
-          </button>
-          <button
-            type="button"
-            onClick={() => addQuestion('binary')}
-            className="flex h-12 items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/55 hover:text-foreground focus-visible:bg-accent/55 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          >
-            <GitBranchIcon className="size-4" aria-hidden="true" />
-            Pilihan Keputusan
-          </button>
+          ) : null}
         </div>
-      </GroupedList>
+
+        {audioQuestions.length > 0 ? (
+          <div className="flex items-center gap-2">
+            {bulkRunning ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  bulkCancelRef.current = true;
+                }}
+              >
+                <Spinner className="size-3.5" />
+                <SquareIcon className="size-3" aria-hidden="true" />
+                Batalkan ({bulkProgress?.done ?? 0}/{bulkProgress?.total ?? 0})
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void runBulkSrt(bulkTargets)}
+              >
+                <SparklesIcon className="size-3.5" aria-hidden="true" />
+                {missingSrtQuestions.length > 0
+                  ? `Buat SRT Massal (${missingSrtQuestions.length})`
+                  : `Buat Ulang SRT (${audioQuestions.length})`}
+              </Button>
+            )}
+          </div>
+        ) : null}
+      </div>
+
+      {bulkSummary ? (
+        <p className="text-xs text-muted-foreground" role="status">
+          {bulkSummary}
+        </p>
+      ) : null}
+
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext
+          items={visibleQuestions.map(({ question }) => question.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <GroupedList>
+            {visibleQuestions.length === 0 ? (
+              <GroupedListItem className="flex flex-wrap items-center justify-between gap-3 py-6">
+                <p className="text-sm text-muted-foreground">
+                  Tidak ada pertanyaan yang cocok dengan kata kunci pencarian.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setTypeFilter('all');
+                  }}
+                >
+                  Reset Filter
+                </Button>
+              </GroupedListItem>
+            ) : (
+              visibleQuestions.map(({ question: q, index: idx }, visibleIdx) => (
+                <QuestionRowEditor
+                  key={q.id}
+                  question={q}
+                  index={idx}
+                  isFirst={visibleIdx === 0}
+                  isLast={visibleIdx === visibleQuestions.length - 1}
+                  canDelete={questions.length > 1 && !bulkRunning}
+                  dragDisabled={isFiltered || bulkRunning}
+                  bulkStatus={bulkStatusById[q.id] ?? 'idle'}
+                  onOpenEditor={() => setEditingQuestionId(q.id)}
+                  onRequestDelete={() => setDeleteTargetIndex(idx)}
+                  getError={getError}
+                />
+              ))
+            )}
+
+            <div className="grid grid-cols-1 gap-[2px] border-t border-border/50 bg-border/40 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => addQuestion('open')}
+                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/55 hover:text-foreground focus-visible:bg-accent/55 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                <PlusIcon className="size-4" aria-hidden="true" />
+                Membutuhkan Suara
+              </button>
+              <button
+                type="button"
+                onClick={() => addQuestion('binary')}
+                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/55 hover:text-foreground focus-visible:bg-accent/55 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                <GitBranchIcon className="size-4" aria-hidden="true" />
+                Membutuhkan Pilihan
+              </button>
+            </div>
+          </GroupedList>
+        </SortableContext>
+      </DndContext>
+
+      <QuestionEditorDialog
+        open={editingQuestion !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingQuestionId(null);
+        }}
+        interviewId={interviewId}
+        locale={locale}
+        question={editingQuestion}
+        index={editingIndex}
+        questions={questions}
+        targetLabel={targetLabel}
+        onPatch={(patch) => {
+          if (editingIndex >= 0) updateAt(editingIndex, patch);
+        }}
+        getError={getError}
+        onTouchField={onTouchField}
+      />
 
       <ConfirmActionDialog
         open={deleteTargetIndex !== null}

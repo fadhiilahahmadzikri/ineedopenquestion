@@ -1,13 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ActivityIcon,
   AlertTriangleIcon,
   CheckCircle2Icon,
   ExternalLinkIcon,
+  PlayIcon,
   RefreshCwIcon,
+  SearchIcon,
   ShieldCheckIcon,
   XCircleIcon,
 } from 'lucide-react';
@@ -20,14 +22,34 @@ import { formatBytes } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { Checkbox } from '@/shared/ui/checkbox';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import { Input } from '@/shared/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 import {
   fetchSystemMonitorOverviewClient,
   pingKeepaliveNowClient,
+  triggerDbBackupClient,
 } from '../api/system-monitor.client';
 import type { SystemMonitorOverview } from '../model/types';
 import { GroqQuotaMonitorSection } from './GroqQuotaMonitorSection';
+
+type BackupStatusFilter = 'all' | 'success' | 'failed' | 'drill_failed';
+
+const BACKUP_FILTER_LABELS: Record<BackupStatusFilter, string> = {
+  all: 'Semua Riwayat',
+  success: 'Berhasil',
+  failed: 'Gagal',
+  drill_failed: 'Restore Drill Gagal',
+};
 
 export function SystemMonitorConsole({
   initialOverview,
@@ -38,6 +60,10 @@ export function SystemMonitorConsole({
   const [overview, setOverview] = useState<SystemMonitorOverview>(initialOverview);
   const [pinging, setPinging] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [triggeringBackup, setTriggeringBackup] = useState(false);
+  const [includeDrill, setIncludeDrill] = useState(false);
+  const [backupQuery, setBackupQuery] = useState('');
+  const [backupFilter, setBackupFilter] = useState<BackupStatusFilter>('all');
 
   const refreshOverview = useCallback(async () => {
     setRefreshing(true);
@@ -73,8 +99,39 @@ export function SystemMonitorConsole({
     }
   }
 
+  async function handleTriggerBackupNow() {
+    setTriggeringBackup(true);
+    try {
+      const res = await triggerDbBackupClient(includeDrill);
+      toast.success(
+        `Workflow backup (${res.workflow}) dipicu${res.drill ? ' dengan restore drill' : ''}. Tunggu 1-2 menit lalu muat ulang.`,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof ApiHttpError ? error.message : 'Gagal memicu workflow backup GitHub Actions.',
+      );
+    } finally {
+      setTriggeringBackup(false);
+    }
+  }
+
   const latestBackup = overview.backupRuns[0] ?? null;
   const latestBackupStale = latestBackup?.stale ?? false;
+
+  const filteredBackupRuns = useMemo(() => {
+    const q = backupQuery.trim().toLowerCase();
+    return overview.backupRuns.filter((run) => {
+      if (backupFilter === 'success' && run.status !== 'success') return false;
+      if (backupFilter === 'failed' && run.status !== 'failed') return false;
+      if (backupFilter === 'drill_failed' && run.drillPassed !== false) return false;
+      if (!q) return true;
+      return (
+        run.runId.toLowerCase().includes(q) ||
+        (run.fileName?.toLowerCase().includes(q) ?? false) ||
+        run.stage.toLowerCase().includes(q)
+      );
+    });
+  }, [overview.backupRuns, backupFilter, backupQuery]);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -108,7 +165,7 @@ export function SystemMonitorConsole({
         description={`Mencegah project gratis Supabase pause otomatis akibat tidak ada aktivitas. Ambang batas: ${ARCHIVE_LIMITS.KEEPALIVE_STALE_HOURS} jam.`}
         action={
           overview.keepalive ? (
-            <Badge variant={overview.keepalive.stale ? 'destructive' : 'secondary'}>
+            <Badge variant={overview.keepalive.stale ? 'destructive' : 'success'}>
               {overview.keepalive.stale
                 ? `Terlambat (${overview.keepalive.ageHours} jam)`
                 : 'Aktif'}
@@ -120,8 +177,19 @@ export function SystemMonitorConsole({
       >
         <GroupedList>
           <GroupedListItem className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <ActivityIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="flex items-start gap-3">
+              <SkeuomorphicShelter
+                size="md"
+                tone={
+                  overview.keepalive
+                    ? overview.keepalive.stale
+                      ? 'danger'
+                      : 'success'
+                    : 'neutral'
+                }
+              >
+                <ActivityIcon className="size-4" aria-hidden="true" />
+              </SkeuomorphicShelter>
               <div className="space-y-0.5 text-sm">
                 {overview.keepalive ? (
                   <>
@@ -177,7 +245,31 @@ export function SystemMonitorConsole({
 
       <GroupedSection
         title="Riwayat Full DB Backup (GitHub Actions)"
-        description="Snapshot pg_dump terenkripsi age yang diunggah ke Google Drive oleh workflow terjadwal."
+        description="Snapshot pg_dump terenkripsi age yang diunggah ke Google Drive oleh workflow terjadwal maupun pemicu manual."
+        action={
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+              <Checkbox
+                checked={includeDrill}
+                onCheckedChange={(checked) => setIncludeDrill(checked === true)}
+              />
+              <span>Dengan Restore Drill</span>
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              disabled={triggeringBackup}
+              onClick={() => void handleTriggerBackupNow()}
+            >
+              {triggeringBackup ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <PlayIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              Backup Sekarang
+            </Button>
+          </div>
+        }
       >
         {latestBackupStale ? (
           <Alert variant="destructive" className="mb-3">
@@ -187,6 +279,49 @@ export function SystemMonitorConsole({
               Periksa workflow GitHub Actions Anda.
             </AlertDescription>
           </Alert>
+        ) : null}
+
+        {overview.backupRuns.length > 0 ? (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="relative min-w-48 flex-1 sm:max-w-xs">
+              <SearchIcon
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={backupQuery}
+                onChange={(e) => setBackupQuery(e.target.value)}
+                placeholder="Cari file backup atau Run ID…"
+                aria-label="Cari riwayat backup database"
+                className="pl-10"
+              />
+            </div>
+
+            <Select
+              value={backupFilter}
+              onValueChange={(value) => {
+                if (
+                  value === 'all' ||
+                  value === 'success' ||
+                  value === 'failed' ||
+                  value === 'drill_failed'
+                ) {
+                  setBackupFilter(value);
+                }
+              }}
+            >
+              <SelectTrigger className="w-44" aria-label="Filter status backup database">
+                <SelectValue>{BACKUP_FILTER_LABELS[backupFilter]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua Riwayat</SelectItem>
+                <SelectItem value="success">Berhasil</SelectItem>
+                <SelectItem value="failed">Gagal</SelectItem>
+                <SelectItem value="drill_failed">Restore Drill Gagal</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         ) : null}
 
         <GroupedList>
@@ -201,43 +336,54 @@ export function SystemMonitorConsole({
                 untuk mengotomatiskan snapshot harian.
               </p>
             </GroupedListItem>
+          ) : filteredBackupRuns.length === 0 ? (
+            <GroupedListItem className="py-6 text-center text-xs text-muted-foreground">
+              Tidak ada riwayat backup yang cocok dengan filter saat ini.
+            </GroupedListItem>
           ) : (
-            overview.backupRuns.map((run) => (
+            filteredBackupRuns.map((run) => (
               <GroupedListItem
                 key={run.id}
                 className="flex flex-wrap items-start justify-between gap-3"
               >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-start gap-3">
+                  <SkeuomorphicShelter
+                    size="sm"
+                    tone={run.status === 'success' ? 'success' : 'danger'}
+                  >
                     {run.status === 'success' ? (
-                      <CheckCircle2Icon className="size-4 text-primary" aria-hidden="true" />
+                      <CheckCircle2Icon className="size-4" aria-hidden="true" />
                     ) : (
-                      <XCircleIcon className="size-4 text-destructive" aria-hidden="true" />
+                      <XCircleIcon className="size-4" aria-hidden="true" />
                     )}
-                    <span className="text-sm font-medium text-foreground">
-                      {run.fileName ?? `Run #${run.runId}`}
-                    </span>
-                    <Badge variant={run.status === 'success' ? 'secondary' : 'destructive'}>
-                      {run.status === 'success' ? 'Berhasil' : `Gagal (${run.stage})`}
-                    </Badge>
-                    {run.drillPassed !== null ? (
-                      <Badge variant={run.drillPassed ? 'outline' : 'destructive'}>
-                        <ShieldCheckIcon className="mr-1 size-3" aria-hidden="true" />
-                        {run.drillPassed ? 'Restore Drill OK' : 'Drill Gagal'}
+                  </SkeuomorphicShelter>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-foreground">
+                        {run.fileName ?? `Run #${run.runId}`}
+                      </span>
+                      <Badge variant={run.status === 'success' ? 'success' : 'destructive'}>
+                        {run.status === 'success' ? 'Berhasil' : `Gagal (${run.stage})`}
                       </Badge>
+                      {run.drillPassed !== null ? (
+                        <Badge variant={run.drillPassed ? 'squircleEmerald' : 'destructive'}>
+                          <ShieldCheckIcon className="mr-1 size-3" aria-hidden="true" />
+                          {run.drillPassed ? 'Restore Drill OK' : 'Drill Gagal'}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {new Date(run.finishedAt).toLocaleString('id-ID')} · {run.durationSeconds}d
+                      {run.dbSizeBytes ? ` · DB ${formatBytes(run.dbSizeBytes)}` : ''}
+                      {run.encryptedBytes ? ` · File ${formatBytes(run.encryptedBytes)}` : ''}
+                    </p>
+                    {run.errorMessage ? (
+                      <p className="text-xs text-destructive">{run.errorMessage}</p>
+                    ) : null}
+                    {run.warnings ? (
+                      <p className="text-xs text-muted-foreground">Catatan: {run.warnings}</p>
                     ) : null}
                   </div>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {new Date(run.finishedAt).toLocaleString('id-ID')} · {run.durationSeconds}d
-                    {run.dbSizeBytes ? ` · DB ${formatBytes(run.dbSizeBytes)}` : ''}
-                    {run.encryptedBytes ? ` · File ${formatBytes(run.encryptedBytes)}` : ''}
-                  </p>
-                  {run.errorMessage ? (
-                    <p className="text-xs text-destructive">{run.errorMessage}</p>
-                  ) : null}
-                  {run.warnings ? (
-                    <p className="text-xs text-muted-foreground">Catatan: {run.warnings}</p>
-                  ) : null}
                 </div>
 
                 {run.runUrl ? (

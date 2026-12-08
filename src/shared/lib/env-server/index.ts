@@ -40,6 +40,8 @@ const serverEnvSchema = z.object({
   GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
   BACKUP_REPORT_SECRET: z.string().min(16).optional(),
+  GITHUB_BACKUP_DISPATCH_TOKEN: z.string().min(1).optional(),
+  GITHUB_BACKUP_WORKFLOW_REPO: z.string().min(3).default('fadhiilahahmadzikri/ineedopenquestion'),
   NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: z.string().trim().min(1).optional(),
 });
 
@@ -63,6 +65,7 @@ export function getServerEnv(): ServerEnv {
     GOOGLE_OAUTH_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID || undefined,
     GOOGLE_OAUTH_CLIENT_SECRET: process.env.GOOGLE_OAUTH_CLIENT_SECRET || undefined,
     BACKUP_REPORT_SECRET: process.env.BACKUP_REPORT_SECRET || undefined,
+    GITHUB_BACKUP_DISPATCH_TOKEN: process.env.GITHUB_BACKUP_DISPATCH_TOKEN || undefined,
     NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:
       process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
   });

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, ilike, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { interviewSchema, type InterviewDefinition } from '@/entities/interview/@x/session';
 import {
   ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
@@ -176,6 +176,8 @@ function buildAdminSessionWhereClause(filters: {
   sessionId?: string;
   status?: SessionStatus;
   query?: string;
+  dateFrom?: string;
+  dateTo?: string;
 }) {
   const conditions = [];
   if (filters.interviewId) {
@@ -186,6 +188,12 @@ function buildAdminSessionWhereClause(filters: {
   }
   if (filters.status) {
     conditions.push(eq(interviewSessions.status, filters.status));
+  }
+  if (filters.dateFrom && /^\d{4}-\d{2}-\d{2}$/.test(filters.dateFrom)) {
+    conditions.push(gte(interviewSessions.startedAt, new Date(`${filters.dateFrom}T00:00:00.000+07:00`)));
+  }
+  if (filters.dateTo && /^\d{4}-\d{2}-\d{2}$/.test(filters.dateTo)) {
+    conditions.push(lte(interviewSessions.startedAt, new Date(`${filters.dateTo}T23:59:59.999+07:00`)));
   }
   const search = filters.query?.trim();
   if (search) {
@@ -210,6 +218,8 @@ export async function listSessionsForAdmin(filters: {
   interviewId?: string;
   status?: SessionStatus;
   query?: string;
+  dateFrom?: string;
+  dateTo?: string;
   page?: number;
   pageSize?: number | 'all';
 }): Promise<AdminSessionListResult> {

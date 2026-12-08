@@ -41,6 +41,8 @@ export function AdminSessionsView({
   const [interviewId, setInterviewId] = useState(
     lockedInterviewId ?? initialParams.interviewId ?? '',
   );
+  const [dateFrom, setDateFrom] = useState(initialParams.dateFrom ?? '');
+  const [dateTo, setDateTo] = useState(initialParams.dateTo ?? '');
   const [page, setPage] = useState(initialParams.page ?? 1);
 
   const debouncedQuery = useDebouncedValue(queryText, 250);
@@ -50,6 +52,8 @@ export function AdminSessionsView({
     query: debouncedQuery,
     status,
     interviewId: effectiveInterviewId,
+    dateFrom,
+    dateTo,
     page,
   };
 
@@ -62,6 +66,8 @@ export function AdminSessionsView({
       q: debouncedQuery.trim(),
       status,
       ...(lockedInterviewId ? {} : { interviewId }),
+      dateFrom,
+      dateTo,
       page: page > 1 ? String(page) : '',
     };
 
@@ -77,15 +83,19 @@ export function AdminSessionsView({
     if (changed) {
       window.history.replaceState(null, '', url.toString());
     }
-  }, [debouncedQuery, status, interviewId, lockedInterviewId, page]);
+  }, [debouncedQuery, status, interviewId, dateFrom, dateTo, lockedInterviewId, page]);
 
   const activeData = data ?? initialData;
-  const hasActiveFilters = Boolean(debouncedQuery.trim() || status || (!lockedInterviewId && interviewId));
+  const hasActiveFilters = Boolean(
+    debouncedQuery.trim() || status || (!lockedInterviewId && interviewId) || dateFrom || dateTo,
+  );
 
   function handleReset() {
     setQueryText('');
     setStatus('');
     if (!lockedInterviewId) setInterviewId('');
+    setDateFrom('');
+    setDateTo('');
     setPage(1);
   }
 
@@ -95,6 +105,8 @@ export function AdminSessionsView({
       query={queryText}
       status={status}
       interviewId={lockedInterviewId ? undefined : interviewId}
+      dateFrom={dateFrom}
+      dateTo={dateTo}
       onQueryChange={(next) => {
         setQueryText(next);
         setPage(1);
@@ -105,6 +117,11 @@ export function AdminSessionsView({
       }}
       onInterviewChange={(next) => {
         setInterviewId(next);
+        setPage(1);
+      }}
+      onDateRangeChange={(next) => {
+        setDateFrom(next.dateFrom);
+        setDateTo(next.dateTo);
         setPage(1);
       }}
       onReset={handleReset}
@@ -132,16 +149,18 @@ export function AdminSessionsView({
     return (
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
         <div className="flex flex-col gap-3 border-b border-border/60 px-4 py-4 sm:px-5">
-          <div className="flex flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-medium text-foreground">
-                {sectionTitle ?? 'Daftar Narasumber'} ({activeData.totalCount})
-              </h2>
-              {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
-            </div>
-            {headerActions}
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-medium text-foreground">
+              {sectionTitle ?? 'Daftar Narasumber'} ({activeData.totalCount})
+            </h2>
+            {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
           </div>
-          {filterBar}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {filterBar}
+            {headerActions ? (
+              <div className="flex shrink-0 items-center gap-2">{headerActions}</div>
+            ) : null}
+          </div>
         </div>
         {tableNode}
       </div>
@@ -150,11 +169,16 @@ export function AdminSessionsView({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         {filterBar}
-        <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-          {isFetching ? <Spinner className="size-3.5" /> : null}
-          <span>{activeData.totalCount} sesi</span>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {isFetching ? <Spinner className="size-3.5" /> : null}
+            <span>{activeData.totalCount} sesi</span>
+          </div>
+          {headerActions ? (
+            <div className="flex shrink-0 items-center gap-2">{headerActions}</div>
+          ) : null}
         </div>
       </div>
       {tableNode}

@@ -236,6 +236,40 @@ export const interviewBuilderDraftSchema = z
         INTERVIEW_FIELD_LIMITS.END_MESSAGE_MAX,
         `Pesan penutup maksimal ${INTERVIEW_FIELD_LIMITS.END_MESSAGE_MAX} karakter.`,
       ),
+    endAudioUrl: audioUrlFieldSchema,
+    endAudioSrt: z
+      .string()
+      .trim()
+      .max(
+        INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX,
+        `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
+      )
+      .optional(),
+    endAudioCacheKey: z
+      .string()
+      .trim()
+      .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
+      .optional(),
+    endActionLabel: z
+      .string()
+      .trim()
+      .max(
+        INTERVIEW_FIELD_LIMITS.END_ACTION_LABEL_MAX,
+        `Label tombol penutup maksimal ${INTERVIEW_FIELD_LIMITS.END_ACTION_LABEL_MAX} karakter.`,
+      ),
+    endActionUrl: z
+      .string()
+      .trim()
+      .superRefine((val, ctx) => {
+        if (!val) return;
+        const parsedUrl = z.url().safeParse(val);
+        if (!parsedUrl.success) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'URL tombol aksi penutup harus berupa tautan yang valid.',
+          });
+        }
+      }),
   })
   .superRefine((val, ctx) => {
     if (val.durationMode === 'manual') {

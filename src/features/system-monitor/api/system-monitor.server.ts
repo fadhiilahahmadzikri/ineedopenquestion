@@ -85,6 +85,63 @@ export async function pingKeepaliveNowUseCase(): Promise<Result<KeepaliveStatus,
   return ok(computeKeepaliveStatus(kaRow.lastPingAt, kaRow.pingCount));
 }
 
+export async function triggerDbBackupUseCase(input?: {
+  drill?: boolean;
+}): Promise<Result<{ triggeredAt: string; workflow: string; repo: string; drill: boolean }, AppError>> {
+  const env = getServerEnv();
+  const token = env.GITHUB_BACKUP_DISPATCH_TOKEN;
+  if (!token) {
+    return err(
+      appError(
+        ERROR_CODES.INTERNAL_ERROR,
+        'Token GITHUB_BACKUP_DISPATCH_TOKEN belum dikonfigurasi pada environment server.',
+        503,
+      ),
+    );
+  }
+
+  const repo = env.GITHUB_BACKUP_WORKFLOW_REPO;
+  const workflow = 'supabase-db-backup.yml';
+  const drill = Boolean(input?.drill);
+
+  let res: Response;
+  try {
+    res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ref: 'main', inputs: { drill: String(drill) } }),
+    });
+  } catch (error) {
+    return err(
+      appError(
+        ERROR_CODES.INTERNAL_ERROR,
+        error instanceof Error ? error.message : 'Gagal menghubungi GitHub Actions API.',
+        502,
+      ),
+    );
+  }
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    return err(
+      appError(
+        ERROR_CODES.INTERNAL_ERROR,
+        `GitHub Actions menolak permintaan backup (HTTP ${res.status})${text ? `: ${text.slice(0, 120)}` : ''}.`,
+        502,
+      ),
+    );
+  }
+
+  const triggeredAt = new Date().toISOString();
+  serverLogger.info('Dispatched manual full DB backup workflow', { repo, workflow, drill });
+  return ok({ triggeredAt, workflow, repo, drill });
+}
+
 export function verifyBackupReportHmac(input: {
   timestampHeader: string | null;
   signatureHeader: string | null;

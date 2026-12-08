@@ -13,7 +13,7 @@ vi.mock('../api/interview.client', () => ({
 }));
 
 describe('QuestionAudioField', () => {
-  it('hides AI SRT and Preview icon buttons when audio URL is empty, and shows them when populated', async () => {
+  it('hides audio playback, AI SRT, SRT viewer, and Preview buttons when URL is empty, and shows them when populated', async () => {
     const user = userEvent.setup();
     const onSrtGenerated = vi.fn();
 
@@ -30,7 +30,13 @@ describe('QuestionAudioField', () => {
     );
 
     expect(
+      screen.queryByRole('button', { name: 'Uji putar audio' }),
+    ).not.toBeInTheDocument();
+    expect(
       screen.queryByRole('button', { name: 'Buat teks SRT AI dari audio' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Buka teks SRT' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Pratinjau maskot dan bubble chat' }),
@@ -61,9 +67,12 @@ describe('QuestionAudioField', () => {
       </TooltipProvider>,
     );
 
+    expect(screen.getByRole('button', { name: 'Uji putar audio' })).toBeInTheDocument();
     const aiBtn = screen.getByRole('button', { name: 'Buat teks SRT AI dari audio' });
+    const srtBtn = screen.getByRole('button', { name: 'Buka teks SRT' });
     const previewBtn = screen.getByRole('button', { name: 'Pratinjau maskot dan bubble chat' });
     expect(aiBtn).toBeInTheDocument();
+    expect(srtBtn).toBeInTheDocument();
     expect(previewBtn).toBeInTheDocument();
 
     await user.click(aiBtn);

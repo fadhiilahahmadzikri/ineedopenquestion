@@ -8,6 +8,8 @@ import { AdminSessionsView } from '@/widgets/admin-sessions-table';
 
 const VALID_STATUSES = new Set<SessionStatus>(['in_progress', 'completed', 'abandoned']);
 
+const DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export async function AdminSessionsPage({
   searchParams,
 }: {
@@ -16,6 +18,8 @@ export async function AdminSessionsPage({
     status?: string;
     interviewId?: string;
     q?: string;
+    dateFrom?: string;
+    dateTo?: string;
   }>;
 }) {
   const sp = (await searchParams) ?? {};
@@ -25,9 +29,11 @@ export async function AdminSessionsPage({
     : undefined;
   const interviewId = sp.interviewId?.trim() || undefined;
   const query = sp.q?.trim() || undefined;
+  const dateFrom = sp.dateFrom && DATE_PARAM_RE.test(sp.dateFrom) ? sp.dateFrom : undefined;
+  const dateTo = sp.dateTo && DATE_PARAM_RE.test(sp.dateTo) ? sp.dateTo : undefined;
 
   const [sessionsResult, interviews] = await Promise.all([
-    listSessionsForAdmin({ interviewId, status, query, page }),
+    listSessionsForAdmin({ interviewId, status, query, dateFrom, dateTo, page }),
     listInterviewsForAdmin(),
   ]);
 
@@ -35,21 +41,19 @@ export async function AdminSessionsPage({
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Jawaban Masuk</h1>
-          <p className="text-sm text-muted-foreground">
-            Dengarkan rekaman suara, baca transkrip, atau unduh semua jawaban responden.
-          </p>
-        </div>
-        <ExportResponsesPopover interviewId={interviewId} />
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">Jawaban Masuk</h1>
+        <p className="text-sm text-muted-foreground">
+          Dengarkan rekaman suara, baca transkrip, atau unduh semua jawaban responden.
+        </p>
       </div>
 
       <AdminSessionsView
         initialData={initialData}
-        initialParams={{ interviewId, status, query, page }}
+        initialParams={{ interviewId, status, query, dateFrom, dateTo, page }}
         basePath={PAGE_ROUTES.ADMIN_SESSIONS}
         interviews={interviews.map((iv) => ({ id: iv.id, title: iv.title }))}
+        headerActions={<ExportResponsesPopover interviewId={interviewId} />}
       />
     </div>
   );

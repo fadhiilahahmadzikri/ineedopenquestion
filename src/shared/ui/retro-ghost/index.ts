@@ -7,3 +7,4 @@ export {
   type RetroGhostSize,
 } from './constants';
 export { RetroGhostMascot } from './RetroGhostMascot';
+export { RetroGhostMiniAvatar } from './RetroGhostMiniAvatar';

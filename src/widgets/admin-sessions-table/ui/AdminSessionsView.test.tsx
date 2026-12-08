@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminSessionListResponse } from '@/features/export-responses';
 import { TooltipProvider } from '@/shared/ui/tooltip';
@@ -139,5 +140,29 @@ describe('AdminSessionsView', () => {
     fireEvent.change(searchInput, { target: { value: 'Budi' } });
 
     expect(screen.getByRole('button', { name: 'Reset pencarian & filter' })).toBeInTheDocument();
+  });
+
+  it('filters sessions by date preset and requests dateFrom/dateTo query params', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify(INITIAL_DATA), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const { container } = renderSessionsView();
+    expect(container.querySelectorAll('[data-slot="skeuomorphic-shelter"]')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Filter tanggal sesi' }));
+    await user.click(await screen.findByRole('button', { name: 'Hari Ini' }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/\/api\/admin\/sessions\?dateFrom=\d{4}-\d{2}-\d{2}&dateTo=\d{4}-\d{2}-\d{2}/),
+        expect.anything(),
+      );
+    });
   });
 });

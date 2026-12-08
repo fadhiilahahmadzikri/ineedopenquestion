@@ -229,3 +229,45 @@
     margin-top: calc(var(--ghost-desktop, 244px) / -2);
   }
 }
+
+@keyframes successCircleDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes successCheckDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes successRipple {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+.success-check-ripple {
+  transform-origin: center;
+  animation: successRipple 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.success-check-circle {
+  stroke-dasharray: 151;
+  stroke-dashoffset: 151;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: successCircleDraw 0.55s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.success-check-path {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: successCheckDraw 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 0.34s forwards;
+}

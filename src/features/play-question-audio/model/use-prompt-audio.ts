@@ -36,7 +36,7 @@ export function usePromptAudio({
       analyserRef.current = graph.analyser;
       ambientAudioSource.setActive(graph.ctx, graph.analyser);
     }
-    el.play().catch(() => {
+    Promise.resolve(el.play()).catch(() => {
       ambientAudioSource.clear(analyserRef.current);
       setIsPlaying(false);
       setPlaybackBlocked(true);
@@ -139,7 +139,7 @@ export function usePromptAudio({
     window.addEventListener('keydown', handleUnlockGesture, { passive: true });
 
     if (autoPlay) {
-      el.play().catch(() => {
+      Promise.resolve(el.play()).catch(() => {
         ambientAudioSource.clear(analyserRef.current);
         setIsPlaying(false);
         setPlaybackBlocked(true);

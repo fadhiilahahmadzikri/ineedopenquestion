@@ -140,6 +140,8 @@ export function fetchAdminSessionsClient(
   if (params.query?.trim()) qs.set('q', params.query.trim());
   if (params.status) qs.set('status', params.status);
   if (params.interviewId) qs.set('interviewId', params.interviewId);
+  if (params.dateFrom) qs.set('dateFrom', params.dateFrom);
+  if (params.dateTo) qs.set('dateTo', params.dateTo);
   if (params.page && params.page > 1) qs.set('page', String(params.page));
 
   const queryString = qs.toString();

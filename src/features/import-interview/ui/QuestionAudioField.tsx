@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DownloadIcon, EyeIcon, SparklesIcon, SquareIcon, Volume2Icon } from 'lucide-react';
+import {
+  CaptionsIcon,
+  DownloadIcon,
+  EyeIcon,
+  SparklesIcon,
+  SquareIcon,
+  Volume2Icon,
+} from 'lucide-react';
 import { validateQuestionAudioUrl } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { API_ROUTES } from '@/shared/config';
@@ -9,9 +16,18 @@ import { parseSrtCues } from '@/shared/lib/stt';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
+import { Button } from '@/shared/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
+import { Textarea } from '@/shared/ui/textarea';
 import { generateQuestionAudioSrtClient } from '../api/interview.client';
 import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
 
@@ -20,11 +36,13 @@ interface QuestionAudioFieldProps {
   locale?: 'id-ID' | 'en-US';
   questionId: string;
   questionPrompt?: string;
+  label?: string;
   value: string;
   srtValue?: string;
   cacheKeyValue?: string;
   onChange: (nextValue: string) => void;
   onSrtGenerated?: (next: { srt: string; cacheKey?: string }) => void;
+  onSrtChange?: (nextSrt: string) => void;
   error?: string;
   onBlur?: () => void;
 }
@@ -34,11 +52,13 @@ export function QuestionAudioField({
   locale = 'id-ID',
   questionId,
   questionPrompt = '',
+  label = 'Audio Suara Pertanyaan (opsional, Google Drive / URL HTTPS)',
   value,
   srtValue = '',
   cacheKeyValue = '',
   onChange,
   onSrtGenerated,
+  onSrtChange,
   error,
   onBlur,
 }: QuestionAudioFieldProps) {
@@ -50,6 +70,7 @@ export function QuestionAudioField({
   const [statusIsError, setStatusIsError] = useState(false);
   const [levels, setLevels] = useState<number[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [srtDialogOpen, setSrtDialogOpen] = useState(false);
 
   const srtCues = useMemo(() => (srtValue ? parseSrtCues(srtValue) : []), [srtValue]);
 
@@ -197,9 +218,7 @@ export function QuestionAudioField({
 
   return (
     <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor={`q-audio-${questionId}`}>
-        Audio Suara Pertanyaan (opsional, Google Drive / URL HTTPS)
-      </FieldLabel>
+      <FieldLabel htmlFor={`q-audio-${questionId}`}>{label}</FieldLabel>
       <div className="flex items-center gap-2">
         <Input
           id={`q-audio-${questionId}`}
@@ -215,31 +234,31 @@ export function QuestionAudioField({
           }}
           onBlur={onBlur}
         />
-        <ActionIconButton
-          label={
-            testingState === 'playing'
-              ? 'Hentikan uji audio'
-              : testingState === 'loading'
-                ? 'Memuat audio…'
-                : 'Uji putar audio'
-          }
-          variant="outline"
-          size="icon"
-          disabled={!trimmed || testingState === 'loading'}
-          onClick={() => void handleTestAudio()}
-          className="shrink-0"
-          icon={
-            testingState === 'loading' ? (
-              <Spinner />
-            ) : testingState === 'playing' ? (
-              <SquareIcon className="size-4" aria-hidden="true" />
-            ) : (
-              <Volume2Icon className="size-4" aria-hidden="true" />
-            )
-          }
-        />
         {trimmed ? (
           <>
+            <ActionIconButton
+              label={
+                testingState === 'playing'
+                  ? 'Hentikan uji audio'
+                  : testingState === 'loading'
+                    ? 'Memuat audio…'
+                    : 'Uji putar audio'
+              }
+              variant="outline"
+              size="icon"
+              disabled={testingState === 'loading'}
+              onClick={() => void handleTestAudio()}
+              className="shrink-0"
+              icon={
+                testingState === 'loading' ? (
+                  <Spinner />
+                ) : testingState === 'playing' ? (
+                  <SquareIcon className="size-4" aria-hidden="true" />
+                ) : (
+                  <Volume2Icon className="size-4" aria-hidden="true" />
+                )
+              }
+            />
             <ActionIconButton
               label={generatingSrt ? 'Membuat SRT AI…' : 'Buat teks SRT AI dari audio'}
               variant="outline"
@@ -250,6 +269,14 @@ export function QuestionAudioField({
               icon={
                 generatingSrt ? <Spinner /> : <SparklesIcon className="size-4" aria-hidden="true" />
               }
+            />
+            <ActionIconButton
+              label="Buka teks SRT"
+              variant="outline"
+              size="icon"
+              onClick={() => setSrtDialogOpen(true)}
+              className="shrink-0"
+              icon={<CaptionsIcon className="size-4" aria-hidden="true" />}
             />
             <ActionIconButton
               label="Pratinjau maskot dan bubble chat"
@@ -314,13 +341,52 @@ export function QuestionAudioField({
         </div>
       ) : null}
 
-      <QuestionMascotPreviewModal
-        open={previewOpen}
-        onOpenChange={setPreviewOpen}
-        audioUrl={trimmed}
-        srt={srtValue}
-        fallbackPrompt={questionPrompt}
-      />
+      {trimmed ? (
+        <QuestionMascotPreviewModal
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+          audioUrl={trimmed}
+          srt={srtValue}
+          fallbackPrompt={questionPrompt}
+        />
+      ) : null}
+
+      {trimmed ? (
+        <Dialog open={srtDialogOpen} onOpenChange={setSrtDialogOpen}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Teks SRT Audio ({srtCues.length} baris)</DialogTitle>
+              <DialogDescription>
+                Teks subtitle yang mengatur sinkronisasi mulut dan bubble maskot saat audio diputar.
+              </DialogDescription>
+            </DialogHeader>
+            <Textarea
+              rows={8}
+              value={srtValue}
+              readOnly={!onSrtChange}
+              placeholder="Belum ada teks SRT. Klik Buat SRT AI untuk menghasilkan otomatis dari audio."
+              onChange={(e) => onSrtChange?.(e.target.value)}
+              className="font-mono text-xs"
+              aria-label="Konten teks SRT audio"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={generatingSrt}
+                onClick={() => void handleGenerateSrt()}
+              >
+                {generatingSrt ? <Spinner className="size-3.5" /> : <SparklesIcon className="size-3.5" />}
+                {srtCues.length > 0 ? 'Buat Ulang SRT AI' : 'Buat SRT AI'}
+              </Button>
+              <Button type="button" size="sm" onClick={() => setSrtDialogOpen(false)}>
+                Tutup
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </Field>
   );
 }

@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { createEmptyBuilderDraft } from '../model/builder';
 import { buildStarterJsonTemplate } from '../model/json-template';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 
 describe('JsonDropzoneImporter', () => {
-  it('opens template popover, validates uploaded .json files, and triggers load/publish', async () => {
+  it('opens split template popover, validates uploaded .json files, and triggers load/publish via MoreVert menu', async () => {
     const user = userEvent.setup();
     const onLoadToVisual = vi.fn();
     const onPublishJson = vi.fn(async () => {});
@@ -19,8 +20,9 @@ describe('JsonDropzoneImporter', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /Unduh Template/i }));
+    expect(screen.getByRole('button', { name: /Starter Lengkap/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Template Patch Audio/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Panduan Format & Skema/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Contoh Template JSON/i })).toBeInTheDocument();
 
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     expect(fileInput).not.toBeNull();
@@ -30,29 +32,36 @@ describe('JsonDropzoneImporter', () => {
     fireEvent.change(fileInput, { target: { files: [validFile] } });
 
     await waitFor(() => {
-      expect(screen.getByText('Contoh Survei Pengalaman Pengguna')).toBeInTheDocument();
+      expect(screen.getByText('riset.json')).toBeInTheDocument();
     });
-    expect(screen.getByText('riset.json')).toBeInTheDocument();
+    expect(screen.getByText(/Siap \(4 pertanyaan/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Buka di Editor Visual/i }));
+    await user.click(screen.getByRole('button', { name: 'Menu aksi hasil JSON' }));
+    await user.click(await screen.findByText('Buka di Editor Visual'));
     expect(onLoadToVisual).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole('button', { name: /Terbitkan Wawancara/i }));
+    await user.click(screen.getByRole('button', { name: 'Menu aksi hasil JSON' }));
+    await user.click(await screen.findByText('Terbitkan Wawancara'));
     expect(onPublishJson).toHaveBeenCalledTimes(1);
   });
 
-  it('shows inline field validation error below JSON editor on blur and clears cleanly when valid', async () => {
+  it('opens manual JSON modal with inline validation and supports partial field patching', async () => {
     const user = userEvent.setup();
+    const draft = createEmptyBuilderDraft();
+    const onApplyPartialPatch = vi.fn();
+
     render(
       <JsonDropzoneImporter
+        currentDraft={draft}
         submitting={false}
         onLoadToVisual={vi.fn()}
+        onApplyPartialPatch={onApplyPartialPatch}
         onPublishJson={vi.fn(async () => {})}
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /Tempel teks JSON secara manual/i }));
-    const textarea = screen.getByPlaceholderText('{"schemaVersion": 1, ...}');
+    await user.click(screen.getByRole('button', { name: /Tempel JSON Manual/i }));
+    const textarea = await screen.findByLabelText('Konten teks JSON wawancara');
     fireEvent.change(textarea, { target: { value: '{"schemaVersion": 1}' } });
     fireEvent.blur(textarea);
 
@@ -63,10 +72,27 @@ describe('JsonDropzoneImporter', () => {
     fireEvent.change(textarea, {
       target: { value: JSON.stringify(buildStarterJsonTemplate(), null, 2) },
     });
-    expect(textarea).not.toHaveAttribute('aria-invalid', 'true');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Periksa & Muat JSON/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
 
-    await user.click(screen.getByRole('button', { name: 'Periksa Teks JSON' }));
-    expect(screen.getByText('Contoh Survei Pengalaman Pengguna')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Ekspor \/ Patch Field/i }));
+    expect(await screen.findByText(/Ekspor Selektif & Patch JSON Parsial/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Terapkan Patch JSON' }));
+    const patchTextarea = await screen.findByLabelText('Tempel JSON patch parsial');
+    fireEvent.change(patchTextarea, {
+      target: {
+        value: JSON.stringify([{ id: 'p1', prompt: 'Pertanyaan diperbarui via patch!' }]),
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Terapkan ke Draf' }));
+    expect(onApplyPartialPatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        questions: expect.arrayContaining([
+          expect.objectContaining({ id: 'p1', prompt: 'Pertanyaan diperbarui via patch!' }),
+        ]),
+      }),
+    );
   });
 });

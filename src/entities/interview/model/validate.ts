@@ -123,7 +123,7 @@ export function validateInterview(
       }
     }
 
-    if (q.type !== 'end' && q.promptAudioUrl) {
+    if (q.promptAudioUrl) {
       const audioRes = validateQuestionAudioUrl(q.promptAudioUrl);
       if (!audioRes.ok) {
         errors.push({

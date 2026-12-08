@@ -65,7 +65,6 @@ describe('Archive and Webhooks refined UI', () => {
       </TooltipProvider>,
     );
 
-    expect(screen.getByText('Ringkasan Kuota Supabase')).toBeInTheDocument();
     expect(screen.getByText('Kapasitas Supabase Storage')).toBeInTheDocument();
     expect(screen.getByText('Kapasitas Supabase Postgres Database')).toBeInTheDocument();
     expect(container.querySelectorAll('img[src="/brands/supabase.svg"]')).toHaveLength(2);

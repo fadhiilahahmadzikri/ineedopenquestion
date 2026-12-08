@@ -1,10 +1,11 @@
-import Link from 'next/link';
-import { CheckCircle2Icon } from 'lucide-react';
 import { getPublishedInterviewBySlug } from '@/entities/interview/server';
+import {
+  resolveQuestionAudioMap,
+  resolveQuestionAudioWordsMap,
+} from '@/features/play-question-audio/server';
 import { PAGE_ROUTES } from '@/shared/config';
-import { getDictionary, getHtmlLang } from '@/shared/i18n';
-import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card';
+import { getDictionary } from '@/shared/i18n';
+import { InterviewCompleteClient } from './InterviewCompleteClient';
 
 export async function InterviewCompletePage({
   params,
@@ -17,34 +18,30 @@ export async function InterviewCompletePage({
   const t = getDictionary(locale);
   const endNode = published?.definition.questions.find((q) => q.type === 'end');
 
+  const closingAudioSrc =
+    published && endNode?.type === 'end'
+      ? (resolveQuestionAudioMap(slug, published.definition)[endNode.id] ?? null)
+      : null;
+
+  const wordsMap =
+    published && endNode?.type === 'end'
+      ? await resolveQuestionAudioWordsMap(published.definition)
+      : {};
+  const closingWords =
+    endNode?.type === 'end' ? (wordsMap[endNode.id] ?? undefined) : undefined;
+
   return (
-    <div
-      lang={getHtmlLang(locale)}
-      className="flex flex-1 flex-col items-center justify-center py-6"
-    >
-      <Card className="w-full text-center">
-        <CardHeader className="items-center gap-3">
-          <CheckCircle2Icon className="size-10 text-foreground" />
-          <CardTitle className="text-xl font-semibold">
-            {endNode?.type === 'end' ? endNode.title : t.doneDefaultTitle}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {endNode?.type === 'end' ? endNode.message : t.doneDefaultMessage}
-          </p>
-        </CardContent>
-        <CardFooter>
-          <Button
-            render={<Link href={PAGE_ROUTES.INTERVIEW_LANDING(slug)} />}
-            nativeButton={false}
-            variant="secondary"
-            className="h-11 w-full rounded-xl"
-          >
-            {t.appName}
-          </Button>
-        </CardFooter>
-      </Card>
-    </div>
+    <InterviewCompleteClient
+      locale={locale}
+      title={endNode?.type === 'end' ? endNode.title : t.doneDefaultTitle}
+      message={endNode?.type === 'end' ? endNode.message : t.doneDefaultMessage}
+      closingAudioSrc={closingAudioSrc}
+      closingSrt={endNode?.type === 'end' ? endNode.promptAudioSrt : undefined}
+      closingWords={closingWords}
+      actionLabel={endNode?.type === 'end' ? endNode.actionLabel : undefined}
+      actionUrl={endNode?.type === 'end' ? endNode.actionUrl : undefined}
+      homeHref={PAGE_ROUTES.INTERVIEW_LANDING(slug)}
+      homeLabel={t.appName}
+    />
   );
 }
