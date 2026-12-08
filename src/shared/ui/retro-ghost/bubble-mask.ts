@@ -20,6 +20,19 @@ const TONE_RAMP: readonly [RgbColor, RgbColor, RgbColor, RgbColor] = [
   [166, 177, 242],
 ];
 
+const CENTER_TAIL_ROWS: readonly (readonly [number, number, number])[] = [
+  [38, 49, 62],
+  [39, 50, 61],
+  [40, 50, 61],
+  [41, 51, 60],
+  [42, 52, 59],
+  [43, 53, 58],
+  [44, 53, 58],
+  [45, 54, 57],
+  [46, 54, 57],
+  [47, 55, 56],
+];
+
 const LEFT_TAIL_ROWS: readonly (readonly [number, number, number])[] = [
   [38, 21, 31],
   [39, 21, 30],
@@ -28,8 +41,9 @@ const LEFT_TAIL_ROWS: readonly (readonly [number, number, number])[] = [
   [42, 19, 25],
   [43, 19, 24],
   [44, 18, 22],
-  [45, 18, 20],
-  [46, 18, 18],
+  [45, 18, 21],
+  [46, 18, 19],
+  [47, 18, 18],
 ];
 
 function buildBubbleVariantMask(tailSide: BubbleTailSide): BubbleMask {
@@ -47,7 +61,8 @@ function buildBubbleVariantMask(tailSide: BubbleTailSide): BubbleMask {
     }
   }
 
-  for (const [ty, rawStart, rawEnd] of LEFT_TAIL_ROWS) {
+  const tailRows = tailSide === 'center' ? CENTER_TAIL_ROWS : LEFT_TAIL_ROWS;
+  for (const [ty, rawStart, rawEnd] of tailRows) {
     const txStart = tailSide === 'right' ? BUBBLE_W - 1 - rawEnd : rawStart;
     const txEnd = tailSide === 'right' ? BUBBLE_W - 1 - rawStart : rawEnd;
     for (let x = txStart; x <= txEnd; x++) {
@@ -70,11 +85,19 @@ function buildBubbleVariantMask(tailSide: BubbleTailSide): BubbleMask {
 }
 
 export const RETRO_BUBBLE_MASKS = {
+  center: buildBubbleVariantMask('center'),
   left: buildBubbleVariantMask('left'),
   right: buildBubbleVariantMask('right'),
+  tipCenterRatioX: 0.5,
   tipLeftRatioX: 18.5 / BUBBLE_W,
   tipRightRatioX: (BUBBLE_W - 1 - 18.5) / BUBBLE_W,
 } as const;
+
+export function resolveBubbleTipRatioX(tailSide: BubbleTailSide): number {
+  if (tailSide === 'center') return RETRO_BUBBLE_MASKS.tipCenterRatioX;
+  if (tailSide === 'right') return RETRO_BUBBLE_MASKS.tipRightRatioX;
+  return RETRO_BUBBLE_MASKS.tipLeftRatioX;
+}
 
 /**
  * Writes an animated Bayer-dithered retro speech bubble frame into an RGBA pixel buffer.

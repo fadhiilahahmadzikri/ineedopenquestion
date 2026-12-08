@@ -8,7 +8,7 @@ import {
   splitTextIntoBubblePages,
   splitTimedWordsIntoBubblePages,
 } from '@/shared/lib/stt';
-import { RETRO_BUBBLE_MASKS, renderBubbleFrame } from './bubble-mask';
+import { renderBubbleFrame, resolveBubbleTipRatioX } from './bubble-mask';
 import {
   BUBBLE_H,
   BUBBLE_W,
@@ -71,7 +71,7 @@ function SubtitleBubbleText({ bubble }: { bubble: RetroBubbleMeta }) {
     : activePage.words;
 
   return (
-    <p className="relative z-10 line-clamp-3 px-4 pt-1.5 pb-4 text-center font-sans text-[13px] font-medium leading-[1.32] tracking-tight text-[#1a2038] sm:text-[14px]">
+    <p className="relative z-10 line-clamp-3 px-4 pt-2 pb-6 text-center font-sans text-[13px] font-medium leading-[1.32] tracking-tight text-[#1a2038] sm:text-[14px]">
       {visibleWords.map((w, idx) => (
         <Fragment key={`${bubble.id}:${activePageIdx}:${idx}:${w.text}`}>
           {idx > 0 ? ' ' : ''}
@@ -142,8 +142,8 @@ function IdleOrSpoofBubbleText({
     <p
       className={
         isSpoof
-          ? 'relative z-10 line-clamp-3 px-4 pt-1.5 pb-4 text-center font-sans text-[13px] font-semibold leading-[1.32] tracking-tight text-[#121629] sm:text-[14px]'
-          : 'relative z-10 line-clamp-3 px-4 pt-1.5 pb-4 text-center font-sans text-[13px] font-medium leading-[1.32] tracking-tight text-[#1a2038] sm:text-[14px]'
+          ? 'relative z-10 line-clamp-3 px-4 pt-2 pb-6 text-center font-sans text-[13px] font-semibold leading-[1.32] tracking-tight text-[#121629] sm:text-[14px]'
+          : 'relative z-10 line-clamp-3 px-4 pt-2 pb-6 text-center font-sans text-[13px] font-medium leading-[1.32] tracking-tight text-[#1a2038] sm:text-[14px]'
       }
     >
       {shownText}
@@ -185,7 +185,7 @@ function ActiveRetroGhostBubble({
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    const tailSide = bubble.tailSide === 'right' ? 'right' : 'left';
+    const tailSide = bubble.tailSide;
     const imageData = ctx.createImageData(BUBBLE_W, BUBBLE_H);
     const isSpoof = bubble.variant === 'spoof';
 
@@ -246,11 +246,7 @@ export function RetroGhostBubble({
   onTypeChar,
 }: RetroGhostBubbleProps) {
   const isContained = positioning === 'container';
-  const tipOriginX = bubble
-    ? bubble.tailSide === 'right'
-      ? RETRO_BUBBLE_MASKS.tipRightRatioX * 100
-      : RETRO_BUBBLE_MASKS.tipLeftRatioX * 100
-    : 50;
+  const tipOriginX = bubble ? resolveBubbleTipRatioX(bubble.tailSide) * 100 : 50;
 
   return (
     <div

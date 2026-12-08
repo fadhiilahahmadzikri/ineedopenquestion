@@ -26,6 +26,7 @@ import {
   isOverlayDialogOpen,
   measureHomeAnchor,
   measureStripBounds,
+  resolveBubbleTailSide,
   resolveGhostFrameSpace,
   type GhostStripBounds,
   type TrailSnapshot,
@@ -60,8 +61,9 @@ export interface UseRetroGhostEngineOptions {
   containerRef?: RefObject<HTMLElement | null>;
 }
 
-function resolveSpriteSizePx(vw: number, size?: RetroGhostSize): number {
-  return vw >= 640
+function resolveSpriteSizePx(size?: RetroGhostSize): number {
+  const mediaVw = typeof window !== 'undefined' ? window.innerWidth : 900;
+  return mediaVw >= 640
     ? (size?.desktop ?? DEFAULT_GHOST_SIZE.desktop)
     : (size?.mobile ?? DEFAULT_GHOST_SIZE.mobile);
 }
@@ -114,12 +116,12 @@ export function useRetroGhostEngine({
   const positioningRef = useRef(positioning);
   const elevatedOverlayRef = useRef(elevatedOverlay);
   const externalBubbleRef = useRef(externalBubble);
-  const externalTailSideRef = useRef<BubbleTailSide>('left');
+  const externalTailSideRef = useRef<BubbleTailSide>('center');
 
   const soundEngineRef = useRef<RetroSoundEngine | null>(null);
   const activeBubbleMetaRef = useRef<RetroBubbleMeta | null>(null);
   const [activeBubble, setActiveBubble] = useState<RetroBubbleMeta | null>(null);
-  const [externalTailSide, setExternalTailSide] = useState<BubbleTailSide>('left');
+  const [externalTailSide, setExternalTailSide] = useState<BubbleTailSide>('center');
 
   useEffect(() => {
     targetRgbRef.current = hexToRgb(color);
@@ -219,7 +221,7 @@ export function useRetroGhostEngine({
             anchorRef.current,
             initAnchor.x,
             initAnchor.y,
-            resolveSpriteSizePx(initSpace.vw, sizeRef.current) / 2,
+            resolveSpriteSizePx(sizeRef.current) / 2,
             initSpace.originX,
             initSpace.originY,
           )
@@ -240,7 +242,7 @@ export function useRetroGhostEngine({
           anchorRef.current,
           state.anchorX,
           state.anchorY,
-          resolveSpriteSizePx(space.vw, sizeRef.current) / 2,
+          resolveSpriteSizePx(sizeRef.current) / 2,
           space.originX,
           space.originY,
         );
@@ -283,8 +285,7 @@ export function useRetroGhostEngine({
       if (!text) return;
 
       bubbleCounter += 1;
-      const vw = typeof window !== 'undefined' ? window.innerWidth : 800;
-      const tailSide = state.posX > vw * 0.56 ? 'right' : 'left';
+      const tailSide = resolveBubbleTailSide(state.posX, getSpace().vw);
       const nextMeta: RetroBubbleMeta = { id: bubbleCounter, text, variant, tailSide };
       activeBubbleMetaRef.current = nextMeta;
       setActiveBubble(nextMeta);
@@ -333,7 +334,7 @@ export function useRetroGhostEngine({
           anchorRef.current,
           state.anchorX,
           state.anchorY,
-          resolveSpriteSizePx(vw, sizeRef.current) / 2,
+          resolveSpriteSizePx(sizeRef.current) / 2,
           space.originX,
           space.originY,
         );
@@ -390,14 +391,15 @@ export function useRetroGhostEngine({
       const fogFactor = clampedZ < 0 ? clamp(-clampedZ * 0.42, 0, 0.42) : 0;
 
       const palette = buildRetroGhostPalette(currentRgb, fogRgbRef.current, fogFactor);
-      const spritePx = resolveSpriteSizePx(vw, sizeRef.current);
+      const spritePx = resolveSpriteSizePx(sizeRef.current);
       const floatBob =
         Math.sin(elapsed * (2.2 + smoothedVoice * 1.1)) * (2.6 + smoothedVoice * 0.9) +
         Math.abs(Math.sin(elapsed * 1.2)) * 1.1;
+      const bobOffset = floatBob + step.rightHopPx * 0.22;
 
       renderGhostPixelFrame(ctx, imageData, {
         t: elapsed,
-        bobOffset: floatBob + step.rightHopPx * 0.22,
+        bobOffset,
         trailX: clamp(-state.smoothVelX * 0.018, -11.5, 11.5),
         flareVert: clamp(-state.smoothVelY * 0.008, -3.5, 4.0) + smoothedVoice * 0.85,
         gazeYaw: state.currentGazeYaw,
@@ -408,7 +410,7 @@ export function useRetroGhostEngine({
         palette,
       });
 
-      const currentTailSide: BubbleTailSide = state.posX > vw * 0.56 ? 'right' : 'left';
+      const currentTailSide = resolveBubbleTailSide(state.posX, vw);
       if (currentTailSide !== externalTailSideRef.current) {
         externalTailSideRef.current = currentTailSide;
         if (externalBubbleRef.current) {
@@ -448,7 +450,8 @@ export function useRetroGhostEngine({
         bubbleWrapEl: bubbleWrapRef.current,
         activeBubbleMeta: renderBubbleMeta,
         elevatedOverlay: elevatedOverlayRef.current,
-        spriteHeadOffsetPx: spritePx * 0.28,
+        spritePx,
+        bobOffset,
         isContained: space.isContained,
       });
 

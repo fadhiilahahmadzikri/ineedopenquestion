@@ -1,4 +1,4 @@
-import { RETRO_BUBBLE_MASKS } from './bubble-mask';
+import { resolveBubbleTipRatioX } from './bubble-mask';
 import {
   BUBBLE_DIMENSIONS,
   GRID_SIZE,
@@ -158,31 +158,54 @@ export function pickWanderTarget(
 }
 
 /**
+ * Selects centered head-crown tail by default and flips toward inner side only
+ * near viewport edges to keep the bubble safely inside screen bounds.
+ */
+export function resolveBubbleTailSide(posX: number, vw: number): BubbleTailSide {
+  if (posX < vw * 0.26) return 'left';
+  if (posX > vw * 0.74) return 'right';
+  return 'center';
+}
+
+/**
+ * Computes exact CSS Y coordinate of the ghost head top crown (grid y = 16.5 + bobOffset),
+ * accounting for transformOrigin ('50% 62%') and live bounce/depth scaleY.
+ */
+export function computeGhostCrownScreenY(params: {
+  renderY: number;
+  spritePx: number;
+  scaleY: number;
+  bobOffset: number;
+}): number {
+  const crownGridY = 16.5 + params.bobOffset;
+  const crownFraction = crownGridY / GRID_SIZE;
+  return params.renderY + 0.12 * params.spritePx + (crownFraction - 0.62) * params.spritePx * params.scaleY;
+}
+
+/**
  * Computes clamped screen position and perspective scale for the speech bubble so
- * its tail stays locked above the ghost head without clipping off-screen.
+ * its tail stays locked snugly on the mascot head crown without clipping off-screen.
  */
 export function computeBubbleTransform(params: {
   posX: number;
-  renderY: number;
+  crownScreenY: number;
   clampedZ: number;
   depthScale: number;
   tailSide: BubbleTailSide;
   tipRatioX: number;
   vw: number;
   vh: number;
-  spriteHeadOffsetPx?: number;
   isContained?: boolean;
 }): { opacity: string; transform: string } {
   const {
     posX,
-    renderY,
+    crownScreenY,
     clampedZ,
     depthScale,
     tailSide,
     tipRatioX,
     vw,
     vh,
-    spriteHeadOffsetPx = 58,
     isContained = false,
   } = params;
   const isWide = isContained ? false : vw >= 640;
@@ -191,10 +214,12 @@ export function computeBubbleTransform(params: {
     : BUBBLE_DIMENSIONS.mobile;
 
   const bubbleScale = clamp(depthScale, 0.48, 1.36);
-  const headOffset = spriteHeadOffsetPx * depthScale;
 
-  const anchorX = posX + (tailSide === 'left' ? 10 : -10) * depthScale;
-  const anchorY = renderY - headOffset;
+  const anchorOffsetX =
+    tailSide === 'center' ? 0 : (tailSide === 'left' ? 10 : -10) * depthScale;
+  const anchorX = posX + anchorOffsetX;
+  // Offset slightly below the 1px tip border (row 48 of 50) so the tip visually kisses the crown.
+  const anchorY = crownScreenY + 2.5 * bubbleScale;
 
   const scaledLeftOverhang = bubbleW * tipRatioX * bubbleScale;
   const scaledRightOverhang = bubbleW * (1 - tipRatioX) * bubbleScale;
@@ -237,7 +262,8 @@ export function applyGhostDomTransforms(params: {
   bubbleWrapEl: HTMLDivElement | null;
   activeBubbleMeta: RetroBubbleMeta | null;
   elevatedOverlay?: boolean;
-  spriteHeadOffsetPx?: number;
+  spritePx: number;
+  bobOffset: number;
   isContained?: boolean;
 }): void {
   const {
@@ -256,7 +282,8 @@ export function applyGhostDomTransforms(params: {
     bubbleWrapEl,
     activeBubbleMeta,
     elevatedOverlay = false,
-    spriteHeadOffsetPx = 58,
+    spritePx,
+    bobOffset,
     isContained = false,
   } = params;
 
@@ -319,21 +346,23 @@ export function applyGhostDomTransforms(params: {
   if (bubbleWrapEl) {
     bubbleWrapEl.style.zIndex = elevatedOverlay ? '60' : '30';
     if (activeBubbleMeta) {
-      const tailSide = activeBubbleMeta.tailSide === 'right' ? 'right' : 'left';
-      const tipRatioX =
-        tailSide === 'right'
-          ? RETRO_BUBBLE_MASKS.tipRightRatioX
-          : RETRO_BUBBLE_MASKS.tipLeftRatioX;
+      const tailSide = activeBubbleMeta.tailSide;
+      const tipRatioX = resolveBubbleTipRatioX(tailSide);
+      const crownScreenY = computeGhostCrownScreenY({
+        renderY,
+        spritePx,
+        scaleY,
+        bobOffset,
+      });
       const layout = computeBubbleTransform({
         posX: state.posX,
-        renderY,
+        crownScreenY,
         clampedZ,
         depthScale,
         tailSide,
         tipRatioX,
         vw,
         vh,
-        spriteHeadOffsetPx,
         isContained,
       });
       bubbleWrapEl.style.opacity = layout.opacity;

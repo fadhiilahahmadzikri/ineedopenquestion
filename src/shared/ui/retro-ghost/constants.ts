@@ -69,7 +69,7 @@ export const GAZE_SEQUENCE: readonly GazeStep[] = [
 ];
 
 export type BubbleVariant = 'idle' | 'spoof' | 'subtitle';
-export type BubbleTailSide = 'left' | 'right';
+export type BubbleTailSide = 'center' | 'left' | 'right';
 export type RetroGhostConfinement = 'viewport' | 'strip';
 export type RetroGhostPositioning = 'viewport' | 'container';
 

@@ -1,3 +1,4 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
@@ -58,7 +59,12 @@ vi.mock('@/shared/lib/db', () => ({
   }),
 }));
 
-import { checkGroqAdmission, loadGroqLimitsFromEnv, recordGroqAttempt } from './groq-budget.server';
+import {
+  buildGroqUsageWindowSelect,
+  checkGroqAdmission,
+  loadGroqLimitsFromEnv,
+  recordGroqAttempt,
+} from './groq-budget.server';
 
 describe('groq-budget governor (T3 quota admission & 429 persistence)', () => {
   beforeEach(() => {
@@ -103,5 +109,18 @@ describe('groq-budget governor (T3 quota admission & 429 persistence)', () => {
 
     expect(mockDbState.insertedLedger[0]?.billedSeconds).toBe(10);
     expect(mockDbState.pausedUpdates).toHaveLength(1);
+  });
+
+  it('serializes windowed timestamp filter thresholds as ISO strings rather than Date objects', () => {
+    const dialect = new PgDialect();
+    const { selection } = buildGroqUsageWindowSelect(new Date('2026-12-08T19:41:24.000Z'));
+
+    for (const expr of Object.values(selection)) {
+      const compiled = dialect.sqlToQuery(expr);
+      for (const param of compiled.params) {
+        expect(param instanceof Date).toBe(false);
+        expect(typeof param).toBe('string');
+      }
+    }
   });
 });

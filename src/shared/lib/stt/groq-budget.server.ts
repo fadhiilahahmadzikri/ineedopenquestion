@@ -50,24 +50,32 @@ function startOfUtcDay(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0));
 }
 
+export function buildGroqUsageWindowSelect(now: Date) {
+  const oneMinAgoIso = new Date(now.getTime() - 60_000).toISOString();
+  const oneHourAgoIso = new Date(now.getTime() - 3_600_000).toISOString();
+  const utcDayStart = startOfUtcDay(now);
+  const utcDayStartIso = utcDayStart.toISOString();
+  const earliest = new Date(Math.min(now.getTime() - 3_600_000, utcDayStart.getTime()));
+
+  return {
+    utcDayStart,
+    earliest,
+    selection: {
+      rpm: sql<number>`count(*) filter (where ${groqUsageLedger.createdAt} >= ${oneMinAgoIso}::timestamptz)::int`,
+      ashSeconds: sql<number>`coalesce(sum(${groqUsageLedger.billedSeconds}) filter (where ${groqUsageLedger.createdAt} >= ${oneHourAgoIso}::timestamptz), 0)::int`,
+      rpd: sql<number>`count(*) filter (where ${groqUsageLedger.createdAt} >= ${utcDayStartIso}::timestamptz)::int`,
+      asdSeconds: sql<number>`coalesce(sum(${groqUsageLedger.billedSeconds}) filter (where ${groqUsageLedger.createdAt} >= ${utcDayStartIso}::timestamptz), 0)::int`,
+    },
+  };
+}
+
 async function queryWindowedGroqUsage(now: Date) {
   const db = getDb();
-  const oneMinAgo = new Date(now.getTime() - 60_000);
-  const oneHourAgo = new Date(now.getTime() - 3_600_000);
-  const utcDayStart = startOfUtcDay(now);
-  const earliest = oneHourAgo < utcDayStart ? oneHourAgo : utcDayStart;
+  const { utcDayStart, earliest, selection } = buildGroqUsageWindowSelect(now);
 
   const [stateRows, usageRows] = await Promise.all([
     db.select().from(groqBudgetState).where(eq(groqBudgetState.id, 1)).limit(1),
-    db
-      .select({
-        rpm: sql<number>`count(*) filter (where ${groqUsageLedger.createdAt} >= ${oneMinAgo})::int`,
-        ashSeconds: sql<number>`coalesce(sum(${groqUsageLedger.billedSeconds}) filter (where ${groqUsageLedger.createdAt} >= ${oneHourAgo}), 0)::int`,
-        rpd: sql<number>`count(*) filter (where ${groqUsageLedger.createdAt} >= ${utcDayStart})::int`,
-        asdSeconds: sql<number>`coalesce(sum(${groqUsageLedger.billedSeconds}) filter (where ${groqUsageLedger.createdAt} >= ${utcDayStart}), 0)::int`,
-      })
-      .from(groqUsageLedger)
-      .where(gte(groqUsageLedger.createdAt, earliest)),
+    db.select(selection).from(groqUsageLedger).where(gte(groqUsageLedger.createdAt, earliest)),
   ]);
 
   return {

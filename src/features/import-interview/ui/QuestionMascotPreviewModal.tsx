@@ -175,7 +175,7 @@ function ActivePreviewStage({
     <div className="flex flex-col items-center gap-4 pb-1">
       <RetroGhostMascot
         positioning="container"
-        className="h-72 w-full"
+        className="h-[304px] w-full"
         confinement="strip"
         decoyEnabled={false}
         wanderEnabled={false}
