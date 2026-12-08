@@ -20,8 +20,8 @@ concurrency:
 
 env:
   PG_MAJOR: '17'
-  RCLONE_VERSION: 'v1.68.2'
-  AGE_VERSION: 'v1.4.0'
+  RCLONE_INSTALL_VERSION: 'v1.68.2'
+  AGE_INSTALL_VERSION: 'v1.4.0'
   DRIVE_REMOTE: 'gdrive:supabase-backups'
   EXPECTED_TABLES: 'interviews interview_sessions answers keepalive'
   MIN_DUMP_BYTES: '10000'
@@ -62,11 +62,11 @@ jobs:
           sudo apt-get install -y -qq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" zip unzip jq
-          curl -fsSL -o age.tar.gz "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz"
+          curl -fsSL -o age.tar.gz "https://github.com/FiloSottile/age/releases/download/${AGE_INSTALL_VERSION}/age-${AGE_INSTALL_VERSION}-linux-amd64.tar.gz"
           tar -xzf age.tar.gz
           sudo install -m 0755 age/age age/age-keygen age/age-plugin-pq /usr/local/bin/
           rm -rf age.tar.gz age
-          curl -fsSL -o rclone.zip "https://downloads.rclone.org/${RCLONE_VERSION}/rclone-${RCLONE_VERSION}-linux-amd64.zip"
+          curl -fsSL -o rclone.zip "https://downloads.rclone.org/${RCLONE_INSTALL_VERSION}/rclone-${RCLONE_INSTALL_VERSION}-linux-amd64.zip"
           unzip -q rclone.zip
           sudo install -m 0755 rclone-*-linux-amd64/rclone /usr/local/bin/rclone
           rm -rf rclone.zip rclone-*-linux-amd64
