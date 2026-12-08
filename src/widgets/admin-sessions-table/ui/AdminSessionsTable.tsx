@@ -14,14 +14,13 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   EyeIcon,
   MessageSquareTextIcon,
 } from 'lucide-react';
 import { LiveSessionStatusBadge } from '@/entities/session';
 import { PAGE_ROUTES } from '@/shared/config';
-import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
+import { cn } from '@/shared/lib/utils';
+import { ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import {
   Empty,
@@ -31,6 +30,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/shared/ui/empty';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+  buildPaginationPages,
+} from '@/shared/ui/pagination';
 import { RetroGhostMiniAvatar } from '@/shared/ui/retro-ghost';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 
@@ -85,6 +94,22 @@ function buildPageHref(
   return qs ? `${basePath}?${qs}` : basePath;
 }
 
+function formatSessionDate(startedAt: Date | string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(startedAt));
+}
+
+function formatSessionTime(startedAt: Date | string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(startedAt));
+}
+
 function SortIndicator({ sorted }: { sorted: false | 'asc' | 'desc' }) {
   if (sorted === 'asc') return <ArrowUpIcon className="size-3.5" aria-hidden="true" />;
   if (sorted === 'desc') return <ArrowDownIcon className="size-3.5" aria-hidden="true" />;
@@ -123,11 +148,13 @@ export function AdminSessionsTable({
                   : 'Sesi belum berjawab';
               const secondarySnippet =
                 s.respondentName && s.firstAnswerPreview ? `“${s.firstAnswerPreview}”` : null;
+              const dateLabel = formatSessionDate(s.startedAt);
+              const timeLabel = formatSessionTime(s.startedAt);
 
               return (
-                <div className="flex min-w-0 items-center gap-3">
-                  <SkeuomorphicShelter size="sm">
-                    <RetroGhostMiniAvatar className="size-6" />
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <SkeuomorphicShelter size="lg">
+                    <RetroGhostMiniAvatar className="size-8" />
                   </SkeuomorphicShelter>
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <Link
@@ -140,7 +167,7 @@ export function AdminSessionsTable({
                       <p className="truncate text-xs text-muted-foreground">{secondarySnippet}</p>
                     ) : null}
                     <p className="truncate text-[11px] text-muted-foreground sm:hidden">
-                      {s.activeAnswerCount} jawaban · {new Date(s.startedAt).toLocaleString('id-ID')}
+                      {s.activeAnswerCount} jawaban · {dateLabel} {timeLabel}
                     </p>
                   </div>
                 </div>
@@ -154,7 +181,7 @@ export function AdminSessionsTable({
                 id: 'interview',
                 header: 'Wawancara',
                 cell: (info) => (
-                  <span className="block max-w-44 truncate text-xs text-muted-foreground">
+                  <span className="block max-w-52 truncate text-xs text-muted-foreground">
                     {info.getValue()}
                   </span>
                 ),
@@ -175,17 +202,26 @@ export function AdminSessionsTable({
           id: 'answers',
           header: 'Jawaban',
           cell: (info) => (
-            <span className="text-xs tabular-nums text-muted-foreground">
+            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
               {info.getValue()} pertanyaan
             </span>
           ),
         }),
         columnHelper.accessor((row) => new Date(row.startedAt).getTime(), {
-          id: 'startedAt',
-          header: 'Waktu',
+          id: 'startedDate',
+          header: 'Tanggal',
           cell: (info) => (
             <span className="whitespace-nowrap text-xs text-muted-foreground">
-              {new Date(info.row.original.startedAt).toLocaleString('id-ID')}
+              {formatSessionDate(info.row.original.startedAt)}
+            </span>
+          ),
+        }),
+        columnHelper.accessor((row) => new Date(row.startedAt).getTime(), {
+          id: 'startedTime',
+          header: 'Jam',
+          cell: (info) => (
+            <span className="font-mono whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+              {formatSessionTime(info.row.original.startedAt)}
             </span>
           ),
         }),
@@ -254,6 +290,8 @@ export function AdminSessionsTable({
 
   const rangeStart = (page - 1) * pageSize + 1;
   const rangeEnd = Math.min(totalCount, page * pageSize);
+  const safeTotalPages = Math.max(1, totalPages);
+  const pageItems = buildPaginationPages(page, safeTotalPages);
 
   const tableContent = (
     <>
@@ -265,15 +303,23 @@ export function AdminSessionsTable({
                 {headerGroup.headers.map((header) => {
                   const colId = header.column.id;
                   const canSort = header.column.getCanSort();
+                  const isActions = colId === 'actions';
                   const hiddenMobile =
-                    colId === 'interview' || colId === 'answers' || colId === 'startedAt'
+                    colId === 'interview' ||
+                    colId === 'answers' ||
+                    colId === 'startedDate' ||
+                    colId === 'startedTime'
                       ? 'hidden sm:table-cell'
                       : '';
                   return (
                     <th
                       key={header.id}
                       scope="col"
-                      className={`px-4 py-2.5 font-medium sm:px-5 ${hiddenMobile} ${colId === 'actions' ? 'text-right' : ''}`}
+                      className={cn(
+                        'px-4 py-2.5 font-medium whitespace-nowrap sm:px-5',
+                        hiddenMobile,
+                        isActions && 'sticky right-0 z-10 bg-card text-right',
+                      )}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -295,17 +341,35 @@ export function AdminSessionsTable({
           </thead>
           <tbody className="divide-y divide-border/50 bg-card">
             {table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="transition-colors hover:bg-accent/30">
+              <tr
+                key={row.id}
+                className="group/tr transition-colors hover:bg-muted/25"
+              >
                 {row.getAllCells().map((cell) => {
                   const colId = cell.column.id;
+                  const isActions = colId === 'actions';
                   const hiddenMobile =
-                    colId === 'interview' || colId === 'answers' || colId === 'startedAt'
+                    colId === 'interview' ||
+                    colId === 'answers' ||
+                    colId === 'startedDate' ||
+                    colId === 'startedTime'
                       ? 'hidden sm:table-cell'
                       : '';
                   return (
                     <td
                       key={cell.id}
-                      className={`px-4 py-3 align-middle sm:px-5 ${hiddenMobile}`}
+                      className={cn(
+                        'px-4 py-3 align-middle sm:px-5',
+                        hiddenMobile,
+                        colId === 'status' ||
+                          colId === 'answers' ||
+                          colId === 'startedDate' ||
+                          colId === 'startedTime'
+                          ? 'whitespace-nowrap'
+                          : '',
+                        isActions &&
+                          'sticky right-0 z-10 bg-card transition-colors group-hover/tr:bg-card',
+                      )}
                     >
                       <table.FlexRender cell={cell} />
                     </td>
@@ -322,61 +386,49 @@ export function AdminSessionsTable({
           Menampilkan {rangeStart}-{rangeEnd} dari {totalCount} sesi
         </span>
 
-        {totalPages > 1 ? (
-          <div className="flex items-center gap-1.5">
-            {onPageChange ? (
-              <>
-                <ActionIconButton
-                  label="Halaman sebelumnya"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => onPageChange(Math.max(1, page - 1))}
-                  icon={<ChevronLeftIcon className="size-4" aria-hidden="true" />}
-                />
-                <span className="px-1">
-                  {page} / {totalPages}
-                </span>
-                <ActionIconButton
-                  label="Halaman berikutnya"
-                  variant="outline"
-                  disabled={page >= totalPages}
-                  onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-                  icon={<ChevronRightIcon className="size-4" aria-hidden="true" />}
-                />
-              </>
-            ) : (
-              <>
-                <Button
-                  render={<Link href={buildPageHref(basePath, Math.max(1, page - 1), queryParams)} />}
-                  nativeButton={false}
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="Halaman sebelumnya"
-                  aria-disabled={page <= 1}
-                  className={page <= 1 ? 'pointer-events-none opacity-50' : undefined}
-                >
-                  <ChevronLeftIcon className="size-4" aria-hidden="true" />
-                </Button>
-                <span className="px-1">
-                  {page} / {totalPages}
-                </span>
-                <Button
-                  render={
-                    <Link href={buildPageHref(basePath, Math.min(totalPages, page + 1), queryParams)} />
-                  }
-                  nativeButton={false}
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="Halaman berikutnya"
-                  aria-disabled={page >= totalPages}
-                  className={page >= totalPages ? 'pointer-events-none opacity-50' : undefined}
-                >
-                  <ChevronRightIcon className="size-4" aria-hidden="true" />
-                </Button>
-              </>
+        <Pagination>
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                disabled={page <= 1}
+                href={onPageChange ? undefined : buildPageHref(basePath, Math.max(1, page - 1), queryParams)}
+                onClick={onPageChange ? () => onPageChange(Math.max(1, page - 1)) : undefined}
+              />
+            </PaginationItem>
+
+            {pageItems.map((item, idx) =>
+              item === 'ellipsis' ? (
+                <PaginationItem key={`el-${idx}`}>
+                  <PaginationEllipsis />
+                </PaginationItem>
+              ) : (
+                <PaginationItem key={item}>
+                  <PaginationLink
+                    isActive={item === page}
+                    href={onPageChange ? undefined : buildPageHref(basePath, item, queryParams)}
+                    onClick={onPageChange ? () => onPageChange(item) : undefined}
+                  >
+                    {item}
+                  </PaginationLink>
+                </PaginationItem>
+              ),
             )}
-          </div>
-        ) : null}
+
+            <PaginationItem>
+              <PaginationNext
+                disabled={page >= safeTotalPages}
+                href={
+                  onPageChange
+                    ? undefined
+                    : buildPageHref(basePath, Math.min(safeTotalPages, page + 1), queryParams)
+                }
+                onClick={
+                  onPageChange ? () => onPageChange(Math.min(safeTotalPages, page + 1)) : undefined
+                }
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
       </div>
     </>
   );

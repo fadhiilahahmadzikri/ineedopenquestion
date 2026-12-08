@@ -19,7 +19,6 @@ interface AdminSessionsViewProps {
   lockedInterviewId?: string;
   showInterviewColumn?: boolean;
   embedded?: boolean;
-  sectionTitle?: string;
   headerActions?: ReactNode;
   emptyMessage?: string;
 }
@@ -32,7 +31,6 @@ export function AdminSessionsView({
   lockedInterviewId,
   showInterviewColumn = true,
   embedded = false,
-  sectionTitle,
   headerActions,
   emptyMessage,
 }: AdminSessionsViewProps) {
@@ -148,18 +146,11 @@ export function AdminSessionsView({
   if (embedded) {
     return (
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-        <div className="flex flex-col gap-3 border-b border-border/60 px-4 py-4 sm:px-5">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-medium text-foreground">
-              {sectionTitle ?? 'Daftar Narasumber'} ({activeData.totalCount})
-            </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 px-4 py-3.5 sm:px-5">
+          {filterBar}
+          <div className="flex shrink-0 items-center gap-2">
             {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {filterBar}
-            {headerActions ? (
-              <div className="flex shrink-0 items-center gap-2">{headerActions}</div>
-            ) : null}
+            {headerActions}
           </div>
         </div>
         {tableNode}
@@ -171,15 +162,12 @@ export function AdminSessionsView({
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {filterBar}
-        <div className="flex shrink-0 items-center gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {isFetching ? <Spinner className="size-3.5" /> : null}
-            <span>{activeData.totalCount} sesi</span>
+        {isFetching || headerActions ? (
+          <div className="flex shrink-0 items-center gap-2">
+            {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
+            {headerActions}
           </div>
-          {headerActions ? (
-            <div className="flex shrink-0 items-center gap-2">{headerActions}</div>
-          ) : null}
-        </div>
+        ) : null}
       </div>
       {tableNode}
     </div>

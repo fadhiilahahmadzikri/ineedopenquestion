@@ -143,27 +143,18 @@ export function InterviewCompleteClient({
   }, [chimeDone, closingAudioSrc]);
 
   const activeBubble = useMemo(() => {
+    if (!promptAudio.isPlaying) return null;
+
     if (srtCues.length > 0) {
-      if (promptAudio.isPlaying) {
-        const active = findActiveSrtCue(srtCues, promptAudio.currentTimeSec);
-        if (active) {
-          return {
-            id: active.index,
-            text: active.text,
-            cueStartSec: active.startSec,
-            cueEndSec: active.endSec,
-            words: deriveCueWordsWithTimings(active, closingWords),
-            currentTimeSec: promptAudio.currentTimeSec,
-          };
-        }
-      }
-      const first = srtCues[0]!;
+      const active = findActiveSrtCue(srtCues, promptAudio.currentTimeSec);
+      if (!active) return null;
       return {
-        id: first.index,
-        text: first.text,
-        cueStartSec: first.startSec,
-        cueEndSec: first.endSec,
-        words: deriveCueWordsWithTimings(first, closingWords),
+        id: active.index,
+        text: active.text,
+        cueStartSec: active.startSec,
+        cueEndSec: active.endSec,
+        words: deriveCueWordsWithTimings(active, closingWords),
+        currentTimeSec: promptAudio.currentTimeSec,
       };
     }
 

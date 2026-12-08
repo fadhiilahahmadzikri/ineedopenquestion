@@ -10,7 +10,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -195,7 +194,7 @@ export function JsonPatchDialog({
               className="font-mono text-xs"
             />
 
-            <DialogFooter className="gap-2 px-0 pt-1">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <Button
                 type="button"
                 variant="outline"
@@ -218,7 +217,7 @@ export function JsonPatchDialog({
                 <DownloadIcon className="size-4" aria-hidden="true" />
                 Unduh File Patch
               </Button>
-            </DialogFooter>
+            </div>
           </TabsContent>
 
           <TabsContent value="import" className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
@@ -279,14 +278,14 @@ export function JsonPatchDialog({
               )
             ) : null}
 
-            <DialogFooter className="gap-2 px-0 pt-1">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Batal
               </Button>
               <Button type="button" disabled={!patchText.trim()} onClick={handleApplyPatch}>
                 Terapkan ke Draf
               </Button>
-            </DialogFooter>
+            </div>
           </TabsContent>
         </Tabs>
       </DialogContent>

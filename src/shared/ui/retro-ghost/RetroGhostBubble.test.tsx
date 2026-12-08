@@ -1,8 +1,7 @@
 import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { RETRO_BUBBLE_MASKS, resolveBubbleTipRatioX } from './bubble-mask';
-import { BUBBLE_DIMENSIONS, BUBBLE_W } from './constants';
+import { RETRO_TAIL_MASKS, TAIL_W, resolveBubbleTipRatioX } from './bubble-mask';
 import {
   computeBubbleTransform,
   computeGhostCrownScreenY,
@@ -58,17 +57,17 @@ describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
     expect(screen.getByText('siapa?')).toBeInTheDocument();
   });
 
-  it('centers speech tail dead-on the mascot head crown without modal-edge left drift', () => {
+  it('uses an asymmetric left-slanted tail mask and tracks custom HUG bubble dimensions cleanly', () => {
     expect(resolveBubbleTailSide(200, 400)).toBe('center');
     expect(resolveBubbleTailSide(60, 400)).toBe('left');
     expect(resolveBubbleTailSide(340, 400)).toBe('right');
-    expect(resolveBubbleTipRatioX('center')).toBe(0.5);
+    expect(resolveBubbleTipRatioX('center')).toBe(0.44);
 
-    // Centered tail pixels fill symmetrically around x = 55..56 with border at row 48.
-    expect(RETRO_BUBBLE_MASKS.center.fill[47 * BUBBLE_W + 55]).toBe(1);
-    expect(RETRO_BUBBLE_MASKS.center.fill[47 * BUBBLE_W + 56]).toBe(1);
-    expect(RETRO_BUBBLE_MASKS.center.border[48 * BUBBLE_W + 55]).toBe(1);
-    expect(RETRO_BUBBLE_MASKS.center.border[48 * BUBBLE_W + 56]).toBe(1);
+    // Top row has open seam border so tail blends cleanly into body, and left tip curves down to x=4.
+    expect(RETRO_TAIL_MASKS.left.border[10]).toBe(0);
+    expect(RETRO_TAIL_MASKS.left.fill[9 * TAIL_W + RETRO_TAIL_MASKS.left.tipX]).toBe(1);
+    expect(RETRO_TAIL_MASKS.right.fill[9 * TAIL_W + RETRO_TAIL_MASKS.right.tipX]).toBe(1);
+    expect(RETRO_TAIL_MASKS.left.tipX).toBeLessThan(RETRO_TAIL_MASKS.right.tipX);
 
     const crownY = computeGhostCrownScreenY({
       renderY: 208,
@@ -76,6 +75,8 @@ describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
       scaleY: 1,
       bobOffset: 0,
     });
+    const hugWidth = 148;
+    const hugHeight = 76;
     const layout = computeBubbleTransform({
       posX: 200,
       crownScreenY: crownY,
@@ -86,6 +87,8 @@ describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
       vw: 400,
       vh: 304,
       isContained: true,
+      bubbleWidth: hugWidth,
+      bubbleHeight: hugHeight,
     });
 
     const match = layout.transform.match(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0\)/);
@@ -93,7 +96,7 @@ describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
     const finalBx = Number(match![1]);
     const finalBy = Number(match![2]);
 
-    expect(finalBx + BUBBLE_DIMENSIONS.mobile.width * 0.5).toBeCloseTo(200, 1);
-    expect(finalBy + BUBBLE_DIMENSIONS.mobile.height).toBeCloseTo(crownY + 2.5, 1);
+    expect(finalBx + hugWidth * 0.44).toBeCloseTo(200, 1);
+    expect(finalBy + hugHeight).toBeCloseTo(crownY + 2.5, 1);
   });
 });

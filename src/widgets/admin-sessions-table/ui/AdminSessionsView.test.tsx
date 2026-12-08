@@ -70,7 +70,7 @@ describe('AdminSessionsView', () => {
     renderSessionsView();
 
     expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
-    expect(screen.getByText('1 sesi')).toBeInTheDocument();
+    expect(screen.getByText('Menampilkan 1-1 dari 1 sesi')).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

@@ -40,7 +40,7 @@ export async function AdminSessionsPage({
   const initialData = serializeAdminSessionList(sessionsResult);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <div className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Jawaban Masuk</h1>
         <p className="text-sm text-muted-foreground">

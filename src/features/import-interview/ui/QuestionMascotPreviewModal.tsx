@@ -137,31 +137,18 @@ function ActivePreviewStage({
   };
 
   const activeCue = useMemo(() => {
-    if (isPlaying) {
-      if (cues.length > 0) {
-        const cue = findActiveSrtCue(cues, currentTimeSec);
-        if (!cue) return null;
-        return {
-          id: cue.index,
-          text: cue.text,
-          cueStartSec: cue.startSec,
-          cueEndSec: cue.endSec,
-          words: deriveCueWordsWithTimings(cue),
-          currentTimeSec,
-        };
-      }
-      const cleanFallback = fallbackPrompt.trim();
-      return cleanFallback ? { id: 'fallback', text: cleanFallback } : null;
-    }
+    if (!isPlaying) return null;
 
     if (cues.length > 0) {
-      const first = cues[0]!;
+      const cue = findActiveSrtCue(cues, currentTimeSec);
+      if (!cue) return null;
       return {
-        id: first.index,
-        text: first.text,
-        cueStartSec: first.startSec,
-        cueEndSec: first.endSec,
-        words: deriveCueWordsWithTimings(first),
+        id: cue.index,
+        text: cue.text,
+        cueStartSec: cue.startSec,
+        cueEndSec: cue.endSec,
+        words: deriveCueWordsWithTimings(cue),
+        currentTimeSec,
       };
     }
 

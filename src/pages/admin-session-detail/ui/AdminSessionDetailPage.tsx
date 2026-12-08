@@ -1,5 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import {
+  CalendarClockIcon,
+  CheckCircle2Icon,
+  ClockIcon,
+  MessageSquareTextIcon,
+  UserIcon,
+} from 'lucide-react';
 import { LiveSessionStatusBadge } from '@/entities/session';
 import { SessionActionsMenu } from '@/features/export-responses';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
@@ -12,6 +19,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/shared/ui/breadcrumb';
+import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import { SessionAnswersBrowser } from '@/widgets/admin-session-viewer';
 
 export async function AdminSessionDetailPage({
@@ -35,9 +43,21 @@ export async function AdminSessionDetailPage({
       ? session.metadata.respondentName.trim()
       : null;
 
+  const totalQuestions = session.definition.questions.filter((q) => q.type !== 'end').length;
+  const startedDateLabel = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(session.startedAt);
+  const startedTimeLabel = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(session.startedAt);
+
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <div className="flex flex-col gap-2">
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
@@ -61,24 +81,54 @@ export async function AdminSessionDetailPage({
           </BreadcrumbList>
         </Breadcrumb>
 
-        <div className="min-w-0 space-y-1.5">
+        <div className="min-w-0 space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">{session.definition.title}</h1>
-          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-            {respondentName ? (
-              <>
-                <span className="font-medium text-foreground">{respondentName}</span>
-                <span>·</span>
-              </>
-            ) : null}
-            <LiveSessionStatusBadge
-              status={session.status}
-              presenceKey={session.presenceKey}
-              className="text-foreground/90"
-            />
-            <span>·</span>
-            <span>Dimulai {session.startedAt.toLocaleString('id-ID')}</span>
+          <p className="text-sm text-muted-foreground">
+            {respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
+            {' · '}
+            {totalQuestions} pertanyaan wawancara
           </p>
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiStatTile
+          label="Status"
+          tone={session.status === 'completed' ? 'success' : 'neutral'}
+          icon={
+            session.status === 'completed' ? (
+              <CheckCircle2Icon className="size-4" aria-hidden="true" />
+            ) : (
+              <ClockIcon className="size-4" aria-hidden="true" />
+            )
+          }
+          value={
+            <LiveSessionStatusBadge status={session.status} presenceKey={session.presenceKey} />
+          }
+        />
+        <KpiStatTile
+          label="Narasumber"
+          icon={<UserIcon className="size-4" aria-hidden="true" />}
+          value={respondentName ?? 'Anonim'}
+        />
+        <KpiStatTile
+          label="Jawaban Terisi"
+          icon={<MessageSquareTextIcon className="size-4" aria-hidden="true" />}
+          value={
+            <span className="tabular-nums">
+              {totalCount} / {totalQuestions} pertanyaan
+            </span>
+          }
+        />
+        <KpiStatTile
+          label="Waktu Mulai"
+          icon={<CalendarClockIcon className="size-4" aria-hidden="true" />}
+          value={
+            <span className="tabular-nums">
+              {startedDateLabel} · <span className="font-mono">{startedTimeLabel}</span>
+            </span>
+          }
+        />
       </div>
 
       <SessionAnswersBrowser

@@ -20,8 +20,8 @@ vi.mock('../api/interview.client', () => ({
   publishInterviewClient: (...args: unknown[]) => publishMock(...(args as [])),
 }));
 
-describe('InterviewBuilderForm real-time Zod pipeline and AlertDialog', () => {
-  it('validates on blur cleanly, removes bottom Simpan Perubahan button, and confirms save via AlertDialog', async () => {
+describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', () => {
+  it('renders visual section tabs without outer Editor Visual tab, supports opening Impor & Patch JSON modal from tray, and confirms save via AlertDialog', async () => {
     const user = userEvent.setup();
     const initial = buildStarterJsonTemplate();
 
@@ -33,7 +33,16 @@ describe('InterviewBuilderForm real-time Zod pipeline and AlertDialog', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Simpan Perubahan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Editor Visual' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Informasi Umum' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Daftar Pertanyaan/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Pengaturan Lanjutan' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Tujuan Pengiriman Audio' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Impor & Patch JSON' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tutup' }));
+
     const topSaveBtn = screen.getByRole('button', { name: 'Simpan' });
     expect(topSaveBtn).toBeInTheDocument();
 

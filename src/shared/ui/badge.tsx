@@ -4,36 +4,37 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const badgeVariants = cva(
-  "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "group/badge inline-flex h-5.5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border-0 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap transition-all focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        default:
+          "bg-gradient-to-b from-sky-100 to-sky-200 text-sky-950 [a]:hover:from-sky-50",
         secondary:
-          "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+          "bg-gradient-to-b from-slate-200 to-slate-300 text-slate-900 [a]:hover:from-slate-100",
         subtle:
-          "border-border/50 bg-muted/60 text-muted-foreground [a]:hover:bg-muted",
+          "bg-gradient-to-b from-slate-200/90 to-slate-300/90 text-slate-900",
         destructive:
-          "bg-destructive/15 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:text-red-300 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/25",
+          "bg-gradient-to-b from-rose-100 to-rose-200 text-rose-950",
         success:
-          "border-emerald-500/35 bg-emerald-950/80 text-emerald-300 [a]:hover:bg-emerald-950",
+          "bg-gradient-to-b from-emerald-100 to-emerald-200 text-emerald-950",
         squircleNeutral:
-          "rounded-lg border-border/70 bg-zinc-900/90 text-zinc-200 px-2 py-0.5",
+          "bg-gradient-to-b from-slate-200 to-slate-300 text-slate-900",
         squircleSky:
-          "rounded-lg border-sky-500/30 bg-sky-950/75 text-sky-300 px-2 py-0.5",
+          "bg-gradient-to-b from-sky-100 to-sky-200 text-sky-950",
         squircleViolet:
-          "rounded-lg border-indigo-500/30 bg-indigo-950/75 text-indigo-300 px-2 py-0.5",
+          "bg-gradient-to-b from-violet-100 to-indigo-200 text-indigo-950",
         squircleAmber:
-          "rounded-lg border-amber-500/35 bg-amber-950/75 text-amber-300 px-2 py-0.5",
+          "bg-gradient-to-b from-amber-100 to-amber-200 text-amber-950",
         squircleEmerald:
-          "rounded-lg border-emerald-500/35 bg-emerald-950/80 text-emerald-300 px-2 py-0.5",
+          "bg-gradient-to-b from-emerald-100 to-emerald-200 text-emerald-950",
         squircleDestructive:
-          "rounded-lg border-red-500/35 bg-red-950/75 text-red-300 px-2 py-0.5",
+          "bg-gradient-to-b from-rose-100 to-rose-200 text-rose-950",
         outline:
-          "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
+          "bg-gradient-to-b from-slate-200/90 to-slate-300/90 text-slate-900",
         ghost:
-          "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+        link: "bg-transparent text-primary underline-offset-4 hover:underline",
       },
     },
     defaultVariants: {

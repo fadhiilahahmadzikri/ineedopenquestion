@@ -1,15 +1,14 @@
-import { BAYER_2X2, BUBBLE_H, BUBBLE_W, type BubbleTailSide } from './constants';
+import { BAYER_2X2, type BubbleTailSide } from './constants';
 import { clamp, type RgbColor } from './palette';
 
-interface BubbleMask {
+export const TAIL_W = 24;
+export const TAIL_H = 12;
+
+interface TailMask {
   fill: Uint8Array;
   border: Uint8Array;
+  tipX: number;
 }
-
-const BUBBLE_X0 = 4;
-const BUBBLE_X1 = 107;
-const BUBBLE_Y0 = 3;
-const BUBBLE_Y1 = 37;
 
 const BORDER_RGB: RgbColor = [12, 15, 28];
 const SHADOW_RGB: RgbColor = [9, 12, 24];
@@ -20,103 +19,113 @@ const TONE_RAMP: readonly [RgbColor, RgbColor, RgbColor, RgbColor] = [
   [166, 177, 242],
 ];
 
-const CENTER_TAIL_ROWS: readonly (readonly [number, number, number])[] = [
-  [38, 49, 62],
-  [39, 50, 61],
-  [40, 50, 61],
-  [41, 51, 60],
-  [42, 52, 59],
-  [43, 53, 58],
-  [44, 53, 58],
-  [45, 54, 57],
-  [46, 54, 57],
-  [47, 55, 56],
+// Asymmetric playful comic tail rows (rowIndex, xStart, xEnd) sweeping down-left.
+const SLANT_LEFT_TAIL_ROWS: readonly (readonly [number, number, number])[] = [
+  [0, 9, 19],
+  [1, 9, 18],
+  [2, 8, 17],
+  [3, 8, 15],
+  [4, 7, 13],
+  [5, 6, 11],
+  [6, 5, 9],
+  [7, 5, 8],
+  [8, 4, 6],
+  [9, 4, 4],
 ];
 
-const LEFT_TAIL_ROWS: readonly (readonly [number, number, number])[] = [
-  [38, 21, 31],
-  [39, 21, 30],
-  [40, 20, 28],
-  [41, 20, 27],
-  [42, 19, 25],
-  [43, 19, 24],
-  [44, 18, 22],
-  [45, 18, 21],
-  [46, 18, 19],
-  [47, 18, 18],
-];
+function buildSlantedTailMask(mirroredRight: boolean): TailMask {
+  const fill = new Uint8Array(TAIL_W * TAIL_H);
+  const border = new Uint8Array(TAIL_W * TAIL_H);
 
-function buildBubbleVariantMask(tailSide: BubbleTailSide): BubbleMask {
-  const fill = new Uint8Array(BUBBLE_W * BUBBLE_H);
-  const border = new Uint8Array(BUBBLE_W * BUBBLE_H);
-
-  for (let y = BUBBLE_Y0; y <= BUBBLE_Y1; y++) {
-    let inset = 0;
-    if (y === BUBBLE_Y0 || y === BUBBLE_Y1) inset = 3;
-    else if (y === BUBBLE_Y0 + 1 || y === BUBBLE_Y1 - 1) inset = 2;
-    else if (y === BUBBLE_Y0 + 2 || y === BUBBLE_Y1 - 2) inset = 1;
-
-    for (let x = BUBBLE_X0 + inset; x <= BUBBLE_X1 - inset; x++) {
-      fill[y * BUBBLE_W + x] = 1;
+  for (const [ty, rawStart, rawEnd] of SLANT_LEFT_TAIL_ROWS) {
+    const xStart = mirroredRight ? TAIL_W - 1 - rawEnd : rawStart;
+    const xEnd = mirroredRight ? TAIL_W - 1 - rawStart : rawEnd;
+    for (let x = xStart; x <= xEnd; x++) {
+      fill[ty * TAIL_W + x] = 1;
     }
   }
 
-  const tailRows = tailSide === 'center' ? CENTER_TAIL_ROWS : LEFT_TAIL_ROWS;
-  for (const [ty, rawStart, rawEnd] of tailRows) {
-    const txStart = tailSide === 'right' ? BUBBLE_W - 1 - rawEnd : rawStart;
-    const txEnd = tailSide === 'right' ? BUBBLE_W - 1 - rawStart : rawEnd;
-    for (let x = txStart; x <= txEnd; x++) {
-      fill[ty * BUBBLE_W + x] = 1;
-    }
-  }
-
-  // Generate 1px outline around bubble body and tail.
-  for (let y = 1; y < BUBBLE_H - 1; y++) {
-    for (let x = 1; x < BUBBLE_W - 1; x++) {
-      const idx = y * BUBBLE_W + x;
+  for (let y = 1; y < TAIL_H - 1; y++) {
+    for (let x = 1; x < TAIL_W - 1; x++) {
+      const idx = y * TAIL_W + x;
       if (fill[idx]) continue;
-      if (fill[idx - 1] || fill[idx + 1] || fill[idx - BUBBLE_W] || fill[idx + BUBBLE_W]) {
+      if (fill[idx - 1] || fill[idx + 1] || fill[idx - TAIL_W] || fill[idx + TAIL_W]) {
         border[idx] = 1;
       }
     }
   }
 
-  return { fill, border };
+  // Row 0 top seam must remain open so tail fill blends cleanly into the bubble body.
+  for (let x = 0; x < TAIL_W; x++) {
+    border[x] = 0;
+  }
+
+  return {
+    fill,
+    border,
+    tipX: mirroredRight ? TAIL_W - 1 - 4 : 4,
+  };
 }
 
-export const RETRO_BUBBLE_MASKS = {
-  center: buildBubbleVariantMask('center'),
-  left: buildBubbleVariantMask('left'),
-  right: buildBubbleVariantMask('right'),
-  tipCenterRatioX: 0.5,
-  tipLeftRatioX: 18.5 / BUBBLE_W,
-  tipRightRatioX: (BUBBLE_W - 1 - 18.5) / BUBBLE_W,
+export const RETRO_TAIL_MASKS = {
+  left: buildSlantedTailMask(false),
+  right: buildSlantedTailMask(true),
 } as const;
 
 export function resolveBubbleTipRatioX(tailSide: BubbleTailSide): number {
-  if (tailSide === 'center') return RETRO_BUBBLE_MASKS.tipCenterRatioX;
-  if (tailSide === 'right') return RETRO_BUBBLE_MASKS.tipRightRatioX;
-  return RETRO_BUBBLE_MASKS.tipLeftRatioX;
+  if (tailSide === 'center') return 0.44;
+  if (tailSide === 'right') return 0.76;
+  return 0.24;
 }
 
 /**
- * Writes an animated Bayer-dithered retro speech bubble frame into an RGBA pixel buffer.
+ * Renders the pixel-stepped Bayer-dithered bubble body dynamically to any HUG dimensions.
  */
-export function renderBubbleFrame(
+export function renderBubbleBodyFrame(
   data: Uint8ClampedArray,
-  tailSide: BubbleTailSide,
+  gw: number,
+  gh: number,
   timeSec: number,
   isSpoof: boolean,
 ): void {
-  const { fill, border } = RETRO_BUBBLE_MASKS[tailSide];
   const speed = isSpoof ? 4.8 : 2.9;
+  const x0 = 1;
+  const x1 = gw - 4;
+  const y0 = 1;
+  const y1 = gh - 4;
+
+  const fill = new Uint8Array(gw * gh);
+  const border = new Uint8Array(gw * gh);
+
+  for (let y = y0; y <= y1; y++) {
+    let inset = 0;
+    if (y === y0 || y === y1) inset = 3;
+    else if (y === y0 + 1 || y === y1 - 1) inset = 2;
+    else if (y === y0 + 2 || y === y1 - 2) inset = 1;
+
+    for (let x = x0 + inset; x <= x1 - inset; x++) {
+      fill[y * gw + x] = 1;
+    }
+  }
+
+  for (let y = 1; y < gh - 1; y++) {
+    for (let x = 1; x < gw - 1; x++) {
+      const idx = y * gw + x;
+      if (fill[idx]) continue;
+      if (fill[idx - 1] || fill[idx + 1] || fill[idx - gw] || fill[idx + gw]) {
+        border[idx] = 1;
+      }
+    }
+  }
 
   data.fill(0);
+  const shadeSpan = Math.max(8, Math.round(gh * 0.34));
+  const bodyShadeStart = y1 - shadeSpan;
 
-  for (let y = 0; y < BUBBLE_H; y++) {
+  for (let y = 0; y < gh; y++) {
     const bayerRow = BAYER_2X2[y & 1]!;
-    for (let x = 0; x < BUBBLE_W; x++) {
-      const idx = y * BUBBLE_W + x;
+    for (let x = 0; x < gw; x++) {
+      const idx = y * gw + x;
       const pIdx = idx * 4;
       const bayer = bayerRow[x & 1]!;
 
@@ -129,14 +138,14 @@ export function renderBubbleFrame(
       }
 
       if (fill[idx]) {
-        const edgeDist = Math.min(x - BUBBLE_X0, BUBBLE_X1 - x);
-        const cornerLift = Math.max(0, 6 - edgeDist) * 0.78;
+        const edgeDist = Math.min(x - x0, x1 - x);
+        const cornerLift = Math.max(0, 6 - edgeDist) * 0.72;
         const ditherWave =
-          Math.sin(x * 0.16 - timeSec * speed) * 1.65 +
-          Math.cos(x * 0.09 + timeSec * (speed * 0.62)) * 0.9;
+          Math.sin(x * 0.16 - timeSec * speed) * 1.55 +
+          Math.cos(x * 0.09 + timeSec * (speed * 0.62)) * 0.85;
 
-        const shadeStart = 28.8 - cornerLift + ditherWave;
-        const shade = clamp((y - shadeStart) / 10.2, 0, 0.999);
+        const shadeStart = bodyShadeStart - cornerLift + ditherWave;
+        const shade = clamp((y - shadeStart) / shadeSpan, 0, 0.999);
         const scaled = shade * (TONE_RAMP.length - 1);
         const baseBand = Math.floor(scaled);
         const frac = scaled - baseBand;
@@ -154,8 +163,61 @@ export function renderBubbleFrame(
       }
 
       if (x >= 2 && y >= 2) {
-        const srcIdx = (y - 2) * BUBBLE_W + (x - 2);
+        const srcIdx = (y - 2) * gw + (x - 2);
         if ((fill[srcIdx] || border[srcIdx]) && bayer > 0.45) {
+          data[pIdx] = SHADOW_RGB[0];
+          data[pIdx + 1] = SHADOW_RGB[1];
+          data[pIdx + 2] = SHADOW_RGB[2];
+          data[pIdx + 3] = 115;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Renders the detached asymmetric slanted speech tail aligned with the bubble's bottom palette.
+ */
+export function renderBubbleTailFrame(
+  data: Uint8ClampedArray,
+  tailSide: BubbleTailSide,
+  timeSec: number,
+  isSpoof: boolean,
+): void {
+  const mask = tailSide === 'right' ? RETRO_TAIL_MASKS.right : RETRO_TAIL_MASKS.left;
+  const speed = isSpoof ? 4.8 : 2.9;
+
+  data.fill(0);
+
+  for (let y = 0; y < TAIL_H; y++) {
+    const bayerRow = BAYER_2X2[y & 1]!;
+    for (let x = 0; x < TAIL_W; x++) {
+      const idx = y * TAIL_W + x;
+      const pIdx = idx * 4;
+      const bayer = bayerRow[x & 1]!;
+
+      if (mask.border[idx]) {
+        data[pIdx] = BORDER_RGB[0];
+        data[pIdx + 1] = BORDER_RGB[1];
+        data[pIdx + 2] = BORDER_RGB[2];
+        data[pIdx + 3] = 255;
+        continue;
+      }
+
+      if (mask.fill[idx]) {
+        const wave = Math.sin(x * 0.24 - timeSec * speed) * 0.35;
+        const band = y >= 5 ? 3 : bayer + wave > 0.5 ? 3 : 2;
+        const col = TONE_RAMP[band]!;
+        data[pIdx] = col[0];
+        data[pIdx + 1] = col[1];
+        data[pIdx + 2] = col[2];
+        data[pIdx + 3] = 255;
+        continue;
+      }
+
+      if (x >= 2 && y >= 2) {
+        const srcIdx = (y - 2) * TAIL_W + (x - 2);
+        if ((mask.fill[srcIdx] || mask.border[srcIdx]) && bayer > 0.45) {
           data[pIdx] = SHADOW_RGB[0];
           data[pIdx + 1] = SHADOW_RGB[1];
           data[pIdx + 2] = SHADOW_RGB[2];

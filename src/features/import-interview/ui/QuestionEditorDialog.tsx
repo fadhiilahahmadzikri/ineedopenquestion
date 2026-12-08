@@ -67,18 +67,10 @@ export function QuestionEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
-          <div className="flex items-center gap-3">
-            <SkeuomorphicShelter size="sm">{idx + 1}</SkeuomorphicShelter>
+          <div className="flex items-center gap-3.5">
+            <SkeuomorphicShelter size="lg">{idx + 1}</SkeuomorphicShelter>
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <DialogTitle className="text-base">Ubah Pertanyaan #{idx + 1}</DialogTitle>
-                <Badge variant="squircleNeutral" className="font-mono">
-                  {q.id}
-                </Badge>
-                <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
-                  {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
-                </Badge>
-              </div>
+              <DialogTitle className="text-base">Ubah Pertanyaan</DialogTitle>
               <DialogDescription>
                 Atur teks, suara maskot, cabang pertanyaan, dan batas jawaban tanpa menggeser daftar.
               </DialogDescription>
@@ -87,6 +79,16 @@ export function QuestionEditorDialog({
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="squircleNeutral" className="font-mono">
+              {q.id}
+            </Badge>
+            <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
+              {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
+            </Badge>
+            {q.promptAudioUrl.trim() ? <Badge variant="squircleAmber">Audio aktif</Badge> : null}
+          </div>
+
           <Field data-invalid={Boolean(promptError)}>
             <FieldLabel htmlFor={`q-prompt-${q.id}`}>Teks Pertanyaan</FieldLabel>
             <Textarea
@@ -223,7 +225,7 @@ export function QuestionEditorDialog({
           </div>
         </div>
 
-        <DialogFooter className="border-t border-border/60 px-5 py-3">
+        <DialogFooter flush>
           <Button type="button" onClick={() => onOpenChange(false)}>
             Selesai
           </Button>

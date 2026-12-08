@@ -23,7 +23,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/shared/ui/breadcrumb';
-import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import { AdminSessionsView } from '@/widgets/admin-sessions-table';
 
 const VALID_STATUSES = new Set<SessionStatus>(['in_progress', 'completed', 'abandoned']);
@@ -116,53 +116,32 @@ export async function AdminInterviewDetailPage({
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3">
-          <SkeuomorphicShelter size="sm" tone={isPublished ? 'success' : 'neutral'}>
-            <CheckCircle2Icon className="size-4" aria-hidden="true" />
-          </SkeuomorphicShelter>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-muted-foreground">Status</p>
-            <Badge variant={isPublished ? 'success' : 'squircleNeutral'} className="mt-0.5">
+        <KpiStatTile
+          label="Status"
+          tone={isPublished ? 'success' : 'neutral'}
+          icon={<CheckCircle2Icon className="size-4" aria-hidden="true" />}
+          value={
+            <Badge variant={isPublished ? 'success' : 'squircleNeutral'}>
               {formatInterviewStatusLabel(interview.status)}
             </Badge>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3">
-          <SkeuomorphicShelter size="sm">
-            <Link2Icon className="size-4" aria-hidden="true" />
-          </SkeuomorphicShelter>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-muted-foreground">Tautan</p>
-            <p className="truncate font-mono text-xs font-medium text-foreground">
-              /i/{interview.slug}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3">
-          <SkeuomorphicShelter size="sm">
-            <UsersIcon className="size-4" aria-hidden="true" />
-          </SkeuomorphicShelter>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-muted-foreground">Sesi Masuk</p>
-            <p className="text-sm font-semibold tabular-nums text-foreground">
-              {allSessionsCount.totalCount} sesi
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3">
-          <SkeuomorphicShelter size="sm" tone={linkedDestinationIds.length > 0 ? 'success' : 'neutral'}>
-            <BellRingIcon className="size-4" aria-hidden="true" />
-          </SkeuomorphicShelter>
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-muted-foreground">Webhook Aktif</p>
-            <p className="text-sm font-semibold tabular-nums text-foreground">
-              {linkedDestinationIds.length} saluran
-            </p>
-          </div>
-        </div>
+          }
+        />
+        <KpiStatTile
+          label="Tautan"
+          icon={<Link2Icon className="size-4" aria-hidden="true" />}
+          value={<span className="font-mono text-xs">/i/{interview.slug}</span>}
+        />
+        <KpiStatTile
+          label="Sesi Masuk"
+          icon={<UsersIcon className="size-4" aria-hidden="true" />}
+          value={<span className="tabular-nums">{allSessionsCount.totalCount} sesi</span>}
+        />
+        <KpiStatTile
+          label="Webhook Aktif"
+          tone={linkedDestinationIds.length > 0 ? 'success' : 'neutral'}
+          icon={<BellRingIcon className="size-4" aria-hidden="true" />}
+          value={<span className="tabular-nums">{linkedDestinationIds.length} saluran</span>}
+        />
       </div>
 
       {isEditMode ? (
@@ -191,7 +170,6 @@ export async function AdminInterviewDetailPage({
           lockedInterviewId={interview.id}
           showInterviewColumn={false}
           embedded
-          sectionTitle="Daftar Narasumber"
           headerActions={
             <div className="flex items-center gap-2">
               <ExportResponsesPopover

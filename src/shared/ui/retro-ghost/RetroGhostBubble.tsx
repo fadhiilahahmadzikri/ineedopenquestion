@@ -8,13 +8,15 @@ import {
   splitTextIntoBubblePages,
   splitTimedWordsIntoBubblePages,
 } from '@/shared/lib/stt';
-import { renderBubbleFrame, resolveBubbleTipRatioX } from './bubble-mask';
 import {
-  BUBBLE_H,
-  BUBBLE_W,
-  type RetroBubbleMeta,
-  type RetroGhostPositioning,
-} from './constants';
+  RETRO_TAIL_MASKS,
+  TAIL_H,
+  TAIL_W,
+  renderBubbleBodyFrame,
+  renderBubbleTailFrame,
+  resolveBubbleTipRatioX,
+} from './bubble-mask';
+import type { RetroBubbleMeta, RetroGhostPositioning } from './constants';
 
 interface RetroGhostBubbleProps {
   bubble: RetroBubbleMeta | null;
@@ -23,6 +25,10 @@ interface RetroGhostBubbleProps {
   onBubbleOpen?: () => void;
   onTypeChar?: (charIndex: number) => void;
 }
+
+const PIXEL_UNIT_CSS = 2.25;
+const TAIL_CSS_W = Math.round(TAIL_W * PIXEL_UNIT_CSS);
+const TAIL_CSS_H = Math.round(TAIL_H * PIXEL_UNIT_CSS);
 
 function SubtitleBubbleText({ bubble }: { bubble: RetroBubbleMeta }) {
   const timedWords = useMemo(() => {
@@ -71,7 +77,7 @@ function SubtitleBubbleText({ bubble }: { bubble: RetroBubbleMeta }) {
     : activePage.words;
 
   return (
-    <p className="relative z-10 line-clamp-3 px-4 pt-2 pb-6 text-center font-sans text-[13px] font-medium leading-[1.32] tracking-tight text-[#1a2038] sm:text-[14px]">
+    <p className="relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight text-[#1a2038] sm:text-[14px]">
       {visibleWords.map((w, idx) => (
         <Fragment key={`${bubble.id}:${activePageIdx}:${idx}:${w.text}`}>
           {idx > 0 ? ' ' : ''}
@@ -142,8 +148,8 @@ function IdleOrSpoofBubbleText({
     <p
       className={
         isSpoof
-          ? 'relative z-10 line-clamp-3 px-4 pt-2 pb-6 text-center font-sans text-[13px] font-semibold leading-[1.32] tracking-tight text-[#121629] sm:text-[14px]'
-          : 'relative z-10 line-clamp-3 px-4 pt-2 pb-6 text-center font-sans text-[13px] font-medium leading-[1.32] tracking-tight text-[#1a2038] sm:text-[14px]'
+          ? 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-semibold leading-[1.35] tracking-tight text-[#121629] sm:text-[14px]'
+          : 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight text-[#1a2038] sm:text-[14px]'
       }
     >
       {shownText}
@@ -170,7 +176,10 @@ function ActiveRetroGhostBubble({
   onBubbleOpen?: () => void;
   onTypeChar?: (charIndex: number) => void;
 }) {
-  const bubbleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bodyCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tailCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const measureRef = useRef<HTMLDivElement | null>(null);
+  const [boxSize, setBoxSize] = useState<{ width: number; height: number } | null>(null);
   const onBubbleOpenRef = useRef(onBubbleOpen);
 
   useEffect(() => {
@@ -178,65 +187,125 @@ function ActiveRetroGhostBubble({
   }, [onBubbleOpen]);
 
   useEffect(() => {
+    const el = measureRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+
+    const update = () => {
+      const w = Math.ceil(el.offsetWidth);
+      const h = Math.ceil(el.offsetHeight);
+      if (w > 0 && h > 0) {
+        setBoxSize((prev) => (prev && prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+      }
+    };
+
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const gridW = boxSize ? Math.max(36, Math.round(boxSize.width / PIXEL_UNIT_CSS)) : 96;
+  const gridH = boxSize ? Math.max(18, Math.round(boxSize.height / PIXEL_UNIT_CSS)) : 28;
+
+  useEffect(() => {
     onBubbleOpenRef.current?.();
 
-    const canvas = bubbleCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: true });
-    if (!ctx) return;
+    const bodyCanvas = bodyCanvasRef.current;
+    const tailCanvas = tailCanvasRef.current;
+    if (!bodyCanvas || !tailCanvas) return;
 
-    const tailSide = bubble.tailSide;
-    const imageData = ctx.createImageData(BUBBLE_W, BUBBLE_H);
+    const bodyCtx = bodyCanvas.getContext('2d', { alpha: true });
+    const tailCtx = tailCanvas.getContext('2d', { alpha: true });
+    if (!bodyCtx || !tailCtx) return;
+
+    bodyCanvas.width = gridW;
+    bodyCanvas.height = gridH;
+    const bodyImg = bodyCtx.createImageData(gridW, gridH);
+    const tailImg = tailCtx.createImageData(TAIL_W, TAIL_H);
     const isSpoof = bubble.variant === 'spoof';
+    const tailSide = bubble.tailSide;
 
     let rafId: number | null = null;
     const startMs = performance.now();
 
-    const drawBubbleFrame = (now: number) => {
-      rafId = requestAnimationFrame(drawBubbleFrame);
-      renderBubbleFrame(imageData.data, tailSide, (now - startMs) / 1000, isSpoof);
-      ctx.putImageData(imageData, 0, 0);
+    const draw = (now: number) => {
+      rafId = requestAnimationFrame(draw);
+      const t = (now - startMs) / 1000;
+      renderBubbleBodyFrame(bodyImg.data, gridW, gridH, t, isSpoof);
+      bodyCtx.putImageData(bodyImg, 0, 0);
+      renderBubbleTailFrame(tailImg.data, tailSide, t, isSpoof);
+      tailCtx.putImageData(tailImg, 0, 0);
     };
 
-    rafId = requestAnimationFrame(drawBubbleFrame);
+    rafId = requestAnimationFrame(draw);
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [bubble.tailSide, bubble.variant]);
+  }, [bubble.tailSide, bubble.variant, gridH, gridW]);
 
-  const sizeClass = isContained
-    ? 'h-[116px] w-[256px]'
-    : 'h-[116px] w-[256px] sm:h-[128px] sm:w-[288px]';
+  const tailMask =
+    bubble.tailSide === 'right' ? RETRO_TAIL_MASKS.right : RETRO_TAIL_MASKS.left;
+  const tipOffsetInTailPx = ((tailMask.tipX + 0.5) / TAIL_W) * TAIL_CSS_W;
+  const widthCapClass = isContained
+    ? 'max-w-[300px]'
+    : 'max-w-[min(320px,calc(100vw-32px))]';
 
   return (
     <div className="retro-bubble-pop" style={{ transformOrigin: `${tipOriginX.toFixed(1)}% 100%` }}>
-      <div className={cn('retro-bubble-float relative flex items-center justify-center', sizeClass)}>
-        <canvas
-          ref={bubbleCanvasRef}
-          width={BUBBLE_W}
-          height={BUBBLE_H}
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full"
-          style={{ imageRendering: 'pixelated' }}
-        />
-
-        {bubble.variant === 'subtitle' ? (
-          <SubtitleBubbleText key={`${bubble.id}:${bubble.text}`} bubble={bubble} />
-        ) : (
-          <IdleOrSpoofBubbleText
-            key={`${bubble.id}:${bubble.text}`}
-            bubble={bubble}
-            onTypeChar={onTypeChar}
+      <div className="retro-bubble-float relative flex flex-col items-start">
+        <div
+          className="relative flex items-center justify-center transition-[width,height] duration-200 ease-out"
+          style={boxSize ? { width: `${boxSize.width}px`, height: `${boxSize.height}px` } : undefined}
+        >
+          <canvas
+            ref={bodyCanvasRef}
+            width={gridW}
+            height={gridH}
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full"
+            style={{ imageRendering: 'pixelated' }}
           />
-        )}
+          <div
+            ref={measureRef}
+            className={cn('relative z-10 w-fit min-w-[96px]', widthCapClass)}
+          >
+            {bubble.variant === 'subtitle' ? (
+              <SubtitleBubbleText key={`${bubble.id}:${bubble.text}`} bubble={bubble} />
+            ) : (
+              <IdleOrSpoofBubbleText
+                key={`${bubble.id}:${bubble.text}`}
+                bubble={bubble}
+                onTypeChar={onTypeChar}
+              />
+            )}
+          </div>
+        </div>
+
+        <div
+          className="relative z-20 -mt-[4px]"
+          style={{
+            width: `${TAIL_CSS_W}px`,
+            height: `${TAIL_CSS_H}px`,
+            marginLeft: `calc(${tipOriginX.toFixed(1)}% - ${tipOffsetInTailPx.toFixed(1)}px)`,
+          }}
+        >
+          <canvas
+            ref={tailCanvasRef}
+            width={TAIL_W}
+            height={TAIL_H}
+            aria-hidden="true"
+            className="h-full w-full"
+            style={{ imageRendering: 'pixelated' }}
+          />
+        </div>
       </div>
     </div>
   );
 }
 
 /**
- * Pixel-dithered speech bubble overlay with clean sans-serif typography,
- * word-synced kinetic entrance, and 3-line bounded pagination.
+ * Pixel-dithered speech bubble overlay with content-hugging width,
+ * playful asymmetric slanted pointer, and word-synced kinetic entrance.
  */
 export function RetroGhostBubble({
   bubble,
@@ -246,7 +315,7 @@ export function RetroGhostBubble({
   onTypeChar,
 }: RetroGhostBubbleProps) {
   const isContained = positioning === 'container';
-  const tipOriginX = bubble ? resolveBubbleTipRatioX(bubble.tailSide) * 100 : 50;
+  const tipOriginX = bubble ? resolveBubbleTipRatioX(bubble.tailSide) * 100 : 44;
 
   return (
     <div
@@ -254,7 +323,7 @@ export function RetroGhostBubble({
       aria-live="polite"
       aria-hidden={bubble ? undefined : true}
       className={cn(
-        'pointer-events-none top-0 left-0 z-30 opacity-0 will-change-transform select-none',
+        'pointer-events-none top-0 left-0 z-30 w-fit opacity-0 will-change-transform select-none',
         isContained ? 'absolute' : 'fixed',
       )}
       style={{ transformOrigin: `${tipOriginX.toFixed(1)}% 100%` }}

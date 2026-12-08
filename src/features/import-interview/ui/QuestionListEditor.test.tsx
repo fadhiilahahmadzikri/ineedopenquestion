@@ -73,7 +73,10 @@ describe('QuestionListEditor', () => {
     expect(screen.getByText('Saran perbaikan website klinik?')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ubah pertanyaan' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText('Ubah Pertanyaan')).toBeInTheDocument();
+    expect(dialog.querySelector('[data-slot="dialog-footer"]')).not.toHaveClass('-mx-4');
     expect(screen.getByLabelText('Teks Pertanyaan')).toHaveValue('Saran perbaikan website klinik?');
 
     await user.click(screen.getByRole('button', { name: 'Selesai' }));

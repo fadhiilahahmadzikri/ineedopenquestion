@@ -1,7 +1,7 @@
 'use client';
 
 import { formatSessionStatusLabel } from '@/shared/i18n';
-import { cn } from '@/shared/lib/utils';
+import { Badge } from '@/shared/ui/badge';
 import { useAdminLivePresence } from './AdminLivePresenceProvider';
 
 interface LiveSessionStatusBadgeProps {
@@ -19,17 +19,20 @@ export function LiveSessionStatusBadge({
   const isLiveActive =
     status === 'in_progress' && Boolean(presenceKey && liveKeys.has(presenceKey));
 
-  const dotClass =
+  const variant =
     status === 'completed'
-      ? 'size-1.5 rounded-full bg-emerald-500'
+      ? 'squircleEmerald'
       : isLiveActive
-        ? 'size-1.5 animate-pulse rounded-full bg-amber-400'
-        : 'size-1.5 rounded-full bg-muted-foreground/60';
+        ? 'squircleAmber'
+        : status === 'abandoned'
+          ? 'squircleDestructive'
+          : status === 'in_progress'
+            ? 'squircleSky'
+            : 'squircleNeutral';
 
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-xs text-muted-foreground', className)}>
-      <span className={dotClass} aria-hidden="true" />
+    <Badge variant={variant} className={className}>
       {formatSessionStatusLabel(status, { isLiveActive })}
-    </span>
+    </Badge>
   );
 }

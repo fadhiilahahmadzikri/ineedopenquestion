@@ -196,6 +196,8 @@ export function computeBubbleTransform(params: {
   vw: number;
   vh: number;
   isContained?: boolean;
+  bubbleWidth?: number;
+  bubbleHeight?: number;
 }): { opacity: string; transform: string } {
   const {
     posX,
@@ -207,11 +209,13 @@ export function computeBubbleTransform(params: {
     vw,
     vh,
     isContained = false,
+    bubbleWidth,
+    bubbleHeight,
   } = params;
   const isWide = isContained ? false : vw >= 640;
-  const { width: bubbleW, height: bubbleH } = isWide
-    ? BUBBLE_DIMENSIONS.desktop
-    : BUBBLE_DIMENSIONS.mobile;
+  const fallbackDim = isWide ? BUBBLE_DIMENSIONS.desktop : BUBBLE_DIMENSIONS.mobile;
+  const bubbleW = bubbleWidth && bubbleWidth > 0 ? bubbleWidth : fallbackDim.width;
+  const bubbleH = bubbleHeight && bubbleHeight > 0 ? bubbleHeight : fallbackDim.height;
 
   const bubbleScale = clamp(depthScale, 0.48, 1.36);
 
@@ -364,6 +368,8 @@ export function applyGhostDomTransforms(params: {
         vw,
         vh,
         isContained,
+        bubbleWidth: bubbleWrapEl.offsetWidth || undefined,
+        bubbleHeight: bubbleWrapEl.offsetHeight || undefined,
       });
       bubbleWrapEl.style.opacity = layout.opacity;
       bubbleWrapEl.style.transform = layout.transform;

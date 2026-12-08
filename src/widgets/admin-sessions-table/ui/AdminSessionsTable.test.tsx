@@ -4,8 +4,8 @@ import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AdminSessionsTable } from './AdminSessionsTable';
 
 describe('AdminSessionsTable', () => {
-  it('renders compact session rows with status indicator and icon-only detail link', () => {
-    render(
+  it('renders compact session rows with lg ghost shelter, split date/time columns, sticky action, and pagination', () => {
+    const { container } = render(
       <TooltipProvider>
         <AdminSessionsTable
           sessions={[
@@ -35,6 +35,10 @@ describe('AdminSessionsTable', () => {
     expect(screen.getByText('Selesai')).toBeInTheDocument();
     expect(screen.getByText('Survei Klinik')).toBeInTheDocument();
     expect(screen.getByText('4 pertanyaan')).toBeInTheDocument();
+    expect(screen.getByText('Tanggal')).toBeInTheDocument();
+    expect(screen.getByText('Jam')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Navigasi halaman' })).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="skeuomorphic-shelter"]')).toHaveClass('size-12');
     expect(screen.getByRole('link', { name: 'Lihat detail jawaban' })).toHaveAttribute(
       'href',
       '/admin/sessions/11111111-1111-4111-8111-111111111111',

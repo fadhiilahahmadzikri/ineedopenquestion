@@ -1,9 +1,42 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
 
 describe('QuestionMascotPreviewModal', () => {
-  it('mounts mascot inside container-positioned stage inside dialog so it never shifts bottom-right', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('detaches speech bubble when idle or ended and reveals kinetic words while audio plays', async () => {
+    const listeners = new Map<string, Array<() => void>>();
+    const mockAudio = {
+      preload: 'auto',
+      paused: true,
+      currentTime: 0,
+      play: vi.fn(async () => Promise.reject(new Error('Autoplay blocked'))),
+      pause: vi.fn(() => {
+        mockAudio.paused = true;
+        listeners.get('pause')?.forEach((fn) => fn());
+      }),
+      addEventListener: vi.fn((event: string, cb: () => void) => {
+        const list = listeners.get(event) ?? [];
+        list.push(cb);
+        listeners.set(event, list);
+      }),
+      removeEventListener: vi.fn((event: string, cb: () => void) => {
+        const list = listeners.get(event) ?? [];
+        listeners.set(
+          event,
+          list.filter((fn) => fn !== cb),
+        );
+      }),
+    };
+
+    const FakeAudioConstructor = vi.fn(function FakeAudio() {
+      return mockAudio;
+    });
+    vi.stubGlobal('Audio', FakeAudioConstructor);
+
     render(
       <QuestionMascotPreviewModal
         open
@@ -21,7 +54,21 @@ describe('QuestionMascotPreviewModal', () => {
     const sprite = screen.getByRole('img', { name: 'Pratinjau maskot membacakan pertanyaan' });
     expect(sprite).toHaveClass('absolute');
     expect(sprite).not.toHaveClass('fixed');
+
+    expect(screen.queryByText('Halo,')).not.toBeInTheDocument();
+
+    act(() => {
+      mockAudio.paused = false;
+      listeners.get('play')?.forEach((fn) => fn());
+    });
+
     expect(screen.getByText('Halo,')).toBeInTheDocument();
-    expect(screen.getByText('ini?')).toBeInTheDocument();
+
+    act(() => {
+      mockAudio.paused = true;
+      listeners.get('ended')?.forEach((fn) => fn());
+    });
+
+    expect(screen.queryByText('Halo,')).not.toBeInTheDocument();
   });
 });
