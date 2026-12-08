@@ -70,5 +70,6 @@ export const API_ROUTES = {
     `/api/media/question-audio?slug=${encodeURIComponent(slug)}&questionId=${encodeURIComponent(questionId)}`,
   ADMIN_QUESTION_AUDIO_PREVIEW: (url: string) =>
     `/api/admin/media/question-audio?url=${encodeURIComponent(url)}`,
+  ADMIN_QUESTION_AUDIO_SRT: '/api/admin/media/question-audio/srt',
   CRON_RETENTION: '/api/cron/retention',
 } as const;

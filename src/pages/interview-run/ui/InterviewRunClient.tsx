@@ -307,6 +307,10 @@ export function InterviewRunClient({
         outboxPendingCount={outbox.pendingCount}
         outboxFailedCount={outbox.failedCount}
         outboxFirstFailedCode={outbox.firstFailedCode}
+        hasPromptAudio={promptAudio.hasAudio}
+        isPromptAudioPlaying={promptAudio.isPlaying}
+        promptAudioTimeSec={promptAudio.currentTimeSec}
+        onReplayPromptAudio={promptAudio.replayAudio}
         onStopPromptAudio={promptAudio.stopAudio}
         onRetryOutbox={outbox.retry}
         onCommitAnswer={handleCommitAnswer}

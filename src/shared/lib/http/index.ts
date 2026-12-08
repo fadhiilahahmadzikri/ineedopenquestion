@@ -1,1 +1,6 @@
-export { proxyRangeAudioStream, type ProxyRangeAudioOptions } from './audio-proxy.server';
+export {
+  fetchExternalAudioBuffer,
+  proxyRangeAudioStream,
+  type FetchExternalAudioBufferResult,
+  type ProxyRangeAudioOptions,
+} from './audio-proxy.server';

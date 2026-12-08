@@ -1,0 +1,86 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/shared/ui/tooltip';
+import { QuestionAudioField } from './QuestionAudioField';
+
+const { generateSrtSpy } = vi.hoisted(() => ({
+  generateSrtSpy: vi.fn(),
+}));
+
+vi.mock('../api/interview.client', () => ({
+  generateQuestionAudioSrtClient: (...args: unknown[]) => generateSrtSpy(...args),
+}));
+
+describe('QuestionAudioField', () => {
+  it('hides AI SRT and Preview icon buttons when audio URL is empty, and shows them when populated', async () => {
+    const user = userEvent.setup();
+    const onSrtGenerated = vi.fn();
+
+    const { rerender } = render(
+      <TooltipProvider>
+        <QuestionAudioField
+          questionId="p1"
+          questionPrompt="Nama kamu siapa?"
+          value=""
+          onChange={vi.fn()}
+          onSrtGenerated={onSrtGenerated}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Buat teks SRT AI dari audio' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Pratinjau maskot dan bubble chat' }),
+    ).not.toBeInTheDocument();
+
+    generateSrtSpy.mockResolvedValue({
+      srt: '1\n00:00:00,000 --> 00:00:01,800\nNama kamu siapa?',
+      cueCount: 1,
+      durationSec: 1.8,
+      savedToDb: true,
+    });
+
+    rerender(
+      <TooltipProvider>
+        <QuestionAudioField
+          interviewId="11111111-1111-4111-8111-111111111111"
+          locale="id-ID"
+          questionId="p1"
+          questionPrompt="Nama kamu siapa?"
+          value="https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view"
+          onChange={vi.fn()}
+          onSrtGenerated={onSrtGenerated}
+        />
+      </TooltipProvider>,
+    );
+
+    const aiBtn = screen.getByRole('button', { name: 'Buat teks SRT AI dari audio' });
+    const previewBtn = screen.getByRole('button', { name: 'Pratinjau maskot dan bubble chat' });
+    expect(aiBtn).toBeInTheDocument();
+    expect(previewBtn).toBeInTheDocument();
+
+    await user.click(aiBtn);
+
+    await waitFor(() => {
+      expect(generateSrtSpy).toHaveBeenCalledWith({
+        promptAudioUrl: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view',
+        locale: 'id-ID',
+        promptHint: 'Nama kamu siapa?',
+        interviewId: '11111111-1111-4111-8111-111111111111',
+        questionId: 'p1',
+      });
+    });
+    expect(onSrtGenerated).toHaveBeenCalledWith(
+      '1\n00:00:00,000 --> 00:00:01,800\nNama kamu siapa?',
+    );
+    expect(
+      await screen.findByText('SRT AI siap (1 baris waktu) dan tersimpan ke database.'),
+    ).toBeInTheDocument();
+
+    await user.click(previewBtn);
+    expect(await screen.findByText('Pratinjau Maskot Pertanyaan')).toBeInTheDocument();
+  });
+});

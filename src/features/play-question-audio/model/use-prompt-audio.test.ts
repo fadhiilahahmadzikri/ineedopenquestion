@@ -110,5 +110,11 @@ describe('usePromptAudio', () => {
       result.current.toggleOrReplay();
     });
     expect(playSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      result.current.replayAudio();
+    });
+    expect(playSpy).toHaveBeenCalledTimes(2);
+    expect(result.current.currentTimeSec).toBe(0);
   });
 });

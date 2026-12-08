@@ -140,6 +140,10 @@
                 "maxLength": 1500,
                 "format": "uri"
               },
+              "promptAudioSrt": {
+                "type": "string",
+                "maxLength": 25000
+              },
               "type": {
                 "type": "string",
                 "const": "open"
@@ -187,6 +191,10 @@
                 "type": "string",
                 "maxLength": 1500,
                 "format": "uri"
+              },
+              "promptAudioSrt": {
+                "type": "string",
+                "maxLength": 25000
               },
               "type": {
                 "type": "string",

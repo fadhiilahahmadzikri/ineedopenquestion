@@ -5,6 +5,7 @@ export {
   getPublishedInterviewBySlug,
   listInterviewsForAdmin,
   saveInterviewDefinition,
+  saveQuestionAudioSrt,
   updateInterviewStatus,
   type AdminInterviewSummary,
   type ListInterviewsFilter,

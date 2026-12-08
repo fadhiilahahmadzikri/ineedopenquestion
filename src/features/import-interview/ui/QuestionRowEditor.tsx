@@ -29,6 +29,8 @@ import { DecisionBranchEditor } from './DecisionBranchEditor';
 import { QuestionAudioField } from './QuestionAudioField';
 
 interface QuestionRowEditorProps {
+  interviewId?: string;
+  locale?: 'id-ID' | 'en-US';
   question: BuilderQuestion;
   index: number;
   questions: BuilderQuestion[];
@@ -44,6 +46,8 @@ interface QuestionRowEditorProps {
 }
 
 export function QuestionRowEditor({
+  interviewId,
+  locale = 'id-ID',
   question: q,
   index: idx,
   questions,
@@ -162,10 +166,20 @@ export function QuestionRowEditor({
           </Field>
 
           <QuestionAudioField
+            interviewId={interviewId}
+            locale={locale}
             questionId={q.id}
+            questionPrompt={q.prompt}
             value={q.promptAudioUrl}
+            srtValue={q.promptAudioSrt ?? ''}
             error={audioError}
-            onChange={(nextUrl) => onPatch({ promptAudioUrl: nextUrl })}
+            onChange={(nextUrl) =>
+              onPatch({
+                promptAudioUrl: nextUrl,
+                ...(nextUrl.trim() !== q.promptAudioUrl.trim() ? { promptAudioSrt: '' } : {}),
+              })
+            }
+            onSrtGenerated={(nextSrt) => onPatch({ promptAudioSrt: nextSrt })}
             onBlur={() => onTouchField?.(`questions.${idx}.promptAudioUrl`)}
           />
 

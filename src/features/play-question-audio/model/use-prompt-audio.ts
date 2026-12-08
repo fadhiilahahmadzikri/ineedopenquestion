@@ -22,10 +22,26 @@ export function usePromptAudio({
   const onAutoEndedRef = useRef(onAutoEnded);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
 
   useEffect(() => {
     onAutoEndedRef.current = onAutoEnded;
   });
+
+  const playElementFromStart = useCallback((el: HTMLAudioElement) => {
+    el.currentTime = 0;
+    setCurrentTimeSec(0);
+    const graph = attachAudioElementAnalyser(el);
+    if (graph) {
+      analyserRef.current = graph.analyser;
+      ambientAudioSource.setActive(graph.ctx, graph.analyser);
+    }
+    el.play().catch(() => {
+      ambientAudioSource.clear(analyserRef.current);
+      setIsPlaying(false);
+      setPlaybackBlocked(true);
+    });
+  }, []);
 
   const stopAudio = useCallback(() => {
     ambientAudioSource.clear(analyserRef.current);
@@ -34,6 +50,7 @@ export function usePromptAudio({
       el.pause();
       el.currentTime = 0;
     }
+    setCurrentTimeSec(0);
     setIsPlaying(false);
   }, []);
 
@@ -48,6 +65,22 @@ export function usePromptAudio({
     el.preload = 'auto';
     audioRef.current = el;
 
+    let rafId: number | null = null;
+    const stopTimeTicker = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+    const tickTime = () => {
+      if (!el.paused) {
+        setCurrentTimeSec(el.currentTime || 0);
+        rafId = requestAnimationFrame(tickTime);
+      } else {
+        rafId = null;
+      }
+    };
+
     const attachLive = () => {
       const graph = attachAudioElementAnalyser(el);
       if (graph) {
@@ -61,31 +94,44 @@ export function usePromptAudio({
       ambientAudioSource.resumeIfSuspended();
       setPlaybackBlocked(false);
       setIsPlaying(true);
+      setCurrentTimeSec(el.currentTime || 0);
+      stopTimeTicker();
+      rafId = requestAnimationFrame(tickTime);
     };
     const handleUnlockGesture = () => {
       if (!el.paused) {
         ambientAudioSource.resumeIfSuspended();
       }
     };
+    const handleTimeUpdate = () => {
+      setCurrentTimeSec(el.currentTime || 0);
+    };
     const handlePause = () => {
+      stopTimeTicker();
       ambientAudioSource.clear(analyserRef.current);
+      setCurrentTimeSec(el.currentTime || 0);
       setIsPlaying(false);
     };
     const handleEnded = () => {
+      stopTimeTicker();
       ambientAudioSource.clear(analyserRef.current);
       setIsPlaying(false);
+      setCurrentTimeSec(0);
       if (!autoEndedFiredRef.current) {
         autoEndedFiredRef.current = true;
         onAutoEndedRef.current();
       }
     };
     const handleError = () => {
+      stopTimeTicker();
       ambientAudioSource.clear(analyserRef.current);
       setIsPlaying(false);
+      setCurrentTimeSec(0);
       setPlaybackBlocked(true);
     };
 
     el.addEventListener('play', handlePlay);
+    el.addEventListener('timeupdate', handleTimeUpdate);
     el.addEventListener('pause', handlePause);
     el.addEventListener('ended', handleEnded);
     el.addEventListener('error', handleError);
@@ -101,7 +147,9 @@ export function usePromptAudio({
     }
 
     return () => {
+      stopTimeTicker();
       el.removeEventListener('play', handlePlay);
+      el.removeEventListener('timeupdate', handleTimeUpdate);
       el.removeEventListener('pause', handlePause);
       el.removeEventListener('ended', handleEnded);
       el.removeEventListener('error', handleError);
@@ -114,6 +162,7 @@ export function usePromptAudio({
         audioRef.current = null;
       }
       setIsPlaying(false);
+      setCurrentTimeSec(0);
       setPlaybackBlocked(false);
     };
   }, [autoPlay, questionId, src]);
@@ -125,24 +174,22 @@ export function usePromptAudio({
       el.pause();
       return;
     }
-    el.currentTime = 0;
-    const graph = attachAudioElementAnalyser(el);
-    if (graph) {
-      analyserRef.current = graph.analyser;
-      ambientAudioSource.setActive(graph.ctx, graph.analyser);
-    }
-    el.play().catch(() => {
-      ambientAudioSource.clear(analyserRef.current);
-      setIsPlaying(false);
-      setPlaybackBlocked(true);
-    });
-  }, []);
+    playElementFromStart(el);
+  }, [playElementFromStart]);
+
+  const replayAudio = useCallback(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    playElementFromStart(el);
+  }, [playElementFromStart]);
 
   return {
     hasAudio: Boolean(src),
     isPlaying,
     playbackBlocked,
+    currentTimeSec,
     toggleOrReplay,
+    replayAudio,
     stopAudio,
   };
 }

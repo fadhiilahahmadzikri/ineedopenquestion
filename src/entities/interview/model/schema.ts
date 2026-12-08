@@ -21,6 +21,7 @@ export const INTERVIEW_FIELD_LIMITS = {
   PROMPT_MAX: 1000,
   HELPER_MAX: 500,
   AUDIO_URL_MAX: 1500,
+  AUDIO_SRT_MAX: 25_000,
   BRANCH_LABEL_MIN: 1,
   BRANCH_LABEL_MAX: 100,
   END_TITLE_MIN: 1,
@@ -88,6 +89,13 @@ const baseQuestionFields = {
     .max(
       INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX,
       `URL audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX} karakter.`,
+    )
+    .optional(),
+  promptAudioSrt: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX,
+      `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
     )
     .optional(),
 };

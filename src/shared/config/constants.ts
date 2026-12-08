@@ -177,6 +177,16 @@ export const QUESTION_AUDIO_CONFIG = {
   GOOGLE_DRIVE_HOSTS: ['drive.google.com', 'docs.google.com', 'drive.usercontent.google.com'] as const,
 } as const;
 
+export const QUESTION_SRT_CONFIG = {
+  GROQ_API_URL: 'https://api.groq.com/openai/v1/audio/transcriptions' as const,
+  MODEL: 'whisper-large-v3-turbo' as const,
+  TIMEOUT_MS: 45_000,
+  MAX_CUE_CHARS: 44,
+  MAX_CUE_WORDS: 7,
+  BUBBLE_PAGE_CHARS: 56,
+  BUBBLE_PAGE_INTERVAL_MS: 2600,
+} as const;
+
 export const EXPORT_CONFIG = {
   DEFAULT_SESSION_PAGE_SIZE: 50,
   MAX_SESSION_PAGE_SIZE: 100,

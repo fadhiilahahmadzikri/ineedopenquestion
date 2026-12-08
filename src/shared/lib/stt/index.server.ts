@@ -3,10 +3,19 @@ import { getServerEnv } from '@/shared/lib/env-server';
 import type { SttProvider } from './provider';
 import { ClaudeWsSttProvider } from './providers/claude-ws';
 import { DeepgramSttProvider } from './providers/deepgram';
+import { GroqSrtProvider } from './providers/groq-srt';
 import { NoneSttProvider } from './providers/none';
 import { OpenAiSttProvider } from './providers/openai';
+import type { SrtGenerationProvider } from './srt-provider';
 
 export type { SttInput, SttOutput, SttProvider } from './provider';
+export type { SrtGenerationInput, SrtGenerationOutput, SrtGenerationProvider } from './srt-provider';
+export { generateSrtFromAudioService, type GenerateSrtServiceInput } from './srt-service.server';
+
+export function getSrtProvider(): SrtGenerationProvider {
+  const env = getServerEnv();
+  return new GroqSrtProvider(env.GROQ_API_KEY);
+}
 
 export function getSttProvider(): SttProvider {
   const env = getServerEnv();

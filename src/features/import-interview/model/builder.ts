@@ -17,6 +17,7 @@ export interface BuilderOpenQuestion {
   prompt: string;
   helper: string;
   promptAudioUrl: string;
+  promptAudioSrt?: string;
   optional: boolean;
   maxAnswerSeconds: number;
   next: string;
@@ -28,6 +29,7 @@ export interface BuilderBinaryQuestion {
   prompt: string;
   helper: string;
   promptAudioUrl: string;
+  promptAudioSrt?: string;
   positiveLabel: string;
   positiveNext: string;
   negativeLabel: string;
@@ -134,6 +136,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
         prompt: q.prompt,
         helper: q.helper ?? '',
         promptAudioUrl: q.promptAudioUrl ?? '',
+        ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
         optional: Boolean(q.optional),
         maxAnswerSeconds: q.maxAnswerSeconds ?? def.settings.maxAnswerSeconds,
         next: q.next === endId ? END_NODE_ID : q.next,
@@ -145,6 +148,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
       prompt: q.prompt,
       helper: q.helper ?? '',
       promptAudioUrl: q.promptAudioUrl ?? '',
+      ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
       positiveLabel: q.positive.label,
       positiveNext: q.positive.next === endId ? END_NODE_ID : q.positive.next,
       negativeLabel: q.negative.label,
@@ -195,6 +199,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
 
   const questions: Question[] = draft.questions.map((q) => {
     const audioTrimmed = q.promptAudioUrl.trim();
+    const srtTrimmed = q.promptAudioSrt?.trim() ?? '';
     if (q.type === 'open') {
       return {
         id: q.id,
@@ -202,6 +207,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         prompt: q.prompt.trim(),
         ...(q.helper.trim() ? { helper: q.helper.trim() } : {}),
         ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
+        ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
         ...(q.optional ? { optional: true } : {}),
         ...(q.maxAnswerSeconds !== draft.defaultMaxAnswerSeconds
           ? { maxAnswerSeconds: q.maxAnswerSeconds }
@@ -216,6 +222,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       prompt: q.prompt.trim(),
       ...(q.helper.trim() ? { helper: q.helper.trim() } : {}),
       ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
+      ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
       positive: {
         label: q.positiveLabel.trim() || 'Ya',
         next: mapTarget(q.positiveNext),

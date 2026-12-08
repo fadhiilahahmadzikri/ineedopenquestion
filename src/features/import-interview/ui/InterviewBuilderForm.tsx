@@ -198,6 +198,8 @@ export function InterviewBuilderForm({
             />
 
             <QuestionListEditor
+              interviewId={interviewId}
+              locale={draft.locale}
               questions={draft.questions}
               defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
               onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}

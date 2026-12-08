@@ -6,22 +6,22 @@ import {
   DEFAULT_DECOY_IDLE_TIMEOUT_MS,
   DEFAULT_FOG_COLOR,
   DEFAULT_GHOST_COLOR,
+  DEFAULT_GHOST_SIZE,
   DEFAULT_IDLE_MESSAGES,
   DEFAULT_SPOOF_MESSAGES,
   GRID_SIZE,
+  type BubbleTailSide,
   type BubbleVariant,
+  type ExternalGhostBubble,
   type RetroBubbleMeta,
   type RetroGhostConfinement,
+  type RetroGhostSize,
 } from './constants';
-import {
-  createInitialGhostState,
-  stepGhostBehavior,
-  triggerSpoofSequence,
-} from './ghost-behavior-stepper';
+import { createInitialGhostState, stepGhostBehavior } from './ghost-behavior-stepper';
+import { attachGhostWindowListeners } from './ghost-interaction-handlers';
 import { renderGhostPixelFrame } from './ghost-sprite-renderer';
 import {
   applyGhostDomTransforms,
-  isInteractiveGhostUiTarget,
   isOverlayDialogOpen,
   measureHomeAnchor,
   measureStripBounds,
@@ -44,6 +44,7 @@ export interface UseRetroGhostEngineOptions {
   wanderEnabled?: boolean;
   soundEnabled?: boolean;
   enableBubble?: boolean;
+  size?: RetroGhostSize;
   decoyIdleTimeoutMs?: number;
   idleMessages?: readonly string[];
   spoofMessages?: readonly string[];
@@ -51,7 +52,14 @@ export interface UseRetroGhostEngineOptions {
   voiceReactive?: boolean;
   voiceLevel?: number;
   elevatedOverlay?: boolean;
+  externalBubble?: ExternalGhostBubble | null;
   anchorRef: RefObject<HTMLElement | null>;
+}
+
+function resolveSpriteSizePx(vw: number, size?: RetroGhostSize): number {
+  return vw >= 640
+    ? (size?.desktop ?? DEFAULT_GHOST_SIZE.desktop)
+    : (size?.mobile ?? DEFAULT_GHOST_SIZE.mobile);
 }
 
 /**
@@ -65,6 +73,7 @@ export function useRetroGhostEngine({
   wanderEnabled = true,
   soundEnabled = false,
   enableBubble = true,
+  size,
   decoyIdleTimeoutMs = DEFAULT_DECOY_IDLE_TIMEOUT_MS,
   idleMessages = DEFAULT_IDLE_MESSAGES,
   spoofMessages = DEFAULT_SPOOF_MESSAGES,
@@ -72,6 +81,7 @@ export function useRetroGhostEngine({
   voiceReactive = false,
   voiceLevel = 0,
   elevatedOverlay = false,
+  externalBubble,
   anchorRef,
 }: UseRetroGhostEngineOptions) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -88,6 +98,7 @@ export function useRetroGhostEngine({
   const wanderEnabledRef = useRef(wanderEnabled);
   const soundEnabledRef = useRef(soundEnabled);
   const enableBubbleRef = useRef(enableBubble);
+  const sizeRef = useRef(size);
   const idleTimeoutRef = useRef(decoyIdleTimeoutMs);
   const idleMessagesRef = useRef(idleMessages);
   const spoofMessagesRef = useRef(spoofMessages);
@@ -95,30 +106,45 @@ export function useRetroGhostEngine({
   const voiceReactiveRef = useRef(voiceReactive);
   const voiceLevelRef = useRef(voiceLevel);
   const elevatedOverlayRef = useRef(elevatedOverlay);
+  const externalBubbleRef = useRef(externalBubble);
+  const externalTailSideRef = useRef<BubbleTailSide>('left');
 
   const soundEngineRef = useRef<RetroSoundEngine | null>(null);
   const activeBubbleMetaRef = useRef<RetroBubbleMeta | null>(null);
   const [activeBubble, setActiveBubble] = useState<RetroBubbleMeta | null>(null);
+  const [externalTailSide, setExternalTailSide] = useState<BubbleTailSide>('left');
 
   useEffect(() => {
     targetRgbRef.current = hexToRgb(color);
-  }, [color]);
-
-  useEffect(() => {
     fogRgbRef.current = hexToRgb(fogColorHex);
-  }, [fogColorHex]);
-
-  useEffect(() => {
     decoyEnabledRef.current = decoyEnabled;
-  }, [decoyEnabled]);
-
-  useEffect(() => {
     wanderEnabledRef.current = wanderEnabled;
-  }, [wanderEnabled]);
-
-  useEffect(() => {
     soundEnabledRef.current = soundEnabled;
-  }, [soundEnabled]);
+    sizeRef.current = size;
+    idleTimeoutRef.current = decoyIdleTimeoutMs;
+    idleMessagesRef.current = idleMessages;
+    spoofMessagesRef.current = spoofMessages;
+    confinementRef.current = confinement;
+    voiceReactiveRef.current = voiceReactive;
+    voiceLevelRef.current = voiceLevel;
+    elevatedOverlayRef.current = elevatedOverlay;
+    externalBubbleRef.current = externalBubble;
+  }, [
+    color,
+    fogColorHex,
+    decoyEnabled,
+    wanderEnabled,
+    soundEnabled,
+    size,
+    decoyIdleTimeoutMs,
+    idleMessages,
+    spoofMessages,
+    confinement,
+    voiceReactive,
+    voiceLevel,
+    elevatedOverlay,
+    externalBubble,
+  ]);
 
   useEffect(() => {
     enableBubbleRef.current = enableBubble;
@@ -127,22 +153,6 @@ export function useRetroGhostEngine({
       queueMicrotask(() => setActiveBubble(null));
     }
   }, [enableBubble]);
-
-  useEffect(() => {
-    idleTimeoutRef.current = decoyIdleTimeoutMs;
-  }, [decoyIdleTimeoutMs]);
-
-  useEffect(() => {
-    idleMessagesRef.current = idleMessages;
-    spoofMessagesRef.current = spoofMessages;
-  }, [idleMessages, spoofMessages]);
-
-  useEffect(() => {
-    confinementRef.current = confinement;
-    voiceReactiveRef.current = voiceReactive;
-    voiceLevelRef.current = voiceLevel;
-    elevatedOverlayRef.current = elevatedOverlay;
-  }, [confinement, voiceReactive, voiceLevel, elevatedOverlay]);
 
   const handleBubbleOpen = useCallback(() => {
     soundEngineRef.current?.playBubblePop(soundEnabledRef.current);
@@ -183,10 +193,14 @@ export function useRetroGhostEngine({
     const trailHistory: TrailSnapshot[] = [];
     const fxState = createSmokeFxState();
     let bubbleCounter = 0;
-    let lastMouseClient: { x: number; y: number } | null = null;
     let stripBounds: GhostStripBounds | null =
       confinementRef.current === 'strip'
-        ? measureStripBounds(anchorRef.current, initAnchor.x, initAnchor.y)
+        ? measureStripBounds(
+            anchorRef.current,
+            initAnchor.x,
+            initAnchor.y,
+            resolveSpriteSizePx(initW, sizeRef.current) / 2,
+          )
         : null;
 
     if (stripBounds) {
@@ -199,7 +213,12 @@ export function useRetroGhostEngine({
     const updateHomeAnchor = () => {
       if (typeof window === 'undefined') return;
       if (confinementRef.current === 'strip') {
-        stripBounds = measureStripBounds(anchorRef.current, state.anchorX, state.anchorY);
+        stripBounds = measureStripBounds(
+          anchorRef.current,
+          state.anchorX,
+          state.anchorY,
+          resolveSpriteSizePx(window.innerWidth, sizeRef.current) / 2,
+        );
         state.anchorX = (stripBounds.left + stripBounds.right) / 2;
         state.anchorY = stripBounds.centerY;
         return;
@@ -219,7 +238,7 @@ export function useRetroGhostEngine({
     };
 
     const spawnBubble = (variant: BubbleVariant = 'idle') => {
-      if (!enableBubbleRef.current) return;
+      if (!enableBubbleRef.current || externalBubbleRef.current !== undefined) return;
       const list = variant === 'spoof' ? spoofMessagesRef.current : idleMessagesRef.current;
       if (!list || list.length === 0) return;
 
@@ -241,117 +260,25 @@ export function useRetroGhostEngine({
       state.bubbleTimer = variant === 'spoof' ? 1.85 : 3.0;
     };
 
-    const activateDecoyPointer = (clientX: number, clientY: number, isTouch: boolean) => {
-      state.pointerX = clientX;
-      state.pointerY = clientY;
-      state.pointerActive = true;
-      state.pointerIsTouch = isTouch;
-      state.returningBurstFired = false;
-      state.lastPointerMoveTimeMs = performance.now();
-
-      if (decoyEnabledRef.current && state.mode !== 'decoy-chase') {
-        state.mode = 'decoy-chase';
-      }
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!decoyEnabledRef.current || isOverlayDialogOpen()) return;
-      if (isInteractiveGhostUiTarget(e.target)) return;
-      if (!lastMouseClient) {
-        lastMouseClient = { x: e.clientX, y: e.clientY };
-        return;
-      }
-      if (!state.pointerActive && Math.hypot(e.clientX - lastMouseClient.x, e.clientY - lastMouseClient.y) <= 4) {
-        return;
-      }
-      lastMouseClient = { x: e.clientX, y: e.clientY };
-      activateDecoyPointer(e.clientX, e.clientY, false);
-    };
-
-    const handleTouchStart = (e: TouchEvent) => {
-      soundEngine.unlock();
-      if (!decoyEnabledRef.current || isOverlayDialogOpen()) return;
-      if (isInteractiveGhostUiTarget(e.target)) return;
-
-      const touch = e.touches[0];
-      if (!touch) return;
-      state.pointerTouchDown = true;
-      state.rightBounceProgress = 0.0;
-      soundEngine.playBounce(soundEnabledRef.current);
-      spawnAnimeSmokeBurst(fxState, state.posX, state.posY + 12, 0, -1, 0.9, 'brake');
-      activateDecoyPointer(touch.clientX, touch.clientY, true);
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      if (!decoyEnabledRef.current || isOverlayDialogOpen()) return;
-      if (isInteractiveGhostUiTarget(e.target)) return;
-
-      const touch = e.touches[0];
-      if (!touch) return;
-      state.pointerTouchDown = true;
-      activateDecoyPointer(touch.clientX, touch.clientY, true);
-    };
-
-    const handleTouchEnd = () => {
-      state.pointerTouchDown = false;
-      if (state.pointerActive) {
-        state.lastPointerMoveTimeMs = performance.now();
-      }
-    };
-
-    const handleMouseDown = (e: MouseEvent) => {
-      soundEngine.unlock();
-      if (isOverlayDialogOpen() || isInteractiveGhostUiTarget(e.target)) return;
-
-      state.clickReactionCount += 1;
-      const shouldSpoof =
-        confinementRef.current !== 'strip' &&
-        state.mode !== 'spoof-lunge' &&
-        state.mode !== 'spoof-prep' &&
-        (!decoyEnabledRef.current || state.clickReactionCount % 2 === 0);
-
-      if (shouldSpoof) {
-        state.pointerActive = false;
-        triggerSpoofSequence(state, window.innerWidth, window.innerHeight, clearBubble);
-        return;
-      }
-
-      state.rightBounceProgress = 0.0;
-      soundEngine.playBounce(soundEnabledRef.current);
-      spawnAnimeSmokeBurst(fxState, state.posX, state.posY + 12, 0, -1, 1.0, 'dash');
-      if (state.bubbleTimer <= 0) {
-        spawnBubble('idle');
-      }
-    };
-
-    const handleResize = () => {
-      resizeFxCanvas();
-      updateHomeAnchor();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      if (stripBounds) {
-        state.posX = clamp(state.posX, stripBounds.left, stripBounds.right);
-        state.posY = clamp(state.posY, stripBounds.minY, stripBounds.maxY);
-      } else {
-        state.posX = clamp(state.posX, 56, Math.max(56, vw - 56));
-        state.posY = clamp(state.posY, 72, Math.max(72, vh - 96));
-      }
-    };
-
     const resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateHomeAnchor) : null;
     if (anchorRef.current) {
       resizeObserver?.observe(anchorRef.current);
     }
 
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
-    window.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('touchstart', handleTouchStart, { passive: true });
-    window.addEventListener('touchmove', handleTouchMove, { passive: true });
-    window.addEventListener('touchend', handleTouchEnd, { passive: true });
-    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('scroll', updateHomeAnchor, { passive: true });
+    const detachWindowListeners = attachGhostWindowListeners({
+      state,
+      fxState,
+      soundEngine,
+      decoyEnabledRef,
+      soundEnabledRef,
+      confinementRef,
+      getStripBounds: () => stripBounds,
+      updateHomeAnchor,
+      resizeFxCanvas,
+      clearBubble,
+      spawnBubble,
+    });
 
     let rafId: number | null = null;
     let lastTime = performance.now();
@@ -367,7 +294,12 @@ export function useRetroGhostEngine({
       const vh = window.innerHeight;
 
       if (confinementRef.current === 'strip') {
-        stripBounds = measureStripBounds(anchorRef.current, state.anchorX, state.anchorY);
+        stripBounds = measureStripBounds(
+          anchorRef.current,
+          state.anchorX,
+          state.anchorY,
+          resolveSpriteSizePx(vw, sizeRef.current) / 2,
+        );
         state.anchorX = (stripBounds.left + stripBounds.right) / 2;
         state.anchorY = stripBounds.centerY;
       } else {
@@ -421,15 +353,16 @@ export function useRetroGhostEngine({
       const fogFactor = clampedZ < 0 ? clamp(-clampedZ * 0.42, 0, 0.42) : 0;
 
       const palette = buildRetroGhostPalette(currentRgb, fogRgbRef.current, fogFactor);
+      const spritePx = resolveSpriteSizePx(vw, sizeRef.current);
       const floatBob =
-        Math.sin(elapsed * (2.4 + smoothedVoice * 3.8)) * (3.2 + smoothedVoice * 1.8) +
-        Math.abs(Math.sin(elapsed * 1.2)) * 1.4;
+        Math.sin(elapsed * (2.2 + smoothedVoice * 1.1)) * (2.6 + smoothedVoice * 0.9) +
+        Math.abs(Math.sin(elapsed * 1.2)) * 1.1;
 
       renderGhostPixelFrame(ctx, imageData, {
         t: elapsed,
         bobOffset: floatBob + step.rightHopPx * 0.22,
         trailX: clamp(-state.smoothVelX * 0.018, -11.5, 11.5),
-        flareVert: clamp(-state.smoothVelY * 0.008, -3.5, 4.0) + smoothedVoice * 2.2,
+        flareVert: clamp(-state.smoothVelY * 0.008, -3.5, 4.0) + smoothedVoice * 0.85,
         gazeYaw: state.currentGazeYaw,
         gazePitch: state.currentGazePitch,
         blinkScaleY: step.blinkScaleY,
@@ -437,6 +370,21 @@ export function useRetroGhostEngine({
         voiceEnergy: smoothedVoice,
         palette,
       });
+
+      const currentTailSide: BubbleTailSide = state.posX > vw * 0.56 ? 'right' : 'left';
+      if (currentTailSide !== externalTailSideRef.current) {
+        externalTailSideRef.current = currentTailSide;
+        if (externalBubbleRef.current) {
+          setExternalTailSide(currentTailSide);
+        }
+      }
+      const extBubble = externalBubbleRef.current;
+      const renderBubbleMeta: RetroBubbleMeta | null =
+        extBubble !== undefined
+          ? extBubble
+            ? { id: extBubble.id, text: extBubble.text, variant: 'subtitle', tailSide: currentTailSide }
+            : null
+          : activeBubbleMetaRef.current;
 
       applyGhostDomTransforms({
         state,
@@ -452,8 +400,9 @@ export function useRetroGhostEngine({
         trailHistory,
         streakEl: streakRef.current,
         bubbleWrapEl: bubbleWrapRef.current,
-        activeBubbleMeta: activeBubbleMetaRef.current,
+        activeBubbleMeta: renderBubbleMeta,
         elevatedOverlay: elevatedOverlayRef.current,
+        spriteHeadOffsetPx: spritePx * 0.28,
       });
 
       updateAndDrawAnimeSmoke(fxState, fxCtx, fxCanvas, dt);
@@ -464,14 +413,7 @@ export function useRetroGhostEngine({
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('touchstart', handleTouchStart);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', handleTouchEnd);
-      window.removeEventListener('touchcancel', handleTouchEnd);
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('scroll', updateHomeAnchor);
+      detachWindowListeners();
       soundEngine.dispose();
       soundEngineRef.current = null;
     };
@@ -486,6 +428,7 @@ export function useRetroGhostEngine({
     streakRef,
     bubbleWrapRef,
     activeBubble,
+    externalTailSide,
     handleBubbleOpen,
     handleTypeChar,
   };

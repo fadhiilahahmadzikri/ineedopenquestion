@@ -12,6 +12,7 @@ const serverEnvSchema = z.object({
   CRON_SECRET: z.string().min(16),
   STT_PROVIDER: z.enum(['none', 'claude_ws', 'deepgram', 'openai']).default('none'),
   STT_API_KEY: z.string().optional(),
+  GROQ_API_KEY: z.string().optional(),
   CLAUDE_ORGANIZATION_UUID: z.uuid().optional(),
   CLAUDE_COOKIE: z.string().optional(),
   CLAUDE_USER_AGENT: z
@@ -45,6 +46,7 @@ export function getServerEnv(): ServerEnv {
   cachedServerEnv = serverEnvSchema.parse({
     ...process.env,
     STT_API_KEY: process.env.STT_API_KEY || undefined,
+    GROQ_API_KEY: process.env.GROQ_API_KEY || undefined,
     CLAUDE_ORGANIZATION_UUID: process.env.CLAUDE_ORGANIZATION_UUID || undefined,
     CLAUDE_COOKIE: process.env.CLAUDE_COOKIE || undefined,
     DATABASE_DIRECT_URL: process.env.DATABASE_DIRECT_URL || undefined,

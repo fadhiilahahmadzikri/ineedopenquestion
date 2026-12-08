@@ -287,10 +287,10 @@ export function stepGhostBehavior(params: {
   }
 
   const clampedVoice = clamp(voiceEnergy, 0, 1);
-  if (clampedVoice > 0.04) {
-    rightHopPx -= Math.abs(Math.sin(elapsed * 13)) * (2.5 + clampedVoice * 8.5);
-    rightTiltDeg += Math.sin(elapsed * 9) * clampedVoice * 5.2;
-    rightStretch += Math.sin(elapsed * 18) * clampedVoice * 0.075;
+  if (clampedVoice > 0.05) {
+    rightHopPx -= Math.sin(elapsed * 4.2) * (0.8 + clampedVoice * 2.4);
+    rightTiltDeg += Math.sin(elapsed * 2.8) * clampedVoice * 1.8;
+    rightStretch += Math.sin(elapsed * 5.0) * clampedVoice * 0.02;
   }
 
   const hopVelY = (rightHopPx - state.prevHopPx) / Math.max(dt, 0.001);
@@ -324,7 +324,7 @@ export function stepGhostBehavior(params: {
   state.smoothVelX = lerp(state.smoothVelX, state.velX, velSmooth);
   state.smoothVelY = lerp(state.smoothVelY, state.velY + hopVelY, velSmooth);
 
-  const eyeWideFactor = isSpoofClose ? 1.24 : 1.0 + clampedVoice * 0.24;
+  const eyeWideFactor = isSpoofClose ? 1.24 : 1.0 + clampedVoice * 0.14;
 
   return {
     isSpoofClose,

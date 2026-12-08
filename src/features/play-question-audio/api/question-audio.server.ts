@@ -7,13 +7,22 @@ import {
   validateQuestionAudioUrl,
   type InterviewDefinition,
 } from '@/entities/interview';
-import { getPublishedInterviewBySlug } from '@/entities/interview/server';
+import { getPublishedInterviewBySlug, saveQuestionAudioSrt } from '@/entities/interview/server';
 import { readSessionCookieForSlug } from '@/entities/session/server';
 import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
-import { proxyRangeAudioStream } from '@/shared/lib/http';
-import { err, type Result } from '@/shared/lib/result';
+import { fetchExternalAudioBuffer, proxyRangeAudioStream } from '@/shared/lib/http';
+import { err, ok, type Result } from '@/shared/lib/result';
+import { generateSrtFromAudioService } from '@/shared/lib/stt/index.server';
 import { assertSafeExternalUrl } from '@/shared/lib/url/index.server';
+
+const AUDIO_FETCH_MESSAGES = {
+  unaccessibleMessage:
+    'File audio tidak dapat diakses publik. Pastikan tautan berbagi terbuka untuk umum.',
+  rejectHtmlMessage:
+    'File Google Drive belum disetel publik ("Siapa saja yang memiliki link") atau memerlukan konfirmasi pratinjau manual.',
+  tooLargeMessage: 'Ukuran file audio pertanyaan melebihi batas streaming 4 MB.',
+} as const;
 
 export function resolveQuestionAudioMap(
   slug: string,
@@ -41,12 +50,21 @@ async function fetchAndStreamExternalAudio(
     maxBytes: QUESTION_AUDIO_CONFIG.MAX_BYTES,
     fetchTimeoutMs: QUESTION_AUDIO_CONFIG.FETCH_TIMEOUT_MS,
     resolveContentType: inferAudioContentType,
-    unaccessibleMessage:
-      'File audio tidak dapat diakses publik. Pastikan tautan berbagi terbuka untuk umum.',
-    rejectHtmlMessage:
-      'File Google Drive belum disetel publik ("Siapa saja yang memiliki link") atau memerlukan konfirmasi pratinjau manual.',
-    tooLargeMessage: 'Ukuran file audio pertanyaan melebihi batas streaming 4 MB.',
+    ...AUDIO_FETCH_MESSAGES,
   });
+}
+
+async function resolveExternalAudioUpstreamUrl(
+  rawUrl: string,
+): Promise<Result<string, AppError>> {
+  const validRes = validateQuestionAudioUrl(rawUrl);
+  if (!validRes.ok) return validRes;
+
+  const safeUrlRes = await assertSafeExternalUrl(validRes.value);
+  if (!safeUrlRes.ok) return safeUrlRes;
+
+  const driveId = extractGoogleDriveFileId(validRes.value);
+  return ok(driveId ? buildGoogleDriveDirectDownloadUrl(driveId) : safeUrlRes.value.toString());
 }
 
 export async function streamPublicQuestionAudioUseCase(
@@ -92,16 +110,65 @@ export async function streamAdminAudioPreviewUseCase(
   rawUrl: string,
   rangeHeader: string | null,
 ): Promise<Result<Response, AppError>> {
-  const validRes = validateQuestionAudioUrl(rawUrl);
-  if (!validRes.ok) return validRes;
+  const resolved = await resolveExternalAudioUpstreamUrl(rawUrl);
+  if (!resolved.ok) return resolved;
 
-  const safeUrlRes = await assertSafeExternalUrl(validRes.value);
-  if (!safeUrlRes.ok) return safeUrlRes;
+  return fetchAndStreamExternalAudio(resolved.value, rangeHeader, 'private, no-store');
+}
 
-  const driveId = extractGoogleDriveFileId(validRes.value);
-  const upstreamUrl = driveId
-    ? buildGoogleDriveDirectDownloadUrl(driveId)
-    : safeUrlRes.value.toString();
+export interface GenerateQuestionAudioSrtInput {
+  promptAudioUrl: string;
+  locale?: 'id-ID' | 'en-US';
+  promptHint?: string;
+  interviewId?: string;
+  questionId?: string;
+}
 
-  return fetchAndStreamExternalAudio(upstreamUrl, rangeHeader, 'private, no-store');
+export interface GenerateQuestionAudioSrtOutput {
+  srt: string;
+  cueCount: number;
+  durationSec: number | null;
+  savedToDb: boolean;
+}
+
+export async function generateQuestionAudioSrtUseCase(
+  input: GenerateQuestionAudioSrtInput,
+): Promise<Result<GenerateQuestionAudioSrtOutput, AppError>> {
+  const resolved = await resolveExternalAudioUpstreamUrl(input.promptAudioUrl);
+  if (!resolved.ok) return resolved;
+
+  const fetched = await fetchExternalAudioBuffer(resolved.value, {
+    maxBytes: QUESTION_AUDIO_CONFIG.MAX_BYTES,
+    fetchTimeoutMs: QUESTION_AUDIO_CONFIG.FETCH_TIMEOUT_MS,
+    resolveContentType: inferAudioContentType,
+    ...AUDIO_FETCH_MESSAGES,
+  });
+  if (!fetched.ok) return fetched;
+
+  const srtResult = await generateSrtFromAudioService({
+    audio: fetched.value.buffer,
+    mime: fetched.value.mime,
+    locale: input.locale ?? 'id-ID',
+    filename: input.questionId ? `${input.questionId}.webm` : 'question-audio.webm',
+    promptHint: input.promptHint,
+  });
+  if (!srtResult.ok) return srtResult;
+
+  let savedToDb = false;
+  if (input.interviewId && input.questionId) {
+    const saveRes = await saveQuestionAudioSrt(
+      input.interviewId,
+      input.questionId,
+      srtResult.value.srt,
+    );
+    if (!saveRes.ok) return saveRes;
+    savedToDb = saveRes.value.saved;
+  }
+
+  return ok({
+    srt: srtResult.value.srt,
+    cueCount: srtResult.value.cueCount,
+    durationSec: srtResult.value.durationSec,
+    savedToDb,
+  });
 }

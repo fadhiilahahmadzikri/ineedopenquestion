@@ -108,7 +108,7 @@ function drawGhostBody(
     } else {
       const voiceBoost = clamp(params.voiceEnergy ?? 0, 0, 1);
       const u = clamp((y - headCenterY) / (hemBaseY - headCenterY), 0, 1.25);
-      const bellPulse = Math.sin(t * (2.4 + voiceBoost * 5.2) - u * 3.6) * (1.65 + voiceBoost * 1.45) * flex;
+      const bellPulse = Math.sin(t * (2.2 + voiceBoost * 1.6) - u * 3.4) * (1.5 + voiceBoost * 0.55) * flex;
       const flare = 13.8 * Math.pow(u, 1.28) + bellPulse + flareVert * flex;
       halfWidth = headR + flare;
     }

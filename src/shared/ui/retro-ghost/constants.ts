@@ -67,12 +67,22 @@ export const GAZE_SEQUENCE: readonly GazeStep[] = [
   { yaw: 0.85, pitch: -0.04, hold: 2.0 },
 ];
 
-export type BubbleVariant = 'idle' | 'spoof';
+export type BubbleVariant = 'idle' | 'spoof' | 'subtitle';
 export type BubbleTailSide = 'left' | 'right';
 export type RetroGhostConfinement = 'viewport' | 'strip';
 
+export const BUBBLE_DIMENSIONS = {
+  mobile: { width: 256, height: 116 },
+  desktop: { width: 288, height: 128 },
+} as const;
+
+export interface ExternalGhostBubble {
+  id: string | number;
+  text: string;
+}
+
 export interface RetroBubbleMeta {
-  id: number;
+  id: string | number;
   text: string;
   variant: BubbleVariant;
   tailSide: BubbleTailSide;
@@ -116,6 +126,8 @@ export interface RetroGhostMascotProps {
   voiceLevel?: number;
   /** Elevates non-interactive sprite layer above drawer backdrop during active recording. */
   elevatedOverlay?: boolean;
+  /** Controlled real-time speech bubble text (e.g., synchronized SRT subtitle cues). */
+  externalBubble?: ExternalGhostBubble | null;
   /** Accessible label for the ghost sprite container. */
   ariaLabel?: string;
 }

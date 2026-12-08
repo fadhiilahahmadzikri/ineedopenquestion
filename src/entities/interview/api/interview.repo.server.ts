@@ -276,3 +276,56 @@ export async function saveInterviewDefinition(
     return ok({ interviewId: existing.id, slug: def.slug });
   });
 }
+
+export async function saveQuestionAudioSrt(
+  interviewId: string,
+  questionId: string,
+  srt: string,
+): Promise<Result<{ saved: boolean }, AppError>> {
+  const db = getDb();
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ id: interviews.id, definition: interviews.definition })
+      .from(interviews)
+      .where(eq(interviews.id, interviewId))
+      .limit(1);
+
+    if (!existing) {
+      return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
+    }
+
+    const parsed = interviewSchema.safeParse(existing.definition);
+    if (!parsed.success) {
+      return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Definisi wawancara tidak valid.', 400));
+    }
+
+    let matched = false;
+    const updatedQuestions = parsed.data.questions.map((q) => {
+      if (q.type !== 'end' && q.id === questionId) {
+        matched = true;
+        return { ...q, promptAudioSrt: srt };
+      }
+      return q;
+    });
+
+    if (!matched) {
+      return ok({ saved: false });
+    }
+
+    const nextDefinition: InterviewDefinition = {
+      ...parsed.data,
+      questions: updatedQuestions,
+    };
+
+    await tx
+      .update(interviews)
+      .set({
+        definition: nextDefinition as unknown as Record<string, unknown>,
+        updatedAt: new Date(),
+      })
+      .where(eq(interviews.id, existing.id));
+
+    return ok({ saved: true });
+  });
+}

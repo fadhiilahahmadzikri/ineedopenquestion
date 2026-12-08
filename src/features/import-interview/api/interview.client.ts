@@ -12,6 +12,26 @@ const statusResponseSchema = z.object({
   status: z.enum(['published', 'archived']),
 });
 
+const questionAudioSrtResponseSchema = z.object({
+  srt: z.string(),
+  cueCount: z.number(),
+  durationSec: z.number().nullable(),
+  savedToDb: z.boolean(),
+});
+
+export async function generateQuestionAudioSrtClient(input: {
+  promptAudioUrl: string;
+  locale: 'id-ID' | 'en-US';
+  promptHint?: string;
+  interviewId?: string;
+  questionId?: string;
+}): Promise<z.infer<typeof questionAudioSrtResponseSchema>> {
+  return fetchJson(API_ROUTES.ADMIN_QUESTION_AUDIO_SRT, questionAudioSrtResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export async function publishInterviewClient(input: {
   interviewId?: string;
   definition: unknown;

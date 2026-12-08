@@ -30,6 +30,9 @@ export interface TranslationDictionary {
   skipQuestionAudio: string;
   playQuestionAudio: string;
   answerWithoutAudio: string;
+  viewQuestionText: string;
+  questionTextDrawerTitle: string;
+  repeatQuestion: string;
   audioAutoplayBlockedHint: string;
   audioLoadErrorHint: string;
   retryAudio: string;

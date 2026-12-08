@@ -1,6 +1,7 @@
 'use client';
 
-import { forwardRef, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { FileTextIcon } from 'lucide-react';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import type { ActiveAnswer, InterviewDefinition, Question } from '@/entities/interview';
 import { QuestionCard } from '@/entities/question';
@@ -11,11 +12,13 @@ import {
   UnsupportedBrowser,
 } from '@/features/record-answer';
 import { useT } from '@/shared/i18n';
+import { findActiveSrtCue, parseSrtCues } from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
 import { useInterviewStageController } from '../model/use-interview-stage-controller';
+import { QuestionTextDrawer } from './QuestionTextDrawer';
 import { SavedAnswerPreviewCard } from './SavedAnswerPreviewCard';
 import { StageDrawerOverlays } from './StageDrawerOverlays';
 
@@ -33,6 +36,10 @@ interface InterviewStageProps {
   outboxPendingCount: number;
   outboxFailedCount: number;
   outboxFirstFailedCode: string | null;
+  hasPromptAudio?: boolean;
+  isPromptAudioPlaying?: boolean;
+  promptAudioTimeSec?: number;
+  onReplayPromptAudio?: () => void;
   onStopPromptAudio: () => void;
   onRetryOutbox: () => void;
   onCommitAnswer: (record: ActiveAnswerRecord, droppedIds: Set<string>) => void;
@@ -51,6 +58,10 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       outboxPendingCount,
       outboxFailedCount,
       outboxFirstFailedCode,
+      hasPromptAudio = false,
+      isPromptAudioPlaying = false,
+      promptAudioTimeSec = 0,
+      onReplayPromptAudio,
       onStopPromptAudio,
       onRetryOutbox,
       onCommitAnswer,
@@ -60,6 +71,18 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
   ) {
     const t = useT(definition.locale);
     const ghostStripRef = useRef<HTMLDivElement | null>(null);
+    const [textDrawerOpen, setTextDrawerOpen] = useState(false);
+
+    const srtCues = useMemo(
+      () => (targetQuestion.promptAudioSrt ? parseSrtCues(targetQuestion.promptAudioSrt) : []),
+      [targetQuestion.promptAudioSrt],
+    );
+    const hideCenterPrompt = hasPromptAudio && srtCues.length > 0;
+    const activeSrtBubble = useMemo(() => {
+      if (!hideCenterPrompt || !isPromptAudioPlaying) return null;
+      const cue = findActiveSrtCue(srtCues, promptAudioTimeSec);
+      return cue ? { id: cue.index, text: cue.text } : null;
+    }, [hideCenterPrompt, isPromptAudioPlaying, promptAudioTimeSec, srtCues]);
 
     const ctrl = useInterviewStageController({
       sessionId,
@@ -122,6 +145,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
         : null;
 
     const hasSavedPreview = Boolean(existingAnswer && !ctrl.isDrawerOpen);
+    const modalOrDrawerOpen = ctrl.isDrawerOpen || textDrawerOpen;
 
     return (
       <>
@@ -129,26 +153,27 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           <div
             ref={ghostStripRef}
             data-slot="question-ghost-strip"
-            className="relative h-20 w-full max-w-md shrink-0 sm:h-24"
+            className="relative h-44 w-full max-w-md shrink-0 sm:h-52"
             aria-hidden="true"
           />
 
           <RetroGhostMascot
             confinement="strip"
             anchorRef={ghostStripRef}
-            decoyEnabled={!ctrl.isDrawerOpen}
-            wanderEnabled={!ctrl.isDrawerOpen}
-            enableBubble={false}
-            voiceReactive
-            voiceLevel={ctrl.voiceLevel}
-            elevatedOverlay={ctrl.drawerMode === 'recording'}
-            size={{ mobile: 82, desktop: 94 }}
+            decoyEnabled={!modalOrDrawerOpen}
+            wanderEnabled={!modalOrDrawerOpen && !isPromptAudioPlaying}
+            enableBubble={hideCenterPrompt && !modalOrDrawerOpen}
+            externalBubble={hideCenterPrompt ? activeSrtBubble : undefined}
+            voiceReactive={isPromptAudioPlaying}
+            voiceLevel={0}
+            elevatedOverlay={false}
+            size={{ mobile: 168, desktop: 196 }}
             ariaLabel="Maskot pendamping pertanyaan"
           />
 
           <div
             className={cn(
-              'w-full transition-all duration-300',
+              'flex w-full flex-col items-center gap-3 transition-all duration-300',
               ctrl.isDrawerOpen &&
                 ctrl.drawerMode !== 'recording' &&
                 'pointer-events-none opacity-35 blur-[1px]',
@@ -156,10 +181,24 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           >
             <QuestionCard
               question={targetQuestion}
+              visuallyHidden={hideCenterPrompt}
               skipLabel={t.skipQuestion}
               onSkip={ctrl.handleSkipOptional}
               disabled={ctrl.isDrawerOpen}
             />
+            {hideCenterPrompt ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="min-h-11 gap-2"
+                disabled={ctrl.isDrawerOpen}
+                onClick={() => setTextDrawerOpen(true)}
+              >
+                <FileTextIcon className="size-4" />
+                {t.viewQuestionText}
+              </Button>
+            ) : null}
           </div>
 
           {hasSavedPreview && existingAnswer ? (
@@ -295,6 +334,16 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           onChangeDraft={ctrl.handleChangeDraft}
           onCancelBranchChange={ctrl.cancelBranchChange}
           onConfirmBranchChange={ctrl.confirmBranchChange}
+        />
+
+        <QuestionTextDrawer
+          open={textDrawerOpen}
+          onOpenChange={setTextDrawerOpen}
+          locale={definition.locale}
+          prompt={targetQuestion.prompt}
+          helper={targetQuestion.helper}
+          hasPromptAudio={hasPromptAudio}
+          onReplayQuestion={onReplayPromptAudio}
         />
       </>
     );

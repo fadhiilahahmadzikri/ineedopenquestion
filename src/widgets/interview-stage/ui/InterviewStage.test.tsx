@@ -376,4 +376,52 @@ describe('InterviewStage background transcription and saved-answer flow', () => 
     });
     expect(onCancelEdit).not.toHaveBeenCalled();
   });
+
+  it('hides center heading when audio and SRT exist, shows SRT cue during playback, and replays from drawer', async () => {
+    const user = userEvent.setup();
+    const onReplay = vi.fn();
+
+    render(
+      <InterviewStage
+        sessionId="11111111-1111-4111-8111-111111111111"
+        definition={DEFINITION}
+        targetQuestion={{
+          id: 'q1',
+          type: 'open',
+          prompt: 'Bagaimana pelayanan kami?',
+          helper: 'Sebutkan pengalaman singkat.',
+          promptAudioUrl: 'https://drive.google.com/file/d/abc123/view',
+          promptAudioSrt: '1\n00:00:00,000 --> 00:00:02,500\nHalo, bagaimana pelayanan kami?',
+          next: 'end',
+        }}
+        activeForFlow={[]}
+        existingAnswer={null}
+        isEditing={false}
+        outboxPendingCount={0}
+        outboxFailedCount={0}
+        outboxFirstFailedCode={null}
+        hasPromptAudio
+        isPromptAudioPlaying
+        promptAudioTimeSec={1.0}
+        onReplayPromptAudio={onReplay}
+        onStopPromptAudio={vi.fn()}
+        onRetryOutbox={vi.fn()}
+        onCommitAnswer={vi.fn()}
+        onCancelEdit={vi.fn()}
+      />,
+    );
+
+    const heading = screen.getByRole('heading', { name: 'Bagaimana pelayanan kami?' });
+    expect(heading).toHaveClass('sr-only');
+    expect(screen.getByText('Halo, bagaimana pelayanan kami?')).toBeInTheDocument();
+
+    const viewTextBtn = screen.getByRole('button', { name: 'Lihat Teks Pertanyaan' });
+    await user.click(viewTextBtn);
+
+    expect(await screen.findByText('Teks Pertanyaan')).toBeInTheDocument();
+    expect(screen.getByText('Sebutkan pengalaman singkat.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ulangi Pertanyaan' }));
+    expect(onReplay).toHaveBeenCalledTimes(1);
+  });
 });

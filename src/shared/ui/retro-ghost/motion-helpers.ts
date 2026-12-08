@@ -1,5 +1,11 @@
 import { RETRO_BUBBLE_MASKS } from './bubble-mask';
-import { GRID_SIZE, TRAIL_COUNT, type BubbleTailSide, type RetroBubbleMeta } from './constants';
+import {
+  BUBBLE_DIMENSIONS,
+  GRID_SIZE,
+  TRAIL_COUNT,
+  type BubbleTailSide,
+  type RetroBubbleMeta,
+} from './constants';
 import type { GhostKinematicState, StepBehaviorResult } from './ghost-behavior-state';
 import { clamp, lerp } from './palette';
 
@@ -138,14 +144,26 @@ export function computeBubbleTransform(params: {
   tipRatioX: number;
   vw: number;
   vh: number;
+  spriteHeadOffsetPx?: number;
 }): { opacity: string; transform: string } {
-  const { posX, renderY, clampedZ, depthScale, tailSide, tipRatioX, vw, vh } = params;
+  const {
+    posX,
+    renderY,
+    clampedZ,
+    depthScale,
+    tailSide,
+    tipRatioX,
+    vw,
+    vh,
+    spriteHeadOffsetPx = 58,
+  } = params;
   const isWide = vw >= 640;
-  const bubbleW = isWide ? 224 : 204;
-  const bubbleH = isWide ? 100 : 91;
+  const { width: bubbleW, height: bubbleH } = isWide
+    ? BUBBLE_DIMENSIONS.desktop
+    : BUBBLE_DIMENSIONS.mobile;
 
   const bubbleScale = clamp(depthScale, 0.48, 1.36);
-  const headOffset = 58 * depthScale;
+  const headOffset = spriteHeadOffsetPx * depthScale;
 
   const anchorX = posX + (tailSide === 'left' ? 10 : -10) * depthScale;
   const anchorY = renderY - headOffset;
@@ -191,6 +209,7 @@ export function applyGhostDomTransforms(params: {
   bubbleWrapEl: HTMLDivElement | null;
   activeBubbleMeta: RetroBubbleMeta | null;
   elevatedOverlay?: boolean;
+  spriteHeadOffsetPx?: number;
 }): void {
   const {
     state,
@@ -208,6 +227,7 @@ export function applyGhostDomTransforms(params: {
     bubbleWrapEl,
     activeBubbleMeta,
     elevatedOverlay = false,
+    spriteHeadOffsetPx = 58,
   } = params;
 
   const vyWithHop = state.velY + step.hopVelY;
@@ -265,6 +285,7 @@ export function applyGhostDomTransforms(params: {
   }
 
   if (bubbleWrapEl) {
+    bubbleWrapEl.style.zIndex = elevatedOverlay ? '60' : '30';
     if (activeBubbleMeta) {
       const tailSide = activeBubbleMeta.tailSide === 'right' ? 'right' : 'left';
       const tipRatioX =
@@ -280,6 +301,7 @@ export function applyGhostDomTransforms(params: {
         tipRatioX,
         vw,
         vh,
+        spriteHeadOffsetPx,
       });
       bubbleWrapEl.style.opacity = layout.opacity;
       bubbleWrapEl.style.transform = layout.transform;

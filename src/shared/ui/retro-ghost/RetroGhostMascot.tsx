@@ -35,6 +35,7 @@ export function RetroGhostMascot({
   voiceReactive = false,
   voiceLevel = 0,
   elevatedOverlay = false,
+  externalBubble,
   anchorRef,
   className,
   ariaLabel = 'Maskot hantu retro',
@@ -49,6 +50,7 @@ export function RetroGhostMascot({
     wanderEnabled,
     soundEnabled,
     enableBubble,
+    size,
     decoyIdleTimeoutMs,
     idleMessages,
     spoofMessages,
@@ -56,8 +58,21 @@ export function RetroGhostMascot({
     voiceReactive,
     voiceLevel,
     elevatedOverlay,
+    externalBubble,
     anchorRef: resolvedAnchorRef,
   });
+
+  const displayedBubble =
+    externalBubble !== undefined
+      ? externalBubble
+        ? {
+            id: externalBubble.id,
+            text: externalBubble.text,
+            variant: 'subtitle' as const,
+            tailSide: engine.externalTailSide,
+          }
+        : null
+      : engine.activeBubble;
 
   return (
     <>
@@ -85,7 +100,7 @@ export function RetroGhostMascot({
       />
 
       <RetroGhostBubble
-        bubble={engine.activeBubble}
+        bubble={displayedBubble}
         bubbleWrapRef={engine.bubbleWrapRef}
         onBubbleOpen={engine.handleBubbleOpen}
         onTypeChar={engine.handleTypeChar}

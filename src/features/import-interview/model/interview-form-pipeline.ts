@@ -49,6 +49,14 @@ const openQuestionDraftSchema = z.object({
       `Teks bantuan maksimal ${INTERVIEW_FIELD_LIMITS.HELPER_MAX} karakter.`,
     ),
   promptAudioUrl: audioUrlFieldSchema,
+  promptAudioSrt: z
+    .string()
+    .trim()
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX,
+      `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
+    )
+    .optional(),
   optional: z.boolean(),
   maxAnswerSeconds: z
     .number()
@@ -83,6 +91,14 @@ const binaryQuestionDraftSchema = z.object({
       `Teks bantuan maksimal ${INTERVIEW_FIELD_LIMITS.HELPER_MAX} karakter.`,
     ),
   promptAudioUrl: audioUrlFieldSchema,
+  promptAudioSrt: z
+    .string()
+    .trim()
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX,
+      `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
+    )
+    .optional(),
   positiveLabel: z
     .string()
     .trim()

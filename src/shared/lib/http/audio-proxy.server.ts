@@ -93,3 +93,36 @@ export async function proxyRangeAudioStream(
     }),
   );
 }
+
+export interface FetchExternalAudioBufferResult {
+  buffer: ArrayBuffer;
+  mime: string;
+}
+
+export async function fetchExternalAudioBuffer(
+  upstreamUrl: string,
+  options: Omit<ProxyRangeAudioOptions, 'rangeHeader' | 'cacheControl' | 'contentDisposition'>,
+): Promise<Result<FetchExternalAudioBufferResult, AppError>> {
+  const res = await proxyRangeAudioStream(upstreamUrl, {
+    ...options,
+    rangeHeader: null,
+    cacheControl: 'no-store',
+  });
+  if (!res.ok) return res;
+
+  const buffer = await res.value.arrayBuffer();
+  if (buffer.byteLength > options.maxBytes) {
+    return err(
+      appError(
+        ERROR_CODES.TOO_LARGE,
+        options.tooLargeMessage ?? 'Ukuran file audio melebihi batas.',
+        413,
+      ),
+    );
+  }
+
+  return ok({
+    buffer,
+    mime: res.value.headers.get('Content-Type') || 'audio/webm',
+  });
+}

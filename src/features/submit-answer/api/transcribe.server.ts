@@ -19,7 +19,7 @@ import {
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
-import { getSttProvider } from '@/shared/lib/stt';
+import { getSttProvider } from '@/shared/lib/stt/index.server';
 import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 import type { TranscribeRequest, TranscribeResponse } from './contracts';
 

@@ -22,6 +22,8 @@ import {
 import { QuestionRowEditor } from './QuestionRowEditor';
 
 interface QuestionListEditorProps {
+  interviewId?: string;
+  locale?: 'id-ID' | 'en-US';
   questions: BuilderQuestion[];
   defaultMaxAnswerSeconds: number;
   onChange: (next: BuilderQuestion[]) => void;
@@ -37,6 +39,8 @@ const TYPE_FILTER_LABELS: Record<'all' | 'open' | 'binary', string> = {
 };
 
 export function QuestionListEditor({
+  interviewId,
+  locale = 'id-ID',
   questions,
   defaultMaxAnswerSeconds,
   onChange,
@@ -227,6 +231,8 @@ export function QuestionListEditor({
           visibleQuestions.map(({ question: q, index: idx }) => (
             <QuestionRowEditor
               key={q.id}
+              interviewId={interviewId}
+              locale={locale}
               question={q}
               index={idx}
               questions={questions}

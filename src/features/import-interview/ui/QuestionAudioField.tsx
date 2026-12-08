@@ -1,36 +1,55 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { SquareIcon, Volume2Icon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { EyeIcon, SparklesIcon, SquareIcon, Volume2Icon } from 'lucide-react';
 import { validateQuestionAudioUrl } from '@/entities/interview';
+import { ApiHttpError } from '@/shared/api';
 import { API_ROUTES } from '@/shared/config';
+import { parseSrtCues } from '@/shared/lib/stt';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
+import { generateQuestionAudioSrtClient } from '../api/interview.client';
+import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
 
 interface QuestionAudioFieldProps {
+  interviewId?: string;
+  locale?: 'id-ID' | 'en-US';
   questionId: string;
+  questionPrompt?: string;
   value: string;
+  srtValue?: string;
   onChange: (nextValue: string) => void;
+  onSrtGenerated?: (nextSrt: string) => void;
   error?: string;
   onBlur?: () => void;
 }
 
 export function QuestionAudioField({
+  interviewId,
+  locale = 'id-ID',
   questionId,
+  questionPrompt = '',
   value,
+  srtValue = '',
   onChange,
+  onSrtGenerated,
   error,
   onBlur,
 }: QuestionAudioFieldProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const spectrumRef = useRef<AudioElementSpectrum | null>(null);
   const [testingState, setTestingState] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
+  const [generatingSrt, setGeneratingSrt] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusIsError, setStatusIsError] = useState(false);
   const [levels, setLevels] = useState<number[]>([]);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const srtCues = useMemo(() => (srtValue ? parseSrtCues(srtValue) : []), [srtValue]);
 
   useEffect(() => {
     return () => {
@@ -62,11 +81,13 @@ export function QuestionAudioField({
     const validRes = validateQuestionAudioUrl(trimmed);
     if (!validRes.ok) {
       setTestingState('error');
+      setStatusIsError(true);
       setStatusMessage(validRes.error.message);
       return;
     }
 
     setTestingState('loading');
+    setStatusIsError(false);
     setStatusMessage(null);
     const previewUrl = API_ROUTES.ADMIN_QUESTION_AUDIO_PREVIEW(validRes.value);
 
@@ -85,6 +106,7 @@ export function QuestionAudioField({
           // Ignore non-JSON body on upstream errors.
         }
         setTestingState('error');
+        setStatusIsError(true);
         setStatusMessage(serverMsg);
         return;
       }
@@ -99,24 +121,68 @@ export function QuestionAudioField({
         spectrum.stop();
         setLevels([]);
         setTestingState('idle');
+        setStatusIsError(false);
         setStatusMessage('Audio dapat diputar dengan lancar.');
       };
       audio.onerror = () => {
         spectrum.stop();
         setLevels([]);
         setTestingState('error');
+        setStatusIsError(true);
         setStatusMessage('Browser gagal memutar format audio ini.');
       };
 
       spectrum.start(audio, ({ bars }) => setLevels(bars));
       await audio.play();
       setTestingState('playing');
+      setStatusIsError(false);
       setStatusMessage(null);
     } catch {
       spectrumRef.current?.stop();
       setLevels([]);
       setTestingState('error');
+      setStatusIsError(true);
       setStatusMessage('Gagal memuat audio. Pastikan izin Google Drive disetel publik.');
+    }
+  }
+
+  async function handleGenerateSrt() {
+    const trimmedUrl = value.trim();
+    const validRes = validateQuestionAudioUrl(trimmedUrl);
+    if (!validRes.ok) {
+      setStatusIsError(true);
+      setStatusMessage(validRes.error.message);
+      return;
+    }
+
+    setGeneratingSrt(true);
+    setStatusIsError(false);
+    setStatusMessage(null);
+
+    try {
+      const res = await generateQuestionAudioSrtClient({
+        promptAudioUrl: validRes.value,
+        locale,
+        promptHint: questionPrompt.trim() || undefined,
+        interviewId,
+        questionId,
+      });
+      onSrtGenerated?.(res.srt);
+      setStatusIsError(false);
+      setStatusMessage(
+        res.savedToDb
+          ? `SRT AI siap (${res.cueCount} baris waktu) dan tersimpan ke database.`
+          : `SRT AI siap (${res.cueCount} baris waktu). Simpan perubahan wawancara untuk menetapkannya.`,
+      );
+    } catch (err) {
+      setStatusIsError(true);
+      setStatusMessage(
+        err instanceof ApiHttpError
+          ? err.message
+          : 'Gagal membuat teks SRT dari audio menggunakan AI.',
+      );
+    } finally {
+      setGeneratingSrt(false);
     }
   }
 
@@ -136,6 +202,7 @@ export function QuestionAudioField({
           aria-invalid={Boolean(error) || undefined}
           onChange={(e) => {
             if (testingState !== 'idle') stopPreview();
+            setStatusIsError(false);
             setStatusMessage(null);
             onChange(e.target.value);
           }}
@@ -164,6 +231,32 @@ export function QuestionAudioField({
             )
           }
         />
+        {trimmed ? (
+          <>
+            <ActionIconButton
+              label={generatingSrt ? 'Membuat SRT AI…' : 'Buat teks SRT AI dari audio'}
+              variant="outline"
+              size="icon"
+              disabled={generatingSrt}
+              onClick={() => void handleGenerateSrt()}
+              className="shrink-0"
+              icon={
+                generatingSrt ? <Spinner /> : <SparklesIcon className="size-4" aria-hidden="true" />
+              }
+            />
+            <ActionIconButton
+              label="Pratinjau maskot dan bubble chat"
+              variant="outline"
+              size="icon"
+              onClick={() => {
+                if (testingState !== 'idle') stopPreview();
+                setPreviewOpen(true);
+              }}
+              className="shrink-0"
+              icon={<EyeIcon className="size-4" aria-hidden="true" />}
+            />
+          </>
+        ) : null}
       </div>
       {testingState === 'playing' ? (
         <div className="mt-1 rounded-lg border border-border bg-[#0b101b] px-3 py-2">
@@ -175,16 +268,22 @@ export function QuestionAudioField({
       </FieldDescription>
       <FieldError errors={error ? [{ message: error }] : undefined} />
       {statusMessage ? (
-        <p
-          className={
-            testingState === 'error'
-              ? 'text-xs font-medium text-destructive'
-              : 'text-xs text-muted-foreground'
-          }
-        >
+        <p className={statusIsError ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'}>
           {statusMessage}
         </p>
+      ) : trimmed && srtCues.length > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Teks SRT aktif ({srtCues.length} baris waktu).
+        </p>
       ) : null}
+
+      <QuestionMascotPreviewModal
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        audioUrl={trimmed}
+        srt={srtValue}
+        fallbackPrompt={questionPrompt}
+      />
     </Field>
   );
 }
