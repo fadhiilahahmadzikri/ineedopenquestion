@@ -82,14 +82,16 @@ export async function enforceRateLimit(
 export async function requireRespondentSession(
   request: NextRequest,
   sessionId: string,
-  options?: { checkOrigin?: boolean; rateLimit?: RateLimitRule },
+  options?: { checkOrigin?: boolean; rateLimit?: RateLimitRule; allowShortAuthCache?: boolean },
 ): Promise<Result<SessionWithInterview, AppError>> {
   if (options?.checkOrigin) {
     const originRes = checkMutationOrigin(request);
     if (!originRes.ok) return originRes;
   }
 
-  const session = await readSessionCookieForId(sessionId);
+  const session = await readSessionCookieForId(sessionId, {
+    allowShortCache: options?.allowShortAuthCache,
+  });
   if (!session) {
     return err(appError(ERROR_CODES.SESSION_NOT_FOUND, 'Interview session not found.', 404));
   }

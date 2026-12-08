@@ -44,6 +44,7 @@ export const enDictionary: TranslationDictionary = {
   cancelRecordingTitle: 'Discard this recording?',
   cancelRecordingBody: 'What you just recorded will not be saved.',
   continueRecording: 'Keep recording',
+  keepReviewing: 'Keep reviewing',
   discardRecording: 'Discard recording',
   weHeard: 'We heard:',
   answerLabel: 'Answer',

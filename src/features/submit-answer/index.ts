@@ -11,7 +11,11 @@ export {
   fetchSessionReviewClient,
   sendSessionEventsBeacon,
 } from './api/commit.client';
-export { transcribeUploadedAudio, uploadAnswerAudio } from './api/upload.client';
+export {
+  transcribeLiveAudioChunk,
+  transcribeUploadedAudio,
+  uploadAnswerAudio,
+} from './api/upload.client';
 export {
   enqueueOutboxAnswer,
   flushOutbox,

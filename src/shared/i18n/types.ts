@@ -44,6 +44,7 @@ export interface TranslationDictionary {
   cancelRecordingTitle: string;
   cancelRecordingBody: string;
   continueRecording: string;
+  keepReviewing: string;
   discardRecording: string;
   weHeard: string;
   answerLabel: string;

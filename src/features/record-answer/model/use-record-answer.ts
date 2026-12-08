@@ -8,6 +8,7 @@ import {
   queryMicPermission,
   VoiceCaptureSession,
   type CaptureResult,
+  type LiveChunkTranscribeFn,
 } from '@/shared/lib/voice';
 import { recordMachine } from './record.machine';
 import type { RecordedDraft } from './types';
@@ -16,14 +17,17 @@ export function useRecordAnswer(options: {
   locale: string;
   maxAnswerSeconds: number;
   onCaptured: (draft: RecordedDraft) => void;
+  transcribeLiveChunk?: LiveChunkTranscribeFn;
 }) {
   const [state, send] = useMachine(recordMachine);
   const captureRef = useRef<VoiceCaptureSession | null>(null);
   const answerIdRef = useRef<string>('');
   const onCapturedRef = useRef(options.onCaptured);
+  const transcribeLiveRef = useRef(options.transcribeLiveChunk);
 
   useEffect(() => {
     onCapturedRef.current = options.onCaptured;
+    transcribeLiveRef.current = options.transcribeLiveChunk;
   });
 
   const finalizeCaptureResult = useCallback(
@@ -38,6 +42,7 @@ export function useRecordAnswer(options: {
         mime: result.mime,
         durationMs: result.durationMs,
         browserTranscript: result.browserTranscript,
+        transcriptSource: result.transcriptSource,
         confidence: result.confidence,
         strategy: result.strategy,
         degraded: result.degraded,
@@ -60,6 +65,7 @@ export function useRecordAnswer(options: {
         captureRef.current = null;
         finalizeCaptureResult(result);
       },
+      transcribeLiveChunk: transcribeLiveRef.current,
     });
 
     captureRef.current = session;
@@ -69,7 +75,7 @@ export function useRecordAnswer(options: {
       send({ type: 'STREAM_FAILED', reason: res.reason });
       return;
     }
-    send({ type: 'STREAM_GRANTED' });
+    send({ type: 'STREAM_GRANTED', strategy: res.strategy });
   }, [finalizeCaptureResult, options.locale, options.maxAnswerSeconds, send]);
 
   const tapMic = useCallback(async () => {

@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   serverExternalPackages: ['ffmpeg-static', 'ws', 'postgres'],
+  outputFileTracingIncludes: {
+    '/api/sessions/*/transcribe': ['./node_modules/ffmpeg-static/**/*'],
+  },
   turbopack: {
     rules: {
       '*.css': {

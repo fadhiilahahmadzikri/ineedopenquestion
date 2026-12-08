@@ -16,4 +16,4 @@ export {
   type TranscribeResponse,
 } from './api/contracts';
 export { getSessionReviewUseCase } from './api/review.server';
-export { transcribeAnswerUseCase } from './api/transcribe.server';
+export { transcribeAnswerUseCase, transcribeLiveChunkUseCase } from './api/transcribe.server';

@@ -6,6 +6,7 @@ export interface RecordedDraft {
   mime: string;
   durationMs: number;
   browserTranscript: string | null;
+  transcriptSource: 'web_speech' | 'server_stt' | 'none';
   confidence: number | null;
   strategy: CaptureStrategy;
   degraded: DegradeReason | null;

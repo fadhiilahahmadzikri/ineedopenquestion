@@ -20,7 +20,7 @@ export const AUDIO_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB
 export const AUDIO_MIN_DURATION_MS = 500;
 export const AUDIO_SILENCE_HINT_MS = 8000;
 export const AUDIO_WATCHDOG_VOICED_MS = 2500;
-export const AUDIO_VOICED_RMS_THRESHOLD = 0.02;
+export const AUDIO_VOICED_RMS_THRESHOLD = 0.005;
 export const AUDIO_DEFAULT_MAX_SECONDS = 90;
 export const DEFAULT_ESTIMATED_SECONDS_PER_QUESTION = 45;
 export const DEFAULT_RETENTION_DAYS = 365 as const;
@@ -30,8 +30,51 @@ export const ADMIN_SESSIONS_MAX_PAGE_SIZE = 100 as const;
 export const AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS = 60;
 export const AUDIO_ORPHAN_MIN_AGE_HOURS = 24;
 export const AUDIO_ORPHAN_MANUAL_MIN_AGE_MS = 5 * 60_000;
-export const AUDIO_RECORDER_BITRATE = 32_000;
+export const AUDIO_RECORDER_BITRATE = 128_000;
+export const AUDIO_CAPTURE_SAMPLE_RATE = 48_000;
+export const AUDIO_CAPTURE_CHANNEL_COUNT = 1;
 export const AUDIO_TIMESLICE_MS = 1000;
+
+export const LIVE_STT_CONFIG = {
+  SAMPLE_RATE: 16_000,
+  CHANNELS: 1,
+  BIT_DEPTH: 16,
+  SCRIPT_BUFFER_SIZE: 2048,
+  PREVIEW_INTERVAL_MS: 750,
+  MAX_IN_FLIGHT_PREVIEWS: 2,
+  MIN_VOICED_MS: 250,
+  PAUSE_COMMIT_MS: 700,
+  MAX_SEGMENT_MS: 8000,
+  FLUSH_TAIL_MIN_VOICED_MS: 100,
+  FLUSH_TAIL_MIN_SAMPLES: 6400, // 400ms at 16kHz
+  MAX_CHUNK_BYTES: 1024 * 1024,
+  SESSION_CACHE_TTL_MS: 30_000,
+  SESSION_CACHE_MAX_ENTRIES: 500,
+} as const;
+
+export const SPECTRUM_ANALYSER_CONFIG = {
+  BAR_COUNT: 28,
+  FRAME_INTERVAL_MS: 33, // ~30 fps sample cadence
+  FFT_SIZE: 2048,
+  SPEECH_MIN_HZ: 85,
+  SPEECH_MAX_HZ: 4000,
+  BASE_BAR_HEIGHT: 0.06,
+  MIN_DECIBELS: -78,
+  MAX_DECIBELS: -26,
+  FFT_SMOOTHING: 0.35,
+  NOISE_FLOOR_BYTE: 12,
+  PEAK_WEIGHT: 0.75,
+  MEAN_WEIGHT: 0.25,
+  RESPONSE_GAMMA: 0.55,
+  RMS_FULL_SCALE: 0.065,
+  RMS_GAMMA: 0.6,
+  MIN_BOOST: 0.88,
+  MAX_BOOST: 1.85,
+  ATTACK_ALPHA: 0.85,
+  RELEASE_ALPHA: 0.42,
+  RENDER_EASE: 0.55,
+  MAX_BAR_WIDTH_PX: 4,
+} as const;
 
 export const REALTIME_CHANNELS = {
   INTERVIEW_PRESENCE: 'presence:open-question-interviews',
@@ -78,6 +121,7 @@ export const MIME_TYPES = {
   JSON: 'application/json',
   CSV: 'text/csv; charset=utf-8',
   ZIP: 'application/zip',
+  AUDIO_WAV: 'audio/wav',
 } as const;
 
 export const ARCHIVE_LIMITS = {
@@ -142,6 +186,7 @@ export const RATE_LIMIT_WINDOWS = {
   START_SESSION_PER_MIN: { limit: 20, windowMs: 60_000 },
   AUDIO_UPLOAD_PER_MIN: { limit: 30, windowMs: 60_000 },
   TRANSCRIBE_PER_MIN: { limit: 15, windowMs: 60_000 },
+  TRANSCRIBE_LIVE_PER_MIN: { limit: 120, windowMs: 60_000 },
   COMMIT_PER_MIN: { limit: 40, windowMs: 60_000 },
   EVENTS_PER_MIN: { limit: 60, windowMs: 60_000 },
 } as const;

@@ -26,8 +26,20 @@ export {
 } from './fluid-wave-renderer';
 export { isSpeechEngineAvailable } from './engine-registry';
 export type { CaptureStrategy, DegradeReason } from './errors';
-export { SPECTRUM_BAR_COUNT, getAudioContextConstructor, type LevelSample } from './level-meter';
+export {
+  SPECTRUM_BAR_COUNT,
+  getAudioContextConstructor,
+  type AudioFrameCallback,
+  type LevelSample,
+} from './level-meter';
 export { baseMime, extensionForMime, pickRecorderMime } from './mime';
+export {
+  PcmLiveTranscriber,
+  downsampleToInt16Pcm,
+  encodePcm16kWav,
+  type LiveChunkTranscribeFn,
+  type PcmLiveTranscriberOptions,
+} from './pcm-live-transcriber';
 export {
   detectBrowserHintTarget,
   queryMicPermission,

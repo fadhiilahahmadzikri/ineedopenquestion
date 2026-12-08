@@ -76,7 +76,14 @@ export class ClaudeWsSttProvider implements SttProvider {
     return new Promise<Awaited<ReturnType<SttProvider['transcribe']>>>((resolve) => {
       const accumulator = new ClaudeTranscriptAccumulator();
       let settled = false;
+      let closeStreamSent = false;
       let finishTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const scheduleIdleFinish = () => {
+        if (settled) return;
+        if (finishTimer) clearTimeout(finishTimer);
+        finishTimer = setTimeout(finishWithOk, CLAUDE_PROTOCOL.IDLE_SETTLE_MS);
+      };
 
       const ws = new WebSocket(wsUrl, {
         headers: {
@@ -134,7 +141,8 @@ export class ClaudeWsSttProvider implements SttProvider {
             ws.send(chunk);
           }
           ws.send(createCloseStreamFrame());
-          finishTimer = setTimeout(finishWithOk, 2500);
+          closeStreamSent = true;
+          scheduleIdleFinish();
         } catch (error) {
           finishWithError(
             appError(
@@ -158,7 +166,26 @@ export class ClaudeWsSttProvider implements SttProvider {
           );
           return;
         }
+        if (msg.type === CLAUDE_PROTOCOL.SERVER_TRANSCRIPT_STREAM_END) {
+          finishWithOk();
+          return;
+        }
         accumulator.apply(msg);
+        if (closeStreamSent) {
+          scheduleIdleFinish();
+        }
+      });
+
+      ws.on('unexpected-response', (_req, res) => {
+        const status = res.statusCode ?? 0;
+        res.resume();
+        finishWithError(
+          appError(
+            ERROR_CODES.STT_FAILED,
+            `Claude STT WebSocket handshake rejected (HTTP ${status || 'unknown'}).`,
+            502,
+          ),
+        );
       });
 
       ws.on('close', () => {

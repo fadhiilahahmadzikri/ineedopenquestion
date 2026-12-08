@@ -4,12 +4,11 @@ export type CaptureStrategy = 'concurrent' | 'audio_only';
 export type CapabilityMatrixKey = `${VoicePlatform}:${'speech' | 'no_speech'}`;
 
 const DEFAULT_MATRIX: Record<CapabilityMatrixKey, CaptureStrategy> = {
-  'android:speech': 'concurrent',
+  'android:speech': 'audio_only',
   'android:no_speech': 'audio_only',
-  // iOS WebKit frequently contends between MediaRecorder and SpeechRecognition; Phase 0 Voice Lab can override.
   'ios:speech': 'audio_only',
   'ios:no_speech': 'audio_only',
-  'desktop:speech': 'concurrent',
+  'desktop:speech': 'audio_only',
   'desktop:no_speech': 'audio_only',
 };
 

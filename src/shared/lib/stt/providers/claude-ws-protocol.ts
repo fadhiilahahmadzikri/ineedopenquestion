@@ -22,7 +22,9 @@ export const CLAUDE_PROTOCOL = {
   CLIENT_CLOSE_STREAM: 'CloseStream',
   SERVER_TRANSCRIPT_TEXT: 'TranscriptText',
   SERVER_TRANSCRIPT_ENDPOINT: 'TranscriptEndpoint',
+  SERVER_TRANSCRIPT_STREAM_END: 'TranscriptStreamEnd',
   SERVER_ERROR: 'Error',
+  IDLE_SETTLE_MS: 2500,
 } as const;
 
 const claudeServerMessageSchema = z.discriminatedUnion('type', [
@@ -32,6 +34,9 @@ const claudeServerMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal(CLAUDE_PROTOCOL.SERVER_TRANSCRIPT_ENDPOINT),
+  }),
+  z.object({
+    type: z.literal(CLAUDE_PROTOCOL.SERVER_TRANSCRIPT_STREAM_END),
   }),
   z.object({
     type: z.literal(CLAUDE_PROTOCOL.SERVER_ERROR),

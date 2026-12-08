@@ -44,6 +44,7 @@ export const idDictionary: TranslationDictionary = {
   cancelRecordingTitle: 'Batalkan rekaman ini?',
   cancelRecordingBody: 'Suara yang baru saja direkam tidak akan disimpan.',
   continueRecording: 'Lanjut merekam',
+  keepReviewing: 'Periksa lagi',
   discardRecording: 'Buang rekaman',
   weHeard: 'Kami mendengar:',
   answerLabel: 'Jawaban',

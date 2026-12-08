@@ -2,9 +2,6 @@
 # Supabase backup: preflight -> dump -> verify -> zip -> encrypt -> upload -> verify -> retention -> stats -> drill.
 set -Eeuo pipefail
 
-: "${SUPABASE_DB_URL:?SUPABASE_DB_URL is not set}"
-: "${AGE_RECIPIENT:?AGE_RECIPIENT is not set}"
-: "${DRIVE_REMOTE:?DRIVE_REMOTE is not set}"
 PG_MAJOR="${PG_MAJOR:-17}"
 MIN_DUMP_BYTES="${MIN_DUMP_BYTES:-10000}"
 EXPECTED_TABLES="${EXPECTED_TABLES:-}"
@@ -52,6 +49,13 @@ write_result() {
 
 fail() { trap - ERR; write_result failed "$1"; echo "::error::$1"; exit 1; }
 trap 'rc=$?; write_result failed "command failed (exit ${rc}) during stage: ${STAGE}"' ERR
+
+STAGE="config"
+[ -n "${SUPABASE_DB_URL:-}" ] || fail "SUPABASE_DB_URL secret is not set in GitHub Environment 'backup'"
+[ -n "${AGE_RECIPIENT:-}" ] || fail "AGE_RECIPIENT secret is not set in GitHub Environment 'backup'"
+[ -n "${DRIVE_REMOTE:-}" ] || fail "DRIVE_REMOTE variable is not set"
+[ -s "${RCLONE_CONFIG:-}" ] && grep -qE '^\[' "${RCLONE_CONFIG}" \
+  || fail "RCLONE_CONF secret is empty or invalid in GitHub Environment 'backup'"
 
 psql_src() { "$PGBIN/psql" "$SUPABASE_DB_URL" -X -At -v ON_ERROR_STOP=1 "$@"; }
 

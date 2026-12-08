@@ -1,0 +1,11 @@
+node_modules
+.next
+.next-e2e
+.git
+.env*.local
+secret
+test-results
+playwright-report
+coverage
+log.txt
+prd

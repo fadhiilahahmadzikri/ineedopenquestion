@@ -24,6 +24,7 @@ const serverEnvSchema = z.object({
   CLAUDE_ENDPOINTING_MS: z.coerce.number().int().min(100).max(5000).default(300),
   CLAUDE_UTTERANCE_END_MS: z.coerce.number().int().min(200).max(10000).default(1000),
   NEXT_PUBLIC_ENABLE_VOICE_LAB: z.enum(['0', '1']).default('0'),
+  NEXT_PUBLIC_ENABLE_LIVE_STT: z.enum(['0', '1']).default('0'),
   NEXT_PUBLIC_E2E: z.enum(['0', '1']).default('0'),
   SENTRY_DSN: z.string().optional(),
   ALERT_WEBHOOK_URL: z.url().optional(),

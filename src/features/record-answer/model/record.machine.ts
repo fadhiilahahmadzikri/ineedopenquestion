@@ -1,9 +1,10 @@
 import { assign, setup } from 'xstate';
-import type { MicPermission } from '@/shared/lib/voice';
+import type { CaptureStrategy, MicPermission } from '@/shared/lib/voice';
 import type { RecordErrorReason, RecordedDraft } from './types';
 
 export interface RecordMachineContext {
   permission: MicPermission;
+  strategy: CaptureStrategy;
   errorReason: RecordErrorReason | null;
   bars: number[];
   caption: string;
@@ -17,7 +18,7 @@ export type RecordMachineEvent =
   | { type: 'TAP_MIC' }
   | { type: 'PERM_RESOLVED'; permission: MicPermission; inAppBrowser: boolean }
   | { type: 'ALLOW_MIC' }
-  | { type: 'STREAM_GRANTED' }
+  | { type: 'STREAM_GRANTED'; strategy: CaptureStrategy }
   | { type: 'STREAM_FAILED'; reason: RecordErrorReason }
   | { type: 'LEVELS'; bars: number[] }
   | { type: 'CAPTION'; text: string }
@@ -40,6 +41,7 @@ export const recordMachine = setup({
   initial: 'idle',
   context: {
     permission: 'unknown',
+    strategy: 'audio_only',
     errorReason: null,
     bars: [],
     caption: '',
@@ -54,6 +56,7 @@ export const recordMachine = setup({
         TAP_MIC: {
           target: 'checkingMic',
           actions: assign({
+            strategy: 'audio_only',
             errorReason: null,
             bars: [],
             caption: '',
@@ -109,7 +112,10 @@ export const recordMachine = setup({
     },
     requesting: {
       on: {
-        STREAM_GRANTED: 'recording',
+        STREAM_GRANTED: {
+          target: 'recording',
+          actions: assign({ strategy: ({ event }) => event.strategy }),
+        },
         STREAM_FAILED: {
           target: 'blocked',
           actions: assign({ errorReason: ({ event }) => event.reason }),
@@ -122,7 +128,12 @@ export const recordMachine = setup({
         CAPTION: { actions: assign({ caption: ({ event }) => event.text }) },
         ELAPSED: { actions: assign({ elapsedMs: ({ event }) => event.elapsedMs }) },
         SILENCE_HINT: { actions: assign({ silenceHint: true }) },
-        DEGRADED: { actions: assign({ degradedReason: ({ event }) => event.reason }) },
+        DEGRADED: {
+          actions: assign({
+            strategy: 'audio_only',
+            degradedReason: ({ event }) => event.reason,
+          }),
+        },
         FINISH: 'finalizing',
         CANCEL: 'idle',
         RECORD_DONE: {

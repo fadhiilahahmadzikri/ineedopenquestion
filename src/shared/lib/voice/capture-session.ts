@@ -3,12 +3,14 @@ import {
   AUDIO_SILENCE_HINT_MS,
   AUDIO_VOICED_RMS_THRESHOLD,
   AUDIO_WATCHDOG_VOICED_MS,
+  getClientEnv,
   resolveDefaultCaptureStrategy,
 } from '@/shared/config';
 import { detectCapabilities } from './capabilities';
 import { createSpeechEngine, isSpeechEngineAvailable } from './engine-registry';
 import { mapSpeechErrorToDegradeReason, type CaptureStrategy, type DegradeReason } from './errors';
 import { LevelMeter } from './level-meter';
+import { PcmLiveTranscriber, type LiveChunkTranscribeFn } from './pcm-live-transcriber';
 import { requestMic, type MicFailure } from './permission';
 import { AudioRecorderAdapter } from './recorder';
 import type { SpeechEngine } from './web-speech-engine';
@@ -18,6 +20,7 @@ export interface CaptureResult {
   mime: string;
   durationMs: number;
   browserTranscript: string | null;
+  transcriptSource: 'web_speech' | 'server_stt' | 'none';
   confidence: number | null;
   strategy: CaptureStrategy;
   degraded: DegradeReason | null;
@@ -31,6 +34,7 @@ export interface CaptureSessionCallbacks {
   onSilenceHint?: () => void;
   onDegrade?: (reason: DegradeReason) => void;
   onAutoStop?: (result: CaptureResult) => void;
+  transcribeLiveChunk?: LiveChunkTranscribeFn;
 }
 
 export class VoiceCaptureSession {
@@ -38,6 +42,7 @@ export class VoiceCaptureSession {
   private recorder = new AudioRecorderAdapter();
   private levelMeter = new LevelMeter();
   private speech: SpeechEngine | null = null;
+  private liveTranscriber: PcmLiveTranscriber | null = null;
   private strategy: CaptureStrategy = 'audio_only';
   private degraded: DegradeReason | null = null;
   private startedAt = 0;
@@ -61,7 +66,7 @@ export class VoiceCaptureSession {
     private readonly overrideStream?: MediaStream,
   ) {}
 
-  async start(): Promise<{ ok: true } | { ok: false; reason: MicFailure }> {
+  async start(): Promise<{ ok: true; strategy: CaptureStrategy } | { ok: false; reason: MicFailure }> {
     const caps = detectCapabilities();
     let stream = this.overrideStream ?? null;
     if (!stream) {
@@ -75,43 +80,73 @@ export class VoiceCaptureSession {
     this.lastSampleAt = this.startedAt;
     this.active = true;
 
+    const isE2E = getClientEnv().NEXT_PUBLIC_E2E === '1';
+    const hasLiveServerStt = !isE2E && Boolean(this.callbacks.transcribeLiveChunk);
     const speechSupported = isSpeechEngineAvailable();
-    this.strategy = resolveDefaultCaptureStrategy(caps.platform, speechSupported);
-    if (!speechSupported) {
-      this.degraded = 'unsupported';
+
+    if (hasLiveServerStt) {
+      this.strategy = 'concurrent';
+      this.degraded = null;
+      this.liveTranscriber = new PcmLiveTranscriber({
+        transcribe: this.callbacks.transcribeLiveChunk!,
+        onCaption: (text) => {
+          this.latestCaption = text;
+          this.callbacks.onCaption?.(text);
+        },
+        onError: () => {
+          this.degrade('network');
+        },
+      });
+    } else {
+      this.strategy = resolveDefaultCaptureStrategy(
+        caps.platform,
+        speechSupported,
+        isE2E ? 'concurrent' : null,
+      );
+      if (!speechSupported) {
+        this.degraded = 'unsupported';
+      }
     }
 
     this.recorder.start(stream);
 
-    this.levelMeter.start(stream, ({ rms, bars }) => {
-      const now = Date.now();
-      const dt = Math.max(0, now - this.lastSampleAt);
-      this.lastSampleAt = now;
+    this.levelMeter.start(
+      stream,
+      ({ rms, bars }) => {
+        const now = Date.now();
+        const dt = Math.max(0, now - this.lastSampleAt);
+        this.lastSampleAt = now;
 
-      if (rms >= AUDIO_VOICED_RMS_THRESHOLD) {
-        this.voicedMs += dt;
-        this.silenceMs = 0;
-      } else {
-        this.silenceMs += dt;
-        if (!this.silenceHintSent && this.silenceMs >= AUDIO_SILENCE_HINT_MS) {
-          this.silenceHintSent = true;
-          this.callbacks.onSilenceHint?.();
+        if (rms >= AUDIO_VOICED_RMS_THRESHOLD) {
+          this.voicedMs += dt;
+          this.silenceMs = 0;
+        } else {
+          this.silenceMs += dt;
+          if (!this.silenceHintSent && this.silenceMs >= AUDIO_SILENCE_HINT_MS) {
+            this.silenceHintSent = true;
+            this.callbacks.onSilenceHint?.();
+          }
         }
-      }
 
-      if (
-        this.strategy === 'concurrent' &&
-        this.speech &&
-        this.voicedMs >= AUDIO_WATCHDOG_VOICED_MS &&
-        this.resultCount === 0
-      ) {
-        this.degrade('no_recognition_results');
-      }
+        if (
+          this.strategy === 'concurrent' &&
+          this.speech &&
+          this.voicedMs >= AUDIO_WATCHDOG_VOICED_MS &&
+          this.resultCount === 0
+        ) {
+          this.degrade('no_recognition_results');
+        }
 
-      this.callbacks.onLevels?.(bars);
-    });
+        this.callbacks.onLevels?.(bars);
+      },
+      hasLiveServerStt
+        ? (samples, sampleRate, rms) => {
+            this.liveTranscriber?.pushSamples(samples, sampleRate, rms);
+          }
+        : undefined,
+    );
 
-    if (this.strategy === 'concurrent' && speechSupported) {
+    if (!hasLiveServerStt && this.strategy === 'concurrent' && speechSupported) {
       this.speech = createSpeechEngine(this.locale, (ev) => {
         if (ev.type === 'caption') {
           this.resultCount = ev.resultCount;
@@ -152,7 +187,7 @@ export class VoiceCaptureSession {
       }
     }
 
-    return { ok: true };
+    return { ok: true, strategy: this.strategy };
   }
 
   private degrade(reason: DegradeReason): void {
@@ -163,6 +198,11 @@ export class VoiceCaptureSession {
     this.speech = null;
     if (engine) {
       void engine.stop();
+    }
+    if (this.liveTranscriber) {
+      this.liveTranscriber.cancel();
+      this.liveTranscriber = null;
+      this.latestCaption = '';
     }
     this.callbacks.onDegrade?.(reason);
   }
@@ -181,17 +221,35 @@ export class VoiceCaptureSession {
       ]);
 
       await this.levelMeter.stop();
+      const liveOut = this.liveTranscriber ? await this.liveTranscriber.flush() : null;
       this.stopAllTracks();
       await this.releaseWakeLock();
 
-      const transcript = speechOut?.transcript || this.latestCaption || null;
-      const confidence = speechOut?.confidence ?? null;
+      let transcript: string | null = null;
+      let transcriptSource: CaptureResult['transcriptSource'] = 'none';
+      let confidence: number | null = null;
+
+      if (liveOut) {
+        const liveText = !liveOut.failed ? liveOut.transcript.trim() : '';
+        if (liveText.length > 0) {
+          transcript = liveText;
+          transcriptSource = 'server_stt';
+        }
+      } else {
+        const speechText = (speechOut?.transcript || this.latestCaption || '').trim();
+        if (speechText.length > 0) {
+          transcript = speechText;
+          transcriptSource = 'web_speech';
+          confidence = speechOut?.confidence ?? null;
+        }
+      }
 
       return {
         audio: recOut.blob,
         mime: recOut.mime,
         durationMs,
-        browserTranscript: transcript && transcript.trim().length > 0 ? transcript.trim() : null,
+        browserTranscript: transcript,
+        transcriptSource,
         confidence,
         strategy: this.strategy,
         degraded: this.degraded,
@@ -209,6 +267,10 @@ export class VoiceCaptureSession {
     if (this.speech) {
       void this.speech.stop();
       this.speech = null;
+    }
+    if (this.liveTranscriber) {
+      this.liveTranscriber.cancel();
+      this.liveTranscriber = null;
     }
     void this.levelMeter.stop();
     this.stopAllTracks();

@@ -31,12 +31,15 @@ import {
   enqueueOutboxAnswer,
   getOutboxAnswerAudioBlob,
   sendSessionEventsBeacon,
+  transcribeLiveAudioChunk,
   transcribeUploadedAudio,
   uploadAnswerAudio,
   type CommitAnswerRequest,
 } from '@/features/submit-answer';
-import { API_ROUTES } from '@/shared/config';
+import { API_ROUTES, isLiveSttEnabled } from '@/shared/config';
 import { useT } from '@/shared/i18n';
+import { ApiHttpError } from '@/shared/api';
+import { ERROR_CODES } from '@/shared/lib/errors';
 import { staggeredToast } from '@/shared/lib/toast';
 import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
@@ -251,7 +254,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       async (captured: RecordedDraft) => {
         const question = targetRef.current;
         let transcript = captured.browserTranscript;
-        let transcriptSource: TranscriptSource = transcript ? 'web_speech' : 'none';
+        let transcriptSource: TranscriptSource = transcript ? captured.transcriptSource : 'none';
         let confidence = captured.confidence;
         let audioPath: string | null = null;
         let audioSizeBytes: number | null = captured.blob ? captured.blob.size : null;
@@ -281,8 +284,23 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
               transcriptSource = 'server_stt';
               confidence = stt.confidence;
             }
-          } catch {
-            // Audio stays safely queued in outbox; continue gracefully to confirmation.
+          } catch (error) {
+            const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+            if (!offline) {
+              const code = error instanceof ApiHttpError ? error.code : ERROR_CODES.STT_FAILED;
+              console.warn('[voice-stt] Server transcription failed:', code, error);
+              sendSessionEventsBeacon(sessionId, [
+                { type: 'stt.failed', payload: { questionId: question.id, code } },
+              ]);
+              staggeredToast.enqueue({
+                id: `stt-error:${captured.answerId}`,
+                scope: 'question-context',
+                kind: 'warning',
+                message:
+                  t.errors[code] ?? t.errors[ERROR_CODES.STT_FAILED] ?? t.syncFailedHint,
+                durationMs: 5500,
+              });
+            }
           }
         }
 
@@ -313,7 +331,20 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
 
         await commitDraftOptimistically(nextDraft);
       },
-      [commitDraftOptimistically, definition.settings.review.perAnswerConfirm, sessionId],
+      [
+        commitDraftOptimistically,
+        definition.settings.review.perAnswerConfirm,
+        sessionId,
+        t.errors,
+        t.syncFailedHint,
+      ],
+    );
+
+    const liveSttEnabled = isLiveSttEnabled();
+
+    const transcribeLiveChunk = useCallback(
+      (wavBlob: Blob, signal: AbortSignal) => transcribeLiveAudioChunk(sessionId, wavBlob, signal),
+      [sessionId],
     );
 
     const recorder = useRecordAnswer({
@@ -323,13 +354,18 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           ? targetQuestion.maxAnswerSeconds
           : definition.settings.maxAnswerSeconds,
       onCaptured: handleCaptured,
+      transcribeLiveChunk: liveSttEnabled ? transcribeLiveChunk : undefined,
     });
 
     useEffect(() => {
       resetRecordRef.current = recorder.resetRecord;
     }, [recorder.resetRecord]);
 
-    const drawerMode = recorder.state.matches('recording') ? 'recording' : postRecordMode;
+    const drawerMode = recorder.state.matches('recording')
+      ? 'recording'
+      : recorder.state.matches('finalizing')
+        ? 'transcribing'
+        : postRecordMode;
     const isDrawerOpen = drawerMode !== 'closed';
 
     async function finalizeDraftWithBranchGuard(pending: PendingDraft) {
@@ -366,6 +402,17 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
         setPostRecordMode('closed');
         onCancelEdit();
       }
+    }
+
+    function handleDismissDrawer() {
+      if (drawerMode === 'recording') {
+        recorder.cancelAnswer();
+      } else if (draft) {
+        recorder.resetRecord();
+      }
+      setDraft(null);
+      setReviewingSaved(false);
+      setPostRecordMode('closed');
     }
 
     function handleChangeDraft() {
@@ -643,8 +690,13 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           bars={recorder.state.context.bars}
           caption={recorder.state.context.caption}
           silenceHint={recorder.state.context.silenceHint}
-          degraded={Boolean(recorder.state.context.degradedReason)}
+          degraded={
+            Boolean(recorder.state.context.degradedReason) ||
+            recorder.state.context.strategy === 'audio_only'
+          }
           hasConfirmContent={Boolean(draft) || (reviewingSaved && Boolean(existingAnswer))}
+          hasUnsavedDraft={Boolean(draft)}
+          showLiveCaption={liveSttEnabled}
           confirmTitle={draft ? undefined : reviewingSaved ? t.savedAnswerTitle : undefined}
           confirmTranscript={confirmTranscript}
           confirmEmptyTranscriptText={confirmEmptyTranscriptText}
@@ -654,16 +706,13 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           confirmAudioDurationMs={confirmAudioDurationMs}
           branchDialogCount={branchDialogCount}
           onFinishRecording={() => void recorder.finishAnswer()}
-          onCancelRecording={() => {
-            recorder.cancelAnswer();
-            setPostRecordMode('closed');
-          }}
+          onCancelRecording={handleDismissDrawer}
           onStartFromReady={() => {
             onStopPromptAudio();
             setPostRecordMode('closed');
             void recorder.tapMic();
           }}
-          onDismissReady={() => setPostRecordMode('closed')}
+          onDismissReady={handleDismissDrawer}
           onSelectBinary={handleSelectBinaryChoice}
           onKeepDraft={handleKeepConfirmed}
           onChangeDraft={handleChangeDraft}

@@ -5,6 +5,8 @@ export {
   ARCHIVE_EXTERNAL_HOSTS,
   ARCHIVE_LIMITS,
   AUDIO_BUCKET_NAME,
+  AUDIO_CAPTURE_CHANNEL_COUNT,
+  AUDIO_CAPTURE_SAMPLE_RATE,
   AUDIO_DEFAULT_MAX_SECONDS,
   AUDIO_MAX_BYTES,
   AUDIO_MIN_DURATION_MS,
@@ -24,6 +26,7 @@ export {
   EVENTS_BATCH_LIMIT,
   EXPORT_CONFIG,
   HTTP_HEADERS,
+  LIVE_STT_CONFIG,
   MIME_TYPES,
   OUTBOX_BASE_BACKOFF_MS,
   OUTBOX_DB_KEY_PREFIX,
@@ -37,9 +40,10 @@ export {
   SPEECH_MAX_RESTARTS,
   SPEECH_RESTART_DELAY_MS,
   SPEECH_STOP_FLUSH_MS,
+  SPECTRUM_ANALYSER_CONFIG,
   STT_TIMEOUT_MS,
 } from './constants';
-export { getClientEnv, type ClientEnv } from './env.client';
+export { getClientEnv, isLiveSttEnabled, type ClientEnv } from './env.client';
 export { API_ROUTES, PAGE_ROUTES } from './routes';
 export {
   resolveDefaultCaptureStrategy,

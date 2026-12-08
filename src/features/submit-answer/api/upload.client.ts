@@ -1,5 +1,5 @@
 import { createSupabaseBrowserClient, fetchJson } from '@/shared/api';
-import { API_ROUTES, AUDIO_BUCKET_NAME } from '@/shared/config';
+import { API_ROUTES, AUDIO_BUCKET_NAME, HTTP_HEADERS, MIME_TYPES } from '@/shared/config';
 import { baseMime } from '@/shared/lib/voice';
 import {
   audioUploadResponseSchema,
@@ -53,5 +53,18 @@ export async function transcribeUploadedAudio(
   return fetchJson(API_ROUTES.SESSION_TRANSCRIBE(sessionId), transcribeResponseSchema, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+export async function transcribeLiveAudioChunk(
+  sessionId: string,
+  wavBlob: Blob,
+  signal?: AbortSignal,
+): Promise<TranscribeResponse> {
+  return fetchJson(API_ROUTES.SESSION_TRANSCRIBE_LIVE(sessionId), transcribeResponseSchema, {
+    method: 'POST',
+    headers: { [HTTP_HEADERS.CONTENT_TYPE]: MIME_TYPES.AUDIO_WAV },
+    body: wavBlob,
+    signal,
   });
 }

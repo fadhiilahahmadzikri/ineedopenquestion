@@ -1,3 +1,5 @@
+import { AUDIO_CAPTURE_CHANNEL_COUNT, AUDIO_CAPTURE_SAMPLE_RATE } from '@/shared/config';
+
 export type MicPermission =
   | 'unknown'
   | 'prompt'
@@ -45,11 +47,14 @@ export async function requestMic(): Promise<
     return { ok: false, reason: 'unsupported' };
   }
   try {
+    // Keep raw microphone capture (disable VoIP echoCancellation/DSP) so Android stays out of VOICE_COMMUNICATION mode.
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: { ideal: AUDIO_CAPTURE_CHANNEL_COUNT },
+        sampleRate: { ideal: AUDIO_CAPTURE_SAMPLE_RATE },
       },
     });
     return { ok: true, stream };

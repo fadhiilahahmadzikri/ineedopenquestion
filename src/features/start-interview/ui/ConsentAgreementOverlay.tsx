@@ -90,7 +90,12 @@ export function ConsentAgreementOverlay({
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={handleOpenChange} showSwipeHandle>
+      <Drawer
+        open={open}
+        onOpenChange={handleOpenChange}
+        showSwipeHandle
+        disablePointerDismissal={submitting}
+      >
         <DrawerContent>
           <DrawerHeader className="gap-1 pb-2">
             <DrawerTitle>{consent.title}</DrawerTitle>
@@ -127,7 +132,7 @@ export function ConsentAgreementOverlay({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal={submitting}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{consent.title}</DialogTitle>

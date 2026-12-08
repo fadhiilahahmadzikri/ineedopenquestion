@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { SPECTRUM_ANALYSER_CONFIG } from '@/shared/config';
 import { SPECTRUM_BAR_COUNT } from '@/shared/lib/voice';
 import { cn } from '@/shared/lib/utils';
 
@@ -61,7 +62,7 @@ export function AudioWaveform({ levels, className }: AudioWaveformProps) {
       }
 
       const rendered = renderedLevelsRef.current;
-      const ease = reducedMotion ? 1 : 0.34;
+      const ease = reducedMotion ? 1 : SPECTRUM_ANALYSER_CONFIG.RENDER_EASE;
       for (let i = 0; i < count; i++) {
         const dest = target[i] ?? 0.08;
         const cur = rendered[i] ?? 0.08;
@@ -82,7 +83,10 @@ export function AudioWaveform({ levels, className }: AudioWaveformProps) {
       ctx.fillStyle = gradient;
 
       const slot = width / count;
-      const barW = Math.max(2, Math.min(3.5, slot * 0.5));
+      const barW = Math.max(
+        2,
+        Math.min(SPECTRUM_ANALYSER_CONFIG.MAX_BAR_WIDTH_PX, slot * 0.54),
+      );
 
       for (let i = 0; i < count; i++) {
         const level = rendered[i] ?? 0.08;

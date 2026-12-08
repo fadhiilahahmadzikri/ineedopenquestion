@@ -29,6 +29,8 @@ interface StageDrawerOverlaysProps {
   silenceHint: boolean;
   degraded: boolean;
   hasConfirmContent: boolean;
+  hasUnsavedDraft?: boolean;
+  showLiveCaption?: boolean;
   confirmTitle?: string;
   confirmTranscript: string | null;
   confirmEmptyTranscriptText?: string;
@@ -60,6 +62,8 @@ export function StageDrawerOverlays({
   silenceHint,
   degraded,
   hasConfirmContent,
+  hasUnsavedDraft = false,
+  showLiveCaption,
   confirmTitle,
   confirmTranscript,
   confirmEmptyTranscriptText,
@@ -93,6 +97,8 @@ export function StageDrawerOverlays({
         degraded={degraded}
         onFinish={onFinishRecording}
         onCancelConfirmed={onCancelRecording}
+        hasUnsavedDraft={hasUnsavedDraft}
+        showLiveCaption={showLiveCaption}
       >
         {mode === 'ready' && targetQuestion.type === 'open' ? (
           <div className="flex flex-col gap-3 py-3 text-left">

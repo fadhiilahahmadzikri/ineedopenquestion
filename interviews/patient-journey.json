@@ -26,30 +26,35 @@
       "type": "open",
       "prompt": "Boleh saya tahu nama Bapak atau Ibu?",
       "helper": "Ketuk mikrofon lalu sebutkan nama panggilan atau nama lengkap Anda.",
+      "promptAudioUrl": "https://drive.google.com/file/d/1DIs0stX7uU72q7NvvOPJXikjfC5jKMnw/view?usp=sharing",
       "next": "p2"
     },
     {
       "id": "p2",
       "type": "open",
       "prompt": "Apa pekerjaan atau kegiatan sehari-hari Bapak/Ibu saat ini?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1DeErFq5ct54uNmQ1jPcO1cnmJGaBMEeT/view?usp=sharing",
       "next": "p3"
     },
     {
       "id": "p3",
       "type": "open",
       "prompt": "Menurut Bapak/Ibu, website itu seperti apa?",
+      "promptAudioUrl": "https://drive.google.com/file/d/19qg1iOiM94hUsv91QzndWGtst97VodTY/view?usp=sharing",
       "next": "p4"
     },
     {
       "id": "p4",
       "type": "open",
       "prompt": "Apakah Bapak/Ibu setuju bahwa setiap klinik perlu memiliki website, dan mengapa?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1ySuMLerpAr0lWn4idaE-mipyKaTzpC1-/view?usp=sharing",
       "next": "p5"
     },
     {
       "id": "p5",
       "type": "binary",
       "prompt": "Apakah Bapak/Ibu pernah mencari informasi tentang klinik lewat internet sebelum berobat?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1lIeH_U5HqGxp-cjiWofI-H-OuDmzH_b8/view?usp=sharing",
       "positive": {
         "label": "Ya, pernah",
         "next": "p6"
@@ -63,48 +68,56 @@
       "id": "p6",
       "type": "open",
       "prompt": "Boleh ceritakan pengalaman Bapak/Ibu saat mencari informasi klinik lewat internet?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1jYbZCWcrVmvgsagbHkLrE4_DpP54o4Eu/view?usp=sharing",
       "next": "p9"
     },
     {
       "id": "p7",
       "type": "open",
       "prompt": "Bagaimana cara Bapak/Ibu selama ini mencari informasi jadwal dan lokasi klinik?",
+      "promptAudioUrl": "https://drive.google.com/file/d/10aZkFrKNjR6kLea-wUHRbKR-Bdzk593o/view?usp=sharing",
       "next": "p8"
     },
     {
       "id": "p8",
       "type": "open",
       "prompt": "Bagaimana pendapat Bapak/Ibu jika informasi jadwal dan lokasi klinik bisa dilihat lewat website di HP?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1C_OOI-8FxAIf_Wc1B0DR4cfTVfmQqhJs/view?usp=sharing",
       "next": "p9"
     },
     {
       "id": "p9",
       "type": "open",
       "prompt": "Bagaimana pendapat Bapak/Ibu mengenai kejelasan dan kelengkapan informasi klinik selama ini?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1qmVjj-DlfphOLgTTS3dJuLwMWEA7H5Kx/view?usp=sharing",
       "next": "p10"
     },
     {
       "id": "p10",
       "type": "open",
       "prompt": "Menurut Bapak/Ibu, apa perbedaan website dibandingkan Instagram, TikTok, atau WhatsApp?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1pfHgoJSxluZU2NIV6XR1I9vbtZCzjYEw/view?usp=sharing",
       "next": "p11"
     },
     {
       "id": "p11",
       "type": "open",
       "prompt": "Seberapa penting keberadaan website bagi sebuah klinik menurut Bapak/Ibu?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1wpQKCNVivjuG8l6t4UGuvLvWXquqR3_s/view?usp=sharing",
       "next": "p12"
     },
     {
       "id": "p12",
       "type": "open",
       "prompt": "Informasi atau layanan apa saja yang ingin Bapak/Ibu lihat di website sebuah klinik?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1SSKrIIGXMgVuYSQM8Wqg4X8sIlKn0UH3/view?usp=sharing",
       "next": "p13"
     },
     {
       "id": "p13",
       "type": "binary",
       "prompt": "Apakah Bapak/Ibu pernah berobat ke klinik atau rumah sakit?",
+      "promptAudioUrl": "https://drive.google.com/file/d/16wIk0fR1TikL61tRZo43GWElSoVZMPtF/view?usp=sharing",
       "positive": {
         "label": "Pernah",
         "next": "p16"
@@ -118,12 +131,14 @@
       "id": "p14",
       "type": "open",
       "prompt": "Apa alasan Bapak/Ibu belum pernah berobat ke klinik atau rumah sakit?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1Geue1ycxTsUzJRi5vvg5UeeuFWZoqIbA/view?usp=sharing",
       "next": "p14_enggan"
     },
     {
       "id": "p14_enggan",
       "type": "binary",
       "prompt": "Apakah ada rasa enggan atau khawatir untuk datang ke klinik atau rumah sakit?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1rUjbc0puma7hhgUKYKxmn-q5XSnBeIEF/view?usp=sharing",
       "positive": {
         "label": "Ya, merasa enggan",
         "next": "p15"
@@ -137,36 +152,42 @@
       "id": "p15",
       "type": "open",
       "prompt": "Mengapa Bapak/Ibu merasa enggan datang ke klinik atau rumah sakit?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1IrHCEpE2myGvRjZFH4GqJqwmsxFmtNzv/view?usp=sharing",
       "next": "p23"
     },
     {
       "id": "p16",
       "type": "open",
       "prompt": "Layanan apa saja yang pernah Bapak/Ibu gunakan di klinik atau rumah sakit?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1KsAp1Dsfy0_KtpvcJy3BpexuZWEMBicH/view?usp=sharing",
       "next": "p17"
     },
     {
       "id": "p17",
       "type": "open",
       "prompt": "Boleh ceritakan langkah-langkah mendaftar sampai akhirnya dilayani di klinik atau rumah sakit?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1jQ1Zxz_6gQ5SgH_h-bUsL50nR8m4qPWC/view?usp=sharing",
       "next": "p18"
     },
     {
       "id": "p18",
       "type": "open",
       "prompt": "Hal apa yang terasa paling menyulitkan selama proses berobat tersebut?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1jXy8IV6nWxnYvL9WT-mcU0JDLR3XcdtX/view?usp=sharing",
       "next": "p19"
     },
     {
       "id": "p19",
       "type": "open",
       "prompt": "Hal apa yang paling Bapak/Ibu sukai selama proses berobat tersebut?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1ltrHqITeGKxF0VKwtZwbZk1nsultXGZc/view?usp=sharing",
       "next": "p20"
     },
     {
       "id": "p20",
       "type": "binary",
       "prompt": "Apakah Bapak/Ibu pernah mendaftar berobat dari rumah atau memakai website/aplikasi fasilitas kesehatan?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1pXiivn9FExzWpmvYF5Q0MOMjDSOH8ATL/view?usp=sharing",
       "positive": {
         "label": "Sudah pernah",
         "next": "p21"
@@ -180,36 +201,42 @@
       "id": "p21",
       "type": "open",
       "prompt": "Bagaimana pengalaman dan keperluan Bapak/Ibu saat memakai layanan pendaftaran online tersebut?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1gZ-yz3UhYon2BOyCVmS8-vkvsVhh4CYC/view?usp=sharing",
       "next": "p24"
     },
     {
       "id": "p22",
       "type": "open",
       "prompt": "Apa alasan Bapak/Ibu belum pernah memakai website/aplikasi atau mendaftar berobat dari rumah?",
+      "promptAudioUrl": "https://drive.google.com/file/d/13wUS2m9VMIXgCq5kOLYWRrz58prZ5Px0/view?usp=sharing",
       "next": "p23"
     },
     {
       "id": "p23",
       "type": "open",
       "prompt": "Bagaimana pendapat Bapak/Ibu jika pendaftaran berobat bisa dilakukan dari rumah lewat HP?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1d4Uz8NgISlAlbLlovWLV6J9h-tzsCaE4/view?usp=sharing",
       "next": "p24"
     },
     {
       "id": "p24",
       "type": "open",
       "prompt": "Menurut Bapak/Ibu, seperti apa cara daftar berobat yang paling ideal?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1JmnefPwGnsmwcUEndR4l1ysTpzgVipqL/view?usp=sharing",
       "next": "p25"
     },
     {
       "id": "p25",
       "type": "open",
       "prompt": "Seperti apa tampilan dan cara pemakaian website di HP yang terasa nyaman bagi Bapak/Ibu?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1R13ip1EkUcYas9eRN_hJeo3h1Ot0e5Nk/view?usp=sharing",
       "next": "p26"
     },
     {
       "id": "p26",
       "type": "open",
       "prompt": "Sebagai penutup, adakah pesan atau masukan tambahan yang ingin Bapak/Ibu sampaikan?",
+      "promptAudioUrl": "https://drive.google.com/file/d/1mdzp8JJhPGJteI2370UsQYVOwXH7nDMp/view?usp=sharing",
       "optional": true,
       "next": "thanks"
     },

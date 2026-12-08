@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConsentForm } from './ConsentForm';
@@ -146,6 +146,27 @@ describe('ConsentForm', () => {
 
     expect(startSessionMock).toHaveBeenCalledTimes(1);
     expect(pushMock).toHaveBeenCalledWith('/i/riset-uji/run');
+  });
+
+  it('closes the mobile consent Drawer when clicking outside on the overlay', async () => {
+    setViewportWidth(390);
+    const user = userEvent.setup();
+    render(<ConsentForm {...baseProps} />);
+
+    await user.click(screen.getByRole('button', { name: 'Mulai' }));
+    expect(await screen.findByText('Persetujuan Perekaman')).toBeInTheDocument();
+
+    const viewport = document.querySelector('[data-slot="drawer-viewport"]');
+    expect(viewport).toHaveClass('pointer-events-none');
+    expect(viewport).not.toHaveClass('data-[modal=true]:pointer-events-auto');
+
+    const overlay = document.querySelector('[data-slot="drawer-overlay"]');
+    expect(overlay).not.toBeNull();
+    await user.click(overlay!);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Persetujuan Perekaman')).not.toBeInTheDocument();
+    });
   });
 
   it('blocks consent overlay and shows inline Zod FieldError when respondent name exceeds 80 chars', async () => {

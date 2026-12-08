@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { isLiveSttEnabled } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { staggeredToast } from '@/shared/lib/toast';
 import { formatDurationMmSs } from '@/shared/lib/utils';
@@ -39,6 +40,8 @@ interface RecordingDrawerProps {
   degraded: boolean;
   onFinish: () => void;
   onCancelConfirmed: () => void;
+  hasUnsavedDraft?: boolean;
+  showLiveCaption?: boolean;
   children?: ReactNode;
 }
 
@@ -53,6 +56,8 @@ export function RecordingDrawer({
   degraded,
   onFinish,
   onCancelConfirmed,
+  hasUnsavedDraft = false,
+  showLiveCaption = isLiveSttEnabled(),
   children,
 }: RecordingDrawerProps) {
   const t = useT(locale);
@@ -63,6 +68,9 @@ export function RecordingDrawer({
 
   if (mode !== 'closed' && mode !== retainedMode) {
     setRetainedMode(mode);
+    if (confirmCancelOpen) {
+      setConfirmCancelOpen(false);
+    }
   }
   const activeMode = mode === 'closed' ? retainedMode : mode;
 
@@ -92,15 +100,17 @@ export function RecordingDrawer({
     };
   }, [activeMode, open, silenceHint, t.speakCloser]);
 
+  const showCancelDialog = confirmCancelOpen && open && activeMode !== 'transcribing';
+
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) return;
-    if (mode === 'recording') {
+    if (activeMode === 'transcribing') return;
+    if (activeMode === 'recording' || (activeMode === 'confirming' && hasUnsavedDraft)) {
       setConfirmCancelOpen(true);
       return;
     }
-    if (mode === 'ready' || mode === 'picking') {
-      onCancelConfirmed();
-    }
+    setConfirmCancelOpen(false);
+    onCancelConfirmed();
   }
 
   return (
@@ -111,7 +121,7 @@ export function RecordingDrawer({
         swipeDirection="down"
         showSwipeHandle
         modal
-        disablePointerDismissal={activeMode === 'recording' || activeMode === 'confirming'}
+        disablePointerDismissal={activeMode === 'transcribing' || showCancelDialog}
       >
         <DrawerContent className="mx-auto max-w-md rounded-t-[28px] border-t border-white/[0.1] bg-[linear-gradient(180deg,#25262D_0%,#1C1D22_40%,#18191E_100%)] shadow-[0_-18px_40px_-14px_rgba(0,0,0,0.75)]">
           <DrawerHeader className="pb-1 pt-2">
@@ -121,22 +131,49 @@ export function RecordingDrawer({
           {activeMode === 'recording' ? (
             <>
               <div className="flex flex-col gap-3.5 px-4 pb-2">
-                <div className="flex items-center gap-3">
-                  <AudioWaveform levels={bars} className="min-w-0 flex-1" />
-                  <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-                    {formatDurationMmSs(elapsedMs)}
-                  </span>
-                </div>
+                {showLiveCaption ? (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <AudioWaveform levels={bars} className="min-w-0 flex-1" />
+                      <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                        {formatDurationMmSs(elapsedMs)}
+                      </span>
+                    </div>
 
-                <span className="sr-only" aria-live="polite">
-                  {srAnnouncement}
-                </span>
+                    <span className="sr-only" aria-live="polite">
+                      {srAnnouncement}
+                    </span>
 
-                <LiveCaption
-                  label={t.answerLabel}
-                  text={caption}
-                  placeholder={degraded ? t.listeningFallback : t.listeningNow}
-                />
+                    <LiveCaption
+                      label={t.answerLabel}
+                      text={caption}
+                      placeholder={degraded ? t.listeningFallback : t.listeningNow}
+                    />
+                  </>
+                ) : (
+                  <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.09] bg-[#191A1E]/90 px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-2.5 animate-pulse rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]"
+                        />
+                        <span className="text-xs font-medium tracking-wide text-foreground">
+                          {t.recording}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                        {formatDurationMmSs(elapsedMs)}
+                      </span>
+                    </div>
+
+                    <AudioWaveform levels={bars} className="h-16 w-full" />
+
+                    <span className="sr-only" aria-live="polite">
+                      {srAnnouncement}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <DrawerFooter className="gap-2 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -164,14 +201,16 @@ export function RecordingDrawer({
         </DrawerContent>
       </Drawer>
 
-      <AlertDialog open={confirmCancelOpen} onOpenChange={setConfirmCancelOpen}>
+      <AlertDialog open={showCancelDialog} onOpenChange={setConfirmCancelOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t.cancelRecordingTitle}</AlertDialogTitle>
             <AlertDialogDescription>{t.cancelRecordingBody}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t.continueRecording}</AlertDialogCancel>
+            <AlertDialogCancel>
+              {activeMode === 'confirming' ? t.keepReviewing : t.continueRecording}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
