@@ -69,6 +69,7 @@ export const GAZE_SEQUENCE: readonly GazeStep[] = [
 
 export type BubbleVariant = 'idle' | 'spoof';
 export type BubbleTailSide = 'left' | 'right';
+export type RetroGhostConfinement = 'viewport' | 'strip';
 
 export interface RetroBubbleMeta {
   id: number;
@@ -107,6 +108,14 @@ export interface RetroGhostMascotProps {
   anchorRef?: RefObject<HTMLElement | null>;
   /** Extra classes applied to the inline anchor container when anchorRef is omitted. */
   className?: string;
+  /** Confinement boundary mode: full viewport roaming vs horizontal strip above content. */
+  confinement?: RetroGhostConfinement;
+  /** Enables automatic voice energy sampling from active prompt audio (AmbientAudioSource). */
+  voiceReactive?: boolean;
+  /** External normalized voice/mic level (0..1) used when recording user speech. */
+  voiceLevel?: number;
+  /** Elevates non-interactive sprite layer above drawer backdrop during active recording. */
+  elevatedOverlay?: boolean;
   /** Accessible label for the ghost sprite container. */
   ariaLabel?: string;
 }

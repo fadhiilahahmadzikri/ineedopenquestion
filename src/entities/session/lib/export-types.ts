@@ -10,6 +10,7 @@ export interface ExportAnswerRecord {
   polarityLabel: string | null;
   transcript: string | null;
   transcriptSource: 'web_speech' | 'server_stt' | 'none';
+  transcriptStatus?: 'none' | 'pending' | 'done' | 'failed';
   audioDurationMs: number | null;
   audioMime: string | null;
   audioSizeBytes: number | null;

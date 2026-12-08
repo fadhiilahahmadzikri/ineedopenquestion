@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { FLUID_AMBIENT_LOBES, ambientAudioSource } from '@/shared/lib/voice';
 import {
   DEFAULT_DECOY_IDLE_TIMEOUT_MS,
   DEFAULT_FOG_COLOR,
@@ -10,6 +11,7 @@ import {
   GRID_SIZE,
   type BubbleVariant,
   type RetroBubbleMeta,
+  type RetroGhostConfinement,
 } from './constants';
 import {
   createInitialGhostState,
@@ -22,6 +24,8 @@ import {
   isInteractiveGhostUiTarget,
   isOverlayDialogOpen,
   measureHomeAnchor,
+  measureStripBounds,
+  type GhostStripBounds,
   type TrailSnapshot,
 } from './motion-helpers';
 import { buildRetroGhostPalette, clamp, hexToRgb, lerp } from './palette';
@@ -43,6 +47,10 @@ export interface UseRetroGhostEngineOptions {
   decoyIdleTimeoutMs?: number;
   idleMessages?: readonly string[];
   spoofMessages?: readonly string[];
+  confinement?: RetroGhostConfinement;
+  voiceReactive?: boolean;
+  voiceLevel?: number;
+  elevatedOverlay?: boolean;
   anchorRef: RefObject<HTMLElement | null>;
 }
 
@@ -60,6 +68,10 @@ export function useRetroGhostEngine({
   decoyIdleTimeoutMs = DEFAULT_DECOY_IDLE_TIMEOUT_MS,
   idleMessages = DEFAULT_IDLE_MESSAGES,
   spoofMessages = DEFAULT_SPOOF_MESSAGES,
+  confinement = 'viewport',
+  voiceReactive = false,
+  voiceLevel = 0,
+  elevatedOverlay = false,
   anchorRef,
 }: UseRetroGhostEngineOptions) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -79,6 +91,10 @@ export function useRetroGhostEngine({
   const idleTimeoutRef = useRef(decoyIdleTimeoutMs);
   const idleMessagesRef = useRef(idleMessages);
   const spoofMessagesRef = useRef(spoofMessages);
+  const confinementRef = useRef(confinement);
+  const voiceReactiveRef = useRef(voiceReactive);
+  const voiceLevelRef = useRef(voiceLevel);
+  const elevatedOverlayRef = useRef(elevatedOverlay);
 
   const soundEngineRef = useRef<RetroSoundEngine | null>(null);
   const activeBubbleMetaRef = useRef<RetroBubbleMeta | null>(null);
@@ -121,6 +137,13 @@ export function useRetroGhostEngine({
     spoofMessagesRef.current = spoofMessages;
   }, [idleMessages, spoofMessages]);
 
+  useEffect(() => {
+    confinementRef.current = confinement;
+    voiceReactiveRef.current = voiceReactive;
+    voiceLevelRef.current = voiceLevel;
+    elevatedOverlayRef.current = elevatedOverlay;
+  }, [confinement, voiceReactive, voiceLevel, elevatedOverlay]);
+
   const handleBubbleOpen = useCallback(() => {
     soundEngineRef.current?.playBubblePop(soundEnabledRef.current);
   }, []);
@@ -161,9 +184,27 @@ export function useRetroGhostEngine({
     const fxState = createSmokeFxState();
     let bubbleCounter = 0;
     let lastMouseClient: { x: number; y: number } | null = null;
+    let stripBounds: GhostStripBounds | null =
+      confinementRef.current === 'strip'
+        ? measureStripBounds(anchorRef.current, initAnchor.x, initAnchor.y)
+        : null;
+
+    if (stripBounds) {
+      state.anchorX = (stripBounds.left + stripBounds.right) / 2;
+      state.anchorY = stripBounds.centerY;
+      state.posX = state.anchorX;
+      state.posY = state.anchorY;
+    }
 
     const updateHomeAnchor = () => {
       if (typeof window === 'undefined') return;
+      if (confinementRef.current === 'strip') {
+        stripBounds = measureStripBounds(anchorRef.current, state.anchorX, state.anchorY);
+        state.anchorX = (stripBounds.left + stripBounds.right) / 2;
+        state.anchorY = stripBounds.centerY;
+        return;
+      }
+      stripBounds = null;
       const next = measureHomeAnchor(anchorRef.current, window.innerWidth, window.innerHeight);
       state.anchorX = next.x;
       state.anchorY = next.y;
@@ -264,6 +305,7 @@ export function useRetroGhostEngine({
 
       state.clickReactionCount += 1;
       const shouldSpoof =
+        confinementRef.current !== 'strip' &&
         state.mode !== 'spoof-lunge' &&
         state.mode !== 'spoof-prep' &&
         (!decoyEnabledRef.current || state.clickReactionCount % 2 === 0);
@@ -287,8 +329,13 @@ export function useRetroGhostEngine({
       updateHomeAnchor();
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      state.posX = clamp(state.posX, 56, Math.max(56, vw - 56));
-      state.posY = clamp(state.posY, 72, Math.max(72, vh - 96));
+      if (stripBounds) {
+        state.posX = clamp(state.posX, stripBounds.left, stripBounds.right);
+        state.posY = clamp(state.posY, stripBounds.minY, stripBounds.maxY);
+      } else {
+        state.posX = clamp(state.posX, 56, Math.max(56, vw - 56));
+        state.posY = clamp(state.posY, 72, Math.max(72, vh - 96));
+      }
     };
 
     const resizeObserver =
@@ -309,6 +356,7 @@ export function useRetroGhostEngine({
     let rafId: number | null = null;
     let lastTime = performance.now();
     const startTime = lastTime;
+    let smoothedVoice = 0;
 
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
@@ -317,6 +365,14 @@ export function useRetroGhostEngine({
       const elapsed = (now - startTime) / 1000;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+
+      if (confinementRef.current === 'strip') {
+        stripBounds = measureStripBounds(anchorRef.current, state.anchorX, state.anchorY);
+        state.anchorX = (stripBounds.left + stripBounds.right) / 2;
+        state.anchorY = stripBounds.centerY;
+      } else {
+        stripBounds = null;
+      }
 
       const goalRgb = targetRgbRef.current;
       const colorLerp = Math.min(1, dt * 8);
@@ -329,6 +385,13 @@ export function useRetroGhostEngine({
         if (state.bubbleTimer <= 0) clearBubble();
       }
 
+      const ambientEnergy =
+        voiceReactiveRef.current && ambientAudioSource.isActive()
+          ? ambientAudioSource.sample(FLUID_AMBIENT_LOBES, elapsed).rawEnergy
+          : 0;
+      const targetVoice = clamp(Math.max(voiceLevelRef.current, ambientEnergy), 0, 1);
+      smoothedVoice = lerp(smoothedVoice, targetVoice, Math.min(1, dt * 15));
+
       const step = stepGhostBehavior({
         state,
         nowMs: now,
@@ -339,7 +402,9 @@ export function useRetroGhostEngine({
         decoyEnabled: decoyEnabledRef.current,
         wanderEnabled: wanderEnabledRef.current,
         idleTimeoutMs: idleTimeoutRef.current,
-        overlayOpen: isOverlayDialogOpen(),
+        overlayOpen: isOverlayDialogOpen() && !elevatedOverlayRef.current,
+        stripBounds,
+        voiceEnergy: smoothedVoice,
         effects: {
           onSpawnBubble: spawnBubble,
           onClearBubble: clearBubble,
@@ -356,17 +421,20 @@ export function useRetroGhostEngine({
       const fogFactor = clampedZ < 0 ? clamp(-clampedZ * 0.42, 0, 0.42) : 0;
 
       const palette = buildRetroGhostPalette(currentRgb, fogRgbRef.current, fogFactor);
-      const floatBob = Math.sin(elapsed * 2.4) * 3.2 + Math.abs(Math.sin(elapsed * 1.2)) * 1.4;
+      const floatBob =
+        Math.sin(elapsed * (2.4 + smoothedVoice * 3.8)) * (3.2 + smoothedVoice * 1.8) +
+        Math.abs(Math.sin(elapsed * 1.2)) * 1.4;
 
       renderGhostPixelFrame(ctx, imageData, {
         t: elapsed,
         bobOffset: floatBob + step.rightHopPx * 0.22,
         trailX: clamp(-state.smoothVelX * 0.018, -11.5, 11.5),
-        flareVert: clamp(-state.smoothVelY * 0.008, -3.5, 4.0),
+        flareVert: clamp(-state.smoothVelY * 0.008, -3.5, 4.0) + smoothedVoice * 2.2,
         gazeYaw: state.currentGazeYaw,
         gazePitch: state.currentGazePitch,
         blinkScaleY: step.blinkScaleY,
-        eyeWideFactor: step.isSpoofClose ? 1.24 : 1.0,
+        eyeWideFactor: step.eyeWideFactor,
+        voiceEnergy: smoothedVoice,
         palette,
       });
 
@@ -385,6 +453,7 @@ export function useRetroGhostEngine({
         streakEl: streakRef.current,
         bubbleWrapEl: bubbleWrapRef.current,
         activeBubbleMeta: activeBubbleMetaRef.current,
+        elevatedOverlay: elevatedOverlayRef.current,
       });
 
       updateAndDrawAnimeSmoke(fxState, fxCtx, fxCanvas, dt);

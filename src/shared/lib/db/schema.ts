@@ -29,6 +29,12 @@ export const transcriptSourceEnum = pgEnum('transcript_source', [
   'server_stt',
   'none',
 ]);
+export const transcriptStatusEnum = pgEnum('transcript_status', [
+  'none',
+  'pending',
+  'done',
+  'failed',
+]);
 export const branchPolarityEnum = pgEnum('branch_polarity', ['positive', 'negative']);
 export const archivePlatformEnum = pgEnum('archive_platform', [
   'discord_webhook',
@@ -132,6 +138,9 @@ export const answers = pgTable(
     polarity: branchPolarityEnum('polarity'),
     transcript: text('transcript'),
     transcriptSource: transcriptSourceEnum('transcript_source').notNull().default('none'),
+    transcriptStatus: transcriptStatusEnum('transcript_status').notNull().default('none'),
+    transcriptError: text('transcript_error'),
+    transcriptUpdatedAt: timestamp('transcript_updated_at', { withTimezone: true }),
     transcriptConfidence: real('transcript_confidence'),
     audioPath: text('audio_path'),
     audioMime: text('audio_mime'),
@@ -165,6 +174,10 @@ export const answers = pgTable(
     check(
       'answers_superseded_pair_chk',
       sql`(${table.supersededAt} is null) = (${table.supersededReason} is null)`,
+    ),
+    check(
+      'answers_transcript_error_only_when_failed_chk',
+      sql`${table.transcriptStatus} = 'failed' or ${table.transcriptError} is null`,
     ),
   ],
 );

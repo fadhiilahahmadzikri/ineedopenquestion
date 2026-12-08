@@ -40,6 +40,8 @@ export const API_ROUTES = {
     `/api/admin/sessions/${encodeURIComponent(sessionId)}`,
   ADMIN_ANSWER_AUDIO: (sessionId: string, answerId: string, download?: boolean) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/audio${download ? '?download=1' : ''}`,
+  ADMIN_ANSWER_TRANSCRIBE: (sessionId: string, answerId: string) =>
+    `/api/admin/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/transcribe`,
   ADMIN_INTERVIEWS_PUBLISH: '/api/admin/interviews/publish',
   ADMIN_INTERVIEW_STATUS: (interviewId: string) =>
     `/api/admin/interviews/${encodeURIComponent(interviewId)}/status`,

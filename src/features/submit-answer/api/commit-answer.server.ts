@@ -1,4 +1,5 @@
 import 'server-only';
+import { type TranscriptStatus } from '@/entities/answer';
 import { commitAnswerTx, listActiveAnswers } from '@/entities/answer/server';
 import { deriveFlow, offPathAnswerIds, type ActiveAnswer, type Polarity } from '@/entities/interview';
 import { appendSessionEvents, type SessionWithInterview } from '@/entities/session/server';
@@ -82,6 +83,14 @@ export async function commitAnswerUseCase(
   const obsoleteIds = offPathAnswerIds(def, candidateAnswers);
   const nextFlow = deriveFlow(def, candidateAnswers);
 
+  const hasTranscriptText = Boolean(resolvedTranscript && resolvedTranscript.trim().length > 0);
+  const initialTranscriptStatus: TranscriptStatus =
+    question.type === 'binary' || hasTranscriptText
+      ? 'done'
+      : input.inputMethod === 'voice' && input.audio
+        ? 'pending'
+        : 'none';
+
   const txRes = await commitAnswerTx({
     sessionId: session.id,
     answerId: input.answerId,
@@ -90,6 +99,7 @@ export async function commitAnswerUseCase(
     polarity: resolvedPolarity,
     transcript: resolvedTranscript,
     transcriptSource: input.transcriptSource,
+    transcriptStatus: initialTranscriptStatus,
     transcriptConfidence: input.transcriptConfidence,
     audioPath: input.audio?.path ?? null,
     audioMime: input.audio?.mime ?? null,
@@ -124,5 +134,6 @@ export async function commitAnswerUseCase(
     nextQuestionId: nextFlow.currentId,
     complete: nextFlow.complete,
     supersededQuestionIds: obsoleteIds,
+    transcriptStatus: txRes.value.transcriptStatus,
   });
 }

@@ -6,6 +6,7 @@ import { AnswerSummary, type ActiveAnswerRecord, type ReviewAnswerItem } from '@
 import { deriveFlow, type InterviewDefinition } from '@/entities/interview';
 import { CompleteInterviewButton } from '@/features/complete-interview';
 import { fetchSessionReviewClient } from '@/features/submit-answer';
+import { REVIEW_POLL_INTERVAL_MS } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import {
   Accordion,
@@ -83,16 +84,41 @@ export function AnswerReview({
       const signed = signedByQid.get(qid);
       const polarityLabel =
         q.type === 'binary' && ans.polarity ? q[ans.polarity].label : null;
+      const resolvedStatus =
+        signed?.transcriptStatus ??
+        ans.transcriptStatus ??
+        (ans.transcript?.trim() ? 'done' : ans.inputMethod === 'voice' && ans.audioPath ? 'pending' : 'none');
       return {
         questionId: qid,
         prompt: q.prompt,
-        transcript: ans.transcript,
+        inputMethod: ans.inputMethod,
+        transcript: signed?.transcript ?? ans.transcript,
+        transcriptStatus: resolvedStatus,
         polarity: ans.polarity,
         polarityLabel,
         audioUrl: signed?.audioUrl ?? null,
       };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const hasPendingTranscript =
+    pendingCount === 0 && reviewList.some((item) => item.transcriptStatus === 'pending');
+
+  useEffect(() => {
+    if (!hasPendingTranscript) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      fetchSessionReviewClient(sessionId)
+        .then((res) => {
+          if (active) setSignedItems(res.items);
+        })
+        .catch(() => {});
+    }, REVIEW_POLL_INTERVAL_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [hasPendingTranscript, sessionId]);
 
   function toggleAudio(questionId: string, url: string) {
     if (playingId === questionId && audioRef.current) {
@@ -147,9 +173,14 @@ export function AnswerReview({
             <AccordionContent className="flex flex-col gap-3 pb-4">
               <AnswerSummary
                 transcript={item.transcript}
+                transcriptStatus={item.transcriptStatus}
                 polarity={item.polarity}
                 polarityLabel={item.polarityLabel}
-                emptyLabel={t.noSpeechDetected}
+                emptyLabel={
+                  item.inputMethod === 'skip' ? t.skippedAnswerNote : t.noSpeechDetected
+                }
+                pendingLabel={t.transcriptPending}
+                failedLabel={t.transcriptFailed}
               />
 
               <div className="flex flex-wrap gap-2 pt-1">

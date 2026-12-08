@@ -50,6 +50,8 @@ export const enDictionary: TranslationDictionary = {
   answerLabel: 'Answer',
   listeningNow: 'Listening to you...',
   noSpeechDetected: 'No speech was converted to text yet.',
+  transcriptPending: 'Transcribing audio…',
+  transcriptFailed: 'Transcription failed; your voice recording is still saved.',
   understoodAs: 'Understood as:',
   binaryPositive: 'Yes',
   binaryNegative: 'No',

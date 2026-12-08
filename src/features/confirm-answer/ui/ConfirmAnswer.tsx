@@ -2,16 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CheckIcon, PauseIcon, PlayIcon } from 'lucide-react';
+import type { TranscriptStatus } from '@/entities/answer';
 import type { Polarity } from '@/entities/interview';
 import { useT } from '@/shared/i18n';
 import { cn, formatDurationMmSs } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { Spinner } from '@/shared/ui/spinner';
 
 interface ConfirmAnswerProps {
   locale: string;
   title?: string;
   transcript: string | null;
+  transcriptStatus?: TranscriptStatus;
   emptyTranscriptText?: string;
   polarity: Polarity | null;
   polarityLabel: string | null;
@@ -126,6 +129,7 @@ export function ConfirmAnswer({
   locale,
   title,
   transcript,
+  transcriptStatus = 'none',
   emptyTranscriptText,
   polarity,
   polarityLabel,
@@ -163,15 +167,28 @@ export function ConfirmAnswer({
 
       <div className="flex flex-col gap-2.5 rounded-2xl border border-white/[0.09] bg-[#191A1E]/90 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
         <div className={cn('text-left', expanded && 'max-h-[46dvh] overflow-y-auto pr-1')}>
-          <p
-            ref={textRef}
-            className={cn(
-              'text-sm leading-relaxed italic text-foreground',
-              !expanded && 'line-clamp-3',
-            )}
-          >
-            {hasTranscript ? `“${trimmed}”` : (emptyTranscriptText ?? t.noSpeechDetected)}
-          </p>
+          {hasTranscript ? (
+            <p
+              ref={textRef}
+              className={cn(
+                'text-sm leading-relaxed italic text-foreground',
+                !expanded && 'line-clamp-3',
+              )}
+            >
+              {`“${trimmed}”`}
+            </p>
+          ) : transcriptStatus === 'pending' ? (
+            <p className="flex items-center gap-2 text-sm leading-relaxed text-muted-foreground">
+              <Spinner className="size-3.5" aria-hidden="true" />
+              <span>{t.transcriptPending}</span>
+            </p>
+          ) : transcriptStatus === 'failed' ? (
+            <p className="text-sm leading-relaxed text-amber-400/90">{t.transcriptFailed}</p>
+          ) : (
+            <p className="text-sm leading-relaxed italic text-foreground">
+              {emptyTranscriptText ?? t.noSpeechDetected}
+            </p>
+          )}
         </div>
 
         {isLongTranscript ? (

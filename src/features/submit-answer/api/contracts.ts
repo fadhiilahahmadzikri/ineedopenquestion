@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const transcriptStatusEnumSchema = z.enum(['none', 'pending', 'done', 'failed']);
+
 export const audioUploadRequestSchema = z.strictObject({
   answerId: z.uuid(),
   mime: z.string().min(1).max(100),
@@ -49,6 +51,7 @@ export const commitAnswerResponseSchema = z.strictObject({
   nextQuestionId: z.string().min(1),
   complete: z.boolean(),
   supersededQuestionIds: z.array(z.string()),
+  transcriptStatus: transcriptStatusEnumSchema,
 });
 
 export type AudioUploadRequest = z.infer<typeof audioUploadRequestSchema>;

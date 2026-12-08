@@ -41,6 +41,10 @@ export {
   SPEECH_RESTART_DELAY_MS,
   SPEECH_STOP_FLUSH_MS,
   SPECTRUM_ANALYSER_CONFIG,
+  BACKGROUND_STT_TIMEOUT_MS,
+  PENDING_STT_STALE_MS,
+  REVIEW_POLL_INTERVAL_MS,
+  STT_RETRY_BATCH_LIMIT,
   STT_TIMEOUT_MS,
 } from './constants';
 export { getClientEnv, isLiveSttEnabled, type ClientEnv } from './env.client';

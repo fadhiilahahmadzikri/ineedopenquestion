@@ -157,4 +157,62 @@ describe('stepGhostBehavior state machine', () => {
     expect(effects.onSpawnBubble).toHaveBeenCalledWith('idle');
     expect(Math.abs(stepResult.hopVelY)).toBeGreaterThan(0);
   });
+
+  it('constrains roaming and decoy chase inside stripBounds and reacts to voiceEnergy', () => {
+    const state = createInitialGhostState(300, 140);
+    state.pointerX = 880;
+    state.pointerY = 660;
+    state.pointerActive = true;
+    state.lastPointerMoveTimeMs = 1000;
+    state.mode = 'decoy-chase';
+
+    const stripBounds = {
+      left: 180,
+      right: 420,
+      centerY: 140,
+      minY: 134,
+      maxY: 146,
+    };
+    const effects = createNoopEffects();
+
+    let latestResult = stepGhostBehavior({
+      state,
+      nowMs: 1100,
+      dt: 0.02,
+      elapsed: 0.5,
+      vw: 900,
+      vh: 700,
+      decoyEnabled: true,
+      wanderEnabled: true,
+      idleTimeoutMs: 1500,
+      overlayOpen: false,
+      stripBounds,
+      voiceEnergy: 0.85,
+      effects,
+    });
+
+    for (let i = 1; i <= 25; i++) {
+      latestResult = stepGhostBehavior({
+        state,
+        nowMs: 1100 + i * 20,
+        dt: 0.02,
+        elapsed: 0.5 + i * 0.02,
+        vw: 900,
+        vh: 700,
+        decoyEnabled: true,
+        wanderEnabled: true,
+        idleTimeoutMs: 1500,
+        overlayOpen: false,
+        stripBounds,
+        voiceEnergy: 0.85,
+        effects,
+      });
+    }
+
+    expect(state.posX).toBeGreaterThanOrEqual(stripBounds.left);
+    expect(state.posX).toBeLessThanOrEqual(stripBounds.right);
+    expect(state.posY).toBeGreaterThanOrEqual(stripBounds.minY);
+    expect(state.posY).toBeLessThanOrEqual(stripBounds.maxY);
+    expect(latestResult.eyeWideFactor).toBeGreaterThan(1.1);
+  });
 });

@@ -10,6 +10,7 @@ export interface GhostFrameParams {
   gazePitch: number;
   blinkScaleY: number;
   eyeWideFactor: number;
+  voiceEnergy?: number;
   palette: GhostPalette;
 }
 
@@ -105,8 +106,9 @@ function drawGhostBody(
       if (dy > headR) continue;
       halfWidth = Math.sqrt(Math.max(0, headR * headR - dy * dy));
     } else {
+      const voiceBoost = clamp(params.voiceEnergy ?? 0, 0, 1);
       const u = clamp((y - headCenterY) / (hemBaseY - headCenterY), 0, 1.25);
-      const bellPulse = Math.sin(t * 2.4 - u * 3.6) * 1.65 * flex;
+      const bellPulse = Math.sin(t * (2.4 + voiceBoost * 5.2) - u * 3.6) * (1.65 + voiceBoost * 1.45) * flex;
       const flare = 13.8 * Math.pow(u, 1.28) + bellPulse + flareVert * flex;
       halfWidth = headR + flare;
     }
@@ -146,7 +148,11 @@ function drawGhostBody(
       const valleyAO = Math.max(0, -foldVal) * 0.24;
       const hemLift = smoothstep(0.84, 1.0, vNorm) * 0.08;
 
-      const lum = clamp(0.24 + diffuse * 0.72 + rim - valleyAO + hemLift, 0, 0.999);
+      const lum = clamp(
+        0.24 + diffuse * 0.72 + rim - valleyAO + hemLift + clamp(params.voiceEnergy ?? 0, 0, 1) * 0.08,
+        0,
+        0.999,
+      );
       const scaled = lum * (palette.ramp.length - 1);
       const baseBand = Math.floor(scaled);
       const frac = scaled - baseBand;

@@ -1,6 +1,21 @@
 import 'server-only';
+import {
+  findAnswerForTranscription,
+  listAnswersNeedingTranscription,
+  markAnswerTranscriptDone,
+  markAnswerTranscriptFailed,
+  resetAnswerTranscriptPending,
+} from '@/entities/answer/server';
 import { appendSessionEvents, type SessionWithInterview } from '@/entities/session/server';
-import { AUDIO_BUCKET_NAME, LIVE_STT_CONFIG, MIME_TYPES, STT_TIMEOUT_MS } from '@/shared/config';
+import {
+  AUDIO_BUCKET_NAME,
+  BACKGROUND_STT_TIMEOUT_MS,
+  LIVE_STT_CONFIG,
+  MIME_TYPES,
+  PENDING_STT_STALE_MS,
+  STT_RETRY_BATCH_LIMIT,
+  STT_TIMEOUT_MS,
+} from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
@@ -12,9 +27,10 @@ async function runSttProvider(
   audioBuffer: ArrayBuffer,
   mime: string,
   locale: string,
+  timeoutMs: number = STT_TIMEOUT_MS,
 ): Promise<Result<{ providerId: string; transcript: string; confidence: number | null }, AppError>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), STT_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const provider = getSttProvider();
@@ -131,4 +147,164 @@ export async function transcribeLiveChunkUseCase(
     transcript: sttRes.value.transcript,
     confidence: sttRes.value.confidence,
   });
+}
+
+async function failSavedAnswerTranscription(
+  sessionId: string,
+  answerId: string,
+  questionId: string,
+  errorCode: string,
+): Promise<void> {
+  await markAnswerTranscriptFailed(answerId, errorCode);
+  await appendSessionEvents(sessionId, [
+    {
+      type: 'stt.failed',
+      payload: { questionId, answerId, code: errorCode, background: true },
+    },
+  ]).catch(() => {});
+}
+
+export async function transcribeSavedAnswerUseCase(
+  sessionId: string,
+  answerId: string,
+  options?: { forceRetry?: boolean },
+): Promise<Result<{ status: 'done' | 'skipped' }, AppError>> {
+  try {
+    const row = await findAnswerForTranscription(sessionId, answerId);
+    if (!row) {
+      return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Answer record not found.', 404));
+    }
+
+    if (!options?.forceRetry) {
+      if (row.supersededAt || row.transcriptStatus === 'done') {
+        return ok({ status: 'skipped' });
+      }
+    }
+
+    if (!row.audioPath || row.audioArchivedAt) {
+      await failSavedAnswerTranscription(
+        sessionId,
+        answerId,
+        row.questionId,
+        ERROR_CODES.AUDIO_NOT_FOUND,
+      );
+      return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Answer audio is unavailable.', 404));
+    }
+
+    const expectedPrefix = `${row.interviewId}/${row.sessionId}/${row.answerId}.`;
+    if (!row.audioPath.startsWith(expectedPrefix)) {
+      await failSavedAnswerTranscription(sessionId, answerId, row.questionId, ERROR_CODES.FORBIDDEN);
+      return err(appError(ERROR_CODES.FORBIDDEN, 'Audio path does not belong to this session.', 403));
+    }
+
+    const supabase = getSupabaseSecretClient();
+    const { data: downloaded, error } = await supabase.storage
+      .from(AUDIO_BUCKET_NAME)
+      .download(row.audioPath);
+
+    if (error || !downloaded) {
+      await failSavedAnswerTranscription(
+        sessionId,
+        answerId,
+        row.questionId,
+        ERROR_CODES.AUDIO_NOT_FOUND,
+      );
+      return err(
+        appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Uploaded audio file could not be downloaded.', 404),
+      );
+    }
+
+    const audioBuffer = await downloaded.arrayBuffer();
+    const mime = row.audioMime || downloaded.type || 'audio/webm';
+    const sttRes = await runSttProvider(
+      audioBuffer,
+      mime,
+      row.locale,
+      BACKGROUND_STT_TIMEOUT_MS,
+    );
+
+    if (!sttRes.ok) {
+      await failSavedAnswerTranscription(sessionId, answerId, row.questionId, sttRes.error.code);
+      return sttRes;
+    }
+
+    const updated = await markAnswerTranscriptDone(answerId, {
+      transcript: sttRes.value.transcript,
+      confidence: sttRes.value.confidence,
+    });
+
+    if (updated) {
+      await appendSessionEvents(sessionId, [
+        {
+          type: 'stt.fallback_used',
+          payload: {
+            questionId: row.questionId,
+            answerId,
+            provider: sttRes.value.providerId,
+            hasText: sttRes.value.transcript.length > 0,
+            background: true,
+          },
+        },
+      ]).catch(() => {});
+    }
+
+    return ok({ status: 'done' });
+  } catch (error) {
+    serverLogger.error('Unexpected background transcription failure', {
+      sessionId,
+      answerId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    await markAnswerTranscriptFailed(answerId, ERROR_CODES.INTERNAL_ERROR).catch(() => {});
+    return err(
+      appError(ERROR_CODES.INTERNAL_ERROR, 'Unexpected background transcription error.', 500),
+    );
+  }
+}
+
+export async function queueAnswerTranscriptionRetryUseCase(
+  sessionId: string,
+  answerId: string,
+): Promise<Result<{ queued: true }, AppError>> {
+  const row = await findAnswerForTranscription(sessionId, answerId);
+  if (!row) {
+    return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Jawaban tidak ditemukan.', 404));
+  }
+  if (!row.audioPath || row.audioArchivedAt) {
+    return err(
+      appError(
+        ERROR_CODES.AUDIO_NOT_FOUND,
+        'Audio jawaban tidak tersedia atau sudah dihapus dari penyimpanan.',
+        409,
+      ),
+    );
+  }
+  const reset = await resetAnswerTranscriptPending(sessionId, answerId);
+  if (!reset) {
+    return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Gagal mengatur ulang status transkrip.', 500));
+  }
+  return ok({ queued: true });
+}
+
+export async function retryPendingOrFailedTranscriptionsUseCase(
+  limit: number = STT_RETRY_BATCH_LIMIT,
+): Promise<{ retried: number; succeeded: number; failed: number }> {
+  const staleBefore = new Date(Date.now() - PENDING_STT_STALE_MS);
+  const candidates = await listAnswersNeedingTranscription(staleBefore, limit);
+  let succeeded = 0;
+  let failed = 0;
+
+  for (const item of candidates) {
+    await resetAnswerTranscriptPending(item.sessionId, item.answerId);
+    const res = await transcribeSavedAnswerUseCase(item.sessionId, item.answerId, {
+      forceRetry: true,
+    });
+    if (res.ok) {
+      succeeded += 1;
+    } else {
+      failed += 1;
+    }
+  }
+
+  return { retried: candidates.length, succeeded, failed };
 }

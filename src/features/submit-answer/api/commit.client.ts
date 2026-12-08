@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import type { ActiveAnswerRecord } from '@/entities/answer';
 import { fetchJson } from '@/shared/api';
 import { API_ROUTES } from '@/shared/config';
 import {
   commitAnswerResponseSchema,
+  transcriptStatusEnumSchema,
   type CommitAnswerRequest,
   type CommitAnswerResponse,
 } from './contracts';
@@ -10,6 +12,7 @@ import {
 const reviewResponseSchema = z.object({
   items: z.array(
     z.object({
+      answerId: z.string(),
       questionId: z.string(),
       prompt: z.string(),
       type: z.enum(['open', 'binary']),
@@ -17,6 +20,8 @@ const reviewResponseSchema = z.object({
       polarity: z.enum(['positive', 'negative']).nullable(),
       polarityLabel: z.string().nullable(),
       transcript: z.string().nullable(),
+      transcriptStatus: transcriptStatusEnumSchema,
+      transcriptError: z.string().nullable(),
       audioUrl: z.string().nullable(),
     }),
   ),
@@ -36,6 +41,39 @@ export async function fetchSessionReviewClient(sessionId: string) {
   return fetchJson(API_ROUTES.SESSION_REVIEW(sessionId), reviewResponseSchema, {
     method: 'GET',
   });
+}
+
+const sessionSnapshotAnswersSchema = z.object({
+  answers: z.array(
+    z.object({
+      id: z.string(),
+      questionId: z.string(),
+      inputMethod: z.enum(['voice', 'tap', 'skip']),
+      polarity: z.enum(['positive', 'negative']).nullable(),
+      transcript: z.string().nullable(),
+      transcriptSource: z.enum(['web_speech', 'server_stt', 'none']),
+      transcriptStatus: transcriptStatusEnumSchema,
+      transcriptError: z.string().nullable(),
+      transcriptConfidence: z.number().nullable(),
+      audioPath: z.string().nullable(),
+      audioMime: z.string().nullable(),
+      audioDurationMs: z.number().nullable(),
+      audioSizeBytes: z.number().nullable(),
+      audioArchivedAt: z.string().nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+});
+
+export async function fetchSessionSnapshotAnswersClient(
+  sessionId: string,
+): Promise<ActiveAnswerRecord[]> {
+  const res = await fetchJson(
+    API_ROUTES.SESSION_DETAIL(sessionId),
+    sessionSnapshotAnswersSchema,
+    { method: 'GET' },
+  );
+  return res.answers;
 }
 
 export function sendSessionEventsBeacon(

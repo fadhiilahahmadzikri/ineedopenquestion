@@ -3,15 +3,15 @@ import { listActiveAnswers } from '@/entities/answer/server';
 import type { ReviewAnswerItem } from '@/entities/answer';
 import { deriveFlow } from '@/entities/interview';
 import type { SessionWithInterview } from '@/entities/session/server';
-import {
-  AUDIO_BUCKET_NAME,
-  AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS,
-} from '@/shared/config';
+import { AUDIO_BUCKET_NAME, AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS, PENDING_STT_STALE_MS } from '@/shared/config';
 import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 
 export async function getSessionReviewUseCase(
   session: SessionWithInterview,
-): Promise<{ items: ReviewAnswerItem[] }> {
+): Promise<{
+  items: ReviewAnswerItem[];
+  stalePendingAnswerIds: string[];
+}> {
   const active = await listActiveAnswers(session.id);
   const flow = deriveFlow(
     session.definition,
@@ -22,6 +22,8 @@ export async function getSessionReviewUseCase(
   const questionById = new Map(session.definition.questions.map((q) => [q.id, q] as const));
   const supabase = getSupabaseSecretClient();
   const items: ReviewAnswerItem[] = [];
+  const stalePendingAnswerIds: string[] = [];
+  const staleCutoffMs = Date.now() - PENDING_STT_STALE_MS;
 
   for (const qid of flow.path) {
     const question = questionById.get(qid);
@@ -41,7 +43,16 @@ export async function getSessionReviewUseCase(
         ? question[answer.polarity].label
         : null;
 
+    if (
+      answer.transcriptStatus === 'pending' &&
+      answer.audioPath &&
+      Date.parse(answer.createdAt) < staleCutoffMs
+    ) {
+      stalePendingAnswerIds.push(answer.id);
+    }
+
     items.push({
+      answerId: answer.id,
       questionId: qid,
       prompt: question.prompt,
       type: question.type,
@@ -49,9 +60,11 @@ export async function getSessionReviewUseCase(
       polarity: answer.polarity,
       polarityLabel,
       transcript: answer.transcript,
+      transcriptStatus: answer.transcriptStatus,
+      transcriptError: answer.transcriptError,
       audioUrl,
     });
   }
 
-  return { items };
+  return { items, stalePendingAnswerIds };
 }

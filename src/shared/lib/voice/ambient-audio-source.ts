@@ -9,6 +9,7 @@ const IDLE_SILHOUETTE = [
 export interface AmbientSpectrumFrame {
   bands: Float32Array;
   energy: number;
+  rawEnergy: number;
   active: boolean;
 }
 
@@ -129,7 +130,7 @@ export class AmbientAudioSource {
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => {});
         const energy = sampleIdleFluidBands(numBands, t, this.bands);
-        return { bands: this.bands, energy, active: false };
+        return { bands: this.bands, energy, rawEnergy: 0, active: false };
       }
       this.analyser.getByteFrequencyData(this.freqData);
       const liveEnergy = sampleAnalyserVoiceBands(this.freqData, numBands, sensitivity, this.bands);
@@ -146,15 +147,16 @@ export class AmbientAudioSource {
         return {
           bands: this.bands,
           energy: Math.max(liveEnergy, idleEnergy * 0.72 * silenceBlend),
+          rawEnergy: liveEnergy,
           active: true,
         };
       }
 
-      return { bands: this.bands, energy: liveEnergy, active: true };
+      return { bands: this.bands, energy: liveEnergy, rawEnergy: liveEnergy, active: true };
     }
 
     const energy = sampleIdleFluidBands(numBands, t, this.bands);
-    return { bands: this.bands, energy, active: false };
+    return { bands: this.bands, energy, rawEnergy: 0, active: false };
   }
 }
 

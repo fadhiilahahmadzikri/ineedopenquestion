@@ -39,6 +39,8 @@ const sessionAnswerItemSchema = z.object({
   polarity: z.enum(['positive', 'negative']).nullable(),
   transcript: z.string().nullable(),
   transcriptSource: z.enum(['web_speech', 'server_stt', 'none']),
+  transcriptStatus: z.enum(['none', 'pending', 'done', 'failed']),
+  transcriptError: z.string().nullable(),
   transcriptConfidence: z.number().nullable(),
   audioPath: z.string().nullable(),
   audioMime: z.string().nullable(),
@@ -70,6 +72,7 @@ const exportAnswerRecordSchema = z.object({
   polarityLabel: z.string().nullable(),
   transcript: z.string().nullable(),
   transcriptSource: z.enum(['web_speech', 'server_stt', 'none']),
+  transcriptStatus: z.enum(['none', 'pending', 'done', 'failed']).optional(),
   audioDurationMs: z.number().nullable(),
   audioMime: z.string().nullable(),
   audioSizeBytes: z.number().nullable(),
@@ -155,4 +158,17 @@ export function fetchSessionAnswersClient(
   const baseUrl = API_ROUTES.ADMIN_SESSION_DETAIL(sessionId);
   const url = queryString ? `${baseUrl}?${queryString}` : baseUrl;
   return fetchJson(url, sessionAnswersResponseSchema, { signal });
+}
+
+const retryTranscribeResponseSchema = z.object({
+  ok: z.literal(true),
+  transcriptStatus: z.literal('pending'),
+});
+
+export function retryAnswerTranscriptionClient(sessionId: string, answerId: string) {
+  return fetchJson(
+    API_ROUTES.ADMIN_ANSWER_TRANSCRIBE(sessionId, answerId),
+    retryTranscribeResponseSchema,
+    { method: 'POST' },
+  );
 }

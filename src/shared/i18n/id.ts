@@ -50,6 +50,8 @@ export const idDictionary: TranslationDictionary = {
   answerLabel: 'Jawaban',
   listeningNow: 'Mendengarkan suara Anda...',
   noSpeechDetected: 'Belum ada suara yang terbaca menjadi teks.',
+  transcriptPending: 'Sedang mentranskrip suara…',
+  transcriptFailed: 'Transkripsi gagal diproses; rekaman suara tetap tersimpan.',
   understoodAs: 'Dipahami sebagai:',
   binaryPositive: 'Ya',
   binaryNegative: 'Tidak',

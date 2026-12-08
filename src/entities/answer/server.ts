@@ -12,6 +12,14 @@ export {
   listPurgeableBackedUpSessions,
   type PurgeableSessionCandidate,
 } from './api/answer-purge.repo.server';
+export {
+  findAnswerForTranscription,
+  listAnswersNeedingTranscription,
+  markAnswerTranscriptDone,
+  markAnswerTranscriptFailed,
+  resetAnswerTranscriptPending,
+  type AnswerTranscriptionJobRow,
+} from './api/answer-transcript.repo.server';
 export { streamAnswerAudioFromStorage } from './api/answer-audio-stream.server';
 export {
   commitAnswerTx,

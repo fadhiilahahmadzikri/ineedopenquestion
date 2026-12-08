@@ -31,6 +31,10 @@ export function RetroGhostMascot({
   decoyIdleTimeoutMs = DEFAULT_DECOY_IDLE_TIMEOUT_MS,
   idleMessages = DEFAULT_IDLE_MESSAGES,
   spoofMessages = DEFAULT_SPOOF_MESSAGES,
+  confinement = 'viewport',
+  voiceReactive = false,
+  voiceLevel = 0,
+  elevatedOverlay = false,
   anchorRef,
   className,
   ariaLabel = 'Maskot hantu retro',
@@ -48,6 +52,10 @@ export function RetroGhostMascot({
     decoyIdleTimeoutMs,
     idleMessages,
     spoofMessages,
+    confinement,
+    voiceReactive,
+    voiceLevel,
+    elevatedOverlay,
     anchorRef: resolvedAnchorRef,
   });
 

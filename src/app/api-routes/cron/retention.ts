@@ -2,6 +2,7 @@ import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { runRetentionCleanupUseCase } from '@/features/export-responses/server';
+import { retryPendingOrFailedTranscriptionsUseCase } from '@/features/submit-answer/server';
 import { HTTP_HEADERS } from '@/shared/config';
 import { executeKeepalivePing } from '@/shared/lib/db';
 import { getServerEnv } from '@/shared/lib/env-server';
@@ -24,6 +25,7 @@ export async function retentionCronHandler(request: NextRequest) {
   }
 
   const summary = await runRetentionCleanupUseCase();
+  const transcriptRetries = await retryPendingOrFailedTranscriptionsUseCase();
   await executeKeepalivePing();
-  return NextResponse.json({ ...summary, keepalivePinged: true });
+  return NextResponse.json({ ...summary, transcriptRetries, keepalivePinged: true });
 }

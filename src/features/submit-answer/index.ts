@@ -9,11 +9,11 @@ export type {
 export {
   commitAnswerClient,
   fetchSessionReviewClient,
+  fetchSessionSnapshotAnswersClient,
   sendSessionEventsBeacon,
 } from './api/commit.client';
 export {
   transcribeLiveAudioChunk,
-  transcribeUploadedAudio,
   uploadAnswerAudio,
 } from './api/upload.client';
 export {

@@ -9,6 +9,7 @@ import type {
   AnswerAttemptRecord,
   InputMethod,
   TranscriptSource,
+  TranscriptStatus,
 } from '../model/types';
 
 function mapRowToActive(row: typeof answers.$inferSelect): ActiveAnswerRecord {
@@ -19,6 +20,8 @@ function mapRowToActive(row: typeof answers.$inferSelect): ActiveAnswerRecord {
     polarity: row.polarity,
     transcript: row.transcript,
     transcriptSource: row.transcriptSource,
+    transcriptStatus: row.transcriptStatus,
+    transcriptError: row.transcriptError,
     transcriptConfidence: row.transcriptConfidence,
     audioPath: row.audioPath,
     audioMime: row.audioMime,
@@ -156,6 +159,7 @@ export interface CommitAnswerInput {
   polarity: Polarity | null;
   transcript: string | null;
   transcriptSource: TranscriptSource;
+  transcriptStatus: TranscriptStatus;
   transcriptConfidence: number | null;
   audioPath: string | null;
   audioMime: string | null;
@@ -168,7 +172,7 @@ export interface CommitAnswerInput {
 
 export async function commitAnswerTx(
   input: CommitAnswerInput,
-): Promise<Result<{ deduplicated: boolean }, ReturnType<typeof appError>>> {
+): Promise<Result<{ deduplicated: boolean; transcriptStatus: TranscriptStatus }, ReturnType<typeof appError>>> {
   const db = getDb();
 
   return db.transaction(async (tx) => {
@@ -186,13 +190,13 @@ export async function commitAnswerTx(
     }
 
     const [existing] = await tx
-      .select({ id: answers.id })
+      .select({ id: answers.id, transcriptStatus: answers.transcriptStatus })
       .from(answers)
       .where(eq(answers.id, input.answerId))
       .limit(1);
 
     if (existing) {
-      return ok({ deduplicated: true });
+      return ok({ deduplicated: true, transcriptStatus: existing.transcriptStatus });
     }
 
     const now = new Date();
@@ -234,6 +238,9 @@ export async function commitAnswerTx(
       polarity: input.polarity,
       transcript: input.transcript,
       transcriptSource: input.transcriptSource,
+      transcriptStatus: input.transcriptStatus,
+      transcriptError: null,
+      transcriptUpdatedAt: input.transcriptStatus === 'done' ? now : null,
       transcriptConfidence: input.transcriptConfidence,
       audioPath: input.audioPath,
       audioMime: input.audioMime,
@@ -248,6 +255,6 @@ export async function commitAnswerTx(
       .set({ lastSeenAt: now })
       .where(eq(interviewSessions.id, input.sessionId));
 
-    return ok({ deduplicated: false });
+    return ok({ deduplicated: false, transcriptStatus: input.transcriptStatus });
   });
 }

@@ -4,10 +4,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 const runRetentionMock = vi.fn();
+const retryTranscriptionsMock = vi.fn();
 const pingKeepaliveMock = vi.fn();
 
 vi.mock('@/features/export-responses/server', () => ({
   runRetentionCleanupUseCase: (...args: unknown[]) => runRetentionMock(...args),
+}));
+
+vi.mock('@/features/submit-answer/server', () => ({
+  retryPendingOrFailedTranscriptionsUseCase: (...args: unknown[]) =>
+    retryTranscriptionsMock(...args),
 }));
 
 vi.mock('@/shared/lib/db', () => ({
@@ -24,6 +30,7 @@ describe('retentionCronHandler', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     runRetentionMock.mockResolvedValue({ deletedSessions: 0, deletedOrphanObjects: 0 });
+    retryTranscriptionsMock.mockResolvedValue({ retried: 0, succeeded: 0, failed: 0 });
     pingKeepaliveMock.mockResolvedValue(undefined);
   });
 
@@ -46,10 +53,12 @@ describe('retentionCronHandler', () => {
     const res = await retentionCronHandler(req);
     expect(res.status).toBe(200);
     expect(runRetentionMock).toHaveBeenCalledTimes(1);
+    expect(retryTranscriptionsMock).toHaveBeenCalledTimes(1);
     expect(pingKeepaliveMock).toHaveBeenCalledTimes(1);
     expect(await res.json()).toEqual({
       deletedSessions: 0,
       deletedOrphanObjects: 0,
+      transcriptRetries: { retried: 0, succeeded: 0, failed: 0 },
       keepalivePinged: true,
     });
   });

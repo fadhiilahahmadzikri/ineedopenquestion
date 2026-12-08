@@ -1,71 +1,26 @@
 'use client';
 
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { Volume2Icon } from 'lucide-react';
-import type { ActiveAnswerRecord, TranscriptSource } from '@/entities/answer';
-import {
-  offPathAnswerIds,
-  type ActiveAnswer,
-  type InterviewDefinition,
-  type Polarity,
-  type Question,
-} from '@/entities/interview';
+import { forwardRef, useImperativeHandle, useRef } from 'react';
+import type { ActiveAnswerRecord } from '@/entities/answer';
+import type { ActiveAnswer, InterviewDefinition, Question } from '@/entities/interview';
 import { QuestionCard } from '@/entities/question';
 import {
   MicButton,
   PermissionDenied,
   PermissionPrimer,
   UnsupportedBrowser,
-  useRecordAnswer,
-  type RecordedDraft,
 } from '@/features/record-answer';
-import {
-  enqueueOutboxAnswer,
-  getOutboxAnswerAudioBlob,
-  sendSessionEventsBeacon,
-  transcribeLiveAudioChunk,
-  transcribeUploadedAudio,
-  uploadAnswerAudio,
-  type CommitAnswerRequest,
-} from '@/features/submit-answer';
-import { API_ROUTES, isLiveSttEnabled } from '@/shared/config';
 import { useT } from '@/shared/i18n';
-import { ApiHttpError } from '@/shared/api';
-import { ERROR_CODES } from '@/shared/lib/errors';
-import { staggeredToast } from '@/shared/lib/toast';
 import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
+import { useInterviewStageController } from '../model/use-interview-stage-controller';
+import { SavedAnswerPreviewCard } from './SavedAnswerPreviewCard';
 import { StageDrawerOverlays } from './StageDrawerOverlays';
 
 export interface InterviewStageHandle {
   openAfterPromptAudio: () => void;
-}
-
-interface PendingDraft {
-  questionId: string;
-  answerId: string;
-  blob: Blob | null;
-  mime: string;
-  durationMs: number;
-  audioPath: string | null;
-  audioSizeBytes: number | null;
-  audioUploaded: boolean;
-  transcript: string | null;
-  transcriptSource: TranscriptSource;
-  confidence: number | null;
-  polarity: Polarity | null;
-  strategy: 'concurrent' | 'audio_only' | 'tap_only';
-  degradedReason: string | null;
 }
 
 interface InterviewStageProps {
@@ -104,498 +59,124 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     ref,
   ) {
     const t = useT(definition.locale);
-    const [prevQuestionId, setPrevQuestionId] = useState(targetQuestion.id);
-    const [postRecordMode, setPostRecordMode] = useState<
-      'closed' | 'ready' | 'transcribing' | 'picking' | 'confirming'
-    >('closed');
-    const [draft, setDraft] = useState<PendingDraft | null>(null);
-    const [outboxAudio, setOutboxAudio] = useState<{ answerId: string; url: string } | null>(null);
-    const [reviewingSaved, setReviewingSaved] = useState(false);
-    const [branchDialogCount, setBranchDialogCount] = useState<number | null>(null);
+    const ghostStripRef = useRef<HTMLDivElement | null>(null);
 
-    if (targetQuestion.id !== prevQuestionId) {
-      setPrevQuestionId(targetQuestion.id);
-      setDraft(null);
-      setReviewingSaved(false);
-      setPostRecordMode('closed');
-      setBranchDialogCount(null);
-    }
-
-    const targetRef = useRef(targetQuestion);
-    const hasExistingRef = useRef(Boolean(existingAnswer));
-    const resetRecordRef = useRef<(() => void) | null>(null);
-    useEffect(() => {
-      targetRef.current = targetQuestion;
-      hasExistingRef.current = Boolean(existingAnswer);
+    const ctrl = useInterviewStageController({
+      sessionId,
+      definition,
+      targetQuestion,
+      activeForFlow,
+      existingAnswer,
+      isEditing,
+      onStopPromptAudio,
+      onCommitAnswer,
+      onCancelEdit,
     });
-
-    const draftAudioSrc = useMemo(
-      () => (draft?.blob ? URL.createObjectURL(draft.blob) : null),
-      [draft?.blob],
-    );
-
-    useEffect(() => {
-      if (!draftAudioSrc) return undefined;
-      return () => {
-        URL.revokeObjectURL(draftAudioSrc);
-      };
-    }, [draftAudioSrc]);
-
-    // Prefer local outbox blob if still offline/uploading; fall back to authenticated session stream.
-    useEffect(() => {
-      if (!existingAnswer) return undefined;
-
-      const targetAnswerId = existingAnswer.id;
-      let active = true;
-      let objectUrl: string | null = null;
-
-      void getOutboxAnswerAudioBlob(sessionId, targetAnswerId).then((blob) => {
-        if (!active || !blob) return;
-        objectUrl = URL.createObjectURL(blob);
-        setOutboxAudio({ answerId: targetAnswerId, url: objectUrl });
-      });
-
-      return () => {
-        active = false;
-        if (objectUrl) {
-          URL.revokeObjectURL(objectUrl);
-        }
-      };
-    }, [existingAnswer, sessionId]);
-
-    const savedAudioSrc = existingAnswer
-      ? outboxAudio?.answerId === existingAnswer.id
-        ? outboxAudio.url
-        : existingAnswer.audioPath
-          ? API_ROUTES.SESSION_ANSWER_AUDIO(sessionId, existingAnswer.id)
-          : null
-      : null;
 
     useImperativeHandle(
       ref,
       () => ({
-        openAfterPromptAudio: () => {
-          if (hasExistingRef.current) return;
-          const current = targetRef.current;
-          setPostRecordMode((prev) => {
-            if (prev !== 'closed') return prev;
-            return current.type === 'binary' ? 'picking' : 'ready';
-          });
-        },
+        openAfterPromptAudio: ctrl.openAfterPromptAudio,
       }),
-      [],
+      [ctrl.openAfterPromptAudio],
     );
-
-    const commitDraftOptimistically = useCallback(
-      async (pending: PendingDraft) => {
-        const payload: CommitAnswerRequest = {
-          answerId: pending.answerId,
-          questionId: pending.questionId,
-          inputMethod: pending.blob ? 'voice' : 'tap',
-          polarity: pending.polarity,
-          transcript: pending.transcript,
-          transcriptSource: pending.transcriptSource,
-          transcriptConfidence: pending.confidence,
-          audio: pending.audioPath
-            ? {
-                path: pending.audioPath,
-                mime: pending.mime,
-                durationMs: pending.durationMs,
-                sizeBytes: pending.audioSizeBytes ?? pending.blob?.size ?? 0,
-              }
-            : null,
-          capture: {
-            strategy: pending.strategy,
-            degradedReason: pending.degradedReason,
-          },
-        };
-
-        const candidateActive: ActiveAnswer[] = [
-          ...activeForFlow.filter((a) => a.questionId !== pending.questionId),
-          { questionId: pending.questionId, polarity: pending.polarity },
-        ];
-        const droppedIds = new Set(offPathAnswerIds(definition, candidateActive));
-
-        const nextRecord: ActiveAnswerRecord = {
-          id: pending.answerId,
-          questionId: pending.questionId,
-          inputMethod: payload.inputMethod,
-          polarity: pending.polarity,
-          transcript: pending.transcript,
-          transcriptSource: pending.transcriptSource,
-          transcriptConfidence: pending.confidence,
-          audioPath: pending.audioPath,
-          audioMime: pending.mime || null,
-          audioDurationMs: pending.durationMs,
-          audioSizeBytes: pending.audioSizeBytes ?? pending.blob?.size ?? null,
-          audioArchivedAt: null,
-          createdAt: new Date().toISOString(),
-        };
-
-        onCommitAnswer(nextRecord, droppedIds);
-        setDraft(null);
-        setReviewingSaved(false);
-        setPostRecordMode('closed');
-        resetRecordRef.current?.();
-
-        await enqueueOutboxAnswer({
-          sessionId,
-          payload,
-          audioBlob: pending.blob,
-          audioMime: pending.mime,
-          audioDurationMs: pending.durationMs,
-          audioUploaded: pending.audioUploaded,
-        });
-      },
-      [activeForFlow, definition, onCommitAnswer, sessionId],
-    );
-
-    const handleCaptured = useCallback(
-      async (captured: RecordedDraft) => {
-        const question = targetRef.current;
-        let transcript = captured.browserTranscript;
-        let transcriptSource: TranscriptSource = transcript ? captured.transcriptSource : 'none';
-        let confidence = captured.confidence;
-        let audioPath: string | null = null;
-        let audioSizeBytes: number | null = captured.blob ? captured.blob.size : null;
-        let audioUploaded = false;
-
-        if (!transcript && captured.blob) {
-          setPostRecordMode('transcribing');
-          try {
-            const uploaded = await uploadAnswerAudio(
-              sessionId,
-              captured.answerId,
-              captured.blob,
-              captured.mime,
-            );
-            audioPath = uploaded.path;
-            audioSizeBytes = uploaded.sizeBytes;
-            audioUploaded = true;
-
-            const stt = await transcribeUploadedAudio(sessionId, {
-              answerId: captured.answerId,
-              audioPath: uploaded.path,
-              questionId: question.id,
-              mime: uploaded.mime,
-            });
-            if (stt.transcript.trim().length > 0) {
-              transcript = stt.transcript.trim();
-              transcriptSource = 'server_stt';
-              confidence = stt.confidence;
-            }
-          } catch (error) {
-            const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-            if (!offline) {
-              const code = error instanceof ApiHttpError ? error.code : ERROR_CODES.STT_FAILED;
-              console.warn('[voice-stt] Server transcription failed:', code, error);
-              sendSessionEventsBeacon(sessionId, [
-                { type: 'stt.failed', payload: { questionId: question.id, code } },
-              ]);
-              staggeredToast.enqueue({
-                id: `stt-error:${captured.answerId}`,
-                scope: 'question-context',
-                kind: 'warning',
-                message:
-                  t.errors[code] ?? t.errors[ERROR_CODES.STT_FAILED] ?? t.syncFailedHint,
-                durationMs: 5500,
-              });
-            }
-          }
-        }
-
-        const nextDraft: PendingDraft = {
-          questionId: question.id,
-          answerId: captured.answerId,
-          blob: captured.blob,
-          mime: captured.mime,
-          durationMs: captured.durationMs,
-          audioPath,
-          audioSizeBytes,
-          audioUploaded,
-          transcript,
-          transcriptSource,
-          confidence,
-          polarity: null,
-          strategy: captured.strategy,
-          degradedReason: captured.degraded,
-        };
-
-        setReviewingSaved(false);
-        setDraft(nextDraft);
-
-        if (definition.settings.review.perAnswerConfirm) {
-          setPostRecordMode('confirming');
-          return;
-        }
-
-        await commitDraftOptimistically(nextDraft);
-      },
-      [
-        commitDraftOptimistically,
-        definition.settings.review.perAnswerConfirm,
-        sessionId,
-        t.errors,
-        t.syncFailedHint,
-      ],
-    );
-
-    const liveSttEnabled = isLiveSttEnabled();
-
-    const transcribeLiveChunk = useCallback(
-      (wavBlob: Blob, signal: AbortSignal) => transcribeLiveAudioChunk(sessionId, wavBlob, signal),
-      [sessionId],
-    );
-
-    const recorder = useRecordAnswer({
-      locale: definition.locale,
-      maxAnswerSeconds:
-        targetQuestion.type === 'open' && targetQuestion.maxAnswerSeconds
-          ? targetQuestion.maxAnswerSeconds
-          : definition.settings.maxAnswerSeconds,
-      onCaptured: handleCaptured,
-      transcribeLiveChunk: liveSttEnabled ? transcribeLiveChunk : undefined,
-    });
-
-    useEffect(() => {
-      resetRecordRef.current = recorder.resetRecord;
-    }, [recorder.resetRecord]);
-
-    const drawerMode = recorder.state.matches('recording')
-      ? 'recording'
-      : recorder.state.matches('finalizing')
-        ? 'transcribing'
-        : postRecordMode;
-    const isDrawerOpen = drawerMode !== 'closed';
-
-    async function finalizeDraftWithBranchGuard(pending: PendingDraft) {
-      if (isEditing) {
-        const candidate: ActiveAnswer[] = [
-          ...activeForFlow.filter((a) => a.questionId !== pending.questionId),
-          { questionId: pending.questionId, polarity: pending.polarity },
-        ];
-        const offCount = offPathAnswerIds(definition, candidate).length;
-        if (offCount > 0) {
-          setDraft(pending);
-          setBranchDialogCount(offCount);
-          return;
-        }
-      }
-      await commitDraftOptimistically(pending);
-    }
-
-    function openSavedAnswerReview() {
-      if (!existingAnswer) return;
-      onStopPromptAudio();
-      setDraft(null);
-      setReviewingSaved(true);
-      setPostRecordMode('confirming');
-    }
-
-    function handleKeepConfirmed() {
-      if (draft) {
-        void finalizeDraftWithBranchGuard(draft);
-        return;
-      }
-      if (reviewingSaved) {
-        setReviewingSaved(false);
-        setPostRecordMode('closed');
-        onCancelEdit();
-      }
-    }
-
-    function handleDismissDrawer() {
-      if (drawerMode === 'recording') {
-        recorder.cancelAnswer();
-      } else if (draft) {
-        recorder.resetRecord();
-      }
-      setDraft(null);
-      setReviewingSaved(false);
-      setPostRecordMode('closed');
-    }
-
-    function handleChangeDraft() {
-      sendSessionEventsBeacon(sessionId, [
-        { type: 'answer.redone', payload: { questionId: targetQuestion.id } },
-      ]);
-      onStopPromptAudio();
-      setDraft(null);
-      setReviewingSaved(false);
-
-      if (targetQuestion.type === 'binary') {
-        setPostRecordMode('picking');
-        return;
-      }
-
-      setPostRecordMode('closed');
-      recorder.resetRecord();
-      void recorder.tapMic();
-    }
-
-    async function handleSkipOptional() {
-      if (targetQuestion.type !== 'open' || !targetQuestion.optional) return;
-      onStopPromptAudio();
-      const answerId = crypto.randomUUID();
-      const nextRecord: ActiveAnswerRecord = {
-        id: answerId,
-        questionId: targetQuestion.id,
-        inputMethod: 'skip',
-        polarity: null,
-        transcript: null,
-        transcriptSource: 'none',
-        transcriptConfidence: null,
-        audioPath: null,
-        audioMime: null,
-        audioDurationMs: null,
-        audioSizeBytes: null,
-        audioArchivedAt: null,
-        createdAt: new Date().toISOString(),
-      };
-      onCommitAnswer(nextRecord, new Set());
-      resetRecordRef.current?.();
-      await enqueueOutboxAnswer({
-        sessionId,
-        payload: {
-          answerId,
-          questionId: targetQuestion.id,
-          inputMethod: 'skip',
-          polarity: null,
-          transcript: null,
-          transcriptSource: 'none',
-          transcriptConfidence: null,
-          audio: null,
-          capture: { strategy: 'tap_only', degradedReason: null },
-        },
-        audioBlob: null,
-        audioMime: '',
-        audioUploaded: true,
-      });
-    }
-
-    function handleSelectBinaryChoice(polarity: Polarity) {
-      if (targetQuestion.type !== 'binary') return;
-      onStopPromptAudio();
-      const tapDraft: PendingDraft = {
-        questionId: targetQuestion.id,
-        answerId: crypto.randomUUID(),
-        blob: null,
-        mime: '',
-        durationMs: 0,
-        audioPath: null,
-        audioSizeBytes: null,
-        audioUploaded: true,
-        transcript: targetQuestion[polarity].label,
-        transcriptSource: 'none',
-        confidence: null,
-        polarity,
-        strategy: 'tap_only',
-        degradedReason: null,
-      };
-      void finalizeDraftWithBranchGuard(tapDraft);
-    }
-
-    const showPrimer = recorder.state.matches('primer');
-    const rawBlockedReason = recorder.state.matches('blocked')
-      ? recorder.state.context.errorReason
-      : null;
-    const blockedReason = rawBlockedReason === 'too-short' ? null : rawBlockedReason;
-    const { resetRecord } = recorder;
-
-    useEffect(() => {
-      if (rawBlockedReason !== 'too-short') return;
-      staggeredToast.enqueue({
-        id: 'recording-too-short',
-        scope: 'question-context',
-        kind: 'warning',
-        message: t.nothingHeard,
-        durationMs: 4000,
-      });
-      resetRecord();
-    }, [rawBlockedReason, resetRecord, t.nothingHeard]);
 
     const savedPolarityLabel =
       existingAnswer && targetQuestion.type === 'binary' && existingAnswer.polarity
         ? targetQuestion[existingAnswer.polarity].label
         : null;
 
-    const confirmTranscript = draft
-      ? draft.transcript
-      : reviewingSaved && existingAnswer
+    const confirmTranscript = ctrl.draft
+      ? ctrl.draft.transcript
+      : ctrl.reviewingSaved && existingAnswer
         ? existingAnswer.transcript
         : null;
+    const confirmTranscriptStatus = ctrl.draft
+      ? ctrl.draft.transcriptStatus
+      : ctrl.reviewingSaved && existingAnswer
+        ? existingAnswer.transcriptStatus
+        : 'none';
     const confirmEmptyTranscriptText =
-      reviewingSaved && existingAnswer?.inputMethod === 'skip' ? t.skippedAnswerNote : undefined;
-    const confirmPolarity = draft
-      ? draft.polarity
-      : reviewingSaved && existingAnswer
+      ctrl.reviewingSaved && existingAnswer?.inputMethod === 'skip'
+        ? t.skippedAnswerNote
+        : undefined;
+    const confirmPolarity = ctrl.draft
+      ? ctrl.draft.polarity
+      : ctrl.reviewingSaved && existingAnswer
         ? existingAnswer.polarity
         : null;
-    const confirmPolarityLabel = draft ? null : reviewingSaved ? savedPolarityLabel : null;
-    const confirmAudioSrc = draft ? draftAudioSrc : reviewingSaved ? savedAudioSrc : null;
-    const confirmAudioDurationMs = draft
-      ? draft.durationMs
-      : reviewingSaved
+    const confirmPolarityLabel = ctrl.draft
+      ? null
+      : ctrl.reviewingSaved
+        ? savedPolarityLabel
+        : null;
+    const confirmAudioSrc = ctrl.draft
+      ? ctrl.draftAudioSrc
+      : ctrl.reviewingSaved
+        ? ctrl.savedAudioSrc
+        : null;
+    const confirmAudioDurationMs = ctrl.draft
+      ? ctrl.draft.durationMs
+      : ctrl.reviewingSaved
         ? (existingAnswer?.audioDurationMs ?? null)
         : null;
 
-    const hasSavedPreview = Boolean(existingAnswer && !isDrawerOpen);
+    const hasSavedPreview = Boolean(existingAnswer && !ctrl.isDrawerOpen);
 
     return (
       <>
         <main className="flex flex-1 flex-col items-center justify-center gap-6 px-2">
           <div
+            ref={ghostStripRef}
+            data-slot="question-ghost-strip"
+            className="relative h-20 w-full max-w-md shrink-0 sm:h-24"
+            aria-hidden="true"
+          />
+
+          <RetroGhostMascot
+            confinement="strip"
+            anchorRef={ghostStripRef}
+            decoyEnabled={!ctrl.isDrawerOpen}
+            wanderEnabled={!ctrl.isDrawerOpen}
+            enableBubble={false}
+            voiceReactive
+            voiceLevel={ctrl.voiceLevel}
+            elevatedOverlay={ctrl.drawerMode === 'recording'}
+            size={{ mobile: 82, desktop: 94 }}
+            ariaLabel="Maskot pendamping pertanyaan"
+          />
+
+          <div
             className={cn(
               'w-full transition-all duration-300',
-              isDrawerOpen && 'pointer-events-none opacity-35 blur-[1px]',
+              ctrl.isDrawerOpen &&
+                ctrl.drawerMode !== 'recording' &&
+                'pointer-events-none opacity-35 blur-[1px]',
             )}
           >
             <QuestionCard
               question={targetQuestion}
               skipLabel={t.skipQuestion}
-              onSkip={handleSkipOptional}
-              disabled={isDrawerOpen}
+              onSkip={ctrl.handleSkipOptional}
+              disabled={ctrl.isDrawerOpen}
             />
           </div>
 
           {hasSavedPreview && existingAnswer ? (
-            <div className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#191A1E]/85 p-3.5 text-left">
-              <div className="flex items-center justify-between gap-2">
-                <Badge variant="secondary">{t.savedAnswerBadge}</Badge>
-                {savedPolarityLabel ? (
-                  <Badge variant={existingAnswer.polarity === 'positive' ? 'default' : 'outline'}>
-                    {savedPolarityLabel}
-                  </Badge>
-                ) : null}
-              </div>
-              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-foreground/90">
-                {existingAnswer.inputMethod === 'skip'
-                  ? t.skippedAnswerNote
-                  : existingAnswer.transcript && existingAnswer.transcript.trim().length > 0
-                    ? `“${existingAnswer.transcript}”`
-                    : t.noSpeechDetected}
-              </p>
-              <div className="mt-2.5 flex justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="border border-white/[0.08] bg-white/[0.08] text-white hover:bg-white/[0.14]"
-                  onClick={openSavedAnswerReview}
-                >
-                  <Volume2Icon data-icon="inline-start" aria-hidden="true" />
-                  {t.reviewSavedAnswer}
-                </Button>
-              </div>
-            </div>
+            <SavedAnswerPreviewCard
+              locale={definition.locale}
+              answer={existingAnswer}
+              polarityLabel={savedPolarityLabel}
+              onReview={ctrl.openSavedAnswerReview}
+            />
           ) : null}
 
-          {isEditing && !isDrawerOpen ? (
+          {isEditing && !ctrl.isDrawerOpen ? (
             <button
               type="button"
               onClick={() => {
                 onStopPromptAudio();
-                recorder.resetRecord();
+                ctrl.recorder.resetRecord();
                 onCancelEdit();
               }}
               className="text-xs text-muted-foreground underline underline-offset-4"
@@ -604,21 +185,21 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             </button>
           ) : null}
 
-          {targetQuestion.type === 'open' && showPrimer ? (
+          {targetQuestion.type === 'open' && ctrl.showPrimer ? (
             <PermissionPrimer
               locale={definition.locale}
-              onAllow={() => void recorder.allowMic()}
-              onCancel={recorder.resetRecord}
+              onAllow={() => void ctrl.recorder.allowMic()}
+              onCancel={ctrl.recorder.resetRecord}
             />
-          ) : targetQuestion.type === 'open' && blockedReason === 'in-app' ? (
+          ) : targetQuestion.type === 'open' && ctrl.blockedReason === 'in-app' ? (
             <UnsupportedBrowser locale={definition.locale} />
-          ) : targetQuestion.type === 'open' && blockedReason ? (
+          ) : targetQuestion.type === 'open' && ctrl.blockedReason ? (
             <PermissionDenied
               locale={definition.locale}
-              reason={blockedReason}
+              reason={ctrl.blockedReason}
               onRetry={() => {
-                recorder.resetRecord();
-                void recorder.tapMic();
+                ctrl.recorder.resetRecord();
+                void ctrl.recorder.tapMic();
               }}
             />
           ) : null}
@@ -653,79 +234,67 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
               type="button"
               size="lg"
               className="mb-2 h-12 w-full max-w-xs rounded-xl bg-white text-slate-950 hover:bg-white/90"
-              disabled={isDrawerOpen}
+              disabled={ctrl.isDrawerOpen}
               onClick={() => {
                 if (existingAnswer) {
-                  openSavedAnswerReview();
+                  ctrl.openSavedAnswerReview();
                   return;
                 }
-                onStopPromptAudio();
-                setPostRecordMode('picking');
+                ctrl.startBinaryPicker();
               }}
             >
               {existingAnswer ? t.reviewSavedAnswer : t.tapToChoose}
             </Button>
-          ) : !showPrimer && !blockedReason ? (
+          ) : !ctrl.showPrimer && !ctrl.blockedReason ? (
             <MicButton
               label={existingAnswer ? t.reviewSavedAnswer : t.tapToAnswer}
-              disabled={isDrawerOpen}
+              disabled={ctrl.isDrawerOpen}
               onClick={() => {
                 if (existingAnswer) {
-                  openSavedAnswerReview();
+                  ctrl.openSavedAnswerReview();
                   return;
                 }
                 onStopPromptAudio();
-                void recorder.tapMic();
+                void ctrl.recorder.tapMic();
               }}
             />
           ) : null}
         </div>
 
         <StageDrawerOverlays
-          open={isDrawerOpen}
-          mode={drawerMode}
+          open={ctrl.isDrawerOpen}
+          mode={ctrl.drawerMode}
           locale={definition.locale}
           targetQuestion={targetQuestion}
-          elapsedMs={recorder.state.context.elapsedMs}
-          bars={recorder.state.context.bars}
-          caption={recorder.state.context.caption}
-          silenceHint={recorder.state.context.silenceHint}
+          elapsedMs={ctrl.recorder.state.context.elapsedMs}
+          bars={ctrl.recorder.state.context.bars}
+          caption={ctrl.recorder.state.context.caption}
+          silenceHint={ctrl.recorder.state.context.silenceHint}
           degraded={
-            Boolean(recorder.state.context.degradedReason) ||
-            recorder.state.context.strategy === 'audio_only'
+            Boolean(ctrl.recorder.state.context.degradedReason) ||
+            ctrl.recorder.state.context.strategy === 'audio_only'
           }
-          hasConfirmContent={Boolean(draft) || (reviewingSaved && Boolean(existingAnswer))}
-          hasUnsavedDraft={Boolean(draft)}
-          showLiveCaption={liveSttEnabled}
-          confirmTitle={draft ? undefined : reviewingSaved ? t.savedAnswerTitle : undefined}
+          hasConfirmContent={Boolean(ctrl.draft) || (ctrl.reviewingSaved && Boolean(existingAnswer))}
+          hasUnsavedDraft={Boolean(ctrl.draft)}
+          showLiveCaption={ctrl.liveSttEnabled}
+          confirmTitle={ctrl.draft ? undefined : ctrl.reviewingSaved ? t.savedAnswerTitle : undefined}
           confirmTranscript={confirmTranscript}
+          confirmTranscriptStatus={confirmTranscriptStatus}
           confirmEmptyTranscriptText={confirmEmptyTranscriptText}
           confirmPolarity={confirmPolarity}
           confirmPolarityLabel={confirmPolarityLabel}
           confirmAudioSrc={confirmAudioSrc}
           confirmAudioDurationMs={confirmAudioDurationMs}
-          branchDialogCount={branchDialogCount}
-          onFinishRecording={() => void recorder.finishAnswer()}
-          onCancelRecording={handleDismissDrawer}
-          onStartFromReady={() => {
-            onStopPromptAudio();
-            setPostRecordMode('closed');
-            void recorder.tapMic();
-          }}
-          onDismissReady={handleDismissDrawer}
-          onSelectBinary={handleSelectBinaryChoice}
-          onKeepDraft={handleKeepConfirmed}
-          onChangeDraft={handleChangeDraft}
-          onCancelBranchChange={() => {
-            setBranchDialogCount(null);
-            if (targetQuestion.type === 'binary') {
-              setPostRecordMode('picking');
-            }
-          }}
-          onConfirmBranchChange={() => {
-            setBranchDialogCount(null);
-            if (draft) void commitDraftOptimistically(draft);
-          }}
+          branchDialogCount={ctrl.branchDialogCount}
+          onFinishRecording={() => void ctrl.recorder.finishAnswer()}
+          onCancelRecording={ctrl.handleDismissDrawer}
+          onStartFromReady={ctrl.startFromReady}
+          onDismissReady={ctrl.handleDismissDrawer}
+          onSelectBinary={ctrl.handleSelectBinaryChoice}
+          onKeepDraft={ctrl.handleKeepConfirmed}
+          onChangeDraft={ctrl.handleChangeDraft}
+          onCancelBranchChange={ctrl.cancelBranchChange}
+          onConfirmBranchChange={ctrl.confirmBranchChange}
         />
       </>
     );

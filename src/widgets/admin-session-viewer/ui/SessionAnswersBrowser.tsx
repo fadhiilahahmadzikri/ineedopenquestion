@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { SearchIcon, XIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import {
+  retryAnswerTranscriptionClient,
   useSessionAnswersQuery,
   type SessionAnswersResponse,
 } from '@/features/export-responses';
@@ -25,7 +28,9 @@ export function SessionAnswersBrowser({
   initialData,
   headerActions,
 }: SessionAnswersBrowserProps) {
+  const queryClient = useQueryClient();
   const [searchText, setSearchText] = useState(initialQuery);
+  const [retryingAnswerId, setRetryingAnswerId] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(searchText, 250);
 
   const { data, isFetching } = useSessionAnswersQuery(
@@ -54,6 +59,19 @@ export function SessionAnswersBrowser({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+  }
+
+  async function handleRetryTranscript(answerId: string) {
+    setRetryingAnswerId(answerId);
+    try {
+      await retryAnswerTranscriptionClient(sessionId, answerId);
+      await queryClient.invalidateQueries({ queryKey: ['admin-session-answers', sessionId] });
+      toast.success('Transkripsi ulang dijadwalkan di latar belakang.');
+    } catch {
+      toast.error('Gagal menjadwalkan transkripsi ulang.');
+    } finally {
+      setRetryingAnswerId(null);
+    }
   }
 
   return (
@@ -99,6 +117,8 @@ export function SessionAnswersBrowser({
         items={activeData.items}
         hasActiveSearch={Boolean(debouncedQuery.trim())}
         onResetSearch={() => setSearchText('')}
+        onRetryTranscript={(answerId) => void handleRetryTranscript(answerId)}
+        retryingAnswerId={retryingAnswerId}
       />
     </div>
   );

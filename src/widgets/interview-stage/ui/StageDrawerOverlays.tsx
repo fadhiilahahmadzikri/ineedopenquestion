@@ -1,6 +1,7 @@
 'use client';
 
 import { MicIcon } from 'lucide-react';
+import type { TranscriptStatus } from '@/entities/answer';
 import type { Polarity, Question } from '@/entities/interview';
 import { PolarityPicker } from '@/features/classify-binary-answer';
 import { ConfirmAnswer } from '@/features/confirm-answer';
@@ -33,6 +34,7 @@ interface StageDrawerOverlaysProps {
   showLiveCaption?: boolean;
   confirmTitle?: string;
   confirmTranscript: string | null;
+  confirmTranscriptStatus?: TranscriptStatus;
   confirmEmptyTranscriptText?: string;
   confirmPolarity: Polarity | null;
   confirmPolarityLabel: string | null;
@@ -66,6 +68,7 @@ export function StageDrawerOverlays({
   showLiveCaption,
   confirmTitle,
   confirmTranscript,
+  confirmTranscriptStatus = 'none',
   confirmEmptyTranscriptText,
   confirmPolarity,
   confirmPolarityLabel,
@@ -143,6 +146,7 @@ export function StageDrawerOverlays({
             locale={locale}
             title={confirmTitle}
             transcript={confirmTranscript}
+            transcriptStatus={confirmTranscriptStatus}
             emptyTranscriptText={confirmEmptyTranscriptText}
             polarity={confirmPolarity}
             polarityLabel={confirmPolarityLabel}

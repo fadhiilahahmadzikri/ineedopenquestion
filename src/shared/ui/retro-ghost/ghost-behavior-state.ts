@@ -93,6 +93,7 @@ export interface StepBehaviorResult {
   rightTiltDeg: number;
   rightStretch: number;
   blinkScaleY: number;
+  eyeWideFactor: number;
 }
 
 export function createInitialGhostState(anchorX: number, anchorY: number): GhostKinematicState {

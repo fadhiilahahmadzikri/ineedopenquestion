@@ -196,6 +196,7 @@ export function buildStructuredExportJson(
         polarityLabel: ans.polarityLabel,
         transcript: ans.transcript,
         transcriptSource: ans.transcriptSource,
+        transcriptStatus: ans.transcriptStatus ?? 'none',
         audioDurationMs: ans.audioDurationMs,
         audioFile: ans.audioFile,
         audioArchivedAt: ans.audioArchivedAt,

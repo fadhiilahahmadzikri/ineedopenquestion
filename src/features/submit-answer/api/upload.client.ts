@@ -46,16 +46,6 @@ export async function uploadAnswerAudio(
   };
 }
 
-export async function transcribeUploadedAudio(
-  sessionId: string,
-  input: { answerId: string; audioPath: string; questionId: string; mime?: string },
-): Promise<TranscribeResponse> {
-  return fetchJson(API_ROUTES.SESSION_TRANSCRIBE(sessionId), transcribeResponseSchema, {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
-}
-
 export async function transcribeLiveAudioChunk(
   sessionId: string,
   wavBlob: Blob,

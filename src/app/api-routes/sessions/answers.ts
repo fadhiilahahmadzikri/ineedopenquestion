@@ -1,6 +1,10 @@
 import 'server-only';
-import { NextResponse, type NextRequest } from 'next/server';
-import { commitAnswerRequestSchema, commitAnswerUseCase } from '@/features/submit-answer/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
+import {
+  commitAnswerRequestSchema,
+  commitAnswerUseCase,
+  transcribeSavedAnswerUseCase,
+} from '@/features/submit-answer/server';
 import { RATE_LIMIT_WINDOWS } from '@/shared/config';
 import {
   getRequestId,
@@ -26,6 +30,14 @@ export async function commitAnswerHandler(
 
   const res = await commitAnswerUseCase(auth.value, parsed.value);
   if (!res.ok) return problemResponse(res.error, requestId);
+
+  if (res.value.transcriptStatus === 'pending') {
+    const answerId = parsed.value.answerId;
+    after(async () => {
+      await transcribeSavedAnswerUseCase(sessionId, answerId);
+    });
+    return NextResponse.json(res.value, { status: 202 });
+  }
 
   return NextResponse.json(res.value);
 }

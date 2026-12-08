@@ -22,6 +22,13 @@ const TRANSCRIPT_SOURCE_LABELS: Record<'web_speech' | 'server_stt' | 'none', str
   none: 'Belum ada teks',
 };
 
+const TRANSCRIPT_STATUS_LABELS: Record<'none' | 'pending' | 'done' | 'failed', string> = {
+  none: 'Tanpa transkrip',
+  pending: 'Sedang diproses',
+  done: 'Selesai',
+  failed: 'Gagal',
+};
+
 const SUPERSEDED_REASON_LABELS: Record<'replaced' | 'branch_changed', string> = {
   replaced: 'Diubah narasumber',
   branch_changed: 'Berubah mengikuti cabang',
@@ -88,6 +95,10 @@ export function formatInputMethodLabel(method: string): string {
 
 export function formatTranscriptSourceLabel(source: string): string {
   return TRANSCRIPT_SOURCE_LABELS[source as keyof typeof TRANSCRIPT_SOURCE_LABELS] ?? source;
+}
+
+export function formatTranscriptStatusLabel(status: string): string {
+  return TRANSCRIPT_STATUS_LABELS[status as keyof typeof TRANSCRIPT_STATUS_LABELS] ?? status;
 }
 
 export function formatSupersededReasonLabel(reason: string): string {

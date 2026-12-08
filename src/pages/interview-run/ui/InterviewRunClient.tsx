@@ -12,8 +12,8 @@ import {
 import { useInterviewPresence } from '@/entities/session';
 import { completeSessionClient } from '@/features/complete-interview';
 import { usePromptAudio } from '@/features/play-question-audio';
-import { useOutboxStatus } from '@/features/submit-answer';
-import { PAGE_ROUTES } from '@/shared/config';
+import { fetchSessionSnapshotAnswersClient, useOutboxStatus } from '@/features/submit-answer';
+import { PAGE_ROUTES, REVIEW_POLL_INTERVAL_MS } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { staggeredToast } from '@/shared/lib/toast';
 import { Spinner } from '@/shared/ui/spinner';
@@ -118,6 +118,45 @@ export function InterviewRunClient({
       });
     }
   }, [activeQuestionId, isOnReview, promptAudio.playbackBlocked, t.audioAutoplayBlockedHint]);
+
+  const hasPendingTranscript =
+    !isOnReview &&
+    outbox.pendingCount === 0 &&
+    answers.some((a) => a.transcriptStatus === 'pending');
+
+  useEffect(() => {
+    if (!hasPendingTranscript) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      void fetchSessionSnapshotAnswersClient(sessionId)
+        .then((latest) => {
+          if (!active) return;
+          setAnswers((prev) => {
+            const byId = new Map(latest.map((item) => [item.id, item] as const));
+            let changed = false;
+            const next = prev.map((local) => {
+              const server = byId.get(local.id);
+              if (!server) return local;
+              if (
+                server.transcript !== local.transcript ||
+                server.transcriptStatus !== local.transcriptStatus ||
+                server.transcriptError !== local.transcriptError
+              ) {
+                changed = true;
+                return server;
+              }
+              return local;
+            });
+            return changed ? next : prev;
+          });
+        })
+        .catch(() => {});
+    }, REVIEW_POLL_INTERVAL_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [hasPendingTranscript, sessionId]);
 
   const nonEndPathIds = useMemo(
     () =>

@@ -22,6 +22,7 @@ export interface MinimalAnswerAttempt {
   polarity: 'positive' | 'negative' | null;
   transcript: string | null;
   transcriptSource: 'web_speech' | 'server_stt' | 'none';
+  transcriptStatus?: 'none' | 'pending' | 'done' | 'failed';
   transcriptConfidence?: number | null;
   audioPath: string | null;
   audioMime: string | null;
@@ -119,6 +120,7 @@ export function resolveExportAnswersWithDefinition(
       polarityLabel,
       transcript: attempt.transcript,
       transcriptSource: attempt.transcriptSource,
+      transcriptStatus: attempt.transcriptStatus ?? (attempt.transcript?.trim() ? 'done' : 'none'),
       audioDurationMs: attempt.audioDurationMs,
       audioMime: attempt.audioMime,
       audioSizeBytes: attempt.audioSizeBytes,

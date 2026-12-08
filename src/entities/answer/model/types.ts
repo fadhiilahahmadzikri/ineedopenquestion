@@ -2,6 +2,7 @@ import type { Polarity } from '@/entities/interview/@x/answer';
 
 export type InputMethod = 'voice' | 'tap' | 'skip';
 export type TranscriptSource = 'web_speech' | 'server_stt' | 'none';
+export type TranscriptStatus = 'none' | 'pending' | 'done' | 'failed';
 
 export interface ActiveAnswerRecord {
   id: string;
@@ -10,6 +11,8 @@ export interface ActiveAnswerRecord {
   polarity: Polarity | null;
   transcript: string | null;
   transcriptSource: TranscriptSource;
+  transcriptStatus: TranscriptStatus;
+  transcriptError: string | null;
   transcriptConfidence: number | null;
   audioPath: string | null;
   audioMime: string | null;
@@ -76,6 +79,7 @@ export interface AnswerAttemptRecord extends ActiveAnswerRecord {
 }
 
 export interface ReviewAnswerItem {
+  answerId: string;
   questionId: string;
   prompt: string;
   type: 'open' | 'binary';
@@ -83,5 +87,7 @@ export interface ReviewAnswerItem {
   polarity: Polarity | null;
   polarityLabel: string | null;
   transcript: string | null;
+  transcriptStatus: TranscriptStatus;
+  transcriptError: string | null;
   audioUrl: string | null;
 }

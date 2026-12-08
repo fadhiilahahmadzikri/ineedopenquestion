@@ -9,6 +9,21 @@ export type AudioFrameCallback = (samples: Float32Array, sampleRate: number, rms
 
 export const SPECTRUM_BAR_COUNT = SPECTRUM_ANALYSER_CONFIG.BAR_COUNT;
 
+export function computeSpectrumEnergy(bars: readonly number[]): number {
+  if (bars.length === 0) return 0;
+  const floor = SPECTRUM_ANALYSER_CONFIG.BASE_BAR_HEIGHT;
+  const span = Math.max(0.01, 1 - floor);
+  let sum = 0;
+  let peak = 0;
+  for (const val of bars) {
+    const norm = Math.min(1, Math.max(0, (val - floor) / span));
+    sum += norm;
+    if (norm > peak) peak = norm;
+  }
+  const mean = sum / bars.length;
+  return Math.min(1, peak * 0.55 + mean * 0.45);
+}
+
 export function computeSpeechSpectrumBars(
   freqData: Uint8Array,
   sampleRate: number,

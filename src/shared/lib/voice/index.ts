@@ -28,6 +28,7 @@ export { isSpeechEngineAvailable } from './engine-registry';
 export type { CaptureStrategy, DegradeReason } from './errors';
 export {
   SPECTRUM_BAR_COUNT,
+  computeSpectrumEnergy,
   getAudioContextConstructor,
   type AudioFrameCallback,
   type LevelSample,

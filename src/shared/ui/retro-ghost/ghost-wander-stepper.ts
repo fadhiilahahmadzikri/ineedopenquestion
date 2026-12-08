@@ -4,6 +4,7 @@ import {
   type GhostKinematicState,
   type StepBehaviorEffects,
 } from './ghost-behavior-state';
+import type { GhostStripBounds } from './motion-helpers';
 import { clamp, lerp } from './palette';
 
 export function stepWanderAndSpoof(
@@ -11,6 +12,7 @@ export function stepWanderAndSpoof(
   dt: number,
   elapsed: number,
   effects: StepBehaviorEffects,
+  stripBounds?: GhostStripBounds | null,
 ): { isSpoofClose: boolean; isDashMotion: boolean } {
   let isSpoofClose = false;
   let isDashMotion = false;
@@ -34,7 +36,7 @@ export function stepWanderAndSpoof(
 
     if (state.modeTimer <= 0 || Math.hypot(dx, dy) < 22) {
       state.mode = 'remote-pause';
-      state.modeTimer = 2.4 + Math.random() * 1.0;
+      state.modeTimer = stripBounds ? 1.1 + Math.random() * 1.0 : 2.4 + Math.random() * 1.0;
       if (state.bubbleTimer <= 0 && Math.random() < 0.85) {
         effects.onSpawnBubble('idle');
       }
@@ -89,7 +91,7 @@ export function stepWanderAndSpoof(
       state.velY *= 0.24;
       state.velZ *= 0.24;
       state.mode = 'remote-pause';
-      state.modeTimer = 2.4 + Math.random() * 1.0;
+      state.modeTimer = stripBounds ? 1.1 + Math.random() * 1.0 : 2.4 + Math.random() * 1.0;
       if (state.bubbleTimer <= 0 && Math.random() < 0.85) {
         effects.onSpawnBubble('idle');
       }

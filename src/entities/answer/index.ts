@@ -7,6 +7,7 @@ export type {
   SupabaseDatabaseQuotaStats,
   SupabaseTableSizeEntry,
   TranscriptSource,
+  TranscriptStatus,
   UnarchivedAudioCandidate,
 } from './model/types';
 export { AnswerSummary } from './ui/AnswerSummary';

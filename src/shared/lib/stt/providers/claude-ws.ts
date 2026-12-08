@@ -94,14 +94,16 @@ export class ClaudeWsSttProvider implements SttProvider {
         },
       });
 
-      const overallTimeout = setTimeout(() => {
-        finishWithError(
-          appError(ERROR_CODES.STT_TIMEOUT, 'Claude STT WebSocket timed out.', 504),
-        );
-      }, STT_TIMEOUT_MS);
+      const overallTimeout = input.signal
+        ? null
+        : setTimeout(() => {
+            finishWithError(
+              appError(ERROR_CODES.STT_TIMEOUT, 'Claude STT WebSocket timed out.', 504),
+            );
+          }, STT_TIMEOUT_MS);
 
       const cleanup = () => {
-        clearTimeout(overallTimeout);
+        if (overallTimeout) clearTimeout(overallTimeout);
         if (finishTimer) clearTimeout(finishTimer);
         input.signal?.removeEventListener('abort', onAbort);
         if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {

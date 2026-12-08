@@ -1,0 +1,22 @@
+import type { TranscriptSource, TranscriptStatus } from '@/entities/answer';
+import type { Polarity } from '@/entities/interview';
+
+export type PostRecordMode = 'closed' | 'ready' | 'transcribing' | 'picking' | 'confirming';
+
+export interface PendingDraft {
+  questionId: string;
+  answerId: string;
+  blob: Blob | null;
+  mime: string;
+  durationMs: number;
+  audioPath: string | null;
+  audioSizeBytes: number | null;
+  audioUploaded: boolean;
+  transcript: string | null;
+  transcriptSource: TranscriptSource;
+  transcriptStatus: TranscriptStatus;
+  confidence: number | null;
+  polarity: Polarity | null;
+  strategy: 'concurrent' | 'audio_only' | 'tap_only';
+  degradedReason: string | null;
+}

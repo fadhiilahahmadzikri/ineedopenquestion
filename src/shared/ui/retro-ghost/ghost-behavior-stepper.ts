@@ -8,7 +8,7 @@ import {
   type StepBehaviorResult,
 } from './ghost-behavior-state';
 import { stepWanderAndSpoof } from './ghost-wander-stepper';
-import { pickWanderTarget } from './motion-helpers';
+import { pickWanderTarget, type GhostStripBounds } from './motion-helpers';
 import { clamp, lerp, smoothstep } from './palette';
 
 export {
@@ -27,6 +27,7 @@ function stepDecoyChase(
   vw: number,
   vh: number,
   effects: StepBehaviorEffects,
+  stripBounds?: GhostStripBounds | null,
 ): void {
   state.mode = 'decoy-chase';
   state.posZ = lerp(state.posZ, 0, Math.min(1, dt * 6));
@@ -34,8 +35,14 @@ function stepDecoyChase(
 
   const offsetX = state.pointerIsTouch ? 34 : 42;
   const offsetY = state.pointerIsTouch ? -44 : -36;
-  const desiredX = clamp(state.pointerX + offsetX, 64, Math.max(64, vw - 64));
-  const desiredY = clamp(state.pointerY + offsetY, 72, Math.max(72, vh - 108));
+  const rawX = state.pointerX + offsetX;
+  const rawY = state.pointerY + offsetY;
+  const desiredX = stripBounds
+    ? clamp(rawX, stripBounds.left, stripBounds.right)
+    : clamp(rawX, 64, Math.max(64, vw - 64));
+  const desiredY = stripBounds
+    ? clamp(lerp(stripBounds.centerY, rawY, 0.12), stripBounds.minY, stripBounds.maxY)
+    : clamp(rawY, 72, Math.max(72, vh - 108));
 
   const dx = desiredX - state.posX;
   const dy = desiredY - state.posY;
@@ -138,13 +145,17 @@ function stepHomeIdle(
   vh: number,
   allowWander: boolean,
   effects: StepBehaviorEffects,
+  stripBounds?: GhostStripBounds | null,
+  voiceEnergy = 0,
 ): void {
-  const driftX = Math.sin(elapsed * 0.68) * 11;
-  const driftY = Math.sin(elapsed * 1.18) * 8;
-  const driftZ = Math.sin(elapsed * 0.65) * 0.22;
+  const driftX = Math.sin(elapsed * (0.68 + voiceEnergy * 0.5)) * (stripBounds ? 18 : 11);
+  const driftY = Math.sin(elapsed * (1.18 + voiceEnergy * 0.9)) * (stripBounds ? 3.5 : 8);
+  const driftZ = stripBounds
+    ? Math.sin(elapsed * 0.65) * 0.08
+    : Math.sin(elapsed * 0.65) * 0.22;
 
   const dx = state.anchorX + driftX - state.posX;
-  const dy = state.anchorY + driftY - state.posY;
+  const dy = (stripBounds ? stripBounds.centerY : state.anchorY) + driftY - state.posY;
   const dz = driftZ - state.posZ;
 
   state.velX += (dx * 10 - state.velX * 5.8) * dt;
@@ -170,20 +181,19 @@ function stepHomeIdle(
   if (state.modeTimer > 0) return;
 
   const roll = Math.random();
-  if (roll < 0.24) {
+  if (!stripBounds && roll < 0.24) {
     triggerSpoofSequence(state, vw, vh, effects.onClearBubble);
   } else {
-    const nextPt = pickWanderTarget(vw, vh);
+    const nextPt = pickWanderTarget(vw, vh, stripBounds);
     state.targetX = nextPt.x;
     state.targetY = nextPt.y;
     state.targetZ = nextPt.z;
-    if (roll < 0.68) {
-      // Keep active greeting bubble intact if still typing/reading, only leap cleanly.
+    if (roll < (stripBounds ? 0.35 : 0.68)) {
       state.mode = 'dash-prep';
       state.modeTimer = 0.14;
     } else {
       state.mode = 'glide';
-      state.modeTimer = 2.0 + Math.random() * 1.0;
+      state.modeTimer = stripBounds ? 1.8 + Math.random() * 0.8 : 2.0 + Math.random() * 1.0;
     }
   }
 }
@@ -203,6 +213,8 @@ export function stepGhostBehavior(params: {
   wanderEnabled: boolean;
   idleTimeoutMs: number;
   overlayOpen: boolean;
+  stripBounds?: GhostStripBounds | null;
+  voiceEnergy?: number;
   effects: StepBehaviorEffects;
 }): StepBehaviorResult {
   const {
@@ -216,6 +228,8 @@ export function stepGhostBehavior(params: {
     wanderEnabled,
     idleTimeoutMs,
     overlayOpen,
+    stripBounds = null,
+    voiceEnergy = 0,
     effects,
   } = params;
 
@@ -237,16 +251,22 @@ export function stepGhostBehavior(params: {
   let isDashMotion = false;
 
   if (decoyEngaged) {
-    stepDecoyChase(state, dt, elapsed, vw, vh, effects);
+    stepDecoyChase(state, dt, elapsed, vw, vh, effects, stripBounds);
   } else if (state.mode === 'returning') {
     stepReturningHome(state, dt, effects);
   } else if (state.mode === 'home-idle') {
     const allowWander = wanderEnabled && !overlayOpen;
-    stepHomeIdle(state, dt, elapsed, vw, vh, allowWander, effects);
+    stepHomeIdle(state, dt, elapsed, vw, vh, allowWander, effects, stripBounds, voiceEnergy);
   } else {
-    const res = stepWanderAndSpoof(state, dt, elapsed, effects);
+    const res = stepWanderAndSpoof(state, dt, elapsed, effects, stripBounds);
     isSpoofClose = res.isSpoofClose;
     isDashMotion = res.isDashMotion;
+  }
+
+  if (stripBounds) {
+    state.posX = clamp(state.posX, stripBounds.left, stripBounds.right);
+    state.posY = clamp(state.posY, stripBounds.minY, stripBounds.maxY);
+    state.posZ = clamp(state.posZ, -0.18, 0.18);
   }
 
   const gazeLerp = Math.min(1, dt * 8.5);
@@ -264,6 +284,13 @@ export function stepGhostBehavior(params: {
     rightHopPx = -(env * 14 + damped * 4.5);
     rightTiltDeg = env * 6.5;
     rightStretch = Math.sin(p * Math.PI * 2.0) * Math.exp(-p * 2.6) * 0.07;
+  }
+
+  const clampedVoice = clamp(voiceEnergy, 0, 1);
+  if (clampedVoice > 0.04) {
+    rightHopPx -= Math.abs(Math.sin(elapsed * 13)) * (2.5 + clampedVoice * 8.5);
+    rightTiltDeg += Math.sin(elapsed * 9) * clampedVoice * 5.2;
+    rightStretch += Math.sin(elapsed * 18) * clampedVoice * 0.075;
   }
 
   const hopVelY = (rightHopPx - state.prevHopPx) / Math.max(dt, 0.001);
@@ -297,6 +324,8 @@ export function stepGhostBehavior(params: {
   state.smoothVelX = lerp(state.smoothVelX, state.velX, velSmooth);
   state.smoothVelY = lerp(state.smoothVelY, state.velY + hopVelY, velSmooth);
 
+  const eyeWideFactor = isSpoofClose ? 1.24 : 1.0 + clampedVoice * 0.24;
+
   return {
     isSpoofClose,
     isDashMotion,
@@ -305,5 +334,6 @@ export function stepGhostBehavior(params: {
     rightTiltDeg,
     rightStretch,
     blinkScaleY,
+    eyeWideFactor,
   };
 }

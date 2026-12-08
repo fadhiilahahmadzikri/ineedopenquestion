@@ -100,6 +100,10 @@ export const RECORDER_MIME_CANDIDATES = [
 ] as const;
 
 export const STT_TIMEOUT_MS = 20_000;
+export const BACKGROUND_STT_TIMEOUT_MS = 45_000;
+export const PENDING_STT_STALE_MS = 2 * 60_000;
+export const REVIEW_POLL_INTERVAL_MS = 3_000;
+export const STT_RETRY_BATCH_LIMIT = 10;
 export const EVENTS_BATCH_LIMIT = 50;
 export const OUTBOX_DB_KEY_PREFIX = 'vi_outbox_' as const;
 export const OUTBOX_MAX_BACKOFF_MS = 60_000;

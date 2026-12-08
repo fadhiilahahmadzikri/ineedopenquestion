@@ -16,4 +16,10 @@ export {
   type TranscribeResponse,
 } from './api/contracts';
 export { getSessionReviewUseCase } from './api/review.server';
-export { transcribeAnswerUseCase, transcribeLiveChunkUseCase } from './api/transcribe.server';
+export {
+  queueAnswerTranscriptionRetryUseCase,
+  retryPendingOrFailedTranscriptionsUseCase,
+  transcribeAnswerUseCase,
+  transcribeLiveChunkUseCase,
+  transcribeSavedAnswerUseCase,
+} from './api/transcribe.server';

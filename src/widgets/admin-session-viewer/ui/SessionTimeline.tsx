@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageSquareTextIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SessionAnswerItem } from '@/features/export-responses';
 import {
@@ -10,24 +9,18 @@ import {
   getAudioContextConstructor,
   type DecodedAudioAnalysis,
 } from '@/shared/lib/voice';
-import { Button } from '@/shared/ui/button';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/shared/ui/empty';
 import { GroupedList } from '@/shared/ui/grouped-list';
 import { AnswerDetailModal } from './AnswerDetailModal';
 import { AnswerRecordCard } from './AnswerRecordCard';
+import { TimelineEmptyState } from './TimelineEmptyState';
 import type { TrackDecodeStatus } from './WaveformScrubTimeline';
 
 interface SessionTimelineProps {
   items: SessionAnswerItem[];
   hasActiveSearch?: boolean;
   onResetSearch?: () => void;
+  onRetryTranscript?: (answerId: string) => void;
+  retryingAnswerId?: string | null;
 }
 
 interface TrackUiMeta {
@@ -42,6 +35,8 @@ export function SessionTimeline({
   items,
   hasActiveSearch = false,
   onResetSearch,
+  onRetryTranscript,
+  retryingAnswerId = null,
 }: SessionTimelineProps) {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -385,32 +380,7 @@ export function SessionTimeline({
   );
 
   if (items.length === 0) {
-    return (
-      <div className="rounded-2xl border border-border/60 bg-card">
-        <Empty className="py-10">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <MessageSquareTextIcon aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>
-              {hasActiveSearch ? 'Tidak ada jawaban yang cocok' : 'Belum ada jawaban terekam'}
-            </EmptyTitle>
-            <EmptyDescription>
-              {hasActiveSearch
-                ? 'Ubah kata kunci pencarian atau tampilkan semua jawaban.'
-                : 'Narasumber belum menyimpan jawaban apa pun pada sesi ini.'}
-            </EmptyDescription>
-          </EmptyHeader>
-          {hasActiveSearch && onResetSearch ? (
-            <EmptyContent>
-              <Button type="button" variant="outline" size="sm" onClick={onResetSearch}>
-                Tampilkan Semua
-              </Button>
-            </EmptyContent>
-          ) : null}
-        </Empty>
-      </div>
-    );
+    return <TimelineEmptyState hasActiveSearch={hasActiveSearch} onResetSearch={onResetSearch} />;
   }
 
   const detailItem = detailAnswerId ? (items.find((i) => i.id === detailAnswerId) ?? null) : null;
@@ -463,6 +433,8 @@ export function SessionTimeline({
                   void ensureTrackDecoded(item, 'high').catch(() => {});
                 }
               }}
+              onRetryTranscript={onRetryTranscript ? () => onRetryTranscript(item.id) : undefined}
+              retryingTranscript={retryingAnswerId === item.id}
             />
           );
         })}
@@ -491,6 +463,10 @@ export function SessionTimeline({
         onSeekRatio={(ratio) => {
           if (detailItem) void handleSeekRatio(detailItem, ratio);
         }}
+        onRetryTranscript={
+          detailItem && onRetryTranscript ? () => onRetryTranscript(detailItem.id) : undefined
+        }
+        retryingTranscript={detailItem ? retryingAnswerId === detailItem.id : false}
       />
     </>
   );

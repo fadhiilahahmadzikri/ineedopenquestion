@@ -1,12 +1,14 @@
 'use client';
 
-import { DownloadIcon, PauseIcon, PlayIcon } from 'lucide-react';
+import { DownloadIcon, PauseIcon, PlayIcon, RotateCwIcon } from 'lucide-react';
 import type { SessionAnswerItem } from '@/features/export-responses';
 import {
   formatInputMethodLabel,
   formatSupersededReasonLabel,
   formatTranscriptSourceLabel,
+  formatTranscriptStatusLabel,
 } from '@/shared/i18n';
+import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
@@ -17,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { Spinner } from '@/shared/ui/spinner';
 import { WaveformScrubTimeline, type TrackDecodeStatus } from './WaveformScrubTimeline';
 
 interface AnswerDetailModalProps {
@@ -32,6 +35,8 @@ interface AnswerDetailModalProps {
   onEnsureLoaded: () => void;
   onTogglePlay: () => void;
   onSeekRatio: (ratio: number) => void;
+  onRetryTranscript?: () => void;
+  retryingTranscript?: boolean;
 }
 
 export function AnswerDetailModal({
@@ -47,6 +52,8 @@ export function AnswerDetailModal({
   onEnsureLoaded,
   onTogglePlay,
   onSeekRatio,
+  onRetryTranscript,
+  retryingTranscript = false,
 }: AnswerDetailModalProps) {
   if (!item) return null;
 
@@ -71,7 +78,8 @@ export function AnswerDetailModal({
           <DialogTitle className="pt-1 text-base leading-snug">{item.questionPrompt}</DialogTitle>
           <DialogDescription>
             {formatInputMethodLabel(item.inputMethod)} ·{' '}
-            {formatTranscriptSourceLabel(item.transcriptSource)}
+            {formatTranscriptSourceLabel(item.transcriptSource)} ·{' '}
+            {formatTranscriptStatusLabel(item.transcriptStatus)}
           </DialogDescription>
         </DialogHeader>
 
@@ -80,10 +88,37 @@ export function AnswerDetailModal({
             <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
               {item.transcript && item.transcript.trim().length > 0 ? (
                 `“${item.transcript}”`
+              ) : item.transcriptStatus === 'pending' ? (
+                <span className="inline-flex items-center gap-2 text-muted-foreground">
+                  <Spinner className="size-3.5" aria-hidden="true" />
+                  Sedang mentranskrip audio di latar belakang…
+                </span>
+              ) : item.transcriptStatus === 'failed' ? (
+                <span className="text-amber-400">
+                  Transkripsi gagal ({item.transcriptError ?? 'stt_failed'}). Rekaman audio tetap tersimpan.
+                </span>
               ) : (
                 <span className="text-muted-foreground">(Belum ada transkrip teks)</span>
               )}
             </p>
+            {item.transcriptStatus === 'failed' && item.audioPath && !item.audioArchivedAt && onRetryTranscript ? (
+              <div className="mt-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={retryingTranscript}
+                  onClick={onRetryTranscript}
+                >
+                  <RotateCwIcon
+                    data-icon="inline-start"
+                    className={cn(retryingTranscript && 'animate-spin')}
+                    aria-hidden="true"
+                  />
+                  Transkrip Ulang Audio
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           {hasAudio ? (

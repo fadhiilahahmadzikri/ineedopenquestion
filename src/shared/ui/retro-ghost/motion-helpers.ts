@@ -9,6 +9,14 @@ export interface RoamTarget {
   z: number;
 }
 
+export interface GhostStripBounds {
+  left: number;
+  right: number;
+  centerY: number;
+  minY: number;
+  maxY: number;
+}
+
 export interface TrailSnapshot {
   x: number;
   y: number;
@@ -54,9 +62,58 @@ export function measureHomeAnchor(
 }
 
 /**
- * Picks a wandering destination spanning upper corners, lower flanks, and Z depth.
+ * Computes bounded horizontal patrol limits along an inline header/question strip
+ * so the mascot only strolls left and right above the target content.
  */
-export function pickWanderTarget(vw: number, vh: number): RoamTarget {
+export function measureStripBounds(
+  anchorEl: HTMLElement | null,
+  anchorX: number,
+  anchorY: number,
+  halfSpritePx = 44,
+): GhostStripBounds {
+  if (anchorEl) {
+    const rect = anchorEl.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      const padX = Math.min(rect.width * 0.28, Math.max(24, halfSpritePx));
+      const left = rect.left + padX;
+      const right = Math.max(left, rect.right - padX);
+      const centerY = rect.top + rect.height / 2;
+      return {
+        left,
+        right,
+        centerY,
+        minY: centerY - 6,
+        maxY: centerY + 6,
+      };
+    }
+  }
+  const fallbackSpan = 120;
+  return {
+    left: Math.max(36, anchorX - fallbackSpan),
+    right: anchorX + fallbackSpan,
+    centerY: anchorY,
+    minY: anchorY - 6,
+    maxY: anchorY + 6,
+  };
+}
+
+/**
+ * Picks a wandering destination spanning upper corners, lower flanks, and Z depth,
+ * or constrained strictly left-to-right when inside strip confinement mode.
+ */
+export function pickWanderTarget(
+  vw: number,
+  vh: number,
+  stripBounds?: GhostStripBounds | null,
+): RoamTarget {
+  if (stripBounds) {
+    return {
+      x: lerp(stripBounds.left, stripBounds.right, Math.random()),
+      y: stripBounds.centerY + lerp(-3, 3, Math.random()),
+      z: lerp(-0.14, 0.14, Math.random()),
+    };
+  }
+
   const marginX = clamp(vw * 0.12, 56, 120);
   const marginTop = clamp(vh * 0.11, 68, 120);
   const marginBottom = clamp(vh * 0.15, 96, 150);
@@ -133,6 +190,7 @@ export function applyGhostDomTransforms(params: {
   streakEl: HTMLDivElement | null;
   bubbleWrapEl: HTMLDivElement | null;
   activeBubbleMeta: RetroBubbleMeta | null;
+  elevatedOverlay?: boolean;
 }): void {
   const {
     state,
@@ -149,6 +207,7 @@ export function applyGhostDomTransforms(params: {
     streakEl,
     bubbleWrapEl,
     activeBubbleMeta,
+    elevatedOverlay = false,
   } = params;
 
   const vyWithHop = state.velY + step.hopVelY;
@@ -164,7 +223,7 @@ export function applyGhostDomTransforms(params: {
   const renderY = state.posY + step.rightHopPx * depthScale;
 
   wrapper.style.transform = `translate3d(${state.posX.toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
-  wrapper.style.zIndex = clampedZ > 0.35 ? '25' : '20';
+  wrapper.style.zIndex = elevatedOverlay ? '55' : clampedZ > 0.35 ? '25' : '20';
 
   trailHistory.unshift({ x: state.posX, y: renderY, rot: tiltDeg, sx: scaleX, sy: scaleY });
   if (trailHistory.length > TRAIL_COUNT * 2 + 2) trailHistory.pop();
@@ -187,6 +246,7 @@ export function applyGhostDomTransforms(params: {
       }
       const intensity = step.isDashMotion ? 1.0 : clamp(effectiveSpeed / 460, 0.35, 1);
       const alpha = clamp(intensity * (0.44 - i * 0.08), 0.1, 0.44);
+      tWrap.style.zIndex = elevatedOverlay ? '54' : '10';
       tWrap.style.opacity = alpha.toFixed(2);
       tWrap.style.transform = `translate3d(${snap.x.toFixed(1)}px, ${snap.y.toFixed(1)}px, 0) rotate(${snap.rot.toFixed(2)}deg) scale(${snap.sx.toFixed(3)}, ${snap.sy.toFixed(3)})`;
     } else {

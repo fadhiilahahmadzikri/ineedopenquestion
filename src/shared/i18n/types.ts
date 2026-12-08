@@ -50,6 +50,8 @@ export interface TranslationDictionary {
   answerLabel: string;
   listeningNow: string;
   noSpeechDetected: string;
+  transcriptPending: string;
+  transcriptFailed: string;
   understoodAs: string;
   binaryPositive: string;
   binaryNegative: string;

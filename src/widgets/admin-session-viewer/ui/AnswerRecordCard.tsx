@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ChevronRightIcon, DownloadIcon, PauseIcon, PlayIcon } from 'lucide-react';
+import { ChevronRightIcon, DownloadIcon, PauseIcon, PlayIcon, RotateCwIcon } from 'lucide-react';
 import type { SessionAnswerItem } from '@/features/export-responses';
 import { formatSupersededReasonLabel } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -11,6 +11,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { FluidAmbientCover } from '@/shared/ui/fluid-ambient-cover';
 import { GroupedListItem } from '@/shared/ui/grouped-list';
+import { Spinner } from '@/shared/ui/spinner';
 import { WaveformScrubTimeline, type TrackDecodeStatus } from './WaveformScrubTimeline';
 
 interface AnswerRecordCardProps {
@@ -27,6 +28,8 @@ interface AnswerRecordCardProps {
   onTogglePlay: () => void;
   onSeekRatio: (ratio: number) => void;
   onOpenDetail: () => void;
+  onRetryTranscript?: () => void;
+  retryingTranscript?: boolean;
 }
 
 export function AnswerRecordCard({
@@ -43,6 +46,8 @@ export function AnswerRecordCard({
   onTogglePlay,
   onSeekRatio,
   onOpenDetail,
+  onRetryTranscript,
+  retryingTranscript = false,
 }: AnswerRecordCardProps) {
   const hasAudio = Boolean(item.audioStreamUrl);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -165,22 +170,51 @@ export function AnswerRecordCard({
           <p className="line-clamp-2 min-h-[2.85rem] flex-1 text-sm leading-relaxed text-foreground/95">
             {item.transcript && item.transcript.length > 0 ? (
               `“${item.transcript}”`
+            ) : item.transcriptStatus === 'pending' ? (
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <Spinner className="size-3.5" aria-hidden="true" />
+                Sedang mentranskrip audio…
+              </span>
+            ) : item.transcriptStatus === 'failed' ? (
+              <span className="text-amber-400">
+                Transkripsi gagal ({item.transcriptError ?? 'stt_failed'})
+              </span>
             ) : (
               <span className="text-muted-foreground">(Belum ada transkrip teks)</span>
             )}
           </p>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onOpenDetail}
-            aria-label={`Lihat detail jawaban #${item.questionNumber}`}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            Detail
-            <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            {item.transcriptStatus === 'failed' && item.audioPath && !item.audioArchivedAt && onRetryTranscript ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={retryingTranscript}
+                onClick={onRetryTranscript}
+                aria-label={`Transkrip ulang jawaban #${item.questionNumber}`}
+              >
+                <RotateCwIcon
+                  data-icon="inline-start"
+                  className={cn(retryingTranscript && 'animate-spin')}
+                  aria-hidden="true"
+                />
+                Coba Lagi
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onOpenDetail}
+              aria-label={`Lihat detail jawaban #${item.questionNumber}`}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              Detail
+              <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
 
         {hasAudio ? (

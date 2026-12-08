@@ -1,6 +1,6 @@
 import 'server-only';
-import { NextResponse, type NextRequest } from 'next/server';
-import { getSessionReviewUseCase } from '@/features/submit-answer/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
+import { getSessionReviewUseCase, transcribeSavedAnswerUseCase } from '@/features/submit-answer/server';
 import { getRequestId, problemResponse, requireRespondentSession } from '../_lib/handler';
 
 export async function reviewSessionHandler(
@@ -13,5 +13,14 @@ export async function reviewSessionHandler(
   if (!auth.ok) return problemResponse(auth.error, requestId);
 
   const result = await getSessionReviewUseCase(auth.value);
-  return NextResponse.json(result);
+  if (result.stalePendingAnswerIds.length > 0) {
+    const staleIds = result.stalePendingAnswerIds;
+    after(async () => {
+      for (const answerId of staleIds) {
+        await transcribeSavedAnswerUseCase(sessionId, answerId);
+      }
+    });
+  }
+
+  return NextResponse.json({ items: result.items });
 }
