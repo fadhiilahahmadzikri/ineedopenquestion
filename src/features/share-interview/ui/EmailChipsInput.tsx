@@ -127,7 +127,7 @@ export function EmailChipsInput({
               e.stopPropagation();
               onRemoveChip(chip.email);
             }}
-            className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-current/70 hover:bg-black/10 hover:text-current dark:hover:bg-white/15"
+            className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-current/70 hover:bg-black/10 hover:text-current dark:hover:bg-white/15"
           >
             <XIcon className="size-3" aria-hidden="true" />
           </button>

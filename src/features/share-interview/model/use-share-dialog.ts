@@ -45,6 +45,8 @@ export function useShareDialog({
   const [draftInput, setDraftInput] = useState('');
   const [exceededBatchLimit, setExceededBatchLimit] = useState(false);
   const [inviteConfirmOpen, setInviteConfirmOpen] = useState(false);
+  const [composerExpanded, setComposerExpanded] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
   const [selectedShareIds, setSelectedShareIds] = useState<string[]>([]);
   const [pendingRevokeTarget, setPendingRevokeTarget] = useState<
     { mode: 'single'; shareId: string; email: string } | { mode: 'bulk'; shareIds: string[] } | null
@@ -56,6 +58,7 @@ export function useShareDialog({
       const data = await getInterviewSharingClient(interviewId);
       setOverview(data);
       setSelectedShareIds([]);
+      setSelectionMode(false);
     } catch (err) {
       const msg = err instanceof ApiHttpError ? err.message : 'Gagal memuat pengaturan berbagi.';
       toast.error(msg);
@@ -73,6 +76,8 @@ export function useShareDialog({
         if (!active) return;
         setOverview(data);
         setSelectedShareIds([]);
+        setSelectionMode(false);
+        setComposerExpanded(false);
       })
       .catch((err) => {
         if (!active) return;
@@ -175,6 +180,7 @@ export function useShareDialog({
     try {
       const res = await inviteInterviewSharesClient(interviewId, targetEmails);
       setInviteConfirmOpen(false);
+      setComposerExpanded(false);
       setEmailChips([]);
       setDraftInput('');
       setExceededBatchLimit(false);
@@ -194,6 +200,10 @@ export function useShareDialog({
     setUpdatingVisibility(true);
     try {
       await updateInterviewVisibilityClient(interviewId, nextVisibility);
+      setOverview((prev) => (prev ? { ...prev, visibility: nextVisibility } : prev));
+      setComposerExpanded(false);
+      setSelectionMode(false);
+      setSelectedShareIds([]);
       toast.success(
         nextVisibility === 'private'
           ? 'Wawancara diubah ke akses privat.'
@@ -260,6 +270,16 @@ export function useShareDialog({
     }
   }
 
+  function enterSelectionMode() {
+    setSelectedShareIds([]);
+    setSelectionMode(true);
+  }
+
+  function exitSelectionMode() {
+    setSelectedShareIds([]);
+    setSelectionMode(false);
+  }
+
   function toggleShareSelection(shareId: string, checked: boolean) {
     setSelectedShareIds((prev) =>
       checked ? [...new Set([...prev, shareId])] : prev.filter((id) => id !== shareId),
@@ -276,6 +296,11 @@ export function useShareDialog({
     currentVisibility,
     activeShareCount,
     copyLinkDisabled,
+    composerExpanded,
+    setComposerExpanded,
+    selectionMode,
+    enterSelectionMode,
+    exitSelectionMode,
     emailChips,
     draftInput,
     setDraftInput,

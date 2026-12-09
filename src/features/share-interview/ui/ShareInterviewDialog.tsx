@@ -6,6 +6,7 @@ import {
   GlobeIcon,
   LockIcon,
   MailPlusIcon,
+  MoreVerticalIcon,
   RefreshCwIcon,
 } from 'lucide-react';
 import { SHARE_LIMITS, type InterviewVisibility } from '@/shared/config';
@@ -27,7 +28,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Spinner } from '@/shared/ui/spinner';
+import type { InterviewShareListItem } from '../model/contracts';
 import { useShareDialog } from '../model/use-share-dialog';
 import { EmailChipsInput } from './EmailChipsInput';
 
@@ -40,21 +49,31 @@ interface ShareInterviewDialogProps {
   initialVisibility: InterviewVisibility;
 }
 
-const SHARE_STATUS_BADGE_VARIANT = {
-  invited: 'squircleSky',
-  accepted: 'squircleEmerald',
-  revoked: 'squircleDestructive',
-} as const;
+function resolveSingleRecipientStatus(item: InterviewShareListItem): {
+  label: string;
+  variant: 'squircleDestructive' | 'squircleEmerald' | 'squircleNeutral' | 'squircleSky';
+} {
+  if (item.outboxStatus === 'failed') {
+    return { label: formatOutboxStatusLabel('failed'), variant: 'squircleDestructive' };
+  }
+  if (item.status === 'accepted') {
+    return { label: formatShareStatusLabel('accepted'), variant: 'squircleEmerald' };
+  }
+  if (item.outboxStatus === 'sent' || item.outboxStatus === 'pending' || item.outboxStatus === 'sending') {
+    return { label: formatOutboxStatusLabel(item.outboxStatus), variant: 'squircleNeutral' };
+  }
+  return { label: formatShareStatusLabel(item.status), variant: 'squircleSky' };
+}
 
 function getResendCooldownLabel(resendAvailableAt: string | null): {
   onCooldown: boolean;
   label: string;
 } {
-  if (!resendAvailableAt) return { onCooldown: false, label: 'Kirim ulang' };
+  if (!resendAvailableAt) return { onCooldown: false, label: 'Kirim ulang email' };
   const diffMs = new Date(resendAvailableAt).getTime() - Date.now();
-  if (diffMs <= 0) return { onCooldown: false, label: 'Kirim ulang' };
+  if (diffMs <= 0) return { onCooldown: false, label: 'Kirim ulang email' };
   const minutesLeft = Math.max(1, Math.ceil(diffMs / 60_000));
-  return { onCooldown: true, label: `Tunggu ${minutesLeft} mnt` };
+  return { onCooldown: true, label: `Kirim ulang (tunggu ${minutesLeft} mnt)` };
 }
 
 export function ShareInterviewDialog({
@@ -73,8 +92,12 @@ export function ShareInterviewDialog({
     resendingId,
     overview,
     currentVisibility,
-    activeShareCount,
     copyLinkDisabled,
+    composerExpanded,
+    setComposerExpanded,
+    selectionMode,
+    enterSelectionMode,
+    exitSelectionMode,
     emailChips,
     draftInput,
     setDraftInput,
@@ -104,13 +127,21 @@ export function ShareInterviewDialog({
   });
 
   const activeItems = (overview?.items ?? []).filter((item) => item.status !== 'revoked');
-  const revokedItems = (overview?.items ?? []).filter((item) => item.status === 'revoked');
-  const maxActiveShares =
-    overview?.maxActiveShares ?? SHARE_LIMITS.MAX_ACTIVE_SHARES_PER_INTERVIEW;
+  const canBulkSelect = activeItems.length >= 2;
+  const effectiveSelectionMode = selectionMode && canBulkSelect;
+  const showComposer = currentVisibility === 'private' && (activeItems.length === 0 || composerExpanded);
+
+  function handleDialogOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      setComposerExpanded(false);
+      exitSelectionMode();
+    }
+    onOpenChange(nextOpen);
+  }
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={handleDialogOpenChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader className="pr-8">
             <div className="flex flex-wrap items-center gap-2">
@@ -128,12 +159,13 @@ export function ShareInterviewDialog({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                aria-pressed={currentVisibility === 'public'}
                 disabled={updatingVisibility}
                 onClick={() => void handleVisibilityChange('public')}
                 className={cn(
-                  'flex flex-col items-start gap-1 rounded-xl p-3 text-left ring-1 transition-colors',
+                  'flex cursor-pointer flex-col items-start gap-1 rounded-xl p-3 text-left ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
                   currentVisibility === 'public'
-                    ? 'bg-muted/70 text-foreground ring-ring/50'
+                    ? 'bg-muted/70 text-foreground ring-ring/60'
                     : 'bg-background/40 text-muted-foreground ring-border/70 hover:bg-muted/40',
                 )}
               >
@@ -148,12 +180,13 @@ export function ShareInterviewDialog({
 
               <button
                 type="button"
+                aria-pressed={currentVisibility === 'private'}
                 disabled={updatingVisibility}
                 onClick={() => void handleVisibilityChange('private')}
                 className={cn(
-                  'flex flex-col items-start gap-1 rounded-xl p-3 text-left ring-1 transition-colors',
+                  'flex cursor-pointer flex-col items-start gap-1 rounded-xl p-3 text-left ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
                   currentVisibility === 'private'
-                    ? 'bg-muted/70 text-foreground ring-ring/50'
+                    ? 'bg-muted/70 text-foreground ring-ring/60'
                     : 'bg-background/40 text-muted-foreground ring-border/70 hover:bg-muted/40',
                 )}
               >
@@ -168,163 +201,223 @@ export function ShareInterviewDialog({
             </div>
 
             {currentVisibility === 'private' ? (
-              <div className="space-y-2.5 rounded-xl bg-muted/25 p-3 ring-1 ring-border/60">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-foreground">Undang Email</span>
-                  <Badge variant="squircleNeutral">
-                    {activeShareCount}/{maxActiveShares}
-                  </Badge>
+              loading && !overview ? (
+                <div
+                  className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground"
+                  role="status"
+                >
+                  <Spinner className="size-4" aria-hidden="true" />
+                  <span>Memuat daftar penerima...</span>
                 </div>
+              ) : (
+                <div className="space-y-4">
+                  {activeItems.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="flex min-h-8 items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-foreground">
+                          Penerima Aktif ({activeItems.length})
+                        </span>
 
-                <EmailChipsInput
-                  chips={emailChips}
-                  draftValue={draftInput}
-                  disabled={submittingInvite}
-                  onDraftChange={setDraftInput}
-                  onCommitTokens={commitEmailTokens}
-                  onRemoveChip={removeEmailChip}
-                  onRemoveLastChip={removeLastEmailChip}
-                  onEnterSubmit={requestInviteConfirm}
-                />
-
-                {invalidQueuedEmails.length > 0 ? (
-                  <p className="text-xs text-destructive">
-                    Email tidak valid: {invalidQueuedEmails.slice(0, 3).join(', ')}
-                  </p>
-                ) : null}
-                {exceededBatchLimit ? (
-                  <p className="text-xs text-amber-400">
-                    Maksimal {SHARE_LIMITS.MAX_RECIPIENTS_PER_CALL} email per pengiriman.
-                  </p>
-                ) : null}
-
-                <div className="flex justify-end">
-                  <Button
-                    type="button"
-                    size="sm"
-                    loading={submittingInvite}
-                    disabled={validQueuedEmails.length === 0 || invalidQueuedEmails.length > 0}
-                    onClick={requestInviteConfirm}
-                  >
-                    <MailPlusIcon aria-hidden="true" />
-                    {validQueuedEmails.length > 0 ? `Undang (${validQueuedEmails.length})` : 'Undang'}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            {currentVisibility === 'private' || activeItems.length > 0 || revokedItems.length > 0 ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Penerima ({activeItems.length})
-                  </span>
-                  {selectedShareIds.length > 0 ? (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="destructive"
-                      onClick={() =>
-                        setPendingRevokeTarget({ mode: 'bulk', shareIds: selectedShareIds })
-                      }
-                    >
-                      <BanIcon aria-hidden="true" />
-                      Cabut ({selectedShareIds.length})
-                    </Button>
-                  ) : null}
-                </div>
-
-                {loading && !overview ? (
-                  <div className="flex items-center justify-center py-5 text-muted-foreground">
-                    <Spinner className="size-4" />
-                  </div>
-                ) : activeItems.length === 0 ? (
-                  <p className="py-2 text-center text-xs text-muted-foreground">
-                    Belum ada penerima.
-                  </p>
-                ) : (
-                  <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                    {activeItems.map((item) => {
-                      const cooldown = getResendCooldownLabel(item.resendAvailableAt);
-                      const isChecked = selectedShareIds.includes(item.id);
-
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-2 rounded-xl bg-muted/25 px-3 py-2 ring-1 ring-border/50"
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <Checkbox
-                              checked={isChecked}
-                              aria-label={`Pilih ${item.email}`}
-                              onCheckedChange={(checked) =>
-                                toggleShareSelection(item.id, Boolean(checked))
-                              }
-                            />
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-medium text-foreground">
-                                {item.email}
-                              </p>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                <Badge variant={SHARE_STATUS_BADGE_VARIANT[item.status]}>
-                                  {formatShareStatusLabel(item.status)}
-                                </Badge>
-                                {item.outboxStatus ? (
-                                  <Badge
-                                    variant={
-                                      item.outboxStatus === 'failed'
-                                        ? 'squircleDestructive'
-                                        : 'squircleNeutral'
-                                    }
-                                  >
-                                    {formatOutboxStatusLabel(item.outboxStatus)}
-                                  </Badge>
-                                ) : null}
-                              </div>
+                        {canBulkSelect ? (
+                          effectiveSelectionMode ? (
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                onClick={exitSelectionMode}
+                              >
+                                Batal
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="destructive"
+                                disabled={selectedShareIds.length === 0}
+                                onClick={() =>
+                                  setPendingRevokeTarget({ mode: 'bulk', shareIds: selectedShareIds })
+                                }
+                              >
+                                <BanIcon aria-hidden="true" />
+                                Cabut ({selectedShareIds.length})
+                              </Button>
                             </div>
-                          </div>
-
-                          <div className="flex shrink-0 items-center gap-1">
+                          ) : (
                             <Button
                               type="button"
                               size="xs"
-                              variant="outline"
-                              disabled={cooldown.onCooldown || resendingId === item.id}
-                              loading={resendingId === item.id}
-                              title={cooldown.label}
-                              onClick={() => void handleResend(item.id)}
-                            >
-                              <RefreshCwIcon aria-hidden="true" />
-                              <span className="hidden sm:inline">{cooldown.label}</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon-xs"
                               variant="ghost"
-                              aria-label={`Cabut akses ${item.email}`}
-                              onClick={() =>
-                                setPendingRevokeTarget({
-                                  mode: 'single',
-                                  shareId: item.id,
-                                  email: item.email,
-                                })
-                              }
+                              onClick={enterSelectionMode}
                             >
-                              <BanIcon className="size-3.5 text-destructive" aria-hidden="true" />
+                              Pilih
                             </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                          )
+                        ) : null}
+                      </div>
 
-                {revokedItems.length > 0 ? (
-                  <p className="pt-1 text-[11px] text-muted-foreground">
-                    {revokedItems.length} penerima sebelumnya dicabut.
-                  </p>
-                ) : null}
-              </div>
+                      <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                        {activeItems.map((item) => {
+                          const statusBadge = resolveSingleRecipientStatus(item);
+                          const cooldown = getResendCooldownLabel(item.resendAvailableAt);
+                          const isChecked = selectedShareIds.includes(item.id);
+                          const isFailed = item.outboxStatus === 'failed';
+
+                          return (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between gap-3 rounded-xl bg-muted/25 px-3 py-2.5 ring-1 ring-border/60"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                {effectiveSelectionMode ? (
+                                  <Checkbox
+                                    checked={isChecked}
+                                    aria-label={`Pilih ${item.email}`}
+                                    onCheckedChange={(checked) =>
+                                      toggleShareSelection(item.id, Boolean(checked))
+                                    }
+                                  />
+                                ) : null}
+                                <div className="min-w-0 space-y-1">
+                                  <p className="truncate text-sm font-medium text-foreground">
+                                    {item.email}
+                                  </p>
+                                  <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                                </div>
+                              </div>
+
+                              {!effectiveSelectionMode ? (
+                                <div className="flex shrink-0 items-center gap-1">
+                                  {isFailed ? (
+                                    <Button
+                                      type="button"
+                                      size="xs"
+                                      variant="outline"
+                                      disabled={cooldown.onCooldown || resendingId === item.id}
+                                      loading={resendingId === item.id}
+                                      title={cooldown.label}
+                                      onClick={() => void handleResend(item.id)}
+                                    >
+                                      <RefreshCwIcon aria-hidden="true" />
+                                      Kirim Ulang
+                                    </Button>
+                                  ) : null}
+
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                      render={
+                                        <Button
+                                          type="button"
+                                          size="icon-xs"
+                                          variant="ghost"
+                                          aria-label={`Aksi untuk ${item.email}`}
+                                        />
+                                      }
+                                    >
+                                      <MoreVerticalIcon aria-hidden="true" />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-56">
+                                      {!isFailed ? (
+                                        <>
+                                          <DropdownMenuItem
+                                            disabled={
+                                              cooldown.onCooldown || resendingId === item.id
+                                            }
+                                            onClick={() => void handleResend(item.id)}
+                                          >
+                                            <RefreshCwIcon aria-hidden="true" />
+                                            <span>{cooldown.label}</span>
+                                          </DropdownMenuItem>
+                                          <DropdownMenuSeparator />
+                                        </>
+                                      ) : null}
+                                      <DropdownMenuItem
+                                        variant="destructive"
+                                        onClick={() =>
+                                          setPendingRevokeTarget({
+                                            mode: 'single',
+                                            shareId: item.id,
+                                            email: item.email,
+                                          })
+                                        }
+                                      >
+                                        <BanIcon aria-hidden="true" />
+                                        <span>Cabut akses</span>
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {showComposer ? (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-foreground">Undang Email</span>
+                        {activeItems.length > 0 ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => setComposerExpanded(false)}
+                          >
+                            Batal
+                          </Button>
+                        ) : null}
+                      </div>
+
+                      <EmailChipsInput
+                        chips={emailChips}
+                        draftValue={draftInput}
+                        disabled={submittingInvite}
+                        onDraftChange={setDraftInput}
+                        onCommitTokens={commitEmailTokens}
+                        onRemoveChip={removeEmailChip}
+                        onRemoveLastChip={removeLastEmailChip}
+                        onEnterSubmit={requestInviteConfirm}
+                      />
+
+                      {invalidQueuedEmails.length > 0 ? (
+                        <p className="text-xs text-destructive">
+                          Email tidak valid: {invalidQueuedEmails.slice(0, 3).join(', ')}
+                        </p>
+                      ) : null}
+                      {exceededBatchLimit ? (
+                        <p className="text-xs text-amber-400">
+                          Maksimal {SHARE_LIMITS.MAX_RECIPIENTS_PER_CALL} email per pengiriman.
+                        </p>
+                      ) : null}
+
+                      <Button
+                        type="button"
+                        className="w-full"
+                        loading={submittingInvite}
+                        disabled={validQueuedEmails.length === 0 || invalidQueuedEmails.length > 0}
+                        onClick={requestInviteConfirm}
+                      >
+                        <MailPlusIcon aria-hidden="true" />
+                        {validQueuedEmails.length > 0
+                          ? `Undang (${validQueuedEmails.length})`
+                          : 'Undang'}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => setComposerExpanded(true)}
+                    >
+                      <MailPlusIcon aria-hidden="true" />
+                      Undang Penerima Baru
+                    </Button>
+                  )}
+                </div>
+              )
             ) : null}
           </div>
 
@@ -344,7 +437,12 @@ export function ShareInterviewDialog({
               <CopyIcon aria-hidden="true" />
               Salin Tautan Narasumber
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleDialogOpenChange(false)}
+            >
               Tutup
             </Button>
           </DialogFooter>
