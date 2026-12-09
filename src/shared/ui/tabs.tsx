@@ -29,6 +29,7 @@ const tabsListVariants = cva(
       variant: {
         default: "bg-card ring-1 ring-foreground/10",
         line: "gap-1 bg-transparent",
+        stepper: "gap-0 bg-transparent p-0 ring-0",
       },
     },
     defaultVariants: {

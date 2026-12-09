@@ -129,6 +129,18 @@ export const idDictionary: TranslationDictionary = {
   selfieChangePhoto: 'Ganti foto selfie',
   selfieBackToReview: 'Kembali ke ulasan jawaban',
   selfieRetryCamera: 'Coba Aktifkan Kamera Lagi',
+  selfieShortSkip: 'Lewati',
+  selfieShortBack: 'Kembali',
+  selfieShortRetake: 'Ulangi',
+  selfieShortConfirm: 'Pakai',
+  selfieDisclaimerButton: 'Privasi & tujuan foto selfie',
+  selfieDisclaimerShort: 'Privasi',
+  selfieDisclaimerTitle: 'Penggunaan Foto Selfie',
+  selfieDisclaimerBody:
+    'Foto selfie diambil hanya sebagai dokumentasi verifikasi keikutsertaan wawancara. Foto disimpan secara privat untuk penyelenggara wawancara dan tidak dipublikasikan atau disalahgunakan untuk keperluan lain.',
+  selfieDisclaimerConfigLine: (mode, ratio) =>
+    `Pengaturan wawancara ini: ${mode === 'required' ? 'Wajib' : 'Opsional'}${ratio ? ` · Bingkai ${ratio}` : ''}.`,
+  selfieDisclaimerConfirm: 'Mengerti',
   selfieCameraDeniedTitle: 'Izin kamera ditolak',
   selfieCameraDeniedHint:
     'Izinkan akses kamera di pengaturan browser Anda lalu ketuk Coba Lagi.',

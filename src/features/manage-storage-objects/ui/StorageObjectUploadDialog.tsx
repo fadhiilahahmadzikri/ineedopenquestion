@@ -32,6 +32,7 @@ import {
 } from '@/shared/ui/select';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
+import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import type { DriverObjectItem } from '../api/contracts';
 import {
   renameStorageDriverObjectClient,
@@ -98,6 +99,8 @@ export function StorageObjectUploadDialog({
       setSubmitting(false);
     }
   }
+
+  const uploadUnsavedCount = (file ? 1 : 0) + (targetKey.trim() ? 1 : 0);
 
   return (
     <Dialog
@@ -178,7 +181,8 @@ export function StorageObjectUploadDialog({
             />
           </div>
 
-          <DialogFooter flush>
+          <DialogFooter className="items-center">
+            <UnsavedChangesIndicator count={uploadUnsavedCount} className="sm:mr-auto" />
             <Button
               type="button"
               variant="outline"
@@ -223,6 +227,16 @@ export function StorageObjectEditDialog({
 
   const isOpen = item !== null;
   const maxBytes = item?.kind === 'image' ? SELFIE_MAX_BYTES : AUDIO_MAX_BYTES;
+  const editUnsavedCount =
+    item === null
+      ? 0
+      : mode === 'replace'
+        ? replacementFile
+          ? 1
+          : 0
+        : newKey.trim() && newKey.trim() !== item.key
+          ? 1
+          : 0;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -357,7 +371,8 @@ export function StorageObjectEditDialog({
             </TabsContent>
           </Tabs>
 
-          <DialogFooter flush>
+          <DialogFooter className="items-center">
+            <UnsavedChangesIndicator count={editUnsavedCount} className="sm:mr-auto" />
             <Button
               type="button"
               variant="outline"

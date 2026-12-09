@@ -97,8 +97,9 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       audioBypassed ||
       (!isPromptAudioPlaying && (hasPromptAudioFinished || Boolean(existingAnswer)));
     const hideCenterPrompt = hasPromptAudio && srtCues.length > 0;
+    const isAudiblePlaying = isPromptAudioPlaying && promptAudioTimeSec > 0;
     const activeSrtBubble = useMemo(() => {
-      if (!hideCenterPrompt || !isPromptAudioPlaying) return null;
+      if (!hideCenterPrompt || !isAudiblePlaying) return null;
       const cue = findActiveSrtCue(srtCues, promptAudioTimeSec);
       if (!cue) return null;
       return {
@@ -109,7 +110,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
         words: deriveCueWordsWithTimings(cue, promptAudioWords),
         currentTimeSec: promptAudioTimeSec,
       };
-    }, [hideCenterPrompt, isPromptAudioPlaying, promptAudioTimeSec, promptAudioWords, srtCues]);
+    }, [hideCenterPrompt, isAudiblePlaying, promptAudioTimeSec, promptAudioWords, srtCues]);
 
     const ctrl = useInterviewStageController({
       sessionId,
@@ -191,7 +192,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             wanderEnabled={!modalOrDrawerOpen && !isPromptAudioPlaying}
             enableBubble={hideCenterPrompt && !modalOrDrawerOpen}
             externalBubble={hideCenterPrompt ? activeSrtBubble : undefined}
-            voiceReactive={isPromptAudioPlaying}
+            voiceReactive={isAudiblePlaying}
             voiceLevel={0}
             elevatedOverlay={false}
             size={{ mobile: 204, desktop: 236 }}

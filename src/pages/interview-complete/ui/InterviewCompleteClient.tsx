@@ -142,8 +142,10 @@ export function InterviewCompleteClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chimeDone, closingAudioSrc]);
 
+  const isAudiblePlaying = promptAudio.isPlaying && promptAudio.currentTimeSec > 0;
+
   const activeBubble = useMemo(() => {
-    if (!promptAudio.isPlaying) return null;
+    if (!isAudiblePlaying) return null;
 
     if (srtCues.length > 0) {
       const active = findActiveSrtCue(srtCues, promptAudio.currentTimeSec);
@@ -160,7 +162,7 @@ export function InterviewCompleteClient({
 
     const clean = message.trim();
     return clean ? { id: 'closing-fallback', text: clean } : null;
-  }, [closingWords, message, promptAudio.currentTimeSec, promptAudio.isPlaying, srtCues]);
+  }, [closingWords, isAudiblePlaying, message, promptAudio.currentTimeSec, srtCues]);
 
   const transcriptText = useMemo(() => {
     if (srtCues.length === 0) return null;
@@ -198,7 +200,7 @@ export function InterviewCompleteClient({
               wanderEnabled={false}
               enableBubble
               externalBubble={activeBubble}
-              voiceReactive={promptAudio.isPlaying}
+              voiceReactive={isAudiblePlaying}
               voiceLevel={0}
               fogColorHex="#060911"
               size={{ mobile: 148, desktop: 168 }}

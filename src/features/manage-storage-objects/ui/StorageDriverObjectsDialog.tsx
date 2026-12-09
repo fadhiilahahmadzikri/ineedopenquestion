@@ -219,7 +219,7 @@ export function StorageDriverObjectsDialog({
   return (
     <>
       <Dialog open={provider !== null} onOpenChange={handleDialogOpenChange}>
-        <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-4xl">
+        <DialogContent flush className="max-h-[90vh] sm:max-w-4xl">
           <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle className="text-base">Kelola File {providerLabel}</DialogTitle>
@@ -342,7 +342,7 @@ export function StorageDriverObjectsDialog({
             onDelete={(item) => setPurgeTargets([item])}
           />
 
-          <DialogFooter flush>
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"

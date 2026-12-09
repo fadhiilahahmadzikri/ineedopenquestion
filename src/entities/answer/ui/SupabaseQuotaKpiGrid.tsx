@@ -403,7 +403,7 @@ export function SupabaseQuotaKpiGrid({
             </div>
           ) : null}
 
-          <DialogFooter flush>
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDetailKind(null)}>
               Tutup
             </Button>

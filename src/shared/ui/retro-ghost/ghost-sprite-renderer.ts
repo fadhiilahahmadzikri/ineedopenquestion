@@ -108,7 +108,7 @@ function drawGhostBody(
     } else {
       const voiceBoost = clamp(params.voiceEnergy ?? 0, 0, 1);
       const u = clamp((y - headCenterY) / (hemBaseY - headCenterY), 0, 1.25);
-      const bellPulse = Math.sin(t * (2.2 + voiceBoost * 1.6) - u * 3.4) * (1.5 + voiceBoost * 0.55) * flex;
+      const bellPulse = Math.sin(t * 1.85 - u * 3.4) * (1.35 + voiceBoost * 0.45) * flex;
       const flare = 13.8 * Math.pow(u, 1.28) + bellPulse + flareVert * flex;
       halfWidth = headR + flare;
     }
@@ -138,7 +138,7 @@ function drawGhostBody(
       const ny = y < headCenterY ? clamp((y - headCenterY) / headR, -1, 0) : -0.08 + flex * 0.12;
 
       const foldStrength = smoothstep(0.32, 0.95, vNorm);
-      const pleatPulse = 1.0 + Math.sin(t * 2.4 - vNorm * 3.4) * 0.16;
+      const pleatPulse = 1.0 + Math.sin(t * 1.85 - vNorm * 3.4) * 0.13;
       const foldVal = Math.cos(foldPhase) * foldStrength * pleatPulse;
       const foldNormalShift = -Math.sin(foldPhase) * 0.36 * foldStrength * pleatPulse;
 
@@ -149,7 +149,7 @@ function drawGhostBody(
       const hemLift = smoothstep(0.84, 1.0, vNorm) * 0.08;
 
       const lum = clamp(
-        0.24 + diffuse * 0.72 + rim - valleyAO + hemLift + clamp(params.voiceEnergy ?? 0, 0, 1) * 0.08,
+        0.24 + diffuse * 0.72 + rim - valleyAO + hemLift + clamp(params.voiceEnergy ?? 0, 0, 1) * 0.06,
         0,
         0.999,
       );

@@ -10,7 +10,7 @@ import { PAGE_ROUTES } from '@/shared/config';
 import { useZodValidationPipeline } from '@/shared/model';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Card, CardTitle } from '@/shared/ui/card';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   Dialog,
@@ -22,9 +22,11 @@ import {
 } from '@/shared/ui/dialog';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
+import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import { publishInterviewClient } from '../api/interview.client';
 import {
   builderDraftToDefinition,
+  countInterviewBuilderUnsavedChanges,
   createEmptyBuilderDraft,
   definitionToBuilderDraft,
   previewEstimatedMinutes,
@@ -66,6 +68,38 @@ function resolveTabForErrorPath(path: string): BuilderSectionTab {
   return 'general';
 }
 
+function StepperDiamondConnector({ active }: { active?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex shrink-0 items-center px-0.5 sm:min-w-4 sm:flex-1 sm:px-0.5"
+    >
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        className={active ? 'shrink-0 text-primary' : 'shrink-0 text-border'}
+      >
+        <path
+          d="M8 2L14 8L8 14L2 8L8 2Z"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          className="fill-background"
+        />
+        <path
+          d="M8 5L11 8L8 11L5 8L8 5Z"
+          stroke="currentColor"
+          strokeWidth="1.1"
+        />
+      </svg>
+      <span
+        className={active ? 'h-[1.5px] min-w-2 flex-1 bg-primary/65' : 'h-[1.5px] min-w-2 flex-1 bg-border/80'}
+      />
+    </div>
+  );
+}
+
 export function InterviewBuilderForm({
   interviewId,
   initialDefinition,
@@ -75,11 +109,16 @@ export function InterviewBuilderForm({
   actionsSlot,
 }: InterviewBuilderFormProps) {
   const router = useRouter();
-  const [draft, setDraft] = useState<InterviewBuilderDraft>(() =>
-    initialDefinition ? definitionToBuilderDraft(initialDefinition) : createEmptyBuilderDraft(),
-  );
+  const [savedBaseline, setSavedBaseline] = useState<{
+    draft: InterviewBuilderDraft;
+    destIds: string[];
+  }>(() => ({
+    draft: initialDefinition ? definitionToBuilderDraft(initialDefinition) : createEmptyBuilderDraft(),
+    destIds: initialLinkedDestinationIds,
+  }));
+  const [draft, setDraft] = useState<InterviewBuilderDraft>(() => savedBaseline.draft);
   const [slugTouched, setSlugTouched] = useState(Boolean(initialDefinition));
-  const [linkedDestIds, setLinkedDestIds] = useState<string[]>(initialLinkedDestinationIds);
+  const [linkedDestIds, setLinkedDestIds] = useState<string[]>(() => savedBaseline.destIds);
 
   const [activeSection, setActiveSection] = useState<BuilderSectionTab>('general');
   const [jsonModalOpen, setJsonModalOpen] = useState(false);
@@ -89,6 +128,12 @@ export function InterviewBuilderForm({
   const validation = useZodValidationPipeline(interviewBuilderPipeline, draft);
   const autoMinutes = previewEstimatedMinutes(draft);
   const isEditingExisting = Boolean(interviewId);
+  const unsavedChangesCount = countInterviewBuilderUnsavedChanges({
+    baselineDraft: savedBaseline.draft,
+    currentDraft: draft,
+    baselineDestIds: savedBaseline.destIds,
+    currentDestIds: linkedDestIds,
+  });
   const questionsWithAudioCount = draft.questions.filter((q) => q.promptAudioUrl.trim()).length;
   const questionsWithSrtCount = draft.questions.filter(
     (q) => q.promptAudioUrl.trim() && q.promptAudioSrt?.trim(),
@@ -149,7 +194,9 @@ export function InterviewBuilderForm({
         definition: def,
         destinationIds: linkedDestIds,
       });
-      setDraft((prev) => ({ ...prev, slug: res.slug }));
+      const syncedDraft = { ...draft, slug: res.slug };
+      setDraft(syncedDraft);
+      setSavedBaseline({ draft: syncedDraft, destIds: linkedDestIds });
       setPendingDefinition(null);
       setJsonModalOpen(false);
       const message = interviewId
@@ -214,21 +261,50 @@ export function InterviewBuilderForm({
               }
             }}
           >
-            <div className="sticky top-14 z-20 -mx-4 bg-background px-4 py-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background md:-mx-6 md:px-6 lg:mx-0 lg:px-0">
-              <TabsList variant="default" className="flex w-full flex-wrap justify-start gap-1">
-                <TabsTrigger value="general" className="flex-initial">
-                  Informasi Umum
-                </TabsTrigger>
-                <TabsTrigger value="questions" className="flex-initial">
-                  Daftar Pertanyaan ({draft.questions.length})
-                </TabsTrigger>
-                <TabsTrigger value="advanced" className="flex-initial">
-                  Pengaturan Lanjutan
-                </TabsTrigger>
-                <TabsTrigger value="destinations" className="flex-initial">
-                  Tujuan Pengiriman Audio
-                </TabsTrigger>
-              </TabsList>
+            <div className="sticky top-14 z-20 -mx-4 bg-background px-4 py-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background md:-mx-6 md:px-6 lg:mx-0 lg:px-0">
+              <div className="flex flex-col gap-2">
+                <TabsList
+                  variant="stepper"
+                  className="flex h-auto w-full flex-wrap items-center justify-start gap-y-2 bg-transparent p-0 ring-0"
+                >
+                  <TabsTrigger
+                    value="general"
+                    className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
+                  >
+                    Informasi Umum
+                  </TabsTrigger>
+                  <StepperDiamondConnector
+                    active={activeSection === 'questions' || activeSection === 'advanced' || activeSection === 'destinations'}
+                  />
+                  <TabsTrigger
+                    value="questions"
+                    className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
+                  >
+                    Daftar Pertanyaan ({draft.questions.length})
+                  </TabsTrigger>
+                  <StepperDiamondConnector
+                    active={activeSection === 'advanced' || activeSection === 'destinations'}
+                  />
+                  <TabsTrigger
+                    value="advanced"
+                    className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
+                  >
+                    Pengaturan Lanjutan
+                  </TabsTrigger>
+                  <StepperDiamondConnector active={activeSection === 'destinations'} />
+                  <TabsTrigger
+                    value="destinations"
+                    className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
+                  >
+                    Tujuan Pengiriman Audio
+                  </TabsTrigger>
+                </TabsList>
+                {unsavedChangesCount > 0 ? (
+                  <div className="flex justify-end lg:hidden">
+                    <UnsavedChangesIndicator count={unsavedChangesCount} />
+                  </div>
+                ) : null}
+              </div>
             </div>
 
             <TabsContent value="general" className="relative z-0 space-y-4 pt-2">
@@ -342,11 +418,11 @@ export function InterviewBuilderForm({
         </div>
 
         <aside className="relative z-10 space-y-4 lg:sticky lg:top-[72px]">
-          <Card size="sm" className="border-border/70">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Impor &amp; Patch JSON</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
+          <Card variant="tray" size="sm">
+            <div className="px-3.5 pt-2.5 pb-2">
+              <CardTitle className="text-sm font-semibold">Impor &amp; Patch JSON</CardTitle>
+            </div>
+            <div className="space-y-2.5 rounded-xl bg-card p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Unggah skema JSON lengkap, unduh template terpisah, atau patch field per ID.
               </p>
@@ -360,14 +436,15 @@ export function InterviewBuilderForm({
                 <FileSlidersIcon className="size-4" aria-hidden="true" />
                 Impor &amp; Patch JSON
               </Button>
-            </CardContent>
+            </div>
           </Card>
 
-          <Card size="sm" className="border-border/70">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Terbitkan &amp; Simpan</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3.5">
+          <Card variant="tray" size="sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pt-2.5 pb-2">
+              <CardTitle className="text-sm font-semibold">Terbitkan &amp; Simpan</CardTitle>
+              <UnsavedChangesIndicator count={unsavedChangesCount} />
+            </div>
+            <div className="space-y-3.5 rounded-xl bg-card p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
               <div className="flex items-center gap-2">
                 <Button
                   type="submit"
@@ -409,13 +486,13 @@ export function InterviewBuilderForm({
                   </Badge>
                 </div>
               </div>
-            </CardContent>
+            </div>
           </Card>
         </aside>
       </form>
 
       <Dialog open={jsonModalOpen} onOpenChange={setJsonModalOpen}>
-        <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-3xl">
+        <DialogContent flush className="max-h-[88vh] sm:max-w-3xl">
           <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
             <DialogTitle className="text-base">Impor &amp; Patch JSON</DialogTitle>
             <DialogDescription>
@@ -442,7 +519,7 @@ export function InterviewBuilderForm({
             />
           </div>
 
-          <DialogFooter flush>
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setJsonModalOpen(false)}>
               Tutup
             </Button>

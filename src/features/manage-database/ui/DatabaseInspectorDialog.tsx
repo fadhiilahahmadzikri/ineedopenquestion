@@ -1,7 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import type { SupabaseDatabaseQuotaStats } from '@/entities/answer';
 import { ApiHttpError } from '@/shared/api';
@@ -14,6 +21,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -213,7 +221,7 @@ export function DatabaseInspectorDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-        <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-5xl">
+        <DialogContent flush className="max-h-[90vh] sm:max-w-5xl">
           <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
             <DialogTitle className="text-base">Inspeksi &amp; CRUD Database PostgreSQL</DialogTitle>
             <DialogDescription>
@@ -346,17 +354,54 @@ export function DatabaseInspectorDialog({
             canMutateRows={canMutateRows}
             selectedKeySet={selectedKeySet}
             allVisibleSelected={allVisibleSelected}
-            page={page}
             onToggleAll={toggleAllVisible}
             onToggleRow={toggleRow}
             onEditRow={(row) => setFormState({ open: true, mode: 'edit', row })}
             onDeleteRow={(pk) => setDeleteTargets([pk])}
-            onPageChange={(next) => {
-              setPage(next);
-              void loadRows(selectedTable, next, appliedQuery);
-            }}
-            onClose={() => handleDialogOpenChange(false)}
           />
+
+          <DialogFooter className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              {rowsData ? (
+                <span>
+                  Halaman {rowsData.page} dari {rowsData.totalPages} · Total {rowsData.totalCount}{' '}
+                  baris
+                </span>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!rowsData || page <= 1 || loadingRows}
+                onClick={() => {
+                  const next = Math.max(1, page - 1);
+                  setPage(next);
+                  void loadRows(selectedTable, next, appliedQuery);
+                }}
+              >
+                <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                Sebelumnya
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!rowsData || page >= rowsData.totalPages || loadingRows}
+                onClick={() => {
+                  const next = page + 1;
+                  setPage(next);
+                  void loadRows(selectedTable, next, appliedQuery);
+                }}
+              >
+                Berikutnya
+                <ChevronRightIcon className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+
+            <Button type="button" variant="outline" onClick={() => handleDialogOpenChange(false)}>
+              Tutup
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -1,17 +1,23 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { cn } from '@/shared/lib/utils';
 import { FLUID_AMBIENT_LOBES, FluidWaveRenderer, ambientAudioSource } from '@/shared/lib/voice';
 
 function computeLobeCount(width: number): number {
   return Math.max(FLUID_AMBIENT_LOBES, Math.min(29, Math.round(width / 44)));
 }
 
+interface FluidAmbientWaveProps {
+  mode?: 'fixed' | 'contained';
+  className?: string;
+}
+
 /**
- * Uncaged full-width cobalt-to-pastel-cyan fluid wave & blurred smoke mist
- * emerging organically from `#060911`.
+ * Uncaged cobalt-to-pastel-cyan fluid wave & blurred smoke mist emerging from `#060911`.
+ * Supports viewport-fixed interview backgrounds and contained hero showcases.
  */
-export function FluidAmbientWave() {
+export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWaveProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -80,7 +86,12 @@ export function FluidAmbientWave() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[250px] sm:h-[280px]"
+      className={cn(
+        mode === 'contained'
+          ? 'pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[70%] sm:h-[78%]'
+          : 'pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[250px] sm:h-[280px]',
+        className,
+      )}
       style={{
         maskImage:
           'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.08) 12%, rgba(0, 0, 0, 0.34) 26%, rgba(0, 0, 0, 0.72) 42%, rgba(0, 0, 0, 0.94) 56%, black 70%)',

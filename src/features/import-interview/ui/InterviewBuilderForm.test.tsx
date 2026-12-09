@@ -84,6 +84,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     fireEvent.change(descInput, { target: { value: 'a'.repeat(350) } });
     fireEvent.blur(descInput);
     expect(descInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('1 perubahan belum disimpan').length).toBeGreaterThanOrEqual(1);
 
     const titleInput = screen.getByLabelText(/Judul Wawancara/i);
     await user.clear(titleInput);
@@ -95,6 +96,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
 
     await user.type(titleInput, 'Survei Uji Baru');
     expect(screen.queryByText('Judul wawancara wajib diisi.')).not.toBeInTheDocument();
+    expect(screen.getAllByText('2 perubahan belum disimpan').length).toBeGreaterThanOrEqual(1);
 
     await user.click(topSaveBtn);
     expect(publishMock).not.toHaveBeenCalled();
@@ -105,5 +107,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     await user.click(confirmButton);
 
     expect(publishMock).toHaveBeenCalledTimes(1);
+    await screen.findByRole('button', { name: 'Simpan' });
+    expect(screen.queryByText(/perubahan belum disimpan/i)).not.toBeInTheDocument();
   });
 });

@@ -5,12 +5,14 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   SwitchCameraIcon,
   XIcon,
 } from 'lucide-react';
 import { useT } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 import type { CameraBlockedReason, CameraFacingMode } from '../lib/camera-permission';
 import type { SelfieCameraStage } from '../model/use-selfie-camera';
@@ -107,7 +109,7 @@ export function FullscreenCameraOverlay({
           <XIcon className="size-5" aria-hidden="true" />
         </Button>
 
-        <span className="rounded-md bg-white/12 px-2.5 py-1 font-mono text-xs text-white/95">
+        <span className="rounded-md bg-white/12 px-2.5 py-1 text-xs font-medium tabular-nums text-white/95">
           {aspectRatioLabel}
         </span>
 
@@ -200,26 +202,43 @@ export function FullscreenCameraOverlay({
         ) : null}
 
         {stage === 'preview' ? (
-          <div className="grid w-full max-w-md grid-cols-2 gap-3">
-            <Button
+          <div className="flex items-center justify-center gap-8">
+            <button
               type="button"
-              size="lg"
-              variant="outline"
               onClick={onRetake}
-              className="h-12 rounded-xl border-white/25 bg-zinc-900 text-white hover:bg-zinc-800 hover:text-white"
+              aria-label={t.selfieRetakePhoto}
+              title={t.selfieRetakePhoto}
+              className="group inline-flex min-h-12 min-w-12 flex-col items-center gap-1.5 rounded-xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
-              {t.selfieRetakePhoto}
-            </Button>
-            <Button
+              <SkeuomorphicShelter
+                size="lg"
+                className="rounded-full transition-transform group-hover:scale-105 group-active:scale-95"
+              >
+                <RotateCcwIcon className="size-5" aria-hidden="true" />
+              </SkeuomorphicShelter>
+              <span className="text-[11px] font-medium text-white/85">
+                {t.selfieShortRetake}
+              </span>
+            </button>
+
+            <button
               type="button"
-              size="lg"
               onClick={onConfirm}
-              className="h-12 rounded-xl bg-white text-black hover:bg-zinc-200"
+              aria-label={t.selfieConfirmPhoto}
+              title={t.selfieConfirmPhoto}
+              className="group inline-flex min-h-12 min-w-12 flex-col items-center gap-1.5 rounded-xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              <CheckIcon data-icon="inline-start" aria-hidden="true" />
-              {t.selfieConfirmPhoto}
-            </Button>
+              <SkeuomorphicShelter
+                size="lg"
+                tone="success"
+                className="rounded-full transition-transform group-hover:scale-105 group-active:scale-95"
+              >
+                <CheckIcon className="size-5" aria-hidden="true" />
+              </SkeuomorphicShelter>
+              <span className="text-[11px] font-medium text-emerald-300">
+                {t.selfieShortConfirm}
+              </span>
+            </button>
           </div>
         ) : null}
 

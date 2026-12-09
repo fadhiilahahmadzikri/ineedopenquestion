@@ -225,6 +225,7 @@ export function AnswerReview({
             type="button"
             size="lg"
             className="h-12 w-full rounded-xl"
+            disabled={pendingCount > 0 || failedCount > 0}
             onClick={onProceed}
           >
             {proceedLabel ?? t.continueToSelfie}

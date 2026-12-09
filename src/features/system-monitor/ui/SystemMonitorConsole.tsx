@@ -302,7 +302,7 @@ export function SystemMonitorConsole({
         ) : null}
 
         {overview.backupRuns.length > 0 ? (
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 px-2.5 pt-0.5 pb-1.5 sm:px-3.5">
             <div className="relative min-w-48 flex-1 sm:max-w-xs">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"

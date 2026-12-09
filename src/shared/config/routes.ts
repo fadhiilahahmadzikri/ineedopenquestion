@@ -99,6 +99,7 @@ export const API_ROUTES = {
   ADMIN_SYSTEM_KEEPALIVE_PING: '/api/admin/system/keepalive/ping',
   ADMIN_SYSTEM_BACKUP_TRIGGER: '/api/admin/system/backup/trigger',
   BACKUP_REPORT: '/api/backup/report',
+  PUBLIC_INTERVIEWS: '/api/public/interviews',
   PUBLIC_QUESTION_AUDIO: (slug: string, questionId: string) =>
     `/api/media/question-audio?slug=${encodeURIComponent(slug)}&questionId=${encodeURIComponent(questionId)}`,
   ADMIN_QUESTION_AUDIO_PREVIEW: (url: string) =>

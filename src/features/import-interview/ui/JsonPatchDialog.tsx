@@ -117,7 +117,7 @@ export function JsonPatchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-2xl">
+      <DialogContent flush className="max-h-[88vh] sm:max-w-2xl">
         <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
           <DialogTitle className="text-base">Ekspor Selektif &amp; Patch JSON Parsial</DialogTitle>
           <DialogDescription>

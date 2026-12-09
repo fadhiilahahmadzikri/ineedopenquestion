@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
-import { formatNumberInput, parseNumberInput } from '@/shared/model';
+import { countRecordFieldChanges, formatNumberInput, parseNumberInput } from '@/shared/model';
 import { Badge } from '@/shared/ui/badge';
+import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import {
@@ -55,7 +57,16 @@ export function QuestionEditorDialog({
   getError,
   onTouchField,
 }: QuestionEditorDialogProps) {
+  const [baselineQuestion] = useState<BuilderQuestion | null>(() => q);
   if (!q) return null;
+
+  const questionUnsavedCount =
+    baselineQuestion && baselineQuestion.id === q.id
+      ? countRecordFieldChanges(
+          baselineQuestion as unknown as Record<string, unknown>,
+          q as unknown as Record<string, unknown>,
+        )
+      : 0;
 
   const promptError = getError?.(`questions.${idx}.prompt`);
   const audioError = getError?.(`questions.${idx}.promptAudioUrl`);
@@ -65,7 +76,7 @@ export function QuestionEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-2xl">
+      <DialogContent flush className="max-h-[88vh] sm:max-w-2xl">
         <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
           <div className="flex items-center gap-3.5">
             <SkeuomorphicShelter size="lg">{idx + 1}</SkeuomorphicShelter>
@@ -231,7 +242,8 @@ export function QuestionEditorDialog({
           </div>
         </div>
 
-        <DialogFooter flush>
+        <DialogFooter className="items-center">
+          <UnsavedChangesIndicator count={questionUnsavedCount} className="sm:mr-auto" />
           <Button type="button" onClick={() => onOpenChange(false)}>
             Selesai
           </Button>

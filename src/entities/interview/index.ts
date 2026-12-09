@@ -1,3 +1,8 @@
+export type {
+  PublicInterviewCatalogItem,
+  PublicInterviewCatalogResult,
+  PublicOrganizerChip,
+} from './model/public-catalog';
 export {
   buildGoogleDriveDirectDownloadUrl,
   extractGoogleDriveFileId,

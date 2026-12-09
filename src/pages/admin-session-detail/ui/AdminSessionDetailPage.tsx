@@ -1,18 +1,10 @@
 import { notFound, redirect } from 'next/navigation';
-import {
-  CalendarClockIcon,
-  CheckCircle2Icon,
-  ClockIcon,
-  MessageSquareTextIcon,
-  UserIcon,
-} from 'lucide-react';
 import { LiveSessionStatusBadge } from '@/entities/session';
 import { requireAdminServer } from '@/features/admin-auth/server';
 import { SessionActionsMenu } from '@/features/export-responses';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
 import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
-import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import { SessionAnswersBrowser } from '@/widgets/admin-session-viewer';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { SessionSelfieModalTrigger } from './SessionSelfieModalTrigger';
@@ -74,54 +66,17 @@ export async function AdminSessionDetailPage({
       />
 
       <div className="flex flex-col gap-2">
-        <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-semibold tracking-tight">{session.definition.title}</h1>
-          <p className="text-sm text-muted-foreground">
-            {respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
-            {' · '}
-            {totalQuestions} pertanyaan wawancara
-          </p>
+          <LiveSessionStatusBadge status={session.status} presenceKey={session.presenceKey} />
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiStatTile
-          label="Status"
-          tone={session.status === 'completed' ? 'success' : 'neutral'}
-          icon={
-            session.status === 'completed' ? (
-              <CheckCircle2Icon className="size-4" aria-hidden="true" />
-            ) : (
-              <ClockIcon className="size-4" aria-hidden="true" />
-            )
-          }
-          value={
-            <LiveSessionStatusBadge status={session.status} presenceKey={session.presenceKey} />
-          }
-        />
-        <KpiStatTile
-          label="Narasumber"
-          icon={<UserIcon className="size-4" aria-hidden="true" />}
-          value={respondentName ?? 'Anonim'}
-        />
-        <KpiStatTile
-          label="Jawaban Terisi"
-          icon={<MessageSquareTextIcon className="size-4" aria-hidden="true" />}
-          value={
-            <span className="tabular-nums">
-              {totalCount} / {totalQuestions} pertanyaan
-            </span>
-          }
-        />
-        <KpiStatTile
-          label="Waktu Mulai"
-          icon={<CalendarClockIcon className="size-4" aria-hidden="true" />}
-          value={
-            <span className="tabular-nums">
-              {startedDateLabel} · <span className="tabular-nums">{startedTimeLabel}</span>
-            </span>
-          }
-        />
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
+          {' · '}
+          {totalCount} / {totalQuestions} jawaban
+          {' · '}
+          {startedDateLabel} {startedTimeLabel}
+        </p>
       </div>
 
       <SessionAnswersBrowser
@@ -129,22 +84,22 @@ export async function AdminSessionDetailPage({
         initialQuery={initialQuery}
         initialData={{ totalCount, items }}
         headerActions={
-          <SessionActionsMenu
-            sessionId={session.id}
-            interviewSlug={session.interviewSlug}
-            respondentName={respondentName}
-          />
+          <div className="flex items-center gap-2">
+            {session.selfiePath ? (
+              <SessionSelfieModalTrigger
+                selfieUrl={API_ROUTES.ADMIN_SESSION_SELFIE(session.id)}
+                downloadUrl={API_ROUTES.ADMIN_SESSION_SELFIE(session.id, true)}
+                alt={respondentName ? `Selfie ${respondentName}` : 'Selfie narasumber'}
+              />
+            ) : null}
+            <SessionActionsMenu
+              sessionId={session.id}
+              interviewSlug={session.interviewSlug}
+              respondentName={respondentName}
+            />
+          </div>
         }
       />
-
-      {session.selfiePath ? (
-        <div className="flex justify-end pt-1">
-          <SessionSelfieModalTrigger
-            selfieUrl={API_ROUTES.ADMIN_SESSION_SELFIE(session.id)}
-            alt={respondentName ? `Selfie ${respondentName}` : 'Selfie narasumber'}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

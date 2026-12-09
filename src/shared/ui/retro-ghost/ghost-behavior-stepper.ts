@@ -149,8 +149,10 @@ function stepHomeIdle(
   stripBounds?: GhostStripBounds | null,
   voiceEnergy = 0,
 ): void {
-  const driftX = Math.sin(elapsed * (0.68 + voiceEnergy * 0.5)) * (stripBounds ? 18 : 11);
-  const driftY = Math.sin(elapsed * (1.18 + voiceEnergy * 0.9)) * (stripBounds ? 3.5 : 8);
+  const driftX =
+    Math.sin(elapsed * 0.62) * (stripBounds ? 15 + voiceEnergy * 3 : 10 + voiceEnergy * 2.5);
+  const driftY =
+    Math.sin(elapsed * 1.02) * (stripBounds ? 2.6 + voiceEnergy * 1.2 : 6.5 + voiceEnergy * 2.0);
   const driftZ = stripBounds
     ? Math.sin(elapsed * 0.65) * 0.08
     : Math.sin(elapsed * 0.65) * 0.22;
@@ -275,8 +277,8 @@ export function stepGhostBehavior(params: {
   state.currentGazePitch = lerp(state.currentGazePitch, state.targetGazePitch, gazeLerp);
 
   let rightHopPx = 0;
-  let rightTiltDeg = Math.sin(elapsed * 1.4) * 2.4;
-  let rightStretch = Math.sin(elapsed * 2.2) * 0.028;
+  let rightTiltDeg = Math.sin(elapsed * 1.15) * 1.8;
+  let rightStretch = Math.sin(elapsed * 1.65) * 0.02;
 
   if (state.rightBounceProgress < 1.0) {
     state.rightBounceProgress = Math.min(1.0, state.rightBounceProgress + dt * 1.45);
@@ -290,10 +292,10 @@ export function stepGhostBehavior(params: {
 
   const clampedVoice = clamp(voiceEnergy, 0, 1);
   if (clampedVoice > 0.04) {
-    const speakPhase = elapsed * 4.4;
-    rightHopPx -= (0.5 - 0.5 * Math.cos(speakPhase)) * (1.2 + clampedVoice * 3.0);
-    rightTiltDeg += Math.sin(elapsed * 2.3) * clampedVoice * 2.8;
-    rightStretch += Math.sin(speakPhase) * clampedVoice * 0.05;
+    const speakPhase = elapsed * 2.2;
+    rightHopPx -= (0.5 - 0.5 * Math.cos(speakPhase)) * (0.45 + clampedVoice * 1.35);
+    rightTiltDeg += Math.sin(elapsed * 1.45) * clampedVoice * 1.4;
+    rightStretch += Math.sin(speakPhase) * clampedVoice * 0.024;
   }
 
   const hopVelY = (rightHopPx - state.prevHopPx) / Math.max(dt, 0.001);

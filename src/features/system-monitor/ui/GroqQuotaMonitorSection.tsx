@@ -70,7 +70,7 @@ export function GroqQuotaMonitorSection({ budget }: { budget: GroqBudgetOverview
         </Alert>
       ) : null}
 
-      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
         <QuotaMetricTile
           label="RPM (1 menit)"
           used={used.rpm}

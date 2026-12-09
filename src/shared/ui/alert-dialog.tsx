@@ -5,6 +5,7 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { cn } from "cn"
 
 import { Button } from "@/shared/ui/button"
+import { partitionModalFooter } from "./partition-modal-footer"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
@@ -41,10 +42,13 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  children,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
   size?: "default" | "sm"
 }) {
+  const { bodyNodes, footerNodes } = partitionModalFooter(children, AlertDialogFooter)
+
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -52,11 +56,19 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 overflow-clip rounded-xl bg-card p-4 text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] duration-100 outline-none dark:ring-black/55 data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-full -translate-x-1/2 -translate-y-1/2 flex-col overflow-clip rounded-2xl bg-surface-tray p-1.5 text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] duration-100 outline-none dark:ring-white/[0.06] data-[size=default]:max-w-[calc(100%-2rem)] data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
-      />
+      >
+        <div
+          data-slot="alert-dialog-card"
+          className="grid min-h-0 flex-1 gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)] dark:ring-white/[0.08]"
+        >
+          {bodyNodes}
+        </div>
+        {footerNodes}
+      </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   )
 }
@@ -85,7 +97,7 @@ function AlertDialogFooter({
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-border/70 bg-surface-tray p-4 shadow-[inset_0_1px_2px_oklch(0_0_0/20%)] group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-2 px-2.5 pt-2.5 pb-1 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
         className
       )}
       {...props}

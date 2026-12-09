@@ -9,7 +9,6 @@ import {
 } from '@/features/export-responses';
 import { useDebouncedValue } from '@/shared/lib/hooks';
 import { Spinner } from '@/shared/ui/spinner';
-import { TableCard, TableCardToolbar } from '@/shared/ui/table';
 import { AdminSessionsFilterBar, type InterviewOption } from './AdminSessionsFilterBar';
 import { AdminSessionsTable } from './AdminSessionsTable';
 
@@ -23,7 +22,6 @@ interface AdminSessionsViewProps {
   lockedInterviewId?: string;
   showInterviewColumn?: boolean;
   showTenantColumn?: boolean;
-  embedded?: boolean;
   headerActions?: ReactNode;
   emptyMessage?: string;
 }
@@ -38,7 +36,6 @@ export function AdminSessionsView({
   lockedInterviewId,
   showInterviewColumn = true,
   showTenantColumn = false,
-  embedded = false,
   headerActions,
   emptyMessage,
 }: AdminSessionsViewProps) {
@@ -167,39 +164,6 @@ export function AdminSessionsView({
     />
   );
 
-  const tableNode = (
-    <AdminSessionsTable
-      sessions={activeData.items}
-      totalCount={activeData.totalCount}
-      page={activeData.page}
-      pageSize={activeData.pageSize}
-      totalPages={activeData.totalPages}
-      basePath={basePath}
-      hasActiveFilters={hasActiveFilters}
-      showInterviewColumn={showInterviewColumn}
-      showTenantColumn={showTenantColumn}
-      embedded={embedded}
-      emptyMessage={emptyMessage}
-      onPageChange={setPage}
-      onResetFilters={handleReset}
-    />
-  );
-
-  if (embedded) {
-    return (
-      <TableCard>
-        <TableCardToolbar>
-          {filterBar}
-          <div className="flex shrink-0 items-center gap-2">
-            {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
-            {headerActions}
-          </div>
-        </TableCardToolbar>
-        {tableNode}
-      </TableCard>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -211,7 +175,20 @@ export function AdminSessionsView({
           </div>
         ) : null}
       </div>
-      {tableNode}
+      <AdminSessionsTable
+        sessions={activeData.items}
+        totalCount={activeData.totalCount}
+        page={activeData.page}
+        pageSize={activeData.pageSize}
+        totalPages={activeData.totalPages}
+        basePath={basePath}
+        hasActiveFilters={hasActiveFilters}
+        showInterviewColumn={showInterviewColumn}
+        showTenantColumn={showTenantColumn}
+        emptyMessage={emptyMessage}
+        onPageChange={setPage}
+        onResetFilters={handleReset}
+      />
     </div>
   );
 }

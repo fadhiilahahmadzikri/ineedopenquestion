@@ -128,7 +128,6 @@ describe('AdminSessionsView', () => {
             basePath="/admin/interviews/22222222-2222-4222-8222-222222222222"
             lockedInterviewId="22222222-2222-4222-8222-222222222222"
             showInterviewColumn={false}
-            embedded
           />
         </TooltipProvider>
       </QueryClientProvider>,
@@ -137,6 +136,10 @@ describe('AdminSessionsView', () => {
     expect(screen.queryByRole('button', { name: 'Reset pencarian & filter' })).not.toBeInTheDocument();
 
     const searchInput = screen.getByRole('searchbox');
+    const tableCard = document.querySelector('[data-slot="table-card"]');
+    expect(tableCard).not.toBeNull();
+    expect(tableCard?.contains(searchInput)).toBe(false);
+
     fireEvent.change(searchInput, { target: { value: 'Budi' } });
 
     expect(screen.getByRole('button', { name: 'Reset pencarian & filter' })).toBeInTheDocument();
@@ -198,6 +201,10 @@ describe('AdminSessionsView', () => {
     expect(screen.queryByRole('button', { name: 'Reset pencarian & filter' })).not.toBeInTheDocument();
 
     const searchInput = screen.getByRole('searchbox');
+    const tableCard = document.querySelector('[data-slot="table-card"]');
+    expect(tableCard).not.toBeNull();
+    expect(tableCard?.contains(searchInput)).toBe(false);
+
     fireEvent.change(searchInput, { target: { value: 'Budi' } });
 
     await waitFor(

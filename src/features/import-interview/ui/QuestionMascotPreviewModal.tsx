@@ -74,6 +74,18 @@ function ActivePreviewStage({
       rafId = requestAnimationFrame(tick);
     };
 
+    const handlePlaying = () => {
+      const graph = attachAudioElementAnalyser(el);
+      if (graph) {
+        analyserRef.current = graph.analyser;
+        ambientAudioSource.setActive(graph.ctx, graph.analyser);
+      }
+      ambientAudioSource.resumeIfSuspended();
+      setCurrentTimeSec(el.currentTime || 0);
+      stopTicker();
+      rafId = requestAnimationFrame(tick);
+    };
+
     const handleTimeUpdate = () => setCurrentTimeSec(el.currentTime || 0);
 
     const handlePause = () => {
@@ -97,6 +109,7 @@ function ActivePreviewStage({
     };
 
     el.addEventListener('play', handlePlay);
+    el.addEventListener('playing', handlePlaying);
     el.addEventListener('timeupdate', handleTimeUpdate);
     el.addEventListener('pause', handlePause);
     el.addEventListener('ended', handleEnded);
@@ -109,6 +122,7 @@ function ActivePreviewStage({
     return () => {
       stopTicker();
       el.removeEventListener('play', handlePlay);
+      el.removeEventListener('playing', handlePlaying);
       el.removeEventListener('timeupdate', handleTimeUpdate);
       el.removeEventListener('pause', handlePause);
       el.removeEventListener('ended', handleEnded);
@@ -136,8 +150,10 @@ function ActivePreviewStage({
     });
   };
 
+  const isAudiblePlaying = isPlaying && currentTimeSec > 0;
+
   const activeCue = useMemo(() => {
-    if (!isPlaying) return null;
+    if (!isAudiblePlaying) return null;
 
     if (cues.length > 0) {
       const cue = findActiveSrtCue(cues, currentTimeSec);
@@ -154,7 +170,7 @@ function ActivePreviewStage({
 
     const cleanFallback = fallbackPrompt.trim();
     return cleanFallback ? { id: 'fallback', text: cleanFallback } : null;
-  }, [cues, currentTimeSec, fallbackPrompt, isPlaying]);
+  }, [cues, currentTimeSec, fallbackPrompt, isAudiblePlaying]);
 
   const displayedError = !validUrlResult.ok ? validUrlResult.error.message : playbackError;
 
@@ -168,7 +184,7 @@ function ActivePreviewStage({
         wanderEnabled={false}
         enableBubble
         externalBubble={activeCue}
-        voiceReactive={isPlaying}
+        voiceReactive={isAudiblePlaying}
         voiceLevel={0}
         fogColorHex="#060911"
         size={{ mobile: 164, desktop: 180 }}
@@ -214,7 +230,7 @@ export function QuestionMascotPreviewModal({
 }: QuestionMascotPreviewModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-border/60 bg-[#060911] p-6 text-white sm:max-w-md">
+      <DialogContent className="sm:max-w-md" cardClassName="bg-[#060911] p-6 text-white ring-white/10">
         <DialogTitle className="sr-only">Pratinjau Maskot Pertanyaan</DialogTitle>
         {open ? (
           <ActivePreviewStage audioUrl={audioUrl} srt={srt} fallbackPrompt={fallbackPrompt} />

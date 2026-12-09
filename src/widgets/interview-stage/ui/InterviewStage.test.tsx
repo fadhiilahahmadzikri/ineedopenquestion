@@ -410,6 +410,18 @@ describe('InterviewStage background transcription and saved-answer flow', () => 
     };
 
     const { rerender } = render(
+      <InterviewStage
+        {...baseProps}
+        isPromptAudioPlaying
+        promptAudioTimeSec={0}
+        hasPromptAudioFinished={false}
+      />,
+    );
+
+    // Wait until actual audio time advances past t=0 before showing subtitle bubble spoiler.
+    expect(screen.queryByText('Halo,')).not.toBeInTheDocument();
+
+    rerender(
       <InterviewStage {...baseProps} isPromptAudioPlaying hasPromptAudioFinished={false} />,
     );
 

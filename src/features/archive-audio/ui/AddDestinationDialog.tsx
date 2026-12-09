@@ -22,6 +22,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
+import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import { createDestinationClient, discoverTelegramChatsClient } from '../api/archive.client';
 import {
   destinationFormPipeline,
@@ -264,12 +265,22 @@ export function AddDestinationDialog({
 
   const showTelegramTargetFields = discoveredChats.length > 0 || telegramManualMode;
   const telegramReady = selectedPlatform !== 'telegram_bot' || telegramChatId.trim().length > 0;
+  const dirtyCount =
+    selectedPlatform === null
+      ? 0
+      : Object.entries(formSnapshot).reduce((acc, [key, val]) => {
+          if (key === 'platform') return acc;
+          if (selectedPlatform === 'google_drive' && key === 'folderName') {
+            return val !== 'open-question-backup' ? acc + 1 : acc;
+          }
+          return typeof val === 'string' && val.trim().length > 0 ? acc + 1 : acc;
+        }, 0);
   const nameError = validation.getError('name');
   const tgTokenError = validation.getError('botToken') ?? discoverValidation.getError('botToken');
 
   return (
     <Dialog open={open} onOpenChange={handleCloseChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         {selectedPlatform === null ? (
           <>
             <DialogHeader>
@@ -402,7 +413,8 @@ export function AddDestinationDialog({
               onDriveFolderNameChange={setDriveFolderName}
             />
 
-            <DialogFooter>
+            <DialogFooter className="items-center">
+              <UnsavedChangesIndicator count={dirtyCount} className="sm:mr-auto" />
               <Button type="button" variant="outline" onClick={() => handleCloseChange(false)}>
                 Batal
               </Button>

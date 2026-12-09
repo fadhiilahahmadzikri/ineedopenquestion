@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 
+export const dynamic = 'force-dynamic';
+
 const HOME_TITLE = `${APP_PUBLIC_INFO.APP_NAME} | Voice Interview & Structured Archive App`;
 
 export const metadata: Metadata = {

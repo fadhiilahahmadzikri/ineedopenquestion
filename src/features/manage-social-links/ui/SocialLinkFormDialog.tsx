@@ -12,7 +12,11 @@ import {
 } from '@/entities/social-link';
 import { ApiHttpError } from '@/shared/api';
 import { cn } from '@/shared/lib/utils';
-import { useZodValidationPipeline, createZodValidationPipeline } from '@/shared/model';
+import {
+  countRecordFieldChanges,
+  createZodValidationPipeline,
+  useZodValidationPipeline,
+} from '@/shared/model';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
@@ -26,6 +30,7 @@ import {
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
+import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import { createSocialLinkClient, updateSocialLinkClient } from '../api/social-links.client';
 
 interface SocialLinkFormValues {
@@ -51,11 +56,16 @@ export function SocialLinkFormDialog({
   onOpenChange,
   onSaved,
 }: SocialLinkFormDialogProps) {
-  const [values, setValues] = useState<SocialLinkFormValues>(() => ({
+  const [baselineValues] = useState<SocialLinkFormValues>(() => ({
     title: editingItem?.title ?? '',
     subtitle: editingItem?.subtitle ?? '',
     url: editingItem?.url ?? '',
   }));
+  const [values, setValues] = useState<SocialLinkFormValues>(() => baselineValues);
+  const unsavedCount = countRecordFieldChanges(
+    baselineValues as unknown as Record<string, unknown>,
+    values as unknown as Record<string, unknown>,
+  );
   const [selectedTemplate, setSelectedTemplate] = useState<SocialPlatformTemplate | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -126,23 +136,23 @@ export function SocialLinkFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-lg">
-        <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
-          <div className="flex items-center gap-3">
-            <SocialPlatformLogo platformKey={detectedPlatform} />
-            <div className="min-w-0 space-y-0.5">
-              <DialogTitle className="text-base">
-                {editingItem ? 'Ubah Link Sosmed' : 'Tambah Link Sosmed'}
-              </DialogTitle>
-              <DialogDescription className="flex items-center gap-2 text-xs">
-                <span>Ikon otomatis:</span>
-                <Badge variant="squircleNeutral">{activePlatformLabel}</Badge>
-              </DialogDescription>
+      <DialogContent flush className="max-h-[88vh] sm:max-w-lg">
+        <form onSubmit={handleSubmit} noValidate>
+          <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
+            <div className="flex items-center gap-3">
+              <SocialPlatformLogo platformKey={detectedPlatform} />
+              <div className="min-w-0 space-y-0.5">
+                <DialogTitle className="text-base">
+                  {editingItem ? 'Ubah Link Sosmed' : 'Tambah Link Sosmed'}
+                </DialogTitle>
+                <DialogDescription className="flex items-center gap-2 text-xs">
+                  <span>Ikon otomatis:</span>
+                  <Badge variant="squircleNeutral">{activePlatformLabel}</Badge>
+                </DialogDescription>
+              </div>
             </div>
-          </div>
-        </DialogHeader>
+          </DialogHeader>
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {!editingItem ? (
               <div className="space-y-2">
@@ -217,7 +227,8 @@ export function SocialLinkFormDialog({
             {submitError ? <p className="text-xs font-medium text-destructive">{submitError}</p> : null}
           </div>
 
-          <DialogFooter flush className="gap-2">
+          <DialogFooter className="items-center gap-2">
+            <UnsavedChangesIndicator count={unsavedCount} className="sm:mr-auto" />
             <Button
               type="button"
               variant="outline"

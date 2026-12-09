@@ -129,6 +129,18 @@ export const enDictionary: TranslationDictionary = {
   selfieChangePhoto: 'Retake selfie photo',
   selfieBackToReview: 'Back to answer review',
   selfieRetryCamera: 'Try Camera Again',
+  selfieShortSkip: 'Skip',
+  selfieShortBack: 'Back',
+  selfieShortRetake: 'Retake',
+  selfieShortConfirm: 'Use',
+  selfieDisclaimerButton: 'Selfie privacy & purpose',
+  selfieDisclaimerShort: 'Privacy',
+  selfieDisclaimerTitle: 'How Your Selfie Is Used',
+  selfieDisclaimerBody:
+    'Your selfie is captured strictly as interview participation documentation. It is stored privately for the interview organizer and will not be published or used for any other purpose.',
+  selfieDisclaimerConfigLine: (mode, ratio) =>
+    `Interview setting: ${mode === 'required' ? 'Required' : 'Optional'}${ratio ? ` · Frame ${ratio}` : ''}.`,
+  selfieDisclaimerConfirm: 'Got it',
   selfieCameraDeniedTitle: 'Camera permission denied',
   selfieCameraDeniedHint: 'Allow camera access in your browser settings, then tap Try Again.',
   selfieCameraNoDeviceTitle: 'No camera detected',

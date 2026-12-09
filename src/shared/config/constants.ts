@@ -268,6 +268,7 @@ export const RATE_LIMIT_WINDOWS = {
   TRANSCRIBE_LIVE_PER_MIN: { limit: 120, windowMs: 60_000 },
   COMMIT_PER_MIN: { limit: 40, windowMs: 60_000 },
   EVENTS_PER_MIN: { limit: 60, windowMs: 60_000 },
+  PUBLIC_CATALOG_PER_MIN: { limit: 90, windowMs: 60_000 },
 } as const;
 
 export const SOCIAL_BRAND_LOGOS = {

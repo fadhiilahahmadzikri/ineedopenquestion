@@ -6,13 +6,15 @@ import {
   CameraIcon,
   CheckCircle2Icon,
   RefreshCwIcon,
+  RotateCcwIcon,
 } from 'lucide-react';
+import { SelfieDisclaimerButton } from '@/features/capture-selfie';
 import { CompleteInterviewButton } from '@/features/complete-interview';
 import { useT } from '@/shared/i18n';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 
 interface FinalConfirmationStepProps {
@@ -21,6 +23,7 @@ interface FinalConfirmationStepProps {
   locale: string;
   answerCount: number;
   selfieMode: 'optional' | 'required';
+  aspectRatioLabel?: string;
   hasSelfie: boolean;
   selfieSrc: string | null;
   ratioValue: number;
@@ -43,6 +46,7 @@ export function FinalConfirmationStep({
   locale,
   answerCount,
   selfieMode,
+  aspectRatioLabel,
   hasSelfie,
   selfieSrc,
   ratioValue,
@@ -60,7 +64,9 @@ export function FinalConfirmationStep({
 }: FinalConfirmationStepProps) {
   const t = useT(locale);
   const selfieMissingWhenRequired = selfieMode === 'required' && !hasSelfie;
-  const submitDisabled = failedCount > 0 || selfieSyncFailed || selfieMissingWhenRequired;
+  const hasBusyProcess = pendingCount > 0 || selfieSyncPending;
+  const submitDisabled =
+    hasBusyProcess || failedCount > 0 || selfieSyncFailed || selfieMissingWhenRequired;
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -106,30 +112,54 @@ export function FinalConfirmationStep({
       ) : null}
 
       <Card className="border-border/70">
-        <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3">
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2Icon className="size-4 text-emerald-500" aria-hidden="true" />
-              <span className="text-sm font-medium text-foreground">
-                {t.finalConfirmAnswersCount(answerCount)}
-              </span>
-            </div>
-            <Badge variant="secondary" className="text-xs">
-              Siap
-            </Badge>
+        <CardContent className="flex flex-col gap-3.5 p-4 sm:p-5">
+          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5">
+            <SkeuomorphicShelter size="sm" tone="success">
+              <CheckCircle2Icon className="size-4" aria-hidden="true" />
+            </SkeuomorphicShelter>
+            <span className="text-sm font-medium text-foreground">
+              {t.finalConfirmAnswersCount(answerCount)}
+            </span>
           </div>
 
           <div className="space-y-3 rounded-xl border border-border/60 bg-muted/10 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CameraIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                <span className="text-sm font-medium text-foreground">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-3">
+                <SkeuomorphicShelter size="sm" tone={hasSelfie ? 'success' : 'neutral'}>
+                  <CameraIcon className="size-4" aria-hidden="true" />
+                </SkeuomorphicShelter>
+                <span className="truncate text-sm font-medium text-foreground">
                   {hasSelfie ? t.finalConfirmSelfieCaptured : t.finalConfirmSelfieSkipped}
                 </span>
               </div>
-              <Button type="button" size="sm" variant="outline" onClick={onChangeSelfie}>
-                {hasSelfie ? t.selfieChangePhoto : t.selfieTakePhoto}
-              </Button>
+
+              <div className="flex shrink-0 items-center gap-1">
+                <SelfieDisclaimerButton
+                  locale={locale}
+                  selfieMode={selfieMode}
+                  aspectRatioLabel={aspectRatioLabel}
+                  compact
+                />
+                <button
+                  type="button"
+                  disabled={hasBusyProcess}
+                  onClick={onChangeSelfie}
+                  aria-label={hasSelfie ? t.selfieChangePhoto : t.selfieTakePhoto}
+                  title={hasSelfie ? t.selfieChangePhoto : t.selfieTakePhoto}
+                  className="group inline-flex size-11 items-center justify-center rounded-xl transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45"
+                >
+                  <SkeuomorphicShelter
+                    size="sm"
+                    className="transition-transform group-hover:scale-105 group-active:scale-95"
+                  >
+                    {hasSelfie ? (
+                      <RotateCcwIcon className="size-4" aria-hidden="true" />
+                    ) : (
+                      <CameraIcon className="size-4" aria-hidden="true" />
+                    )}
+                  </SkeuomorphicShelter>
+                </button>
+              </div>
             </div>
 
             {hasSelfie && selfieSrc ? (
@@ -171,7 +201,8 @@ export function FinalConfirmationStep({
             type="button"
             variant="ghost"
             size="sm"
-            className="w-full rounded-xl text-muted-foreground"
+            disabled={hasBusyProcess}
+            className="min-h-11 w-full rounded-xl text-muted-foreground"
             onClick={onBackToReview}
           >
             <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />

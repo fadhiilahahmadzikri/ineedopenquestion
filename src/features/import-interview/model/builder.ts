@@ -3,6 +3,7 @@ import {
   DEFAULT_CONSENT_VERSION,
   DEFAULT_RETENTION_DAYS,
 } from '@/shared/config';
+import { countRecordFieldChanges } from '@/shared/model';
 import {
   estimateInterviewMinutes,
   validateInterview,
@@ -344,6 +345,60 @@ export function nextAvailableQuestionId(questions: BuilderQuestion[]): string {
     idx += 1;
   }
   return `p${idx}`;
+}
+
+export function countInterviewBuilderUnsavedChanges(params: {
+  baselineDraft: InterviewBuilderDraft;
+  currentDraft: InterviewBuilderDraft;
+  baselineDestIds: readonly string[];
+  currentDestIds: readonly string[];
+}): number {
+  const { baselineDraft, currentDraft, baselineDestIds, currentDestIds } = params;
+  const scalarKeys = (Object.keys(currentDraft) as Array<keyof InterviewBuilderDraft>).filter(
+    (k) => k !== 'questions',
+  );
+  let changes = countRecordFieldChanges(
+    baselineDraft as unknown as Record<string, unknown>,
+    currentDraft as unknown as Record<string, unknown>,
+    scalarKeys as string[],
+  );
+
+  const baselineById = new Map(baselineDraft.questions.map((q, idx) => [q.id, { q, idx }] as const));
+  const currentIds = new Set(currentDraft.questions.map((q) => q.id));
+
+  for (let i = 0; i < currentDraft.questions.length; i++) {
+    const q = currentDraft.questions[i]!;
+    const prev = baselineById.get(q.id);
+    if (!prev) {
+      changes += 1;
+      continue;
+    }
+    const qChanges = countRecordFieldChanges(
+      prev.q as unknown as Record<string, unknown>,
+      q as unknown as Record<string, unknown>,
+    );
+    changes += qChanges;
+    if (qChanges === 0 && prev.idx !== i) {
+      changes += 1;
+    }
+  }
+
+  for (const prevQ of baselineDraft.questions) {
+    if (!currentIds.has(prevQ.id)) {
+      changes += 1;
+    }
+  }
+
+  const baseDests = new Set(baselineDestIds);
+  const currDests = new Set(currentDestIds);
+  for (const id of currDests) {
+    if (!baseDests.has(id)) changes += 1;
+  }
+  for (const id of baseDests) {
+    if (!currDests.has(id)) changes += 1;
+  }
+
+  return changes;
 }
 
 export function validateBuilderDraftHuman(draft: InterviewBuilderDraft): string | null {

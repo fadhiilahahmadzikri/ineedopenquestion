@@ -1,26 +1,50 @@
-import Image from 'next/image';
 import Link from 'next/link';
+import {
+  listPublicPublishedInterviews,
+  type PublicInterviewCatalogResult,
+} from '@/entities/interview/server';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
-import { Button } from '@/shared/ui/button';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/shared/ui/accordion';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import {
+  CornerAnchorSquares,
+  DashedHorizontalRule,
+  DotBackdrop,
+  RailSection,
+} from '@/shared/ui/landing-rails';
+import { LandingHeroCard } from './LandingHeroCard';
+import { GitHubMark, LandingSiteHeader } from './LandingSiteHeader';
+import { PublicInterviewCarouselSection } from './PublicInterviewCarouselSection';
 
-const SESSION_STEPS = [
+const WORKFLOW_STEPS = [
   {
-    step: '01',
-    title: 'Publish questions and share a session URL',
-    description:
-      'Organizers create audio-prompted interviews with branching rules in the dashboard and distribute direct session URLs to participants without requiring public user accounts.',
+    id: 'discover-link',
+    title: 'Cari penyelenggara atau buka tautan sesi langsung',
+    detail:
+      'Responden menemukan wawancara aktif berdasarkan nama pembuat di katalog beranda atau langsung membuka tautan /i/[slug] tanpa perlu mendaftar akun.',
   },
   {
-    step: '02',
-    title: 'Consent notice and browser voice recording',
-    description:
-      'Respondents read the consent notice, opt in before recording starts, and submit spoken answers or quick choices. No continuous webcam video is recorded; an end-of-session still selfie photo is captured only when enabled by the interview organizer.',
+    id: 'consent-voice',
+    title: 'Persetujuan eksplisit sebelum perekaman suara dimulai',
+    detail:
+      'Setiap sesi diawali layar pemberitahuan izin perekaman suara dan retensi data. Aplikasi tidak pernah merekam video webcam secara terus-menerus.',
   },
   {
-    step: '03',
-    title: 'Playback, Excel/JSON export, and optional Drive backup',
-    description:
-      'Organizers inspect audio waveforms with transcripts, download local Excel (.xlsx), JSON, and ZIP archives, or authorize optional backups to Discord, Telegram, or Google Drive.',
+    id: 'optional-selfie',
+    title: 'Dokumentasi foto selfie akhir sesi saat diaktifkan penyelenggara',
+    detail:
+      'Bila wawancara mengaktifkan verifikasi opsional atau wajib, responden mengambil satu foto pratinjau yang dapat diulang sebelum pengiriman final.',
+  },
+  {
+    id: 'multi-archive',
+    title: 'Ekspor lokal serta backup ke R2, Telegram, Discord, atau Google Drive',
+    detail:
+      'Penyelenggara meninjau gelombang suara dan transkrip terstruktur, mengunduh Excel (.xlsx), JSON, dan ZIP lokal, serta memilih driver storage R2 atau Supabase.',
   },
 ] as const;
 
@@ -39,226 +63,253 @@ const ARCHIVE_STRUCTURE = [
   },
   {
     path: 'audio/<slug>/<sessionId>/<no>-<questionId>__<answerId>.webm',
-    note: 'Full-UUID participant audio files stored alongside their session transcript metadata.',
+    note: 'Participant voice audio stored cleanly inside isolated storage keys.',
   },
 ] as const;
 
-function GitHubMark() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className="size-4 shrink-0" aria-hidden="true">
-      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-    </svg>
-  );
-}
+const FAQ_ITEMS = [
+  {
+    id: 'no-account',
+    question: 'Apakah narasumber harus membuat akun atau login dulu untuk ikut wawancara?',
+    answer:
+      'Tidak perlu. Responden cukup memilih kartu wawancara dari nama pembuat di katalog beranda atau membuka tautan sesi yang dibagikan, membaca izin perekaman, lalu langsung menjawab dengan suara.',
+  },
+  {
+    id: 'find-creator',
+    question: 'Bagaimana cara menemukan wawancara dari peneliti atau organisasi tertentu?',
+    answer:
+      'Ketik nama penyelenggara pada kolom pencarian di bagian Jelajahi Wawancara Aktif atau klik chip nama penyelenggara yang tersedia, lalu tekan Mulai Wawancara pada kartu yang sesuai.',
+  },
+  {
+    id: 'selfie-moment',
+    question: 'Apakah kamera menyala sepanjang wawancara atau kapan foto selfie diambil?',
+    answer:
+      'Kamera tidak pernah merekam video terus-menerus. Apabila penyelenggara mengaktifkan fitur selfie (opsional maupun wajib), layar pengambilan foto hanya muncul di tahap akhir sebelum konfirmasi pengiriman.',
+  },
+  {
+    id: 'google-drive-scope',
+    question: 'Mengapa panel admin meminta izin Google Drive drive.file bagi penyelenggara?',
+    answer:
+      'Izin tersebut bersifat opsional khusus penyelenggara yang ingin mencadangkan arsip ZIP jawaban secara otomatis ke folder Google Drive miliknya sendiri. open-question tidak membaca atau mengubah file pribadi lain di luar folder yang dibuatnya.',
+  },
+] as const;
 
-export function HomePage() {
-  return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-5">
-        <Link href={PAGE_ROUTES.HOME} className="flex items-center gap-2.5 text-foreground">
-          <Image
-            src="/images/ghost-mascot.png"
-            alt=""
-            width={1280}
-            height={1229}
-            className="size-7 object-contain"
-          />
-          <span className="text-base font-semibold tracking-tight">
-            {APP_PUBLIC_INFO.APP_NAME}
-          </span>
-        </Link>
+export async function HomePage() {
+  let initialCatalog: PublicInterviewCatalogResult = { items: [], organizers: [] };
+  let initialError: string | null = null;
 
-        <nav aria-label="Header links" className="flex items-center">
-          <Button
-            render={
+  try {
+    initialCatalog = await listPublicPublishedInterviews({ limit: 48 });
+  } catch {
+    initialError =
+      'Katalog wawancara belum dapat dimuat dari database saat ini. Coba muat ulang beberapa saat lagi.';
+  }
+
+  return (
+    <div className="relative flex min-h-svh w-full flex-col overflow-x-clip bg-background">
+      <DotBackdrop />
+      <LandingSiteHeader />
+
+      <main className="relative z-10 flex flex-1 flex-col">
+        <LandingHeroCard />
+
+        <PublicInterviewCarouselSection
+          initialCatalog={initialCatalog}
+          initialError={initialError}
+        />
+
+        <RailSection id="workflow" className="pb-6 md:pb-8">
+          <div className="relative grid grid-cols-1 border-y border-border bg-background lg:grid-cols-[5fr_8fr]">
+            <CornerAnchorSquares />
+
+            <div className="flex flex-col justify-between gap-4 border-b border-border p-6 md:p-8 lg:border-r lg:border-b-0">
+              <div className="space-y-2.5">
+                <h2 className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl">
+                  Bagaimana satu sesi wawancara berjalan
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Narasumber cukup berfokus menjawab dari browser tanpa akun, sementara penyelenggara
+                  mengelola pertanyaan bercabang, transkrip, serta tujuan penyimpanan.
+                </p>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Media audio dan foto tersimpan terpisah berdasarkan driver aktif per konfigurasi
+                server, tetap dapat dibuka meski administrator mengganti penyedia penyimpanan.
+              </p>
+            </div>
+
+            <div className="p-4 md:p-6">
+              <GroupedSection>
+                <GroupedList>
+                  {WORKFLOW_STEPS.map((item, idx) => (
+                    <GroupedListItem key={item.id} className="flex items-start gap-3.5">
+                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-surface-tray text-xs font-semibold text-foreground ring-1 ring-border/70">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="text-sm font-medium text-foreground">{item.title}</h3>
+                        <p className="text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
+                      </div>
+                    </GroupedListItem>
+                  ))}
+                </GroupedList>
+              </GroupedSection>
+            </div>
+          </div>
+        </RailSection>
+
+        <RailSection id="privacy-archive" className="pb-6 md:pb-8">
+          <div className="relative grid grid-cols-1 border-y border-border bg-background md:grid-cols-2">
+            <CornerAnchorSquares />
+
+            <div className="flex flex-col gap-4 border-b border-border p-6 md:border-r md:border-b-0 md:p-8">
+              <div className="space-y-2">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  Google Drive ZIP archive layout (drive.file)
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  When an organizer connects Google Drive, <strong>{APP_PUBLIC_INFO.APP_NAME}</strong>{' '}
+                  requests only{' '}
+                  <code className="break-all rounded bg-surface-tray px-1.5 py-0.5 text-xs text-foreground">
+                    https://www.googleapis.com/auth/drive.file
+                  </code>{' '}
+                  to create its dedicated backup folder and upload archive ZIP parts containing:
+                </p>
+              </div>
+
+              <GroupedSection>
+                <GroupedList>
+                  {ARCHIVE_STRUCTURE.map((entry) => (
+                    <GroupedListItem key={entry.path} className="space-y-1 py-3">
+                      <p className="break-all text-xs font-medium text-foreground">{entry.path}</p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">{entry.note}</p>
+                    </GroupedListItem>
+                  ))}
+                </GroupedList>
+              </GroupedSection>
+            </div>
+
+            <div className="flex flex-col justify-between gap-5 p-6 md:p-8">
+              <div className="space-y-3">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  Google APIs Terms and participant privacy notice
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> is an open-source voice interview and
+                  response archival web application. It only accesses folders and ZIP archives that
+                  it creates under <code>drive.file</code> and never reads, indexes, or alters any
+                  pre-existing user files.
+                </p>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  All interviews are strictly participant-consented voice interviews with optional
+                  end-of-session still selfie documentation configured by the organizer. The
+                  application provides zero image or video generation features and strictly prohibits
+                  any non-consensual content, including AI-generated Non-Consensual Intimate Imagery
+                  (NCII), in full compliance with the Google APIs Terms of Service.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2 text-xs text-muted-foreground">
+                <Link
+                  href={PAGE_ROUTES.PRIVACY}
+                  className="inline-flex min-h-11 items-center rounded-xl bg-surface-tray px-3.5 font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  Privacy Policy
+                </Link>
+                <Link
+                  href={PAGE_ROUTES.TERMS}
+                  className="inline-flex min-h-11 items-center rounded-xl bg-surface-tray px-3.5 font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  Terms of Service
+                </Link>
+              </div>
+            </div>
+          </div>
+        </RailSection>
+
+        <RailSection id="faq" className="pb-10 md:pb-12">
+          <div className="relative grid grid-cols-1 border-y border-border bg-background lg:grid-cols-[5fr_7fr]">
+            <CornerAnchorSquares />
+
+            <div className="flex flex-col gap-2.5 border-b border-border p-6 md:p-8 lg:border-r lg:border-b-0">
+              <h2 className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl">
+                Pertanyaan yang sering diajukan
+              </h2>
+              <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                Ringkasan akses narasumber, cara mencari pembuat wawancara, kebijakan kamera, dan
+                pengelolaan arsip.
+              </p>
+            </div>
+
+            <div className="p-4 md:p-6">
+              <Accordion multiple={false} className="w-full">
+                {FAQ_ITEMS.map((item) => (
+                  <AccordionItem key={item.id} value={item.id} className="px-2">
+                    <AccordionTrigger className="min-h-11 py-4 text-left text-sm font-medium text-foreground hover:no-underline sm:text-[15px]">
+                      {item.question}
+                    </AccordionTrigger>
+                    <AccordionContent className="pb-4 text-sm leading-relaxed text-muted-foreground">
+                      {item.answer}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </div>
+          </div>
+        </RailSection>
+      </main>
+
+      <footer className="relative z-10 w-full overflow-x-clip">
+        <DashedHorizontalRule />
+        <RailSection className="py-6 md:py-8">
+          <div className="flex flex-col items-start justify-between gap-4 px-6 sm:flex-row sm:items-center md:px-8">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span className="text-sm font-semibold text-foreground">
+                {APP_PUBLIC_INFO.APP_NAME}
+              </span>
+              <span aria-hidden="true">·</span>
+              <a
+                href={`mailto:${APP_PUBLIC_INFO.SUPPORT_EMAIL}`}
+                className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
+              >
+                {APP_PUBLIC_INFO.SUPPORT_EMAIL}
+              </a>
+            </div>
+
+            <nav
+              aria-label="Tautan hukum dan portal"
+              className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground"
+            >
               <a
                 href={APP_PUBLIC_INFO.GITHUB_REPO_URL}
                 target="_blank"
                 rel="noreferrer noopener"
-              />
-            }
-            nativeButton={false}
-            variant="outline"
-            className="min-h-11"
-          >
-            <GitHubMark />
-            GitHub
-          </Button>
-        </nav>
-      </header>
-
-      <main className="flex flex-1 flex-col gap-16 py-12 sm:py-16">
-        <section className="grid items-center gap-10 md:grid-cols-[1.2fr_0.8fr]">
-          <div className="space-y-5">
-            <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
-              {APP_PUBLIC_INFO.APP_NAME}
-            </h1>
-            <p className="max-w-xl text-base leading-relaxed text-foreground/90 sm:text-lg">
-              <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> is an open-source voice interview and
-              response archival web application.
-            </p>
-            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-              It lets research organizers collect consented spoken answers directly in the browser,
-              play back audio waveforms with transcripts, export spreadsheets locally, and optionally
-              back up ZIP archives to Google Drive without vendor lock-in. Public visitors do not
-              need an account to read documentation or answer an interview link.
-            </p>
-            <div className="flex flex-wrap items-center gap-6 pt-1">
-              <a
-                href="#workflow"
-                className="inline-flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+                className="inline-flex min-h-11 items-center gap-1.5 underline underline-offset-4 hover:text-foreground"
               >
-                How a session runs
+                <GitHubMark />
+                GitHub
               </a>
-              <a
-                href="#archive-format"
-                className="inline-flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+              <Link
+                href={PAGE_ROUTES.PRIVACY}
+                className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
               >
-                Archive package layout
-              </a>
-            </div>
-          </div>
-
-          <div className="relative mx-auto flex w-full max-w-xs items-center justify-center py-4 md:max-w-sm md:justify-end">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-4 rounded-full bg-[radial-gradient(circle_at_center,oklch(0.98_0_0_/_0.14)_0%,transparent_70%)]"
-            />
-            <div className="relative transition-transform duration-200 hover:-translate-y-1">
-              <Image
-                src="/images/ghost-mascot.png"
-                alt="open-question mascot"
-                width={1280}
-                height={1229}
-                priority
-                fetchPriority="high"
-                className="h-auto w-56 select-none drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] sm:w-72"
-              />
-            </div>
-          </div>
-        </section>
-
-        <section
-          id="workflow"
-          aria-labelledby="workflow-heading"
-          className="grid gap-8 border-t border-border/50 pt-12 md:grid-cols-[0.36fr_0.64fr]"
-        >
-          <div className="space-y-2">
-            <h2 id="workflow-heading" className="text-xl font-semibold tracking-tight text-foreground">
-              How a session runs
-            </h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Public documentation of the end-to-end audio-only interview workflow.
-            </p>
-          </div>
-
-          <ol className="divide-y divide-border/50 border-t border-border/50 md:border-t-0">
-            {SESSION_STEPS.map((item) => (
-              <li
-                key={item.step}
-                className="flex items-start gap-4 py-5 first:pt-5 md:first:pt-0"
+                Privacy Policy
+              </Link>
+              <Link
+                href={PAGE_ROUTES.TERMS}
+                className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
               >
-                <span className="mt-0.5 font-mono text-xs text-muted-foreground">{item.step}</span>
-                <div className="space-y-1">
-                  <h3 className="text-sm font-medium text-foreground">{item.title}</h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {item.description}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section
-          id="archive-format"
-          aria-labelledby="archive-heading"
-          className="grid gap-8 border-t border-border/50 pt-12 md:grid-cols-2"
-        >
-          <div className="space-y-3">
-            <h2
-              id="archive-heading"
-              className="text-base font-semibold tracking-tight text-foreground"
-            >
-              Google Drive ZIP archive layout (drive.file)
-            </h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              When an organizer connects Google Drive, <strong>{APP_PUBLIC_INFO.APP_NAME}</strong>{' '}
-              requests only{' '}
-              <code className="break-all rounded bg-muted px-1.5 py-0.5 text-xs text-foreground">
-                https://www.googleapis.com/auth/drive.file
-              </code>{' '}
-              to create its dedicated backup folder and upload archive ZIP parts containing:
-            </p>
-            <ul className="space-y-2.5 pt-1">
-              {ARCHIVE_STRUCTURE.map((entry) => (
-                <li key={entry.path} className="space-y-0.5 text-xs">
-                  <code className="block break-all font-mono text-foreground">{entry.path}</code>
-                  <span className="text-muted-foreground">{entry.note}</span>
-                </li>
-              ))}
-            </ul>
+                Terms of Service
+              </Link>
+              <Link
+                href={PAGE_ROUTES.SIGN_IN}
+                className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
+              >
+                Organizer Sign In
+              </Link>
+            </nav>
           </div>
-
-          <div className="space-y-3">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Google APIs Terms and audio-only policy
-            </h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> only accesses folders and ZIP archives
-              that it creates under <code>drive.file</code> and never reads, indexes, or alters any
-              pre-existing user files.
-            </p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              All processing is strictly audio-and-text based for participant-consented interviews.
-              The application provides zero image or video generation features and prohibits any
-              non-consensual content, including AI-generated Non-Consensual Intimate Imagery (NCII),
-              in full compliance with the Google APIs Terms of Service.
-            </p>
-          </div>
-        </section>
-      </main>
-
-      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-border/50 pt-6 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="font-medium text-foreground">{APP_PUBLIC_INFO.APP_NAME}</span>
-          <span>·</span>
-          <a
-            href={`mailto:${APP_PUBLIC_INFO.SUPPORT_EMAIL}`}
-            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-          >
-            {APP_PUBLIC_INFO.SUPPORT_EMAIL}
-          </a>
-        </div>
-
-        <nav aria-label="Footer legal and utility links" className="flex flex-wrap items-center gap-5">
-          <a
-            href={APP_PUBLIC_INFO.GITHUB_REPO_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-          >
-            GitHub
-          </a>
-          <Link
-            href={PAGE_ROUTES.PRIVACY}
-            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-          >
-            Privacy Policy
-          </Link>
-          <Link
-            href={PAGE_ROUTES.TERMS}
-            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-          >
-            Terms of Service
-          </Link>
-          <Link
-            href={PAGE_ROUTES.SIGN_IN}
-            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-          >
-            Organizer Sign In
-          </Link>
-        </nav>
+        </RailSection>
       </footer>
     </div>
   );

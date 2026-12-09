@@ -26,6 +26,7 @@ import {
 } from '@/shared/ui/select';
 import { Spinner } from '@/shared/ui/spinner';
 import { Textarea } from '@/shared/ui/textarea';
+import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import type { DbColumnMeta, DbPkRecord, DbRowRecord, DbTableMeta } from '../api/contracts';
 import { insertDatabaseRowClient, updateDatabaseRowClient } from '../api/database-admin.client';
 
@@ -62,6 +63,31 @@ function extractPkRecord(table: DbTableMeta, row: DbRowRecord): DbPkRecord {
   return pk;
 }
 
+function buildInitialRowState(
+  editableColumns: readonly DbColumnMeta[],
+  mode: 'create' | 'edit',
+  initialRow: DbRowRecord | null | undefined,
+): { values: Record<string, string>; flags: Record<string, boolean> } {
+  const values: Record<string, string> = {};
+  const flags: Record<string, boolean> = {};
+  for (const col of editableColumns) {
+    if (mode === 'edit' && initialRow) {
+      values[col.name] = formatInitialInputValue(col, initialRow[col.name]);
+      flags[col.name] = initialRow[col.name] === null || initialRow[col.name] === undefined;
+    } else {
+      flags[col.name] = col.hasDefault || col.isNullable;
+      if (col.udtName === 'bool' && !col.isNullable && !col.hasDefault) {
+        values[col.name] = 'false';
+      } else if (col.enumValues && col.enumValues.length > 0 && !col.isNullable && !col.hasDefault) {
+        values[col.name] = col.enumValues[0]!;
+      } else {
+        values[col.name] = '';
+      }
+    }
+  }
+  return { values, flags };
+}
+
 export function DatabaseRowFormDialog({
   open,
   mode,
@@ -72,33 +98,22 @@ export function DatabaseRowFormDialog({
 }: DatabaseRowFormDialogProps) {
   const editableColumns = table.columns.filter((c) => !c.isIdentity && !c.isGenerated);
 
-  const [values, setValues] = useState<Record<string, string>>(() => {
-    const init: Record<string, string> = {};
-    for (const col of editableColumns) {
-      if (mode === 'edit' && initialRow) {
-        init[col.name] = formatInitialInputValue(col, initialRow[col.name]);
-      } else if (col.udtName === 'bool' && !col.isNullable && !col.hasDefault) {
-        init[col.name] = 'false';
-      } else if (col.enumValues && col.enumValues.length > 0 && !col.isNullable && !col.hasDefault) {
-        init[col.name] = col.enumValues[0]!;
-      } else {
-        init[col.name] = '';
-      }
-    }
-    return init;
-  });
+  const [baseline] = useState(() => buildInitialRowState(editableColumns, mode, initialRow));
+  const [values, setValues] = useState<Record<string, string>>(() => baseline.values);
+  const [nullOrDefaultFlags, setNullOrDefaultFlags] = useState<Record<string, boolean>>(
+    () => baseline.flags,
+  );
 
-  const [nullOrDefaultFlags, setNullOrDefaultFlags] = useState<Record<string, boolean>>(() => {
-    const flags: Record<string, boolean> = {};
-    for (const col of editableColumns) {
-      if (mode === 'edit' && initialRow) {
-        flags[col.name] = initialRow[col.name] === null || initialRow[col.name] === undefined;
-      } else {
-        flags[col.name] = col.hasDefault || col.isNullable;
-      }
+  let unsavedCount = 0;
+  for (const col of editableColumns) {
+    if (mode === 'edit' && col.isPrimaryKey) continue;
+    if (
+      values[col.name] !== baseline.values[col.name] ||
+      Boolean(nullOrDefaultFlags[col.name]) !== Boolean(baseline.flags[col.name])
+    ) {
+      unsavedCount += 1;
     }
-    return flags;
-  });
+  }
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,7 +189,7 @@ export function DatabaseRowFormDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-xl">
+      <DialogContent flush className="max-h-[88vh] sm:max-w-xl">
         <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
             <DialogTitle className="text-base">
@@ -319,7 +334,8 @@ export function DatabaseRowFormDialog({
             })}
           </div>
 
-          <DialogFooter flush>
+          <DialogFooter className="items-center">
+            <UnsavedChangesIndicator count={unsavedCount} className="sm:mr-auto" />
             <Button
               type="button"
               variant="outline"

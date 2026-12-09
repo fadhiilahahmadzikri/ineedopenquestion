@@ -108,6 +108,13 @@ export function usePromptAudio({
       stopTimeTicker();
       rafId = requestAnimationFrame(tickTime);
     };
+    const handlePlaying = () => {
+      attachLive();
+      ambientAudioSource.resumeIfSuspended();
+      setCurrentTimeSec(el.currentTime || 0);
+      stopTimeTicker();
+      rafId = requestAnimationFrame(tickTime);
+    };
     const handleUnlockGesture = () => {
       if (!el.paused) {
         ambientAudioSource.resumeIfSuspended();
@@ -140,6 +147,7 @@ export function usePromptAudio({
     };
 
     el.addEventListener('play', handlePlay);
+    el.addEventListener('playing', handlePlaying);
     el.addEventListener('timeupdate', handleTimeUpdate);
     el.addEventListener('pause', handlePause);
     el.addEventListener('ended', handleEnded);
@@ -158,6 +166,7 @@ export function usePromptAudio({
     return () => {
       stopTimeTicker();
       el.removeEventListener('play', handlePlay);
+      el.removeEventListener('playing', handlePlaying);
       el.removeEventListener('timeupdate', handleTimeUpdate);
       el.removeEventListener('pause', handlePause);
       el.removeEventListener('ended', handleEnded);

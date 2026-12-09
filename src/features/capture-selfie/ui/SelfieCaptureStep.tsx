@@ -1,12 +1,13 @@
 'use client';
 
-import { ArrowLeftIcon, CameraIcon } from 'lucide-react';
+import { ArrowLeftIcon, CameraIcon, SkipForwardIcon } from 'lucide-react';
 import { useT } from '@/shared/i18n';
-import { Button } from '@/shared/ui/button';
 import { CircularTriggerButton } from '@/shared/ui/circular-trigger-button';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { enqueueSelfieUpload } from '../model/selfie-outbox';
 import { useSelfieCamera } from '../model/use-selfie-camera';
 import { FullscreenCameraOverlay } from './FullscreenCameraOverlay';
+import { SelfieDisclaimerButton } from './SelfieDisclaimerButton';
 
 interface SelfieCaptureStepProps {
   sessionId: string;
@@ -51,7 +52,7 @@ export function SelfieCaptureStep({
       <div className="space-y-1.5 text-center sm:text-left">
         <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-between">
           <h1 className="text-xl font-semibold tracking-tight">{t.selfieTitle}</h1>
-          <span className="rounded-md border border-border bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+          <span className="rounded-md bg-muted/70 px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
             {aspectRatioLabel}
           </span>
         </div>
@@ -60,7 +61,7 @@ export function SelfieCaptureStep({
         </p>
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 py-6">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6">
         <CircularTriggerButton
           label={t.selfieOpenCamera}
           onClick={camera.openCamera}
@@ -70,36 +71,58 @@ export function SelfieCaptureStep({
         <p className="text-center text-xs text-muted-foreground">{t.selfieOpenCamera}</p>
       </div>
 
-      <div className="flex flex-col items-center gap-2">
-        {mode === 'optional' && onSkip ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11 w-full max-w-xs rounded-xl"
-            onClick={() => {
-              camera.closeCamera();
-              onSkip();
-            }}
-          >
-            {t.selfieSkipPhoto}
-          </Button>
-        ) : null}
-
+      <div className="flex items-center justify-center gap-5">
         {canGoBackToReview && onBackToReview ? (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
-            className="min-h-11 w-full max-w-xs rounded-xl text-muted-foreground"
+            aria-label={t.selfieBackToReview}
+            title={t.selfieBackToReview}
             onClick={() => {
               camera.closeCamera();
               onBackToReview();
             }}
+            className="group inline-flex min-h-11 min-w-11 flex-col items-center gap-1.5 rounded-xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-            {t.selfieBackToReview}
-          </Button>
+            <SkeuomorphicShelter
+              size="md"
+              className="transition-transform group-hover:scale-105 group-active:scale-95"
+            >
+              <ArrowLeftIcon className="size-4" aria-hidden="true" />
+            </SkeuomorphicShelter>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              {t.selfieShortBack}
+            </span>
+          </button>
         ) : null}
+
+        {mode === 'optional' && onSkip ? (
+          <button
+            type="button"
+            aria-label={t.selfieSkipPhoto}
+            title={t.selfieSkipPhoto}
+            onClick={() => {
+              camera.closeCamera();
+              onSkip();
+            }}
+            className="group inline-flex min-h-11 min-w-11 flex-col items-center gap-1.5 rounded-xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <SkeuomorphicShelter
+              size="md"
+              className="transition-transform group-hover:scale-105 group-active:scale-95"
+            >
+              <SkipForwardIcon className="size-4" aria-hidden="true" />
+            </SkeuomorphicShelter>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              {t.selfieShortSkip}
+            </span>
+          </button>
+        ) : null}
+
+        <SelfieDisclaimerButton
+          locale={locale}
+          selfieMode={mode}
+          aspectRatioLabel={aspectRatioLabel}
+        />
       </div>
 
       <FullscreenCameraOverlay

@@ -78,7 +78,6 @@ interface AdminSessionsTableProps {
   hasActiveFilters?: boolean;
   showInterviewColumn?: boolean;
   showTenantColumn?: boolean;
-  embedded?: boolean;
   emptyMessage?: string;
   onPageChange?: (nextPage: number) => void;
   onResetFilters?: () => void;
@@ -141,7 +140,6 @@ export function AdminSessionsTable({
   hasActiveFilters = false,
   showInterviewColumn = true,
   showTenantColumn = false,
-  embedded = false,
   emptyMessage = 'Belum ada jawaban wawancara yang masuk.',
   onPageChange,
   onResetFilters,
@@ -315,7 +313,7 @@ export function AdminSessionsTable({
       </div>
     );
 
-    return embedded ? emptySurface : <TableCard>{emptySurface}</TableCard>;
+    return <TableCard>{emptySurface}</TableCard>;
   }
 
   const rangeStart = (page - 1) * pageSize + 1;
@@ -457,10 +455,6 @@ export function AdminSessionsTable({
       </TableCardFooter>
     </>
   );
-
-  if (embedded) {
-    return <div>{tableContent}</div>;
-  }
 
   return <TableCard>{tableContent}</TableCard>;
 }

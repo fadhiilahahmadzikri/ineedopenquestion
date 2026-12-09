@@ -17,3 +17,4 @@ export {
   formatZodPath,
   type ZodIssueItem,
 } from './zod-id-messages';
+export { countRecordFieldChanges } from './unsaved-changes';

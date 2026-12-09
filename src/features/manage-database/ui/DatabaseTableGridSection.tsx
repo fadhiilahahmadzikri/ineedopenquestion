@@ -1,10 +1,9 @@
 'use client';
 
-import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { DialogFooter } from '@/shared/ui/dialog';
 import { Spinner } from '@/shared/ui/spinner';
 import {
   Table,
@@ -57,13 +56,10 @@ interface DatabaseTableGridSectionProps {
   canMutateRows: boolean;
   selectedKeySet: ReadonlySet<string>;
   allVisibleSelected: boolean;
-  page: number;
   onToggleAll: (checked: boolean) => void;
   onToggleRow: (row: DbRowRecord, checked: boolean) => void;
   onEditRow: (row: DbRowRecord) => void;
   onDeleteRow: (pk: DbPkRecord) => void;
-  onPageChange: (nextPage: number) => void;
-  onClose: () => void;
 }
 
 export function DatabaseTableGridSection({
@@ -75,18 +71,14 @@ export function DatabaseTableGridSection({
   canMutateRows,
   selectedKeySet,
   allVisibleSelected,
-  page,
   onToggleAll,
   onToggleRow,
   onEditRow,
   onDeleteRow,
-  onPageChange,
-  onClose,
 }: DatabaseTableGridSectionProps) {
   const rows = rowsData?.rows ?? [];
 
   return (
-    <>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
         {loadingRows ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
@@ -194,40 +186,5 @@ export function DatabaseTableGridSection({
           </TableCard>
         )}
       </div>
-
-      <DialogFooter flush className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {rowsData ? (
-            <span>
-              Halaman {rowsData.page} dari {rowsData.totalPages} · Total {rowsData.totalCount} baris
-            </span>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!rowsData || page <= 1 || loadingRows}
-            onClick={() => onPageChange(Math.max(1, page - 1))}
-          >
-            <ChevronLeftIcon className="size-4" aria-hidden="true" />
-            Sebelumnya
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!rowsData || page >= rowsData.totalPages || loadingRows}
-            onClick={() => onPageChange(page + 1)}
-          >
-            Berikutnya
-            <ChevronRightIcon className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-
-        <Button type="button" variant="outline" onClick={onClose}>
-          Tutup
-        </Button>
-      </DialogFooter>
-    </>
   );
 }

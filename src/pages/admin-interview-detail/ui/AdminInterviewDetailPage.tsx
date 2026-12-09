@@ -112,34 +112,36 @@ export async function AdminInterviewDetailPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiStatTile
-          label="Status"
-          tone={isPublished ? 'success' : 'neutral'}
-          icon={<CheckCircle2Icon className="size-4" aria-hidden="true" />}
-          value={
-            <Badge variant={isPublished ? 'success' : 'squircleNeutral'}>
-              {formatInterviewStatusLabel(interview.status)}
-            </Badge>
-          }
-        />
-        <KpiStatTile
-          label="Tautan"
-          icon={<Link2Icon className="size-4" aria-hidden="true" />}
-          value={<span className="text-xs">/i/{interview.slug}</span>}
-        />
-        <KpiStatTile
-          label="Sesi Masuk"
-          icon={<UsersIcon className="size-4" aria-hidden="true" />}
-          value={<span className="tabular-nums">{allSessionsCount.totalCount} sesi</span>}
-        />
-        <KpiStatTile
-          label="Webhook Aktif"
-          tone={linkedDestinationIds.length > 0 ? 'success' : 'neutral'}
-          icon={<BellRingIcon className="size-4" aria-hidden="true" />}
-          value={<span className="tabular-nums">{linkedDestinationIds.length} saluran</span>}
-        />
-      </div>
+      {!isEditMode ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <KpiStatTile
+            label="Status"
+            tone={isPublished ? 'success' : 'neutral'}
+            icon={<CheckCircle2Icon className="size-4" aria-hidden="true" />}
+            value={
+              <Badge variant={isPublished ? 'success' : 'squircleNeutral'}>
+                {formatInterviewStatusLabel(interview.status)}
+              </Badge>
+            }
+          />
+          <KpiStatTile
+            label="Tautan"
+            icon={<Link2Icon className="size-4" aria-hidden="true" />}
+            value={<span className="text-xs">/i/{interview.slug}</span>}
+          />
+          <KpiStatTile
+            label="Sesi Masuk"
+            icon={<UsersIcon className="size-4" aria-hidden="true" />}
+            value={<span className="tabular-nums">{allSessionsCount.totalCount} sesi</span>}
+          />
+          <KpiStatTile
+            label="Webhook Aktif"
+            tone={linkedDestinationIds.length > 0 ? 'success' : 'neutral'}
+            icon={<BellRingIcon className="size-4" aria-hidden="true" />}
+            value={<span className="tabular-nums">{linkedDestinationIds.length} saluran</span>}
+          />
+        </div>
+      ) : null}
 
       {isEditMode ? (
         <InterviewBuilderForm
@@ -166,7 +168,6 @@ export async function AdminInterviewDetailPage({
           basePath={detailPath}
           lockedInterviewId={interview.id}
           showInterviewColumn={false}
-          embedded
           headerActions={
             <div className="flex items-center gap-2">
               <ExportResponsesPopover

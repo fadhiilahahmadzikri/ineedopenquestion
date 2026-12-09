@@ -353,11 +353,12 @@ export function applyGhostDomTransforms(params: {
     if (activeBubbleMeta) {
       const tailSide = activeBubbleMeta.tailSide;
       const tipRatioX = resolveBubbleTipRatioX(tailSide);
+      const isSubtitle = activeBubbleMeta.variant === 'subtitle';
       const crownScreenY = computeGhostCrownScreenY({
-        renderY,
+        renderY: isSubtitle ? state.posY : renderY,
         spritePx,
-        scaleY,
-        bobOffset,
+        scaleY: isSubtitle ? depthScale : scaleY,
+        bobOffset: isSubtitle ? 0 : bobOffset,
       });
       const layout = computeBubbleTransform({
         posX: state.posX,

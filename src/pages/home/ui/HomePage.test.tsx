@@ -1,22 +1,83 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PublicInterviewCatalogResult } from '@/entities/interview';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 import { HomePage } from './HomePage';
+import { PublicInterviewCarouselSection } from './PublicInterviewCarouselSection';
 
-describe('HomePage layout and OAuth compliance', () => {
-  it('renders ghost mascot hero, GitHub-only header button, explicit purpose/archive docs, and footer legal links', () => {
-    render(<HomePage />);
+const listPublicPublishedInterviewsMock = vi.fn<() => Promise<PublicInterviewCatalogResult>>();
+
+vi.mock('@/entities/interview/server', () => ({
+  listPublicPublishedInterviews: () => listPublicPublishedInterviewsMock(),
+}));
+
+const SAMPLE_CATALOG: PublicInterviewCatalogResult = {
+  items: [
+    {
+      id: '11111111-1111-4111-8111-111111111111',
+      slug: 'patient-journey',
+      title: 'Wawancara Pengalaman Pasien',
+      description: 'Masukan terkait kenyamanan layanan klinik.',
+      organizerName: 'Amanah Healthcare',
+      organizerSlug: 'amanah-healthcare',
+      questionCount: 12,
+      estimatedMinutes: 5,
+      locale: 'id-ID',
+      selfieMode: 'optional',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    },
+    {
+      id: '22222222-2222-4222-8222-222222222222',
+      slug: 'campus-feedback',
+      title: 'Evaluasi Fasilitas Kampus',
+      description: 'Pendapat mahasiswa terhadap ruang belajar bersama.',
+      organizerName: 'BEM Riset',
+      organizerSlug: 'bem-riset',
+      questionCount: 8,
+      estimatedMinutes: 4,
+      locale: 'id-ID',
+      selfieMode: 'disabled',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+    },
+  ],
+  organizers: [
+    { name: 'Amanah Healthcare', slug: 'amanah-healthcare', interviewCount: 1 },
+    { name: 'BEM Riset', slug: 'bem-riset', interviewCount: 1 },
+  ],
+};
+
+describe('HomePage layout, live mascot hero, creator directory, and OAuth compliance', () => {
+  beforeEach(() => {
+    listPublicPublishedInterviewsMock.mockReset();
+    listPublicPublishedInterviewsMock.mockResolvedValue(SAMPLE_CATALOG);
+  });
+
+  it('renders persuasive hero with stationary RetroGhostMascot, creator search carousel, FAQ, and footer legal links', async () => {
+    render(await HomePage());
 
     expect(
-      screen.getByRole('heading', { level: 1, name: APP_PUBLIC_INFO.APP_NAME }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: /Ceritakan pendapatmu lewat suara/i,
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByAltText('open-question mascot')).toBeInTheDocument();
+
+    expect(screen.getByRole('img', { name: 'Maskot interaktif open-question' })).toBeInTheDocument();
 
     const header = screen.getByRole('banner');
-    const headerGithub = within(header).getByRole('button', { name: /GitHub/i });
-    expect(headerGithub).toHaveAttribute('href', APP_PUBLIC_INFO.GITHUB_REPO_URL);
-    expect(within(header).queryByText(/Admin Sign In|Organizer Sign In/i)).not.toBeInTheDocument();
-    expect(within(header).queryByText(/Privacy Policy/i)).not.toBeInTheDocument();
+    expect(within(header).getByRole('link', { name: /GitHub/i })).toHaveAttribute(
+      'href',
+      APP_PUBLIC_INFO.GITHUB_REPO_URL,
+    );
+    expect(within(header).getByRole('link', { name: /Portal Penyelenggara/i })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.SIGN_IN,
+    );
+
+    const amanahLinks = screen.getAllByRole('link', { name: /Mulai Wawancara/i });
+    expect(amanahLinks[0]).toHaveAttribute('href', PAGE_ROUTES.INTERVIEW_LANDING('patient-journey'));
+    expect(amanahLinks[1]).toHaveAttribute('href', PAGE_ROUTES.INTERVIEW_LANDING('campus-feedback'));
 
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByRole('link', { name: /Privacy Policy/i })).toHaveAttribute(
@@ -39,5 +100,38 @@ describe('HomePage layout and OAuth compliance', () => {
     expect(screen.getByText(/open-source voice interview and response archival/i)).toBeInTheDocument();
     expect(screen.getAllByText(/drive\.file/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Non-Consensual Intimate Imagery/i)).toBeInTheDocument();
+  });
+
+  it('filters interview cards immediately by creator name or organizer pill and renders explicit empty/error states', async () => {
+    const user = userEvent.setup();
+    render(<PublicInterviewCarouselSection initialCatalog={SAMPLE_CATALOG} />);
+
+    expect(screen.getByText('Wawancara Pengalaman Pasien')).toBeInTheDocument();
+    expect(screen.getByText('Evaluasi Fasilitas Kampus')).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText(/Cari nama pembuat atau judul wawancara/i);
+    await user.type(searchInput, 'Amanah');
+
+    expect(screen.getByText('Wawancara Pengalaman Pasien')).toBeInTheDocument();
+    expect(screen.queryByText('Evaluasi Fasilitas Kampus')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Hapus kata kunci pencarian/i }));
+    expect(screen.getByText('Evaluasi Fasilitas Kampus')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /BEM Riset/i }));
+    expect(screen.queryByText('Wawancara Pengalaman Pasien')).not.toBeInTheDocument();
+    expect(screen.getByText('Evaluasi Fasilitas Kampus')).toBeInTheDocument();
+  });
+
+  it('renders error notice and retry action when initial load fails', () => {
+    render(
+      <PublicInterviewCarouselSection
+        initialCatalog={{ items: [], organizers: [] }}
+        initialError="Katalog wawancara belum dapat dimuat."
+      />,
+    );
+
+    expect(screen.getByText('Katalog wawancara belum dapat dimuat.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Coba Lagi/i })).toBeInTheDocument();
   });
 });

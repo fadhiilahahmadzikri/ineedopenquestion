@@ -283,7 +283,7 @@ export function QuestionListEditor({
       title={`Daftar Pertanyaan (${questions.length})`}
       description="Ketuk baris untuk mengubah isi dalam modal, atau seret pegangan kanan untuk menyusun urutan."
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-2.5 pt-0.5 pb-1.5 sm:px-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-52 flex-1 sm:max-w-xs">
             <SearchIcon
@@ -432,6 +432,7 @@ export function QuestionListEditor({
       </DndContext>
 
       <QuestionEditorDialog
+        key={editingQuestion?.id ?? 'closed'}
         open={editingQuestion !== null}
         onOpenChange={(open) => {
           if (!open) setEditingQuestionId(null);

@@ -143,7 +143,7 @@ export function StorageUsageCard({
         title="Status File & Sesi"
         description="Sebaran status rekaman audio di storage dan sesi wawancara yang memenuhi syarat pembersihan."
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
           {kpiItems.map((item) => {
             const Icon = item.icon;
             return (

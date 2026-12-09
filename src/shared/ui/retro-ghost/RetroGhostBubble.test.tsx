@@ -1,7 +1,11 @@
 import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { RETRO_TAIL_MASKS, TAIL_W, resolveBubbleTipRatioX } from './bubble-mask';
+import {
+  BUBBLE_TAIL_HEIGHT,
+  buildUnifiedBubbleSvgPath,
+  resolveBubbleTipRatioX,
+} from './bubble-mask';
 import {
   computeBubbleTransform,
   computeGhostCrownScreenY,
@@ -9,17 +13,17 @@ import {
 } from './motion-helpers';
 import { RetroGhostBubble } from './RetroGhostBubble';
 
-describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
-  it('reveals spoken words progressively in font-sans matching audio currentTimeSec', () => {
+describe('RetroGhostBubble steady unified SVG contour & audio-synced subtitles', () => {
+  it('suppresses premature spoiler bubble before audio starts and reveals words progressively once audio ticks', () => {
     const wrapRef = createRef<HTMLDivElement>();
     const words = [
-      { text: 'Halo', startSec: 0.0, endSec: 0.4 },
-      { text: 'nama', startSec: 0.5, endSec: 0.9 },
+      { text: 'Halo', startSec: 0.2, endSec: 0.5 },
+      { text: 'nama', startSec: 0.6, endSec: 0.9 },
       { text: 'kamu', startSec: 1.0, endSec: 1.4 },
       { text: 'siapa?', startSec: 1.5, endSec: 2.0 },
     ];
 
-    const { rerender } = render(
+    const { container, rerender } = render(
       <RetroGhostBubble
         bubbleWrapRef={wrapRef}
         bubble={{
@@ -28,7 +32,24 @@ describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
           variant: 'subtitle',
           tailSide: 'left',
           words,
-          currentTimeSec: 0.1,
+          currentTimeSec: 0,
+        }}
+      />,
+    );
+
+    expect(screen.queryByText('Halo')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="retro-bubble-contour"]')).toBeNull();
+
+    rerender(
+      <RetroGhostBubble
+        bubbleWrapRef={wrapRef}
+        bubble={{
+          id: 1,
+          text: 'Halo nama kamu siapa?',
+          variant: 'subtitle',
+          tailSide: 'left',
+          words,
+          currentTimeSec: 0.25,
         }}
       />,
     );
@@ -36,6 +57,13 @@ describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
     expect(screen.getByText('Halo')).toBeInTheDocument();
     expect(screen.queryByText('nama')).not.toBeInTheDocument();
     expect(screen.queryByText('siapa?')).not.toBeInTheDocument();
+    expect(container.querySelector('.retro-bubble-float')).toBeNull();
+
+    const svgContour = container.querySelector('[data-slot="retro-bubble-contour"]');
+    const svgPath = container.querySelector('[data-slot="retro-bubble-path"]');
+    expect(svgContour).not.toBeNull();
+    expect(svgPath).not.toBeNull();
+    expect(container.querySelectorAll('canvas')).toHaveLength(0);
 
     rerender(
       <RetroGhostBubble
@@ -57,17 +85,18 @@ describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
     expect(screen.getByText('siapa?')).toBeInTheDocument();
   });
 
-  it('uses an asymmetric left-slanted tail mask and tracks custom HUG bubble dimensions cleanly', () => {
+  it('generates a unified single-path SVG contour integrating body and pointer cleanly', () => {
     expect(resolveBubbleTailSide(200, 400)).toBe('center');
     expect(resolveBubbleTailSide(60, 400)).toBe('left');
     expect(resolveBubbleTailSide(340, 400)).toBe('right');
     expect(resolveBubbleTipRatioX('center')).toBe(0.44);
 
-    // Top row has open seam border so tail blends cleanly into body, and left tip curves down to x=4.
-    expect(RETRO_TAIL_MASKS.left.border[10]).toBe(0);
-    expect(RETRO_TAIL_MASKS.left.fill[9 * TAIL_W + RETRO_TAIL_MASKS.left.tipX]).toBe(1);
-    expect(RETRO_TAIL_MASKS.right.fill[9 * TAIL_W + RETRO_TAIL_MASKS.right.tipX]).toBe(1);
-    expect(RETRO_TAIL_MASKS.left.tipX).toBeLessThan(RETRO_TAIL_MASKS.right.tipX);
+    const leftContour = buildUnifiedBubbleSvgPath({ width: 160, height: 48, tailSide: 'left' });
+    const rightContour = buildUnifiedBubbleSvgPath({ width: 160, height: 48, tailSide: 'right' });
+    expect(leftContour.pathD.startsWith('M ')).toBe(true);
+    expect(leftContour.pathD.endsWith(' Z')).toBe(true);
+    expect(leftContour.tipX).toBeLessThan(rightContour.tipX);
+    expect(leftContour.svgHeight).toBe(48 + BUBBLE_TAIL_HEIGHT + 6);
 
     const crownY = computeGhostCrownScreenY({
       renderY: 208,

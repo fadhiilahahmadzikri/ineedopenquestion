@@ -61,7 +61,7 @@ export function AnswerDetailModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2 pr-6">
             <Badge variant="outline">#{item.questionNumber}</Badge>

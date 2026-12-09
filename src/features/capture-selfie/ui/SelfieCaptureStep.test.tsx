@@ -128,4 +128,34 @@ describe('SelfieCaptureStep seamless full-screen camera UX', () => {
     });
     expect(trackStopSpy).toHaveBeenCalled();
   });
+
+  it('opens the privacy disclaimer AlertDialog reflecting the interview selfie configuration', async () => {
+    render(
+      <SelfieCaptureStep
+        sessionId="ses-ui-3"
+        locale="id-ID"
+        mode="required"
+        aspectRatioLabel="1:1"
+        ratioValue={1}
+        canGoBackToReview={false}
+        onCapturedSuccess={vi.fn()}
+      />,
+    );
+
+    const disclaimerTrigger = screen.getByRole('button', {
+      name: /Privasi & tujuan foto selfie/i,
+    });
+    fireEvent.click(disclaimerTrigger);
+
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.getByText('Penggunaan Foto Selfie')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Pengaturan wawancara ini: Wajib · Bingkai 1:1\./i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mengerti' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+  });
 });

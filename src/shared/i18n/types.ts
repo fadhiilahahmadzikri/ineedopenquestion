@@ -124,6 +124,16 @@ export interface TranslationDictionary {
   selfieChangePhoto: string;
   selfieBackToReview: string;
   selfieRetryCamera: string;
+  selfieShortSkip: string;
+  selfieShortBack: string;
+  selfieShortRetake: string;
+  selfieShortConfirm: string;
+  selfieDisclaimerButton: string;
+  selfieDisclaimerShort: string;
+  selfieDisclaimerTitle: string;
+  selfieDisclaimerBody: string;
+  selfieDisclaimerConfigLine: (mode: 'optional' | 'required', aspectRatioLabel?: string) => string;
+  selfieDisclaimerConfirm: string;
   selfieCameraDeniedTitle: string;
   selfieCameraDeniedHint: string;
   selfieCameraNoDeviceTitle: string;

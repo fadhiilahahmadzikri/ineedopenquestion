@@ -7,6 +7,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -78,7 +79,7 @@ export function QuestionSrtDialog({
           className="font-mono text-xs"
           aria-label="Konten teks SRT audio"
         />
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 sm:justify-between">
           <Button
             type="button"
             variant="outline"
@@ -168,7 +169,7 @@ export function QuestionSrtDialog({
               Tutup
             </Button>
           </div>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

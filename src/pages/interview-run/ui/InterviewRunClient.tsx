@@ -372,6 +372,7 @@ export function InterviewRunClient({
             locale={definition.locale}
             answerCount={answers.length}
             selfieMode={selfieConfig.mode}
+            aspectRatioLabel={aspectRatioLabel}
             hasSelfie={effectiveHasSelfie}
             selfieSrc={
               effectiveHasSelfie

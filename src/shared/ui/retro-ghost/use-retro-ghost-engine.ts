@@ -360,7 +360,8 @@ export function useRetroGhostEngine({
           ? ambientAudioSource.sample(FLUID_AMBIENT_LOBES, elapsed).rawEnergy
           : 0;
       const targetVoice = clamp(Math.max(voiceLevelRef.current, ambientEnergy), 0, 1);
-      smoothedVoice = lerp(smoothedVoice, targetVoice, Math.min(1, dt * 15));
+      const voiceRate = targetVoice > smoothedVoice ? 6.5 : 3.2;
+      smoothedVoice = lerp(smoothedVoice, targetVoice, Math.min(1, dt * voiceRate));
 
       const step = stepGhostBehavior({
         state,
@@ -393,15 +394,15 @@ export function useRetroGhostEngine({
       const palette = buildRetroGhostPalette(currentRgb, fogRgbRef.current, fogFactor);
       const spritePx = resolveSpriteSizePx(sizeRef.current);
       const floatBob =
-        Math.sin(elapsed * (2.2 + smoothedVoice * 1.1)) * (2.6 + smoothedVoice * 0.9) +
-        Math.abs(Math.sin(elapsed * 1.2)) * 1.1;
-      const bobOffset = floatBob + step.rightHopPx * 0.22;
+        Math.sin(elapsed * 1.55) * (2.0 + smoothedVoice * 0.65) +
+        Math.abs(Math.sin(elapsed * 0.95)) * 0.8;
+      const bobOffset = floatBob + step.rightHopPx * 0.18;
 
       renderGhostPixelFrame(ctx, imageData, {
         t: elapsed,
         bobOffset,
         trailX: clamp(-state.smoothVelX * 0.018, -11.5, 11.5),
-        flareVert: clamp(-state.smoothVelY * 0.008, -3.5, 4.0) + smoothedVoice * 0.85,
+        flareVert: clamp(-state.smoothVelY * 0.008, -3.5, 4.0) + smoothedVoice * 0.55,
         gazeYaw: state.currentGazeYaw,
         gazePitch: state.currentGazePitch,
         blinkScaleY: step.blinkScaleY,

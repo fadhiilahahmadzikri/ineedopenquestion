@@ -62,6 +62,15 @@ describe('QuestionMascotPreviewModal', () => {
       listeners.get('play')?.forEach((fn) => fn());
     });
 
+    // While audio is still buffering at t=0, no spoiler bubble is displayed yet.
+    expect(screen.queryByText('Halo,')).not.toBeInTheDocument();
+
+    act(() => {
+      mockAudio.currentTime = 0.05;
+      listeners.get('playing')?.forEach((fn) => fn());
+      listeners.get('timeupdate')?.forEach((fn) => fn());
+    });
+
     expect(screen.getByText('Halo,')).toBeInTheDocument();
 
     act(() => {
