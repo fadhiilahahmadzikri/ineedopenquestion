@@ -35,7 +35,7 @@ export async function SignUpPage({
         path={PAGE_ROUTES.SIGN_UP}
         routing="path"
         signInUrl={PAGE_ROUTES.SIGN_IN}
-        fallbackRedirectUrl={PAGE_ROUTES.ADMIN_HOME}
+        fallbackRedirectUrl={PAGE_ROUTES.SHARED}
       />
     </div>
   );

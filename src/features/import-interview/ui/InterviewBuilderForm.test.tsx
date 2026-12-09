@@ -172,8 +172,18 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     await user.click(screen.getByRole('button', { name: 'Menu aksi wawancara' }));
     await user.click(await screen.findByRole('menuitem', { name: /Mode Flowchart/i }));
 
-    expect(await screen.findByRole('heading', { name: 'Mode Flowchart' })).toBeInTheDocument();
+    const flowchartHeading = await screen.findByRole('heading', { name: 'Mode Flowchart' });
+    expect(flowchartHeading).toBeInTheDocument();
+    const headerRow = flowchartHeading.closest('div')?.parentElement;
+    expect(headerRow?.className).toContain('md:flex-nowrap');
+    expect(flowchartHeading.closest('div')?.className).toContain('min-w-0');
+    expect(flowchartHeading.closest('div')?.className).toContain('flex-1');
+    expect(screen.getByText('Atur alur dan urutan pertanyaan secara visual.')).toHaveClass(
+      'truncate',
+    );
     const animToggle = screen.getByRole('button', { name: 'Tali: Animasi' });
+    expect(animToggle.parentElement?.className).toContain('shrink-0');
+    expect(animToggle.className).toContain('min-w-[122px]');
     expect(animToggle).toHaveAttribute('aria-pressed', 'true');
     await user.click(animToggle);
     expect(screen.getByRole('button', { name: 'Tali: Solid' })).toHaveAttribute(

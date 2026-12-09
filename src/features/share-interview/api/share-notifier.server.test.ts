@@ -28,6 +28,7 @@ describe('buildShareNotificationEmail & ShareNotifier', () => {
 
     expect(newInvite.subject).toBe('Undangan Wawancara Privat - open-question');
     expect(newInvite.html).toContain('Buat Akun &amp; Buka Wawancara');
+    expect(newInvite.html).toContain('tanpa perlu membuat workspace');
     expect(newInvite.html).not.toContain('{{inviter');
     expect(newInvite.text).toContain('https://openquestion.my.id/shared');
 

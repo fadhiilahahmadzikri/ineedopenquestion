@@ -55,8 +55,8 @@ export function RootLayout({ children }: { children: ReactNode }) {
       appearance={CLERK_DARK_APPEARANCE}
       signInUrl={PAGE_ROUTES.SIGN_IN}
       signUpUrl={PAGE_ROUTES.SIGN_UP}
-      signInFallbackRedirectUrl={PAGE_ROUTES.ADMIN_HOME}
-      signUpFallbackRedirectUrl={PAGE_ROUTES.ADMIN_HOME}
+      signInFallbackRedirectUrl={PAGE_ROUTES.SHARED}
+      signUpFallbackRedirectUrl={PAGE_ROUTES.SHARED}
       afterSignOutUrl={PAGE_ROUTES.HOME}
     >
       <html lang="en" className={`${fontVariables} dark`} suppressHydrationWarning>

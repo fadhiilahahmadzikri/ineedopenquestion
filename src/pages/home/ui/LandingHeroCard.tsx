@@ -62,7 +62,7 @@ export function LandingHeroCard() {
                 </a>
 
                 <Link
-                  href={PAGE_ROUTES.SIGN_IN}
+                  href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW}
                   className={cn(
                     buttonVariants({ variant: 'outline' }),
                     'min-h-11 w-full rounded-xl border-white/15 bg-white/[0.06] px-5 text-sm font-medium text-white hover:bg-white/12 sm:w-auto',

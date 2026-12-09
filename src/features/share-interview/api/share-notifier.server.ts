@@ -48,8 +48,8 @@ export function buildShareNotificationEmail(payload: ShareNotificationPayload): 
   const safeHubUrl = escapeHtml(payload.sharedHubUrl);
 
   const introText = isNewAccountInvite
-    ? 'Anda diundang untuk mengikuti sesi wawancara suara privat di open-question. Buat akun menggunakan alamat email ini untuk membuka tautan wawancara.'
-    : 'Akun email Anda baru saja diberi akses ke sesi wawancara suara privat di open-question.';
+    ? 'Anda diundang untuk mengikuti sesi wawancara suara privat di open-question. Masuk atau daftar menggunakan alamat email ini (bisa langsung dengan Google) untuk membuka tautan wawancara, tanpa perlu membuat workspace.'
+    : 'Akun email Anda baru saja diberi akses ke sesi wawancara suara privat di open-question. Masuk dengan alamat email ini untuk memulai wawancara.';
 
   const expiryText = `Akses undangan berlaku selama ${payload.expiresInDays} hari sejak dikirim, kecuali dicabut lebih awal oleh penyelenggara.`;
 

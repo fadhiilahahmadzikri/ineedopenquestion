@@ -50,7 +50,16 @@ export async function AdminWorkspacePage() {
               <ArrowLeftIcon data-icon="inline-start" />
               Dashboard
             </Button>
-          ) : null}
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              render={<Link href={PAGE_ROUTES.SHARED} />}
+              nativeButton={false}
+            >
+              Wawancara Dibagikan
+            </Button>
+          )}
           <SignOutButton redirectUrl={PAGE_ROUTES.HOME}>
             <Button variant="ghost" size="sm">
               <LogOutIcon data-icon="inline-start" />

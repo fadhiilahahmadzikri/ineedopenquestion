@@ -389,21 +389,21 @@ function FlowchartCanvasWorkspace({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3 pr-12 sm:px-5">
-        <div className="min-w-0">
+      <div className="flex flex-col gap-3 border-b border-border/60 px-4 py-3 pr-12 sm:px-5 md:flex-row md:flex-nowrap md:items-center md:justify-between">
+        <div className="min-w-0 flex-1">
           <DialogTitle className="text-base">Mode Flowchart</DialogTitle>
-          <DialogDescription className="text-xs">
-            Hover jalur lalu seret ke node tujuan, klik pensil untuk ubah pertanyaan, atau seret
-            kartu ke kartu lain untuk tukar urutan.
+          <DialogDescription className="truncate text-xs">
+            Atur alur dan urutan pertanyaan secara visual.
           </DialogDescription>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 md:flex-nowrap">
           <Button
             type="button"
             variant={animatedEdges ? 'secondary' : 'outline'}
             size="sm"
             aria-pressed={animatedEdges}
+            className="min-w-[122px] justify-center"
             onClick={() => setAnimatedEdges((prev) => !prev)}
           >
             <ActivityIcon data-icon="inline-start" aria-hidden="true" />

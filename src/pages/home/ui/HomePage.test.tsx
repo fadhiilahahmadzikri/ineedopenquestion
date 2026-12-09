@@ -68,6 +68,10 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
     expect(screen.getByText('Buka Tautan')).toBeInTheDocument();
     expect(screen.getByText('Jawab Lewat Suara')).toBeInTheDocument();
     expect(screen.getByText('Rekaman Tersimpan')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Buat Wawancara' })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.ADMIN_INTERVIEW_NEW,
+    );
 
     const jsonLdEl = container.querySelector('script[type="application/ld+json"]');
     expect(jsonLdEl).not.toBeNull();
