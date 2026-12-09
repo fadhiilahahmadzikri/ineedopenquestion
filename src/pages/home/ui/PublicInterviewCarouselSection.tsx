@@ -7,7 +7,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
-  MessageSquareTextIcon,
   RefreshCwIcon,
   SearchIcon,
   UserRoundIcon,
@@ -323,10 +322,6 @@ export function PublicInterviewCarouselSection({
 
                       <div className="space-y-3.5 pt-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant="squircleNeutral">
-                            <MessageSquareTextIcon className="size-3" aria-hidden="true" />
-                            {item.questionCount} pertanyaan
-                          </Badge>
                           <Badge variant="squircleSky">
                             <ClockIcon className="size-3" aria-hidden="true" />~
                             {item.estimatedMinutes} mnt

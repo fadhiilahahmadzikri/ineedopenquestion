@@ -157,11 +157,11 @@ export function StorageObjectListSection({
                     aria-label="Pilih semua file yang tampil"
                   />
                 </TableHead>
-                <TableHead>File &amp; Status DB</TableHead>
-                <TableHead>Jenis</TableHead>
-                <TableHead>Ukuran</TableHead>
-                <TableHead>Diubah</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
+                <TableHead>File</TableHead>
+                <TableHead className="w-24">Jenis</TableHead>
+                <TableHead className="w-24">Ukuran</TableHead>
+                <TableHead className="w-36">Diubah</TableHead>
+                <TableHead className="w-36 text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -177,44 +177,49 @@ export function StorageObjectListSection({
                         aria-label={`Pilih ${item.key}`}
                       />
                     </TableCell>
-                    <TableCell className="max-w-[260px] whitespace-normal">
-                      <div className="space-y-1">
-                        <p className="truncate text-xs text-foreground" title={item.key}>
+                    <TableCell className="w-[42%] max-w-[240px] min-w-[190px] whitespace-normal sm:max-w-[320px]">
+                      <div className="min-w-0 max-w-full space-y-1.5 overflow-hidden">
+                        <p className="truncate text-xs font-medium text-foreground" title={item.key}>
                           {item.key}
                         </p>
                         {item.dbRef ? (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="secondary" className="text-[11px]">
-                              {item.dbRef.entity === 'answer' ? 'Jawaban' : 'Selfie'} ·{' '}
-                              {item.dbRef.interviewTitle}
+                          <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden">
+                            <Badge variant="secondary" className="shrink-0 text-[11px]">
+                              {item.dbRef.entity === 'answer' ? 'Jawaban' : 'Selfie'}
                             </Badge>
+                            <span
+                              className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground"
+                              title={item.dbRef.interviewTitle}
+                            >
+                              {item.dbRef.interviewTitle}
+                            </span>
                             {item.dbRef.archivedAt ? (
-                              <Badge variant="outline" className="text-[11px]">
-                                Sudah Diarsipkan
+                              <Badge variant="outline" className="shrink-0 text-[11px]">
+                                Diarsipkan
                               </Badge>
                             ) : null}
                           </div>
                         ) : (
                           <Badge variant="outline" className="text-[11px]">
-                            File Yatim / Manual
+                            Manual
                           </Badge>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         {item.kind === 'audio' ? (
-                          <FileAudioIcon className="size-3.5" aria-hidden="true" />
+                          <FileAudioIcon className="size-3.5 shrink-0" aria-hidden="true" />
                         ) : (
-                          <ImageIcon className="size-3.5" aria-hidden="true" />
+                          <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
                         )}
                         {item.kind === 'audio' ? 'Audio' : 'Gambar'}
                       </span>
                     </TableCell>
-                    <TableCell className="text-xs tabular-nums">
+                    <TableCell className="text-xs whitespace-nowrap tabular-nums">
                       {formatBytes(item.sizeBytes)}
                     </TableCell>
-                    <TableCell className="text-xs tabular-nums text-muted-foreground">
+                    <TableCell className="text-xs whitespace-nowrap tabular-nums text-muted-foreground">
                       {new Date(item.lastModifiedAt).toLocaleString('id-ID')}
                     </TableCell>
                     <TableCell className="text-right">

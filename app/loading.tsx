@@ -1,1 +1,1 @@
-export { LandingSkeleton as default } from '@/widgets/page-skeletons';
+export { AuthCardSkeleton as default } from '@/widgets/page-skeletons';

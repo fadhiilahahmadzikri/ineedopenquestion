@@ -7,7 +7,7 @@ import {
   hasMultipleVideoInputs,
   requestCameraStream,
   type CameraFacingMode,
-} from '../lib/camera-permission';
+} from '@/shared/lib/voice';
 import { captureVideoFrameAsBlob, type EncodedSelfieCapture } from '../lib/image-encode';
 import { selfieCameraMachine } from './camera.machine';
 

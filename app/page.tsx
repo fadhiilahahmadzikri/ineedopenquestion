@@ -1,5 +1,8 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { HomePage } from '@/pages/home';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
+import { LandingSkeleton } from '@/widgets/page-skeletons';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,4 +38,10 @@ export const metadata: Metadata = {
   },
 };
 
-export { HomePage as default } from '@/pages/home';
+export default function RootHomePage() {
+  return (
+    <Suspense fallback={<LandingSkeleton />}>
+      <HomePage />
+    </Suspense>
+  );
+}

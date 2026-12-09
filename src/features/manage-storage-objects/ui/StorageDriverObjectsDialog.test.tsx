@@ -78,6 +78,10 @@ describe('StorageDriverObjectsDialog', () => {
 
     expect(await screen.findByText('iv-1/sess-1/ans-1.webm')).toBeInTheDocument();
     expect(screen.getByText('admin-manual/orphan-selfie.webp')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'File' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Status DB/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Jawaban')).toBeInTheDocument();
+    expect(screen.getByText('Survei Klinik')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Gambar (1)' }));
     expect(screen.queryByText('iv-1/sess-1/ans-1.webm')).not.toBeInTheDocument();

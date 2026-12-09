@@ -1,5 +1,5 @@
 import { assign, setup } from 'xstate';
-import type { CameraBlockedReason, CameraFacingMode } from '../lib/camera-permission';
+import type { CameraBlockedReason, CameraFacingMode } from '@/shared/lib/voice';
 
 export interface SelfieCameraContext {
   facingMode: CameraFacingMode;

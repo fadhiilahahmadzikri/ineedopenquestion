@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { FileSlidersIcon, SaveIcon, XIcon } from 'lucide-react';
+import { FileSlidersIcon, SaveIcon, Undo2Icon, XIcon } from 'lucide-react';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
@@ -23,6 +23,7 @@ interface InterviewBuilderSidebarAsideProps {
   selectedInactiveCount?: number;
   actionsSlot?: ReactNode;
   onOpenJsonModal: () => void;
+  onDiscardChanges?: () => void;
   onBulkSetDisabled?: (disabled: boolean) => void;
   onClearSelection?: () => void;
 }
@@ -46,6 +47,7 @@ export function InterviewBuilderSidebarAside({
   selectedInactiveCount = 0,
   actionsSlot,
   onOpenJsonModal,
+  onDiscardChanges,
   onBulkSetDisabled,
   onClearSelection,
 }: InterviewBuilderSidebarAsideProps) {
@@ -122,21 +124,37 @@ export function InterviewBuilderSidebarAside({
               </div>
             ) : null}
 
-            <div className="flex items-center gap-2">
-              <Button
-                type="submit"
-                form="interview-builder-form"
-                className="min-h-10 flex-1"
-                disabled={submitting}
-              >
-                {submitting ? (
-                  <Spinner data-icon="inline-start" aria-hidden="true" />
-                ) : (
-                  <SaveIcon data-icon="inline-start" aria-hidden="true" />
-                )}
-                {isEditingExisting ? 'Simpan' : 'Terbitkan'}
-              </Button>
-              {actionsSlot}
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="submit"
+                  form="interview-builder-form"
+                  className="min-h-10 flex-1"
+                  disabled={submitting}
+                >
+                  {submitting ? (
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
+                  ) : (
+                    <SaveIcon data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  {isEditingExisting ? 'Simpan' : 'Terbitkan'}
+                </Button>
+                {actionsSlot}
+              </div>
+
+              {onDiscardChanges && unsavedChangesCount > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-muted-foreground hover:text-foreground"
+                  disabled={submitting}
+                  onClick={onDiscardChanges}
+                >
+                  <Undo2Icon data-icon="inline-start" aria-hidden="true" />
+                  Batalkan perubahan ({unsavedChangesCount})
+                </Button>
+              ) : null}
             </div>
 
             <div className="space-y-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">

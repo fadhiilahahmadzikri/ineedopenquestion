@@ -53,4 +53,11 @@ export {
   type MicFailure,
   type MicPermission,
 } from './permission';
+export {
+  classifyCameraError,
+  hasMultipleVideoInputs,
+  requestCameraStream,
+  type CameraBlockedReason,
+  type CameraFacingMode,
+} from './camera-permission';
 export { WebSpeechEngine, type SpeechEngine, type SpeechEvent } from './web-speech-engine';

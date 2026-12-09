@@ -77,6 +77,9 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
     expect(screen.queryByText(/Selfie opsional/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Selfie wajib/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Menampilkan \d+ wawancara/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/12 pertanyaan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/8 pertanyaan/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/~5 mnt/i)).toBeInTheDocument();
     expect(container.querySelectorAll('a[href="/privacy"]')).toHaveLength(1);
     expect(container.querySelectorAll('a[href="/terms"]')).toHaveLength(1);
 

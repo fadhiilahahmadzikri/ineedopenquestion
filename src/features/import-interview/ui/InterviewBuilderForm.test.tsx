@@ -63,12 +63,17 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(screen.getByRole('spinbutton', { name: 'Batas rekam' })).toHaveValue('90');
     expect(screen.getByRole('spinbutton', { name: 'Simpan data' })).toHaveValue('365');
     expect(screen.getByRole('heading', { name: 'Layar Persetujuan Awal' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: /Alur Jawaban & Dokumentasi Foto Selfie/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: /Halaman Terima Kasih & Suara Penutup/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Alur Jawaban' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dokumentasi Foto Selfie' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Halaman Terima Kasih' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Suara Penutup' })).toBeInTheDocument();
+    const endLabelInput = screen.getByLabelText(/Label Tombol Aksi Penutup/i);
+    const endUrlInput = screen.getByLabelText(/URL Tombol Aksi Penutup/i);
+    expect(endLabelInput.closest('.sm\\:grid-cols-2')).toContainElement(endUrlInput);
+    await user.click(screen.getByRole('radio', { name: 'Wajib' }));
+    expect(screen.getByRole('button', { name: 'Atur rasio bingkai kamera' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Nonaktif' }));
+    expect(screen.queryByRole('button', { name: 'Atur rasio bingkai kamera' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Kembali ke Daftar Pertanyaan/i }));
     await user.click(screen.getByRole('button', { name: /Kembali ke Informasi Umum/i }));
     expect(screen.getByRole('tab', { name: 'Informasi Umum' })).toHaveAttribute(
@@ -126,5 +131,12 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
 
     expect(screen.getByText('Nonaktif')).toBeInTheDocument();
     expect(screen.getAllByText('1 perubahan belum disimpan').length).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('button', { name: /Batalkan perubahan \(1\)/i }));
+    expect(await screen.findByText('Batalkan semua perubahan?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ya, Batalkan' }));
+
+    expect(screen.queryByText(/perubahan belum disimpan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Terbitkan & Simpan')).not.toBeInTheDocument();
   });
 });

@@ -6,7 +6,7 @@ export type CameraBlockedReason =
   | 'busy'
   | 'insecure_or_unsupported';
 
-export function isCameraSupported(): boolean {
+function isCameraSupported(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   return Boolean(
     window.isSecureContext &&

@@ -1,8 +1,11 @@
 'use client';
 
+import { useState } from 'react';
+import { ArrowUpRightIcon } from 'lucide-react';
 import {
   INTERVIEW_FIELD_LIMITS,
-  type SelfieAspectRatio,
+  SELFIE_ASPECT_PRESETS,
+  computeSelfieAspectMetrics,
   type SelfieMode,
 } from '@/entities/interview';
 import { Button } from '@/shared/ui/button';
@@ -14,6 +17,7 @@ import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import type { InterviewBuilderDraft } from '../model/builder';
 import { QuestionAudioField } from './QuestionAudioField';
+import { SelfieFrameRatioDialog } from './SelfieFrameRatioDialog';
 
 interface InterviewAdvancedSettingsCardProps {
   interviewId?: string;
@@ -24,8 +28,8 @@ interface InterviewAdvancedSettingsCardProps {
 }
 
 /**
- * Renders advanced interview settings broken into calm, vertically stacked
- * Clerk-style setting sections (bounds, opening consent, flow/selfie, closing).
+ * Renders advanced interview settings broken into focused, vertically stacked
+ * Clerk-style setting sections (bounds, consent, flow, selfie, closing screen, closing voice).
  */
 export function InterviewAdvancedSettingsCard({
   interviewId,
@@ -34,6 +38,8 @@ export function InterviewAdvancedSettingsCard({
   getError,
   onTouchField,
 }: InterviewAdvancedSettingsCardProps) {
+  const [ratioModalOpen, setRatioModalOpen] = useState(false);
+
   const maxSecError = getError?.('defaultMaxAnswerSeconds');
   const retentionError = getError?.('retentionDays');
   const consentTitleError = getError?.('consentTitle');
@@ -43,6 +49,17 @@ export function InterviewAdvancedSettingsCard({
   const endAudioError = getError?.('endAudioUrl');
   const endActionLabelError = getError?.('endActionLabel');
   const endActionUrlError = getError?.('endActionUrl');
+
+  const ratioMetrics = computeSelfieAspectMetrics(
+    draft.selfieAspectRatio,
+    draft.selfieCustomWidth,
+    draft.selfieCustomHeight,
+  );
+  const matchedPreset = SELFIE_ASPECT_PRESETS.find((p) => p.value === draft.selfieAspectRatio);
+  const ratioSummary =
+    draft.selfieAspectRatio === 'custom'
+      ? `Kustom (${ratioMetrics.label})`
+      : (matchedPreset?.label ?? ratioMetrics.label);
 
   return (
     <div className="flex flex-col gap-6">
@@ -144,8 +161,8 @@ export function InterviewAdvancedSettingsCard({
       </GroupedSection>
 
       <GroupedSection
-        title="Alur Jawaban &amp; Dokumentasi Foto Selfie"
-        description="Kontrol konfirmasi tiap pertanyaan, halaman ulasan, dan pengambilan foto selfie."
+        title="Alur Jawaban"
+        description="Kontrol konfirmasi tiap pertanyaan dan halaman peninjauan sebelum pengiriman final."
       >
         <GroupedList>
           <GroupedListItem interactive className="flex items-center justify-between gap-4">
@@ -177,8 +194,15 @@ export function InterviewAdvancedSettingsCard({
               onCheckedChange={(checked) => onUpdateDraft({ finalReview: checked })}
             />
           </GroupedListItem>
+        </GroupedList>
+      </GroupedSection>
 
-          <GroupedListItem className="space-y-4">
+      <GroupedSection
+        title="Dokumentasi Foto Selfie"
+        description="Kewajiban pengambilan foto selfie responden dan proporsi bingkai kamera."
+      >
+        <GroupedList>
+          <GroupedListItem>
             <Field>
               <FieldLabel>Kebutuhan Selfie</FieldLabel>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kebutuhan Selfie">
@@ -203,77 +227,33 @@ export function InterviewAdvancedSettingsCard({
                 ))}
               </div>
             </Field>
-
-            {draft.selfieMode !== 'disabled' ? (
-              <Field>
-                <FieldLabel>Rasio Bingkai Kamera</FieldLabel>
-                <div
-                  className="flex flex-wrap gap-2"
-                  role="radiogroup"
-                  aria-label="Rasio Bingkai Kamera"
-                >
-                  {(
-                    [
-                      { value: '1:1', label: '1:1 Persegi' },
-                      { value: '4:3', label: '4:3 Lanskap' },
-                      { value: '16:9', label: '16:9 Lebar' },
-                      { value: 'custom', label: 'Kustom' },
-                    ] as ReadonlyArray<{ value: SelfieAspectRatio; label: string }>
-                  ).map((ratio) => (
-                    <Button
-                      key={ratio.value}
-                      type="button"
-                      size="sm"
-                      variant={draft.selfieAspectRatio === ratio.value ? 'default' : 'outline'}
-                      role="radio"
-                      aria-checked={draft.selfieAspectRatio === ratio.value}
-                      onClick={() => onUpdateDraft({ selfieAspectRatio: ratio.value })}
-                    >
-                      {ratio.label}
-                    </Button>
-                  ))}
-                </div>
-              </Field>
-            ) : null}
-
-            {draft.selfieMode !== 'disabled' && draft.selfieAspectRatio === 'custom' ? (
-              <div className="grid max-w-sm grid-cols-2 gap-3 rounded-xl border border-border/60 bg-surface-tray p-3">
-                <ScrubField
-                  id="builder-selfie-width"
-                  label="Lebar"
-                  value={draft.selfieCustomWidth}
-                  defaultValue={4}
-                  min={1}
-                  max={100}
-                  step={1}
-                  coarseMultiplier={5}
-                  fineMultiplier={1}
-                  sensitivity={3}
-                  onChange={(next) => onUpdateDraft({ selfieCustomWidth: next })}
-                  className="w-full"
-                />
-                <ScrubField
-                  id="builder-selfie-height"
-                  label="Tinggi"
-                  value={draft.selfieCustomHeight}
-                  defaultValue={3}
-                  min={1}
-                  max={100}
-                  step={1}
-                  coarseMultiplier={5}
-                  fineMultiplier={1}
-                  sensitivity={3}
-                  onChange={(next) => onUpdateDraft({ selfieCustomHeight: next })}
-                  className="w-full"
-                />
-              </div>
-            ) : null}
           </GroupedListItem>
+
+          {draft.selfieMode !== 'disabled' ? (
+            <GroupedListItem className="flex items-center justify-between gap-4">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-sm font-medium text-foreground">Rasio Bingkai Kamera</p>
+                <p className="text-xs text-muted-foreground">
+                  Aktif: {ratioSummary} — pratinjau langsung kamera &amp; rasio bingkai.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-9 shrink-0 rounded-xl"
+                aria-label="Atur rasio bingkai kamera"
+                onClick={() => setRatioModalOpen(true)}
+              >
+                <ArrowUpRightIcon className="size-4" aria-hidden="true" />
+              </Button>
+            </GroupedListItem>
+          ) : null}
         </GroupedList>
       </GroupedSection>
 
       <GroupedSection
-        title="Halaman Terima Kasih &amp; Suara Penutup"
+        title="Halaman Terima Kasih"
         description="Tampilan penutup setelah wawancara selesai dikirim beserta tombol aksi opsional."
       >
         <GroupedList>
@@ -302,7 +282,55 @@ export function InterviewAdvancedSettingsCard({
               />
               <FieldError errors={endMessageError ? [{ message: endMessageError }] : undefined} />
             </Field>
+          </GroupedListItem>
 
+          <GroupedListItem>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field data-invalid={Boolean(endActionLabelError)}>
+                <FieldLabel htmlFor="iv-end-action-label">
+                  Label Tombol Aksi Penutup (opsional)
+                </FieldLabel>
+                <Input
+                  id="iv-end-action-label"
+                  placeholder="Contoh: Kembali ke Beranda"
+                  value={draft.endActionLabel}
+                  aria-invalid={Boolean(endActionLabelError) || undefined}
+                  onChange={(e) => onUpdateDraft({ endActionLabel: e.target.value })}
+                  onBlur={() => onTouchField?.('endActionLabel')}
+                />
+                <FieldError
+                  errors={endActionLabelError ? [{ message: endActionLabelError }] : undefined}
+                />
+              </Field>
+
+              <Field data-invalid={Boolean(endActionUrlError)}>
+                <FieldLabel htmlFor="iv-end-action-url">
+                  URL Tombol Aksi Penutup (opsional)
+                </FieldLabel>
+                <Input
+                  id="iv-end-action-url"
+                  type="url"
+                  placeholder="https://contoh.id/selesai"
+                  value={draft.endActionUrl}
+                  aria-invalid={Boolean(endActionUrlError) || undefined}
+                  onChange={(e) => onUpdateDraft({ endActionUrl: e.target.value })}
+                  onBlur={() => onTouchField?.('endActionUrl')}
+                />
+                <FieldError
+                  errors={endActionUrlError ? [{ message: endActionUrlError }] : undefined}
+                />
+              </Field>
+            </div>
+          </GroupedListItem>
+        </GroupedList>
+      </GroupedSection>
+
+      <GroupedSection
+        title="Suara Penutup"
+        description="Audio pesan penutup yang dibacakan maskot pada halaman selesai."
+      >
+        <GroupedList>
+          <GroupedListItem>
             <QuestionAudioField
               interviewId={interviewId}
               locale={draft.locale}
@@ -331,46 +359,17 @@ export function InterviewAdvancedSettingsCard({
               onBlur={() => onTouchField?.('endAudioUrl')}
             />
           </GroupedListItem>
-
-          <GroupedListItem className="space-y-4">
-            <Field data-invalid={Boolean(endActionLabelError)}>
-              <FieldLabel htmlFor="iv-end-action-label">
-                Label Tombol Aksi Penutup (opsional)
-              </FieldLabel>
-              <Input
-                id="iv-end-action-label"
-                placeholder="Contoh: Kembali ke Beranda"
-                value={draft.endActionLabel}
-                aria-invalid={Boolean(endActionLabelError) || undefined}
-                onChange={(e) => onUpdateDraft({ endActionLabel: e.target.value })}
-                onBlur={() => onTouchField?.('endActionLabel')}
-                className="sm:max-w-md"
-              />
-              <FieldError
-                errors={endActionLabelError ? [{ message: endActionLabelError }] : undefined}
-              />
-            </Field>
-
-            <Field data-invalid={Boolean(endActionUrlError)}>
-              <FieldLabel htmlFor="iv-end-action-url">
-                URL Tombol Aksi Penutup (opsional)
-              </FieldLabel>
-              <Input
-                id="iv-end-action-url"
-                type="url"
-                placeholder="https://contoh.id/selesai"
-                value={draft.endActionUrl}
-                aria-invalid={Boolean(endActionUrlError) || undefined}
-                onChange={(e) => onUpdateDraft({ endActionUrl: e.target.value })}
-                onBlur={() => onTouchField?.('endActionUrl')}
-              />
-              <FieldError
-                errors={endActionUrlError ? [{ message: endActionUrlError }] : undefined}
-              />
-            </Field>
-          </GroupedListItem>
         </GroupedList>
       </GroupedSection>
+
+      <SelfieFrameRatioDialog
+        open={ratioModalOpen}
+        onOpenChange={setRatioModalOpen}
+        aspectRatio={draft.selfieAspectRatio}
+        customWidth={draft.selfieCustomWidth}
+        customHeight={draft.selfieCustomHeight}
+        onChange={onUpdateDraft}
+      />
     </div>
   );
 }

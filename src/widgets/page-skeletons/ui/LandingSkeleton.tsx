@@ -31,7 +31,6 @@ export function PublicCarouselCardsSkeleton() {
               </div>
               <div className="space-y-3.5 pt-1">
                 <div className="flex gap-1.5">
-                  <Skeleton className="h-5 w-24 rounded-md" />
                   <Skeleton className="h-5 w-16 rounded-md" />
                 </div>
                 <Skeleton className="h-11 w-full rounded-xl" />

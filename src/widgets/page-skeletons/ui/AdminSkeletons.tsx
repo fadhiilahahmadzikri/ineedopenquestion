@@ -224,3 +224,86 @@ export function AdminWorkspaceSkeleton() {
     </div>
   );
 }
+
+/** Neutral centered card skeleton for root fallback and auth routes (`/sign-in`, `/sign-up`, `/admin/login`). */
+export function AuthCardSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat halaman"
+      className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center px-4 py-10"
+    >
+      <Card variant="tray" className="w-full p-1.5">
+        <div className="space-y-4 rounded-xl bg-card p-6 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
+          <div className="flex flex-col items-center gap-2">
+            <Skeleton className="size-10 rounded-xl" />
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-3.5 w-56" />
+          </div>
+          <div className="space-y-3 pt-2">
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/** Full inset admin shell + content skeleton while protected admin layout and auth resolve. */
+export function AdminShellSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat dashboard admin"
+      className="flex min-h-svh w-full bg-sidebar"
+    >
+      <aside
+        aria-hidden="true"
+        className="hidden w-64 shrink-0 flex-col justify-between p-3 md:flex"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5 px-2 py-1.5">
+            <Skeleton className="size-8 rounded-lg" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </div>
+          <div className="space-y-1.5 pt-2">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className="flex items-center gap-2.5 px-2.5 py-2">
+                <Skeleton className="size-4 rounded" />
+                <Skeleton className="h-3.5 w-28" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 px-2 py-2">
+          <Skeleton className="size-8 rounded-full" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3 w-32" />
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col p-2">
+        <div className="flex min-h-full flex-1 flex-col rounded-2xl border border-border/60 bg-background">
+          <div className="flex h-14 items-center justify-between border-b border-border/60 px-4 md:px-6">
+            <div className="flex items-center gap-3">
+              <Skeleton className="size-8 rounded-lg" />
+              <Skeleton className="h-4 w-44" />
+            </div>
+            <Skeleton className="size-8 rounded-lg" />
+          </div>
+          <div className="flex-1 px-4 pb-8 md:px-6">
+            <AdminGenericSkeleton />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

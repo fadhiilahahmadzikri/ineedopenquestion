@@ -313,7 +313,7 @@ export function AdminSessionsFilterBar({
               aria-label="Filter tanggal sesi"
               className={cn(
                 'justify-start gap-2 font-normal',
-                hasDateFilter ? 'border-primary/50 text-foreground' : 'text-muted-foreground',
+                hasDateFilter ? 'ring-1 ring-primary/50 text-foreground' : 'text-muted-foreground',
               )}
             />
           }

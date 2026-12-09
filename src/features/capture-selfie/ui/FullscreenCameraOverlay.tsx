@@ -14,7 +14,7 @@ import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
-import type { CameraBlockedReason, CameraFacingMode } from '../lib/camera-permission';
+import type { CameraBlockedReason, CameraFacingMode } from '@/shared/lib/voice';
 import type { SelfieCameraStage } from '../model/use-selfie-camera';
 
 interface FullscreenCameraOverlayProps {

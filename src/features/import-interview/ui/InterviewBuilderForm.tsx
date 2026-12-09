@@ -79,6 +79,7 @@ export function InterviewBuilderForm({
 
   const [activeSection, setActiveSection] = useState<BuilderSectionTab>('general');
   const [jsonModalOpen, setJsonModalOpen] = useState(false);
+  const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pendingDefinition, setPendingDefinition] = useState<InterviewDefinition | null>(null);
 
@@ -201,6 +202,16 @@ export function InterviewBuilderForm({
     }
 
     setPendingDefinition(builderDraftToDefinition(draft));
+  }
+
+  function handleDiscardAllChanges() {
+    setDraft(savedBaseline.draft);
+    setLinkedDestIds(savedBaseline.destIds);
+    setSelectedQuestionIds([]);
+    setSlugTouched(Boolean(initialDefinition));
+    validation.reset();
+    setDiscardDialogOpen(false);
+    toast.success('Perubahan yang belum disimpan telah dibatalkan.');
   }
 
   function handleLoadJsonToVisual(def: InterviewDefinition) {
@@ -374,6 +385,7 @@ export function InterviewBuilderForm({
           selectedInactiveCount={selectedInactiveCount}
           actionsSlot={actionsSlot}
           onOpenJsonModal={() => setJsonModalOpen(true)}
+          onDiscardChanges={() => setDiscardDialogOpen(true)}
           onBulkSetDisabled={handleBulkSetDisabled}
           onClearSelection={() => setSelectedQuestionIds([])}
         />
@@ -414,6 +426,16 @@ export function InterviewBuilderForm({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmActionDialog
+        open={discardDialogOpen}
+        onOpenChange={setDiscardDialogOpen}
+        title="Batalkan semua perubahan?"
+        description={`Sebanyak ${unsavedChangesCount} perubahan belum disimpan akan dikembalikan ke kondisi tersimpan terakhir.`}
+        confirmLabel="Ya, Batalkan"
+        variant="destructive"
+        onConfirm={handleDiscardAllChanges}
+      />
 
       <ConfirmActionDialog
         open={pendingDefinition !== null}
