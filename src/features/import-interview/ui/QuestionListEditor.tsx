@@ -18,6 +18,7 @@ import {
 } from '@dnd-kit/sortable';
 import { GitBranchIcon, PlusIcon } from 'lucide-react';
 import { validateQuestionAudioUrl } from '@/entities/interview';
+import { triggerJsonDownload } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
@@ -480,6 +481,18 @@ export function QuestionListEditor({
         }
         confirmLabel="Hapus"
         variant="destructive"
+        backupAction={{
+          label: 'Backup & Hapus',
+          onConfirmWithBackup: () => {
+            if (deleteTargetIndex !== null) {
+              const target = questions[deleteTargetIndex];
+              if (target) {
+                triggerJsonDownload(target, `backup-pertanyaan-${target.id}.json`);
+              }
+              removeAt(deleteTargetIndex);
+            }
+          },
+        }}
         onConfirm={() => {
           if (deleteTargetIndex !== null) {
             removeAt(deleteTargetIndex);

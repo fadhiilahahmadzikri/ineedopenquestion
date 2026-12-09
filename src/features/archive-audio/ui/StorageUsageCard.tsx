@@ -7,12 +7,14 @@ import {
   DatabaseIcon,
   HardDriveIcon,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   SupabaseQuotaKpiGrid,
   type AudioStorageStats,
   type QuotaPurgeMenuAction,
   type SupabaseDatabaseQuotaStats,
 } from '@/entities/answer';
+import { downloadSessionsBackupZip } from '@/entities/session';
 import type { StorageProviderId } from '@/shared/api';
 import { formatBytes } from '@/shared/lib/utils';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -53,6 +55,26 @@ export function StorageUsageCard({
   renderQuotaGrid,
 }: StorageUsageCardProps) {
   const [confirmCleanupOpen, setConfirmCleanupOpen] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
+
+  async function handleBackupBeforeCleanup() {
+    setBackingUp(true);
+    try {
+      await downloadSessionsBackupZip({
+        filenamePrefix: `backup-audio-terarsip-${new Date().toISOString().slice(0, 10)}`,
+      });
+      setConfirmCleanupOpen(false);
+      onPurgeAlreadyArchived();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? `Gagal membuat backup lokal: ${err.message}`
+          : 'Gagal mengunduh file backup sebelum membersihkan storage.',
+      );
+    } finally {
+      setBackingUp(false);
+    }
+  }
   const readyArchiveCount = stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount;
   const readyArchiveBytes = stats.unarchivedCompletedBytes + stats.unarchivedAbandonedBytes;
 
@@ -155,6 +177,12 @@ export function StorageUsageCard({
         pendingLabel="Membersihkan..."
         variant="destructive"
         pending={purging}
+        backupAction={{
+          label: 'Backup & Bersihkan',
+          pendingLabel: 'Membackup...',
+          pending: backingUp,
+          onConfirmWithBackup: handleBackupBeforeCleanup,
+        }}
         onConfirm={() => {
           setConfirmCleanupOpen(false);
           onPurgeAlreadyArchived();

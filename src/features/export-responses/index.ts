@@ -12,7 +12,10 @@ export {
   type ExportJobState,
   type StartExportJobInput,
 } from './model/export-jobs-provider';
-export { retryAnswerTranscriptionClient } from './api/sessions.client';
+export {
+  deleteSessionsBatchClient,
+  retryAnswerTranscriptionClient,
+} from './api/sessions.client';
 export { useAdminSessionsQuery } from './model/use-admin-sessions-query';
 export { useSessionAnswersQuery } from './model/use-session-answers-query';
 export { ExportJobsTray } from './ui/ExportJobsTray';

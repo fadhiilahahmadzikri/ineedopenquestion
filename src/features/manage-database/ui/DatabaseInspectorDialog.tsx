@@ -12,7 +12,7 @@ import {
 import { toast } from 'sonner';
 import type { SupabaseDatabaseQuotaStats } from '@/entities/answer';
 import { ApiHttpError } from '@/shared/api';
-import { formatBytes } from '@/shared/lib/utils';
+import { formatBytes, triggerJsonDownload } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -83,6 +83,7 @@ export function DatabaseInspectorDialog({
 
   const [deleteTargets, setDeleteTargets] = useState<DbPkRecord[] | null>(null);
   const [deleteRelatedStorage, setDeleteRelatedStorage] = useState(true);
+  const [backingUp, setBackingUp] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const loadRows = useCallback(async (tableName: string, targetPage: number, query: string) => {
@@ -192,8 +193,36 @@ export function DatabaseInspectorDialog({
     }
   }
 
-  async function handleConfirmDelete() {
+  async function handleConfirmDelete(withBackup = false) {
     if (!activeMeta || !deleteTargets || deleteTargets.length === 0) return;
+
+    if (withBackup) {
+      setBackingUp(true);
+      try {
+        const targetKeySet = new Set(
+          deleteTargets.map((pk) => buildDbRowPkKey(primaryKeys, pk as DbRowRecord)),
+        );
+        const matchedRows = rows.filter((row) =>
+          targetKeySet.has(buildDbRowPkKey(primaryKeys, row)),
+        );
+        triggerJsonDownload(
+          {
+            table: activeMeta.name,
+            exportedAt: new Date().toISOString(),
+            rowCount: matchedRows.length > 0 ? matchedRows.length : deleteTargets.length,
+            rows: matchedRows.length > 0 ? matchedRows : deleteTargets,
+          },
+          `backup-${activeMeta.name}-${deleteTargets.length}-rows.json`,
+        );
+      } catch (err) {
+        setBackingUp(false);
+        toast.error(err instanceof Error ? err.message : 'Gagal membuat backup baris database.');
+        return;
+      } finally {
+        setBackingUp(false);
+      }
+    }
+
     setDeleting(true);
     try {
       const res = await bulkDeleteDatabaseRowsClient({
@@ -434,7 +463,13 @@ export function DatabaseInspectorDialog({
         pendingLabel="Menghapus..."
         variant="destructive"
         pending={deleting}
-        onConfirm={() => void handleConfirmDelete()}
+        backupAction={{
+          label: 'Backup & Hapus',
+          pendingLabel: 'Membackup...',
+          pending: backingUp,
+          onConfirmWithBackup: () => handleConfirmDelete(true),
+        }}
+        onConfirm={() => handleConfirmDelete(false)}
       >
         {(activeMeta && activeMeta.cascadeChildren.length > 0) || activeMeta?.supportsStorageCleanup ? (
           <div className="space-y-2.5 text-xs">

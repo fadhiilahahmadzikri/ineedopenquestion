@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { downloadSessionsBackupZip } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -23,6 +24,7 @@ export function useInterviewLifecycleActions({
 }: UseInterviewLifecycleOptions) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingToggle, setPendingToggle] = useState<boolean | null>(null);
@@ -58,7 +60,34 @@ export function useInterviewLifecycleActions({
     }
   }
 
-  async function handleDelete() {
+  async function handleDelete(withBackup = false) {
+    if (withBackup) {
+      setBackingUp(true);
+      try {
+        await downloadSessionsBackupZip({
+          interviewId,
+          filenamePrefix: `backup-${slug}`,
+          fallbackJsonFilename: `wawancara-${slug}-metadata.json`,
+          fallbackData: {
+            interviewId,
+            slug,
+            status,
+            backedUpAt: new Date().toISOString(),
+          },
+        });
+      } catch (err) {
+        setBackingUp(false);
+        toast.error(
+          err instanceof Error
+            ? `Gagal menyiapkan backup: ${err.message}`
+            : 'Gagal mengunduh backup wawancara.',
+        );
+        return;
+      } finally {
+        setBackingUp(false);
+      }
+    }
+
     setBusy(true);
     try {
       await deleteInterviewClient(interviewId);
@@ -79,6 +108,7 @@ export function useInterviewLifecycleActions({
 
   return {
     busy,
+    backingUp,
     copied,
     confirmOpen,
     setConfirmOpen,
@@ -137,7 +167,9 @@ interface DeleteInterviewDialogProps {
   displayName: string;
   sessionCount: number;
   busy: boolean;
+  backingUp?: boolean;
   onConfirm: () => void;
+  onConfirmWithBackup?: () => void | Promise<void>;
 }
 
 export function DeleteInterviewDialog({
@@ -146,7 +178,9 @@ export function DeleteInterviewDialog({
   displayName,
   sessionCount,
   busy,
+  backingUp = false,
   onConfirm,
+  onConfirmWithBackup,
 }: DeleteInterviewDialogProps) {
   return (
     <ConfirmActionDialog
@@ -155,13 +189,23 @@ export function DeleteInterviewDialog({
       title="Hapus permanen wawancara ini?"
       description={
         sessionCount > 0
-          ? `Tindakan ini menghapus permanen "${displayName}" beserta ${sessionCount} sesi jawaban, transkrip, dan seluruh rekaman audio terkait. Data tidak dapat dikembalikan.`
+          ? `Tindakan ini menghapus permanen "${displayName}" beserta ${sessionCount} sesi jawaban, transkrip, foto selfie, dan seluruh rekaman audio terkait. Anda dapat mengunduh backup (.zip) terlebih dahulu sebelum dihapus.`
           : `Tindakan ini menghapus permanen "${displayName}". Data yang dihapus tidak dapat dikembalikan.`
       }
       confirmLabel="Hapus Permanen"
       pendingLabel="Menghapus..."
       variant="destructive"
       pending={busy}
+      backupAction={
+        onConfirmWithBackup
+          ? {
+              label: 'Backup & Hapus',
+              pendingLabel: 'Membackup...',
+              pending: backingUp,
+              onConfirmWithBackup,
+            }
+          : undefined
+      }
       onConfirm={onConfirm}
     />
   );

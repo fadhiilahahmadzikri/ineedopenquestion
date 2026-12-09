@@ -1,12 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowLeftIcon, Building2Icon, ClipboardListIcon, PlusIcon, SearchXIcon } from 'lucide-react';
+import { ClipboardListIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import { listInterviewsForAdmin } from '@/entities/interview/server';
 import { listWorkspacesBasic, listWorkspacesWithStats } from '@/entities/workspace/server';
 import { requireAdminServer, resolveAdminReadTenantScope } from '@/features/admin-auth/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
-import { Badge } from '@/shared/ui/badge';
 import { buttonVariants } from '@/shared/ui/button';
 import {
   Empty,
@@ -18,7 +17,7 @@ import {
 } from '@/shared/ui/empty';
 import { TableCard } from '@/shared/ui/table';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
-import { MasterTenantBentoGrid } from '@/widgets/master-tenant-bento-grid';
+import { MasterScopedHeader, MasterTenantBentoGrid } from '@/widgets/master-tenant-bento-grid';
 import { AdminInterviewsActionsMenu } from './AdminInterviewsActionsMenu';
 import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 import { AdminInterviewsList } from './AdminInterviewsList';
@@ -109,33 +108,11 @@ export async function AdminInterviewsPage({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Daftar Wawancara</h1>
-          <p className="text-sm text-muted-foreground">
-            {admin.isMasterAdmin
-              ? `Mode Master Admin · ${selectedTenantName} · ${interviews.length} wawancara ditampilkan`
-              : `Workspace ${admin.tenantName} · ${interviews.length} wawancara ditampilkan`}
-          </p>
-        </div>
-
-        {admin.isMasterAdmin ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="subtle" className="h-7 gap-1.5 px-2.5 text-xs">
-              <Building2Icon className="size-3.5" aria-hidden="true" />
-              {selectedTenantName}
-            </Badge>
-            <Link
-              href={PAGE_ROUTES.ADMIN_HOME}
-              prefetch={false}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-              Pilih Tenant Lain
-            </Link>
-          </div>
-        ) : null}
-      </div>
+      {admin.isMasterAdmin ? (
+        <MasterScopedHeader backHref={PAGE_ROUTES.ADMIN_HOME} title={selectedTenantName} />
+      ) : (
+        <h1 className="text-xl font-semibold tracking-tight">Daftar Wawancara</h1>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <AdminInterviewsFilterBar

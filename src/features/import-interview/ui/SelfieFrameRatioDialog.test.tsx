@@ -25,7 +25,7 @@ describe('SelfieFrameRatioDialog live camera preview and custom ScrubField ratio
     });
   });
 
-  it('requests live camera stream on open, updates presets and custom ScrubField ratios, and cleans tracks on close', async () => {
+  it('renders padded header with info tooltip, shelter presets without subtitles, and synced 4-edge studio anchor knobs', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
@@ -47,11 +47,33 @@ describe('SelfieFrameRatioDialog live camera preview and custom ScrubField ratio
       });
     });
 
+    // Subtitles on presets and paragraph hint beneath preview are omitted in minimalist mode
+    expect(screen.queryByText(/Bingkai lebar ala desktop/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Info area potongan bingkai selfie' }),
+    ).toBeInTheDocument();
+
     const maskPreview = container.parentElement?.querySelector(
       '[data-slot="selfie-ratio-mask-preview"]',
     ) as HTMLElement | null;
     expect(maskPreview).not.toBeNull();
     expect(parseFloat(maskPreview?.style.aspectRatio ?? '0')).toBeCloseTo(4 / 3, 4);
+
+    // 4 interactive edge anchor knobs (top, right, bottom, left) are present and adjust custom ratio seamlessly
+    const topKnob = screen.getByRole('slider', { name: /tepi atas/i });
+    const rightKnob = screen.getByRole('slider', { name: /tepi kanan/i });
+    const bottomKnob = screen.getByRole('slider', { name: /tepi bawah/i });
+    const leftKnob = screen.getByRole('slider', { name: /tepi kiri/i });
+    expect(topKnob).toBeInTheDocument();
+    expect(bottomKnob).toBeInTheDocument();
+    expect(leftKnob).toBeInTheDocument();
+
+    fireEvent.keyDown(rightKnob, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith({
+      selfieAspectRatio: 'custom',
+      selfieCustomWidth: 5,
+      selfieCustomHeight: 3,
+    });
 
     await user.click(screen.getByRole('radio', { name: /16:9 Lebar/i }));
     expect(onChange).toHaveBeenLastCalledWith({ selfieAspectRatio: '16:9' });

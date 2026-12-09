@@ -1,6 +1,10 @@
 import 'server-only';
 export { streamAdminAnswerAudioUseCase } from './api/answer-audio.server';
-export { deleteSessionAndAudioUseCase, runRetentionCleanupUseCase } from './api/delete-session.server';
+export {
+  deleteSessionAndAudioUseCase,
+  deleteSessionsAndAudioUseCase,
+  runRetentionCleanupUseCase,
+} from './api/delete-session.server';
 export { buildExportSessionsPage } from './api/export.server';
 export {
   listSessionAnswersWithAudioUseCase,

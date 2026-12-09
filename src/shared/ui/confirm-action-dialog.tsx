@@ -1,6 +1,7 @@
 'use client';
 
 import type * as React from 'react';
+import { DownloadIcon } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +12,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
+import { Button } from '@/shared/ui/button';
 import { Spinner } from '@/shared/ui/spinner';
+
+export interface ConfirmBackupAction {
+  label?: string;
+  pendingLabel?: string;
+  pending?: boolean;
+  disabled?: boolean;
+  onConfirmWithBackup: () => void | Promise<void>;
+}
 
 export interface ConfirmActionDialogProps {
   open: boolean;
@@ -25,12 +35,14 @@ export interface ConfirmActionDialogProps {
   variant?: 'default' | 'destructive';
   pending?: boolean;
   confirmDisabled?: boolean;
+  backupAction?: ConfirmBackupAction;
   onConfirm: () => void | Promise<void>;
 }
 
 /**
  * Minimalist confirmation dialog backed by shadcn AlertDialog.
- * Shared across create, update, publish, toggle, archive, delete, and purge flows.
+ * Shared across create, update, publish, toggle, archive, delete, and purge flows,
+ * with an optional pre-deletion local backup action (`Backup & Hapus`).
  */
 export function ConfirmActionDialog({
   open,
@@ -44,17 +56,24 @@ export function ConfirmActionDialog({
   variant = 'default',
   pending = false,
   confirmDisabled = false,
+  backupAction,
   onConfirm,
 }: ConfirmActionDialogProps) {
+  const backupPending = Boolean(backupAction?.pending);
+  const anyPending = pending || backupPending;
+
   return (
     <AlertDialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (pending) return;
+        if (anyPending) return;
         onOpenChange(nextOpen);
       }}
     >
-      <AlertDialogContent size={children ? 'default' : 'sm'}>
+      <AlertDialogContent
+        size={children || backupAction ? 'default' : 'sm'}
+        className={backupAction ? 'sm:max-w-md' : undefined}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? (
@@ -63,10 +82,27 @@ export function ConfirmActionDialog({
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={anyPending}>{cancelLabel}</AlertDialogCancel>
+          {backupAction ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={anyPending || backupAction.disabled}
+              onClick={() => void backupAction.onConfirmWithBackup()}
+            >
+              {backupPending ? (
+                <Spinner data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              {backupPending
+                ? (backupAction.pendingLabel ?? 'Membackup...')
+                : (backupAction.label ?? 'Backup & Hapus')}
+            </Button>
+          ) : null}
           <AlertDialogAction
             variant={variant}
-            disabled={pending || confirmDisabled}
+            disabled={anyPending || confirmDisabled}
             onClick={() => void onConfirm()}
           >
             {pending ? <Spinner aria-hidden="true" /> : null}

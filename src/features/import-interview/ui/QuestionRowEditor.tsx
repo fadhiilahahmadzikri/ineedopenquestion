@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVerticalIcon, PencilIcon, Trash2Icon, Volume2Icon } from 'lucide-react';
+import { useLongPress } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AnimatedSuccessCheck } from '@/shared/ui/animated-success-check';
@@ -16,9 +16,6 @@ import { Switch } from '@/shared/ui/switch';
 import type { BuilderQuestion } from '../model/builder';
 
 export type QuestionBulkSrtStatus = 'idle' | 'processing' | 'done' | 'error';
-
-const LONG_PRESS_MS = 420;
-const LONG_PRESS_MOVE_THRESHOLD_PX = 8;
 
 interface QuestionRowEditorProps {
   question: BuilderQuestion;
@@ -64,19 +61,10 @@ export function QuestionRowEditor({
     isDragging,
   } = useSortable({ id: q.id, disabled: dragDisabled || selectionMode });
 
-  const longPressTimerRef = useRef<number | null>(null);
-  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
-  const longPressFiredRef = useRef(false);
-
-  const clearLongPressTimer = () => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-    pressStartRef.current = null;
-  };
-
-  useEffect(() => clearLongPressTimer, []);
+  const longPress = useLongPress({
+    disabled: selectionMode,
+    onLongPress: () => onEnterSelectionMode?.(),
+  });
 
   const preview = q.prompt.trim() || '(Pertanyaan belum ditulis)';
   const isDisabled = Boolean(q.disabled);
@@ -137,35 +125,13 @@ export function QuestionRowEditor({
         <div className="flex items-center justify-between gap-2.5">
           <button
             type="button"
-            onPointerDown={(e) => {
-              if (selectionMode || (e.pointerType === 'mouse' && e.button !== 0)) return;
-              longPressFiredRef.current = false;
-              pressStartRef.current = { x: e.clientX, y: e.clientY };
-              clearLongPressTimer();
-              pressStartRef.current = { x: e.clientX, y: e.clientY };
-              longPressTimerRef.current = window.setTimeout(() => {
-                longPressFiredRef.current = true;
-                clearLongPressTimer();
-                onEnterSelectionMode?.();
-              }, LONG_PRESS_MS);
-            }}
-            onPointerMove={(e) => {
-              const start = pressStartRef.current;
-              if (!start) return;
-              if (
-                Math.hypot(e.clientX - start.x, e.clientY - start.y) > LONG_PRESS_MOVE_THRESHOLD_PX
-              ) {
-                clearLongPressTimer();
-              }
-            }}
-            onPointerUp={clearLongPressTimer}
-            onPointerCancel={clearLongPressTimer}
-            onPointerLeave={clearLongPressTimer}
+            onPointerDown={longPress.onPointerDown}
+            onPointerMove={longPress.onPointerMove}
+            onPointerUp={longPress.onPointerUp}
+            onPointerCancel={longPress.onPointerCancel}
+            onPointerLeave={longPress.onPointerLeave}
             onClick={() => {
-              if (longPressFiredRef.current) {
-                longPressFiredRef.current = false;
-                return;
-              }
+              if (longPress.consumeLongPress()) return;
               if (selectionMode) {
                 onToggleSelect?.();
                 return;

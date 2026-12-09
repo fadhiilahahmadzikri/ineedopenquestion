@@ -5,7 +5,7 @@ import { RefreshCwIcon, SearchIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { toast } from 'sonner';
 import { ApiHttpError, type StorageMediaKind, type StorageProviderId } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
-import { formatBytes } from '@/shared/lib/utils';
+import { compressFilesToZipBlob, formatBytes, triggerBlobDownload } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -63,6 +63,7 @@ export function StorageDriverObjectsDialog({
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editItem, setEditItem] = useState<DriverObjectItem | null>(null);
   const [purgeTargets, setPurgeTargets] = useState<DriverObjectItem[] | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
   const [purging, setPurging] = useState(false);
 
   const reloadObjects = useCallback(async (targetProvider: StorageProviderId) => {
@@ -165,8 +166,48 @@ export function StorageDriverObjectsDialog({
     }
   }
 
-  async function handleConfirmPurge() {
+  async function handleConfirmPurge(withBackup = false) {
     if (!provider || !purgeTargets || purgeTargets.length === 0) return;
+
+    if (withBackup) {
+      setBackingUp(true);
+      try {
+        if (purgeTargets.length === 1) {
+          const item = purgeTargets[0]!;
+          const res = await fetch(item.downloadUrl, { credentials: 'same-origin' });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status} saat mengunduh ${item.key}`);
+          }
+          const blob = await res.blob();
+          const filename = item.key.split('/').pop() || `${item.kind}-backup`;
+          triggerBlobDownload(blob, filename);
+        } else {
+          const zipEntries: Record<string, [Uint8Array, { level: 0 }]> = {};
+          for (const item of purgeTargets) {
+            const res = await fetch(item.downloadUrl, { credentials: 'same-origin' });
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status} saat mengunduh ${item.key}`);
+            }
+            const bytes = new Uint8Array(await res.arrayBuffer());
+            zipEntries[`${item.kind}/${item.key}`] = [bytes, { level: 0 }];
+          }
+          const zipBlob = await compressFilesToZipBlob(zipEntries);
+          triggerBlobDownload(
+            zipBlob,
+            `backup-${provider}-storage-${purgeTargets.length}-files.zip`,
+          );
+        }
+      } catch (err) {
+        setBackingUp(false);
+        toast.error(
+          err instanceof Error ? `Gagal membackup file storage: ${err.message}` : 'Gagal membackup file storage.',
+        );
+        return;
+      } finally {
+        setBackingUp(false);
+      }
+    }
+
     setPurging(true);
     try {
       const res = await purgeStorageDriverObjectsClient({
@@ -392,7 +433,13 @@ export function StorageDriverObjectsDialog({
         pendingLabel="Menghapus..."
         variant="destructive"
         pending={purging}
-        onConfirm={() => void handleConfirmPurge()}
+        backupAction={{
+          label: 'Backup & Hapus',
+          pendingLabel: 'Membackup...',
+          pending: backingUp,
+          onConfirmWithBackup: () => handleConfirmPurge(true),
+        }}
+        onConfirm={() => handleConfirmPurge(false)}
       >
         {purgeLinkedCount > 0 ? (
           <p className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-xs font-medium text-foreground">

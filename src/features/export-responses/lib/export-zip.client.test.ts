@@ -107,6 +107,7 @@ describe('buildClientExportZipBlob', () => {
       expect.arrayContaining([
         'jawaban-wawancara.xlsx',
         'jawaban-wawancara.json',
+        'jawaban-wawancara.sql',
         'audio/survei-klinik/8d4fbd76/01-p1__a1111111.webm',
         'audio-tidak-tersedia.txt',
       ]),

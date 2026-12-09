@@ -7,10 +7,18 @@ import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AdminSessionsView } from './AdminSessionsView';
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/admin/sessions',
   useSearchParams: () => new URLSearchParams(),
 }));
+
+vi.mock('@/entities/session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/entities/session')>();
+  return {
+    ...actual,
+    buildExportExcelBlob: vi.fn().mockResolvedValue(new Blob(['xlsx-stub'])),
+  };
+});
 
 const INITIAL_DATA: AdminSessionListResponse = {
   totalCount: 1,
@@ -60,6 +68,7 @@ describe('AdminSessionsView', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -224,5 +233,85 @@ describe('AdminSessionsView', () => {
       },
       { timeout: 1500 },
     );
+  });
+
+  it('supports long-press multi-select, single row delete, and Backup & Hapus batch flow', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-backup-zip');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const fetchSpy = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).startsWith('/api/admin/export')) {
+        return new Response(
+          JSON.stringify({
+            page: 1,
+            pageSize: 50,
+            totalSessions: 1,
+            totalPages: 1,
+            hasNextPage: false,
+            sessions: [
+              {
+                sessionId: INITIAL_DATA.items[0]!.id,
+                interviewId: INITIAL_DATA.items[0]!.interviewId,
+                interviewTitle: 'Survei Klinik',
+                interviewSlug: 'survei-klinik',
+                respondentName: 'Budi Santoso',
+                status: 'completed',
+                startedAt: '2026-12-07T08:00:00.000Z',
+                completedAt: '2026-12-07T08:05:00.000Z',
+                answers: [],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (String(url) === '/api/admin/sessions/delete' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({ deletedCount: 1, deletedIds: [INITIAL_DATA.items[0]!.id] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify(INITIAL_DATA), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderSessionsView();
+
+    const rowText = screen.getByText('Budi Santoso');
+    const rowEl = rowText.closest('tr')!;
+    fireEvent.pointerDown(rowEl, { pointerType: 'mouse', button: 0, clientX: 10, clientY: 10 });
+    await vi.advanceTimersByTimeAsync(450);
+    vi.useRealTimers();
+
+    expect(
+      await screen.findByRole('checkbox', { name: /Pilih sesi Budi Santoso/i }),
+    ).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: /Hapus \(1\)/i }));
+    expect(
+      await screen.findByRole('heading', { name: /Hapus permanen sesi "Budi Santoso"\?/i }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Backup & Hapus' }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining(`/api/admin/export?sessionIds=${INITIAL_DATA.items[0]!.id}`),
+        expect.anything(),
+      );
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/admin/sessions/delete',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ sessionIds: [INITIAL_DATA.items[0]!.id] }),
+        }),
+      );
+    });
   });
 });

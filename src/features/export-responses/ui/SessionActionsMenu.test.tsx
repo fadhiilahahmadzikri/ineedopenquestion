@@ -100,4 +100,65 @@ describe('SessionActionsMenu', () => {
       expect(pushMock).toHaveBeenCalledWith('/admin/sessions');
     });
   });
+
+  it('downloads local ZIP backup before hard deleting when clicking Backup & Hapus', async () => {
+    const sessionId = '8d4fbd76-741b-4bb7-a2eb-08c22b920c52';
+    const callOrder: string[] = [];
+    const fetchSpy = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).startsWith('/api/admin/export')) {
+        callOrder.push('backup-export');
+        return new Response(
+          JSON.stringify({
+            page: 1,
+            pageSize: 50,
+            totalSessions: 1,
+            totalPages: 1,
+            hasNextPage: false,
+            sessions: [
+              {
+                sessionId,
+                interviewId: '22222222-2222-4222-8222-222222222222',
+                interviewTitle: 'Survei Klinik',
+                interviewSlug: 'apa-aja',
+                respondentName: 'Fadilah',
+                status: 'completed',
+                startedAt: '2026-12-07T08:00:00.000Z',
+                completedAt: null,
+                answers: [],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (init?.method === 'DELETE') {
+        callOrder.push('delete-session');
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <ExportJobsProvider>
+          <SessionActionsMenu
+            sessionId={sessionId}
+            interviewSlug="apa-aja"
+            respondentName="Fadilah"
+          />
+        </ExportJobsProvider>
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi sesi' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Hapus sesi & audio' }));
+    await user.click(await screen.findByRole('button', { name: 'Backup & Hapus' }));
+
+    await waitFor(() => {
+      expect(callOrder).toEqual(['backup-export', 'delete-session']);
+      expect(pushMock).toHaveBeenCalledWith('/admin/sessions');
+    });
+  });
 });

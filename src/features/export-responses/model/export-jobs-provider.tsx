@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { EXPORT_CONFIG } from '@/shared/config';
+import { triggerUrlDownload } from '@/shared/lib/utils';
 import {
   buildExportExcelBlob,
   buildStructuredExportJson,
@@ -71,17 +72,6 @@ function sanitizeFilenamePrefix(raw?: string): string {
     .replace(/[^a-z0-9-_]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return cleaned || 'jawaban-wawancara';
-}
-
-function triggerBlobDownload(url: string, filename: string) {
-  if (typeof document === 'undefined') return;
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.style.display = 'none';
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
 }
 
 export function ExportJobsProvider({ children }: { children: ReactNode }) {
@@ -246,7 +236,7 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
             missingAudioCount,
           });
 
-          triggerBlobDownload(url, filename);
+          triggerUrlDownload(url, filename);
           toast.success(`Unduhan ${filename} siap.`);
         } catch (err) {
           if (

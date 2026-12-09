@@ -139,7 +139,8 @@ describe('AdminSessionsPage Master Admin Bento interception', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Jawaban Masuk' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tenant Beta' })).toBeInTheDocument();
+    expect(screen.queryByText(/Dengarkan rekaman suara/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pilih Tenant Lain' })).toHaveAttribute(
       'href',
       '/admin/sessions',

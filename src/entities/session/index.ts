@@ -1,3 +1,13 @@
+export {
+  fetchExportSessionsPageClient,
+  type ExportQueryParams,
+} from './api/export-sessions.client';
+export {
+  buildSessionsZipBlob,
+  downloadSessionsBackupZip,
+  type BuildClientZipResult,
+  type ZipAudioTask,
+} from './lib/export-backup.client';
 export { buildExportExcelBlob, buildExportExcelBytes } from './lib/export-xlsx';
 export { buildStructuredExportSql } from './lib/export-sql';
 export {

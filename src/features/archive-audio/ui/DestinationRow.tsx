@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { API_ROUTES, ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
-import { cn, formatBytes } from '@/shared/lib/utils';
+import { cn, formatBytes, triggerJsonDownload } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -298,6 +298,14 @@ export function DestinationRow({
         confirmLabel="Hapus Saluran"
         variant="destructive"
         pending={busy}
+        backupAction={{
+          label: 'Backup & Hapus',
+          onConfirmWithBackup: () => {
+            triggerJsonDownload(destination, `backup-saluran-${destination.platform}.json`);
+            setConfirmOpen(false);
+            onDelete();
+          },
+        }}
         onConfirm={() => {
           setConfirmOpen(false);
           onDelete();

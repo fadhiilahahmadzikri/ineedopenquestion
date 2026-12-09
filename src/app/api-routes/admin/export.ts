@@ -12,6 +12,7 @@ import { getRequestId, problemResponse, requireTenantPermissionRoute } from '../
 const exportQuerySchema = z.object({
   interviewId: z.uuid().optional(),
   sessionId: z.uuid().optional(),
+  sessionIds: z.array(z.uuid()).max(100).optional(),
   tenantId: z.string().trim().max(128).optional(),
   status: z.enum(['in_progress', 'completed', 'abandoned']).optional(),
   q: z.string().trim().max(200).optional(),
@@ -32,9 +33,18 @@ export async function adminExportHandler(request: NextRequest) {
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const sp = request.nextUrl.searchParams;
+  const rawSessionIds = sp.get('sessionIds')?.trim();
+  const sessionIdsList = rawSessionIds
+    ? rawSessionIds
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
+    : undefined;
+
   const parsed = exportQuerySchema.safeParse({
     interviewId: sp.get('interviewId') || undefined,
     sessionId: sp.get('sessionId') || undefined,
+    sessionIds: sessionIdsList,
     tenantId: sp.get('tenantId') || undefined,
     status: sp.get('status') || undefined,
     q: sp.get('q') || undefined,
@@ -62,6 +72,7 @@ export async function adminExportHandler(request: NextRequest) {
     tenantId: tenantScope,
     interviewId: parsed.data.interviewId,
     sessionId: parsed.data.sessionId,
+    sessionIds: parsed.data.sessionIds,
     status: parsed.data.status,
     query: parsed.data.q,
     page: parsed.data.page,

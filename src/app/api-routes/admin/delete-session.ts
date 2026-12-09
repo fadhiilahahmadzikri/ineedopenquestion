@@ -1,18 +1,25 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   deleteSessionAndAudioUseCase,
+  deleteSessionsAndAudioUseCase,
   listSessionAnswersWithAudioUseCase,
   streamAdminAnswerAudioUseCase,
 } from '@/features/export-responses/server';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import {
   getRequestId,
+  parseJsonBody,
   parseUuidParam,
   problemResponse,
   requireTenantPermissionRoute,
 } from '../_lib/handler';
+
+const bulkDeleteSessionsSchema = z.strictObject({
+  sessionIds: z.array(z.uuid()).min(1, 'Pilih minimal 1 sesi untuk dihapus.').max(100),
+});
 
 export async function adminGetSessionAnswersHandler(
   request: NextRequest,
@@ -111,4 +118,21 @@ export async function adminDeleteSessionHandler(
     );
   }
   return new NextResponse(null, { status: 204 });
+}
+
+export async function adminBulkDeleteSessionsHandler(request: NextRequest) {
+  const requestId = getRequestId(request);
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.RESPONSES_MANAGE,
+    { checkOrigin: true },
+  );
+  if (!admin.ok) return problemResponse(admin.error, requestId);
+
+  const parsed = await parseJsonBody(request, bulkDeleteSessionsSchema);
+  if (!parsed.ok) return problemResponse(parsed.error, requestId);
+
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const result = await deleteSessionsAndAudioUseCase(parsed.value.sessionIds, tenantScope);
+  return NextResponse.json(result);
 }

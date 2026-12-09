@@ -1,6 +1,4 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowLeftIcon, Building2Icon } from 'lucide-react';
 import { listInterviewsForAdmin } from '@/entities/interview/server';
 import type { SessionStatus } from '@/entities/session';
 import { listSessionsForAdmin } from '@/entities/session/server';
@@ -10,11 +8,9 @@ import { ExportResponsesPopover } from '@/features/export-responses';
 import { serializeAdminSessionList } from '@/features/export-responses/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
-import { Badge } from '@/shared/ui/badge';
-import { buttonVariants } from '@/shared/ui/button';
 import { AdminSessionsView } from '@/widgets/admin-sessions-table';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
-import { MasterTenantBentoGrid } from '@/widgets/master-tenant-bento-grid';
+import { MasterScopedHeader, MasterTenantBentoGrid } from '@/widgets/master-tenant-bento-grid';
 
 const VALID_STATUSES = new Set<SessionStatus>(['in_progress', 'completed', 'abandoned']);
 
@@ -110,33 +106,11 @@ export async function AdminSessionsPage({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Jawaban Masuk</h1>
-          <p className="text-sm text-muted-foreground">
-            {admin.isMasterAdmin
-              ? `Mode Master Admin · ${selectedTenantName} · Dengarkan rekaman suara, baca transkrip, atau unduh jawaban.`
-              : 'Dengarkan rekaman suara, baca transkrip, atau unduh semua jawaban responden.'}
-          </p>
-        </div>
-
-        {admin.isMasterAdmin ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="subtle" className="h-7 gap-1.5 px-2.5 text-xs">
-              <Building2Icon className="size-3.5" aria-hidden="true" />
-              {selectedTenantName}
-            </Badge>
-            <Link
-              href={PAGE_ROUTES.ADMIN_SESSIONS}
-              prefetch={false}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-              Pilih Tenant Lain
-            </Link>
-          </div>
-        ) : null}
-      </div>
+      {admin.isMasterAdmin ? (
+        <MasterScopedHeader backHref={PAGE_ROUTES.ADMIN_SESSIONS} title={selectedTenantName} />
+      ) : (
+        <h1 className="text-xl font-semibold tracking-tight">Jawaban Masuk</h1>
+      )}
 
       <AdminSessionsView
         initialData={initialData}

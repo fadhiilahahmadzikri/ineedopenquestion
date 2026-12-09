@@ -140,38 +140,50 @@ export async function findAnswerAudioRecord(
   return row ?? null;
 }
 
+export async function listAudioPathsForSessionIds(
+  sessionIds: string[],
+  tenantId?: string,
+): Promise<Array<{ provider: StorageProviderId; key: string }>> {
+  if (sessionIds.length === 0) return [];
+  const db = getDb();
+  const conds = [inArray(answers.sessionId, sessionIds), isNotNull(answers.audioPath)];
+  if (tenantId) conds.push(eq(interviews.tenantId, tenantId));
+
+  const rows = tenantId
+    ? await db
+        .select({
+          audioPath: answers.audioPath,
+          audioStorageProvider: answers.audioStorageProvider,
+        })
+        .from(answers)
+        .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+        .where(and(...conds))
+    : await db
+        .select({
+          audioPath: answers.audioPath,
+          audioStorageProvider: answers.audioStorageProvider,
+        })
+        .from(answers)
+        .where(and(...conds));
+
+  const unique = new Map<string, { provider: StorageProviderId; key: string }>();
+  for (const row of rows) {
+    if (row.audioPath && row.audioStorageProvider) {
+      unique.set(`${row.audioStorageProvider}:${row.audioPath}`, {
+        provider: row.audioStorageProvider,
+        key: row.audioPath,
+      });
+    }
+  }
+  return Array.from(unique.values());
+}
+
 export async function listAudioPathsForSession(
   sessionId: string,
   tenantId?: string,
 ): Promise<Array<{ provider: StorageProviderId; key: string }>> {
-  const db = getDb();
-  const baseSelect = {
-    audioPath: answers.audioPath,
-    audioStorageProvider: answers.audioStorageProvider,
-  };
-  const rows = tenantId
-    ? await db
-        .select(baseSelect)
-        .from(answers)
-        .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-        .where(
-          and(
-            eq(answers.sessionId, sessionId),
-            eq(interviews.tenantId, tenantId),
-            isNotNull(answers.audioPath),
-          ),
-        )
-    : await db
-        .select(baseSelect)
-        .from(answers)
-        .where(and(eq(answers.sessionId, sessionId), isNotNull(answers.audioPath)));
-
-  return rows
-    .filter((r): r is { audioPath: string; audioStorageProvider: StorageProviderId } =>
-      Boolean(r.audioPath && r.audioStorageProvider),
-    )
-    .map((r) => ({ provider: r.audioStorageProvider, key: r.audioPath }));
+  return listAudioPathsForSessionIds([sessionId], tenantId);
 }
 
 export async function listAudioPathsForInterview(

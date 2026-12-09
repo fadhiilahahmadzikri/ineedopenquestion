@@ -79,6 +79,7 @@ export const API_ROUTES = {
     `/api/admin/interviews/${encodeURIComponent(interviewId)}/destinations`,
   ADMIN_SESSION_DELETE: (sessionId: string) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}`,
+  ADMIN_SESSIONS_BULK_DELETE: '/api/admin/sessions/delete',
   ADMIN_ARCHIVE_OVERVIEW: '/api/admin/archive/overview',
   ADMIN_ARCHIVE_DESTINATIONS: '/api/admin/archive/destinations',
   ADMIN_ARCHIVE_DESTINATION: (destinationId: string) =>

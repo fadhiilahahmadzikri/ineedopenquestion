@@ -12,6 +12,7 @@ export async function buildExportSessionsPage(options: {
   tenantId?: string;
   interviewId?: string;
   sessionId?: string;
+  sessionIds?: string[];
   status?: SessionStatus;
   query?: string;
   page?: number;
@@ -22,6 +23,7 @@ export async function buildExportSessionsPage(options: {
     tenantId: options.tenantId,
     interviewId: options.interviewId,
     sessionId: options.sessionId,
+    sessionIds: options.sessionIds,
     status: options.status,
     query: options.query,
     page: options.page ?? 1,

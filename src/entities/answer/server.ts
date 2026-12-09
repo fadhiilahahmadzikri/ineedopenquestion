@@ -32,6 +32,7 @@ export {
   listAudioPathsForAnswerIds,
   listAudioPathsForInterview,
   listAudioPathsForSession,
+  listAudioPathsForSessionIds,
   listProviderAnswerAudioRefs,
   renameAnswerAudioPathForProvider,
   syncAnswerAudioMetadataByPath,

@@ -1,14 +1,15 @@
 import 'server-only';
 import {
   listAllReferencedAudioPaths,
-  listAudioPathsForSession,
+  listAudioPathsForSessionIds,
 } from '@/entities/answer/server';
 import {
   deleteSessionRow,
+  deleteSessionRows,
   findExpiredSessionsForRetention,
-  findSessionSelfieRecord,
-  findSessionWithInterviewById,
   listAllReferencedSelfiePaths,
+  listAuthorizedSessionIds,
+  listSelfieSourcesForSessionIds,
 } from '@/entities/session/server';
 import { AUDIO_ORPHAN_MIN_AGE_HOURS } from '@/shared/config';
 import { serverLogger } from '@/shared/lib/logger';
@@ -18,16 +19,23 @@ import {
   type StorageObjectRef,
 } from '@/shared/api/server';
 
-export async function deleteSessionAndAudioUseCase(
-  sessionId: string,
+export async function deleteSessionsAndAudioUseCase(
+  sessionIds: string[],
   tenantId?: string,
-): Promise<boolean> {
-  const existing = await findSessionWithInterviewById(sessionId, tenantId);
-  if (!existing) return false;
+): Promise<{ deletedCount: number; deletedIds: string[] }> {
+  const uniqueIds = [...new Set(sessionIds)];
+  if (uniqueIds.length === 0) {
+    return { deletedCount: 0, deletedIds: [] };
+  }
 
-  const [audioRefs, selfieRow] = await Promise.all([
-    listAudioPathsForSession(sessionId, existing.tenantId),
-    findSessionSelfieRecord(sessionId, existing.tenantId),
+  const authorizedIds = await listAuthorizedSessionIds(uniqueIds, tenantId);
+  if (authorizedIds.length === 0) {
+    return { deletedCount: 0, deletedIds: [] };
+  }
+
+  const [audioRefs, selfieRefs] = await Promise.all([
+    listAudioPathsForSessionIds(authorizedIds, tenantId),
+    listSelfieSourcesForSessionIds(authorizedIds, tenantId),
   ]);
 
   const items: StorageObjectRef[] = audioRefs.map((ref) => ({
@@ -36,11 +44,11 @@ export async function deleteSessionAndAudioUseCase(
     key: ref.key,
   }));
 
-  if (selfieRow?.selfiePath && selfieRow.selfieStorageProvider) {
+  for (const selfie of selfieRefs) {
     items.push({
-      provider: selfieRow.selfieStorageProvider,
+      provider: selfie.selfieStorageProvider,
       kind: 'image',
-      key: selfieRow.selfiePath,
+      key: selfie.selfiePath,
     });
   }
 
@@ -51,7 +59,16 @@ export async function deleteSessionAndAudioUseCase(
     }
   }
 
-  return deleteSessionRow(sessionId, existing.tenantId);
+  const deletedIds = await deleteSessionRows(authorizedIds, tenantId);
+  return { deletedCount: deletedIds.length, deletedIds };
+}
+
+export async function deleteSessionAndAudioUseCase(
+  sessionId: string,
+  tenantId?: string,
+): Promise<boolean> {
+  const res = await deleteSessionsAndAudioUseCase([sessionId], tenantId);
+  return res.deletedCount > 0;
 }
 
 export async function runRetentionCleanupUseCase(): Promise<{

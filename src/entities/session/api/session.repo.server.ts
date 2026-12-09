@@ -205,6 +205,7 @@ function buildAdminSessionWhereClause(filters: {
   tenantId?: string;
   interviewId?: string;
   sessionId?: string;
+  sessionIds?: string[];
   status?: SessionStatus;
   query?: string;
   dateFrom?: string;
@@ -219,6 +220,9 @@ function buildAdminSessionWhereClause(filters: {
   }
   if (filters.sessionId) {
     conditions.push(eq(interviewSessions.id, filters.sessionId));
+  }
+  if (filters.sessionIds && filters.sessionIds.length > 0) {
+    conditions.push(inArray(interviewSessions.id, filters.sessionIds));
   }
   if (filters.status) {
     conditions.push(eq(interviewSessions.status, filters.status));
@@ -383,6 +387,7 @@ export async function listExportableSessionsPage(filters: {
   tenantId?: string;
   interviewId?: string;
   sessionId?: string;
+  sessionIds?: string[];
   status?: SessionStatus;
   query?: string;
   page?: number;
@@ -477,9 +482,36 @@ export async function listExportableSessionsByIds(
   }));
 }
 
-export async function deleteSessionRow(sessionId: string, tenantId?: string): Promise<boolean> {
+export async function listAuthorizedSessionIds(
+  sessionIds: string[],
+  tenantId?: string,
+): Promise<string[]> {
+  if (sessionIds.length === 0) return [];
   const db = getDb();
-  const conds = [eq(interviewSessions.id, sessionId)];
+  const conds = [inArray(interviewSessions.id, sessionIds)];
+  if (tenantId) {
+    conds.push(eq(interviews.tenantId, tenantId));
+  }
+  const rows = tenantId
+    ? await db
+        .select({ id: interviewSessions.id })
+        .from(interviewSessions)
+        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+        .where(and(...conds))
+    : await db
+        .select({ id: interviewSessions.id })
+        .from(interviewSessions)
+        .where(and(...conds));
+  return rows.map((r) => r.id);
+}
+
+export async function deleteSessionRows(
+  sessionIds: string[],
+  tenantId?: string,
+): Promise<string[]> {
+  if (sessionIds.length === 0) return [];
+  const db = getDb();
+  const conds = [inArray(interviewSessions.id, sessionIds)];
   if (tenantId) {
     conds.push(
       inArray(
@@ -492,7 +524,12 @@ export async function deleteSessionRow(sessionId: string, tenantId?: string): Pr
     .delete(interviewSessions)
     .where(and(...conds))
     .returning({ id: interviewSessions.id });
-  return deleted.length > 0;
+  return deleted.map((row) => row.id);
+}
+
+export async function deleteSessionRow(sessionId: string, tenantId?: string): Promise<boolean> {
+  const deletedIds = await deleteSessionRows([sessionId], tenantId);
+  return deletedIds.length > 0;
 }
 
 export async function findExpiredSessionsForRetention(): Promise<

@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Trash2Icon } from 'lucide-react';
+import { DownloadIcon, Trash2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SupabaseDatabaseQuotaStats } from '@/entities/answer';
+import { downloadSessionsBackupZip } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -34,21 +35,42 @@ export function PurgeBackedUpSessionsDialog({
   onPurged,
 }: PurgeBackedUpSessionsDialogProps) {
   const [confirmed, setConfirmed] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   function handleOpenChange(nextOpen: boolean) {
-    if (submitting) return;
+    if (submitting || backingUp) return;
     if (!nextOpen) {
       setConfirmed(false);
     }
     onOpenChange(nextOpen);
   }
 
-  async function handleConfirmPurge() {
+  async function handleConfirmPurge(withBackup = false) {
     if (!confirmed) {
       toast.error('Centang kotak konfirmasi penghapusan permanen terlebih dahulu.');
       return;
     }
+
+    if (withBackup) {
+      setBackingUp(true);
+      try {
+        await downloadSessionsBackupZip({
+          filenamePrefix: `backup-sebelum-purge-${new Date().toISOString().slice(0, 10)}`,
+        });
+      } catch (err) {
+        setBackingUp(false);
+        toast.error(
+          err instanceof Error
+            ? `Gagal menyiapkan backup lokal: ${err.message}`
+            : 'Gagal mengunduh file backup sebelum purge.',
+        );
+        return;
+      } finally {
+        setBackingUp(false);
+      }
+    }
+
     setSubmitting(true);
     try {
       const res = await purgeBackedUpSessionsClient({ confirm: true });
@@ -108,16 +130,29 @@ export function PurgeBackedUpSessionsDialog({
           <Button
             type="button"
             variant="outline"
-            disabled={submitting}
+            disabled={submitting || backingUp}
             onClick={() => handleOpenChange(false)}
           >
             Batal
           </Button>
           <Button
             type="button"
+            variant="outline"
+            disabled={!confirmed || submitting || backingUp || dbStats.purgeableBackedUpSessionsCount === 0}
+            onClick={() => void handleConfirmPurge(true)}
+          >
+            {backingUp ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+            )}
+            {backingUp ? 'Membackup...' : 'Backup & Hapus'}
+          </Button>
+          <Button
+            type="button"
             variant="destructive"
-            disabled={!confirmed || submitting || dbStats.purgeableBackedUpSessionsCount === 0}
-            onClick={() => void handleConfirmPurge()}
+            disabled={!confirmed || submitting || backingUp || dbStats.purgeableBackedUpSessionsCount === 0}
+            onClick={() => void handleConfirmPurge(false)}
           >
             {submitting ? (
               <Spinner data-icon="inline-start" />

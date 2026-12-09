@@ -46,6 +46,7 @@ export function InterviewActionsMenu({
 }: InterviewActionsMenuProps) {
   const {
     busy,
+    backingUp,
     confirmOpen,
     setConfirmOpen,
     pendingToggle,
@@ -155,7 +156,9 @@ export function InterviewActionsMenu({
         displayName={title?.trim() || slug}
         sessionCount={sessionCount}
         busy={busy}
-        onConfirm={() => void handleDelete()}
+        backingUp={backingUp}
+        onConfirmWithBackup={() => handleDelete(true)}
+        onConfirm={() => void handleDelete(false)}
       />
     </>
   );

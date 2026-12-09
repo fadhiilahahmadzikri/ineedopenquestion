@@ -126,7 +126,8 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
     });
     render(<TooltipProvider>{ui}</TooltipProvider>);
 
-    expect(screen.getByRole('heading', { name: 'Daftar Wawancara' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tenant Beta' })).toBeInTheDocument();
+    expect(screen.queryByText(/Mode Master Admin/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pilih Tenant Lain' })).toHaveAttribute('href', '/admin');
     expect(screen.getByRole('link', { name: 'Tampilkan Semua' })).toHaveAttribute(
       'href',

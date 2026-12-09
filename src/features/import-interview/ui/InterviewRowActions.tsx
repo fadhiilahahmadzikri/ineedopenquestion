@@ -53,6 +53,7 @@ export function InterviewRowActions({
 }: InterviewRowActionsProps) {
   const {
     busy,
+    backingUp,
     copied,
     confirmOpen,
     setConfirmOpen,
@@ -169,7 +170,9 @@ export function InterviewRowActions({
         displayName={displayName}
         sessionCount={sessionCount}
         busy={busy}
-        onConfirm={() => void handleDelete()}
+        backingUp={backingUp}
+        onConfirmWithBackup={() => handleDelete(true)}
+        onConfirm={() => void handleDelete(false)}
       />
     </>
   );

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
-import type { ExportFormat } from '@/entities/session';
+import { downloadSessionsBackupZip, type ExportFormat } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
@@ -38,6 +38,7 @@ export function SessionActionsMenu({
   const router = useRouter();
   const { startExportJob } = useExportJobs();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const labelTarget = respondentName?.trim() || interviewSlug || sessionId.slice(0, 8);
@@ -52,7 +53,30 @@ export function SessionActionsMenu({
     });
   }
 
-  async function handleDelete() {
+  async function handleDelete(withBackup = false) {
+    if (withBackup) {
+      setBackingUp(true);
+      try {
+        const res = await downloadSessionsBackupZip({
+          sessionId,
+          filenamePrefix: `backup-${filenamePrefix}`,
+        });
+        if (!res.downloaded) {
+          toast.info('Sesi belum memiliki jawaban untuk dibackup; melanjutkan penghapusan...');
+        }
+      } catch (err) {
+        setBackingUp(false);
+        toast.error(
+          err instanceof Error
+            ? `Gagal membuat backup: ${err.message}`
+            : 'Gagal mengunduh backup sebelum penghapusan.',
+        );
+        return;
+      } finally {
+        setBackingUp(false);
+      }
+    }
+
     setDeleting(true);
     try {
       const res = await fetch(API_ROUTES.ADMIN_SESSION_DELETE(sessionId), {
@@ -128,12 +152,18 @@ export function SessionActionsMenu({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Hapus sesi jawaban dan audio secara permanen?"
-        description="Tindakan ini menghapus seluruh rekaman suara serta catatan transkrip untuk sesi ini dari server dan tidak dapat dibatalkan."
+        description="Tindakan ini menghapus seluruh rekaman suara, foto selfie, serta catatan transkrip untuk sesi ini dari server dan tidak dapat dibatalkan. Anda dapat mengunduh backup lengkap (.zip) sebelum penghapusan."
         confirmLabel="Hapus Permanen"
         pendingLabel="Menghapus..."
         variant="destructive"
         pending={deleting}
-        onConfirm={handleDelete}
+        backupAction={{
+          label: 'Backup & Hapus',
+          pendingLabel: 'Membackup...',
+          pending: backingUp,
+          onConfirmWithBackup: () => handleDelete(true),
+        }}
+        onConfirm={() => handleDelete(false)}
       />
     </>
   );

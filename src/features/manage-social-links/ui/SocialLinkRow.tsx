@@ -14,6 +14,7 @@ import {
   SocialPlatformLogo,
   type SocialLinkRecord,
 } from '@/entities/social-link';
+import { triggerJsonDownload } from '@/shared/lib/utils';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -169,6 +170,14 @@ export function SocialLinkRow({
         pendingLabel="Menghapus..."
         variant="destructive"
         pending={busyKind === 'delete'}
+        backupAction={{
+          label: 'Backup & Hapus',
+          onConfirmWithBackup: () => {
+            triggerJsonDownload(item, `backup-sosmed-${item.platformKey}.json`);
+            onDelete();
+            setConfirmDeleteOpen(false);
+          },
+        }}
         onConfirm={async () => {
           onDelete();
           setConfirmDeleteOpen(false);
