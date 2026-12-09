@@ -59,10 +59,10 @@ export function LandingSiteHeader() {
           : 'border-b border-border/60 bg-background/85 md:border-transparent md:bg-transparent md:backdrop-blur-none',
       )}
     >
-      <div className="mx-auto flex h-[60px] w-full max-w-[1480px] items-center justify-between gap-3 px-4 md:grid md:h-[72px] md:grid-cols-[1fr_auto_1fr] md:px-6">
+      <div className="mx-auto flex h-[60px] w-full max-w-[1480px] items-center justify-between gap-2 px-4 md:grid md:h-[72px] md:grid-cols-[1fr_auto_1fr] md:gap-3 md:px-6">
         <Link
           href={PAGE_ROUTES.HOME}
-          className="inline-flex min-h-11 items-center gap-2.5 justify-self-start text-foreground transition-opacity hover:opacity-90"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap justify-self-start text-foreground transition-opacity hover:opacity-90 sm:gap-2.5"
         >
           <Image
             src="/images/ghost-mascot.png"
@@ -71,9 +71,9 @@ export function LandingSiteHeader() {
             height={28}
             priority
             fetchPriority="high"
-            className="size-7 object-contain"
+            className="size-6.5 shrink-0 object-contain sm:size-7"
           />
-          <span className="text-base font-semibold tracking-tight">
+          <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight sm:text-base">
             {APP_PUBLIC_INFO.APP_NAME}
           </span>
         </Link>
@@ -90,7 +90,7 @@ export function LandingSiteHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 justify-self-end">
+        <div className="flex shrink-0 items-center gap-2 justify-self-end">
           <a
             href={APP_PUBLIC_INFO.GITHUB_REPO_URL}
             target="_blank"
@@ -108,16 +108,16 @@ export function LandingSiteHeader() {
             href={PAGE_ROUTES.SIGN_IN}
             className={cn(
               buttonVariants({ variant: 'default' }),
-              'min-h-11 rounded-xl px-4 text-sm font-medium',
+              'min-h-11 shrink-0 whitespace-nowrap rounded-xl px-3.5 text-xs font-medium sm:px-4 sm:text-sm',
             )}
           >
-            Portal Penyelenggara
+            Sign in
           </Link>
 
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 gap-1.5 rounded-xl px-3 text-xs font-medium md:hidden"
+            className="min-h-11 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-medium md:hidden"
             aria-expanded={mobileMenuOpen}
             aria-controls="landing-mobile-menu"
             aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
@@ -159,6 +159,16 @@ export function LandingSiteHeader() {
               <GitHubMark />
               GitHub Repository
             </a>
+            <Link
+              href={PAGE_ROUTES.SIGN_IN}
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                buttonVariants({ variant: 'default' }),
+                'mt-2 min-h-11 w-full rounded-xl text-sm font-medium',
+              )}
+            >
+              Sign in
+            </Link>
           </nav>
         </div>
       ) : null}

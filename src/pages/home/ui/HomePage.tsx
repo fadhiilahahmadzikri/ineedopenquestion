@@ -250,7 +250,7 @@ export async function HomePage() {
                 href={PAGE_ROUTES.SIGN_IN}
                 className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
               >
-                Organizer Sign In
+                Sign in
               </Link>
             </nav>
           </div>

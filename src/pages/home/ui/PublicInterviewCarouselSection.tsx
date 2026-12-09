@@ -111,6 +111,8 @@ export function PublicInterviewCarouselSection({
 
   useEffect(() => {
     updateScrollButtons();
+    window.addEventListener('resize', updateScrollButtons, { passive: true });
+    return () => window.removeEventListener('resize', updateScrollButtons);
   }, [visibleItems.length]);
 
   const scrollTrackBy = (direction: -1 | 1) => {
@@ -134,46 +136,19 @@ export function PublicInterviewCarouselSection({
       <div className="relative border-y border-border bg-background">
         <CornerAnchorSquares />
 
-        <div className="flex flex-col gap-5 border-b border-border p-6 md:p-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div className="space-y-1.5">
-              <h2 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
-                Jelajahi wawancara aktif
-              </h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                Cari nama pembuat atau judul wawancara yang dibagikan kepada Anda, lalu buka kartu
-                wawancara untuk langsung mulai berbicara.
-              </p>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2 self-start md:self-auto">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="min-h-11 min-w-11 rounded-xl"
-                disabled={!canScrollPrev || visibleItems.length <= 1}
-                onClick={() => scrollTrackBy(-1)}
-                aria-label="Geser kartu wawancara ke kiri"
-              >
-                <ChevronLeftIcon className="size-4" aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="min-h-11 min-w-11 rounded-xl"
-                disabled={!canScrollNext || visibleItems.length <= 1}
-                onClick={() => scrollTrackBy(1)}
-                aria-label="Geser kartu wawancara ke kanan"
-              >
-                <ChevronRightIcon className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
+        <div className="flex flex-col gap-5 border-b border-border p-5 sm:p-6 md:p-8">
+          <div className="space-y-1.5">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
+              Jelajahi wawancara aktif
+            </h2>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Cari nama pembuat atau judul wawancara yang dibagikan kepada Anda, lalu buka kartu
+              wawancara untuk langsung mulai berbicara.
+            </p>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-md">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="relative w-full md:max-w-md">
               <label htmlFor="public-creator-search" className="sr-only">
                 Cari nama pembuat atau judul wawancara
               </label>
@@ -204,22 +179,49 @@ export function PublicInterviewCarouselSection({
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
-              {loading ? <Spinner className="size-4 text-muted-foreground" /> : null}
-              <button
-                type="button"
-                aria-pressed={!trimmedQuery}
-                disabled={loading}
-                onClick={resetSearch}
-                className={cn(
-                  'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-                  !trimmedQuery
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-surface-tray text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-              >
-                Semua Penyelenggara
-              </button>
+            <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={!trimmedQuery}
+                  disabled={loading}
+                  onClick={resetSearch}
+                  className={cn(
+                    'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-xl px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+                    !trimmedQuery
+                      ? 'bg-primary text-primary-foreground shadow-[var(--shadow-clerk-btn-primary)] hover:bg-primary/90'
+                      : 'bg-surface-tray text-muted-foreground ring-1 ring-border/75 hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  Semua Penyelenggara
+                </button>
+                {loading ? <Spinner className="size-4 text-muted-foreground" /> : null}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="min-h-11 min-w-11 rounded-xl"
+                  disabled={!canScrollPrev || visibleItems.length <= 1}
+                  onClick={() => scrollTrackBy(-1)}
+                  aria-label="Geser kartu wawancara ke kiri"
+                >
+                  <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="min-h-11 min-w-11 rounded-xl"
+                  disabled={!canScrollNext || visibleItems.length <= 1}
+                  onClick={() => scrollTrackBy(1)}
+                  aria-label="Geser kartu wawancara ke kanan"
+                >
+                  <ChevronRightIcon className="size-4" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
           </div>
         </div>

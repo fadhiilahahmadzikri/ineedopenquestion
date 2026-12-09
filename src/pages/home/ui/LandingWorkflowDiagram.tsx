@@ -1,14 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
 import {
-  Background,
-  BackgroundVariant,
   Controls,
   Handle,
   Position,
   ReactFlow,
-  type Edge,
+  useEdgesState,
+  useNodesState,
+  type BuiltInEdge,
   type Node,
   type NodeProps,
 } from '@xyflow/react';
@@ -27,9 +26,18 @@ interface WorkflowStepNodeData extends Record<string, unknown> {
   stepTitle: string;
   stepSubtitle: string;
   iconKey: WorkflowStepIconKey;
-  tone: 'neutral' | 'active';
-  detailLabel?: string;
+  hasTarget?: boolean;
+  hasSource?: boolean;
 }
+
+const FLOW_EDGE_STYLE = {
+  stroke: '#3b82f6',
+  strokeWidth: 2,
+} as const;
+
+const FLOW_PATH_OPTIONS = {
+  borderRadius: 16,
+} as const;
 
 function renderNodeIcon(key: WorkflowStepIconKey) {
   switch (key) {
@@ -47,46 +55,37 @@ function renderNodeIcon(key: WorkflowStepIconKey) {
 }
 
 function WorkflowStepNode({ data }: NodeProps<Node<WorkflowStepNodeData>>) {
-  const isActiveTone = data.tone === 'active';
+  const showTarget = data.hasTarget !== false;
+  const showSource = data.hasSource !== false;
 
   return (
-    <div className="min-w-[205px] max-w-[235px] rounded-xl bg-surface-tray p-1 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)]">
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!size-2 !border-border !bg-muted-foreground"
-      />
-      <div className="flex flex-col gap-2 rounded-[10px] bg-card px-3 py-2.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
-        <div className="flex items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <SkeuomorphicShelter size="sm" tone={isActiveTone ? 'success' : 'neutral'}>
-              {renderNodeIcon(data.iconKey)}
-            </SkeuomorphicShelter>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-foreground">{data.stepTitle}</p>
-              <p className="truncate text-[11px] text-muted-foreground">{data.stepSubtitle}</p>
-            </div>
+    <div className="w-[224px] rounded-xl bg-surface-tray p-1 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] transition-shadow hover:ring-sky-400/35">
+      {showTarget ? (
+        <Handle
+          type="target"
+          position={Position.Left}
+          className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
+        />
+      ) : null}
+      <div className="flex min-h-[60px] items-center justify-between gap-2.5 rounded-[10px] bg-card px-3 py-2.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <SkeuomorphicShelter size="sm" tone="sky">
+            {renderNodeIcon(data.iconKey)}
+          </SkeuomorphicShelter>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-foreground">{data.stepTitle}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{data.stepSubtitle}</p>
           </div>
-          <span
-            aria-hidden="true"
-            className={
-              isActiveTone
-                ? 'size-2.5 shrink-0 rounded-full bg-emerald-400'
-                : 'size-2 shrink-0 rounded-full bg-muted-foreground/45'
-            }
-          />
         </div>
-        {data.detailLabel ? (
-          <div className="rounded-lg bg-surface-tray px-2.5 py-1.5 text-[11px] text-muted-foreground">
-            {data.detailLabel}
-          </div>
-        ) : null}
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-sky-400" />
       </div>
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!size-2 !border-border !bg-muted-foreground"
-      />
+      {showSource ? (
+        <Handle
+          type="source"
+          position={Position.Right}
+          className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
+        />
+      ) : null}
     </div>
   );
 }
@@ -99,120 +98,114 @@ const WORKFLOW_NODES: Node<WorkflowStepNodeData>[] = [
   {
     id: 'open-link',
     type: 'workflowStep',
-    position: { x: 24, y: 112 },
+    position: { x: 0, y: 120 },
     data: {
       stepTitle: 'Buka Tautan',
-      stepSubtitle: 'Langsung dari browser',
+      stepSubtitle: 'Langsung tanpa buat akun',
       iconKey: 'link',
-      tone: 'active',
-      detailLabel: 'Tanpa perlu buat akun',
+      hasTarget: false,
+      hasSource: true,
     },
   },
   {
     id: 'consent-notice',
     type: 'workflowStep',
-    position: { x: 292, y: 112 },
+    position: { x: 308, y: 120 },
     data: {
       stepTitle: 'Baca & Setujui',
       stepSubtitle: 'Pemberitahuan izin suara',
       iconKey: 'shield',
-      tone: 'active',
+      hasTarget: true,
+      hasSource: true,
     },
   },
   {
     id: 'voice-answer',
     type: 'workflowStep',
-    position: { x: 556, y: 42 },
+    position: { x: 616, y: 24 },
     data: {
       stepTitle: 'Jawab Lewat Suara',
       stepSubtitle: 'Cerita senyamannya',
       iconKey: 'mic',
-      tone: 'active',
-    },
-  },
-  {
-    id: 'saved-cleanly',
-    type: 'workflowStep',
-    position: { x: 822, y: 42 },
-    data: {
-      stepTitle: 'Rekaman Tersimpan',
-      stepSubtitle: 'Siap didengar pembuat',
-      iconKey: 'saved',
-      tone: 'active',
+      hasTarget: true,
+      hasSource: true,
     },
   },
   {
     id: 'summary-ready',
     type: 'workflowStep',
-    position: { x: 556, y: 194 },
+    position: { x: 616, y: 216 },
     data: {
       stepTitle: 'Ringkasan Rapi',
       stepSubtitle: 'Catatan jawaban otomatis',
       iconKey: 'archive',
-      tone: 'neutral',
+      hasTarget: true,
+      hasSource: true,
+    },
+  },
+  {
+    id: 'saved-cleanly',
+    type: 'workflowStep',
+    position: { x: 924, y: 120 },
+    data: {
+      stepTitle: 'Rekaman Tersimpan',
+      stepSubtitle: 'Siap didengar pembuat',
+      iconKey: 'saved',
+      hasTarget: true,
+      hasSource: false,
     },
   },
 ];
 
-const WORKFLOW_EDGES: Edge[] = [
-  {
-    id: 'e-link-consent',
-    source: 'open-link',
-    target: 'consent-notice',
-    type: 'smoothstep',
-    animated: true,
-    style: { stroke: '#10b981', strokeWidth: 2 },
-  },
-  {
-    id: 'e-consent-voice',
-    source: 'consent-notice',
-    target: 'voice-answer',
-    type: 'smoothstep',
-    animated: true,
-    style: { stroke: '#10b981', strokeWidth: 2 },
-  },
-  {
-    id: 'e-voice-saved',
-    source: 'voice-answer',
-    target: 'saved-cleanly',
-    type: 'smoothstep',
-    animated: true,
-    style: { stroke: '#10b981', strokeWidth: 2 },
-  },
-  {
-    id: 'e-consent-summary',
-    source: 'consent-notice',
-    target: 'summary-ready',
-    type: 'smoothstep',
-    style: { stroke: 'oklch(0.55 0.015 258 / 55%)', strokeWidth: 1.5, strokeDasharray: '5 5' },
-  },
-];
+const WORKFLOW_EDGES: BuiltInEdge[] = (
+  [
+    ['e-link-consent', 'open-link', 'consent-notice'],
+    ['e-consent-voice', 'consent-notice', 'voice-answer'],
+    ['e-consent-summary', 'consent-notice', 'summary-ready'],
+    ['e-voice-saved', 'voice-answer', 'saved-cleanly'],
+    ['e-summary-saved', 'summary-ready', 'saved-cleanly'],
+  ] as const
+).map(([id, source, target]) => ({
+  id,
+  source,
+  target,
+  type: 'smoothstep',
+  pathOptions: FLOW_PATH_OPTIONS,
+  animated: true,
+  style: FLOW_EDGE_STYLE,
+}));
 
 export function LandingWorkflowDiagram() {
-  const nodes = useMemo(() => WORKFLOW_NODES, []);
-  const edges = useMemo(() => WORKFLOW_EDGES, []);
+  const [nodes, , onNodesChange] = useNodesState(WORKFLOW_NODES);
+  const [edges, , onEdgesChange] = useEdgesState(WORKFLOW_EDGES);
 
   return (
     <div
       className="oq-workflow-flow relative h-[320px] w-full overflow-hidden rounded-2xl bg-[#070a12] ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] sm:h-[360px]"
       aria-label="Diagram alur wawancara suara"
     >
-      <div aria-hidden="true" className="oq-flow-animated-dots pointer-events-none absolute inset-0" />
+      <div
+        aria-hidden="true"
+        className="oq-flow-animated-dots pointer-events-none absolute inset-0"
+      />
       <ReactFlow
         nodes={nodes}
         edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
         nodeTypes={NODE_TYPES}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
-        nodesDraggable={false}
+        fitViewOptions={{ padding: 0.16 }}
+        minZoom={0.22}
+        maxZoom={1.5}
+        nodesDraggable
         nodesConnectable={false}
-        elementsSelectable={false}
+        elementsSelectable
         zoomOnScroll={false}
         panOnScroll={false}
         preventScrolling={false}
         proOptions={{ hideAttribution: true }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={22} size={1.1} color="transparent" />
         <Controls position="bottom-left" showInteractive={false} />
       </ReactFlow>
     </div>

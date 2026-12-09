@@ -67,6 +67,7 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
     expect(screen.getByLabelText('Diagram alur wawancara suara')).toBeInTheDocument();
     expect(screen.getByText('Buka Tautan')).toBeInTheDocument();
     expect(screen.getByText('Jawab Lewat Suara')).toBeInTheDocument();
+    expect(screen.getByText('Rekaman Tersimpan')).toBeInTheDocument();
 
     const jsonLdEl = container.querySelector('script[type="application/ld+json"]');
     expect(jsonLdEl).not.toBeNull();
@@ -84,8 +85,18 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
       'href',
       APP_PUBLIC_INFO.GITHUB_REPO_URL,
     );
+    expect(within(header).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.SIGN_IN,
+    );
+    expect(within(header).queryByText(/Portal Penyelenggara/i)).not.toBeInTheDocument();
 
     const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.SIGN_IN,
+    );
+    expect(within(footer).queryByText(/Organizer Sign In/i)).not.toBeInTheDocument();
     expect(within(footer).getByRole('link', { name: /Privacy Policy/i })).toHaveAttribute(
       'href',
       PAGE_ROUTES.PRIVACY,
@@ -101,6 +112,15 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
 
     expect(screen.getAllByText(/drive\.file/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Non-Consensual Intimate Imagery/i)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Buka menu navigasi' }));
+    const mobileMenu = document.getElementById('landing-mobile-menu');
+    expect(mobileMenu).not.toBeNull();
+    expect(within(mobileMenu as HTMLElement).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.SIGN_IN,
+    );
   });
 
   it('filters interview cards by creator search and resets cleanly via single Semua Penyelenggara button', async () => {
@@ -117,7 +137,11 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
     expect(screen.getByText('Wawancara Pengalaman Pasien')).toBeInTheDocument();
     expect(screen.queryByText('Evaluasi Fasilitas Kampus')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Semua Penyelenggara' }));
+    const allOrganizersBtn = screen.getByRole('button', { name: 'Semua Penyelenggara' });
+    expect(allOrganizersBtn).toHaveClass('rounded-xl');
+    expect(allOrganizersBtn).not.toHaveClass('rounded-full');
+
+    await user.click(allOrganizersBtn);
     expect(screen.getByText('Evaluasi Fasilitas Kampus')).toBeInTheDocument();
   });
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/utils';
 
 type ShelterSize = 'sm' | 'md' | 'lg';
-type ShelterTone = 'neutral' | 'success' | 'warning' | 'danger';
+type ShelterTone = 'neutral' | 'sky' | 'success' | 'warning' | 'danger';
 
 interface SkeuomorphicShelterProps {
   children: ReactNode;
@@ -20,6 +20,7 @@ const SIZE_CLASSES: Record<ShelterSize, string> = {
 const TONE_CLASSES: Record<ShelterTone, string> = {
   neutral:
     'border-white/10 bg-gradient-to-b from-[#232938] via-[#141822] to-[#090c12] text-zinc-100',
+  sky: 'border-sky-400/30 bg-gradient-to-b from-[#132949] via-[#0c1a30] to-[#070f1d] text-sky-300',
   success:
     'border-emerald-400/30 bg-gradient-to-b from-[#133229] via-[#0c221c] to-[#071410] text-emerald-300',
   warning:

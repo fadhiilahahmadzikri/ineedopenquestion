@@ -304,14 +304,31 @@
     background-position: 0 0;
   }
   100% {
-    background-position: 22px 22px;
+    background-position: 20px 20px;
   }
 }
 
 .oq-flow-animated-dots {
-  background-image: radial-gradient(circle, oklch(0.68 0.02 258 / 22%) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-image: radial-gradient(circle, oklch(0.76 0.03 255 / 34%) 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
   animation: oqFlowDotDrift 14s linear infinite;
+}
+
+.oq-workflow-flow .react-flow {
+  --xy-background-color: transparent;
+}
+
+.oq-workflow-flow .react-flow__pane {
+  touch-action: pan-y;
+}
+
+.oq-workflow-flow .react-flow__node {
+  cursor: grab;
+  touch-action: none;
+}
+
+.oq-workflow-flow .react-flow__node.dragging {
+  cursor: grabbing;
 }
 
 .oq-workflow-flow .react-flow__controls {
