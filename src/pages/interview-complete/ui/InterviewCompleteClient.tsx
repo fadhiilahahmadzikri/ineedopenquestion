@@ -198,9 +198,11 @@ export function InterviewCompleteClient({
               confinement="strip"
               decoyEnabled={false}
               wanderEnabled={false}
+              soundEnabled={!isAudiblePlaying}
               enableBubble
               externalBubble={activeBubble}
               voiceReactive={isAudiblePlaying}
+              waitingSleep={!isAudiblePlaying && !promptAudio.hasCompletedOnce && !promptAudio.playbackBlocked && !promptAudio.loadFailed}
               voiceLevel={0}
               fogColorHex="#060911"
               size={{ mobile: 148, desktop: 168 }}

@@ -2,9 +2,12 @@ export {
   AmbientAudioSource,
   FLUID_AMBIENT_LOBES,
   ambientAudioSource,
+  detectVocalFormantFromBins,
   sampleAnalyserVoiceBands,
   sampleIdleFluidBands,
   type AmbientSpectrumFrame,
+  type VocalFormantSample,
+  type VocalVisemeKey,
 } from './ambient-audio-source';
 export {
   WAVEFORM_BAR_COUNT,

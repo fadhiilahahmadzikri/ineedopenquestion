@@ -63,6 +63,41 @@ export function computeProgress(
   };
 }
 
+export interface SessionBranchSummary {
+  answeredCount: number;
+  branchQuestionCount: number;
+  totalBankQuestions: number;
+  isBranchCompleted: boolean;
+}
+
+export function summarizeSessionBranchProgress(
+  def: InterviewDefinition,
+  activeAnswers: ActiveAnswer[],
+  status: string,
+): SessionBranchSummary {
+  const totalBankQuestions = def.questions.filter((q) => q.type !== 'end').length;
+  const byId = new Map(def.questions.map((q) => [q.id, q] as const));
+  let flowComplete = false;
+  let pathQuestionCount = totalBankQuestions;
+
+  try {
+    const flow = deriveFlow(def, activeAnswers);
+    flowComplete = flow.complete;
+    pathQuestionCount = flow.path.filter((id) => byId.get(id)?.type !== 'end').length;
+  } catch {
+    pathQuestionCount = totalBankQuestions;
+  }
+
+  const answeredCount = new Set(activeAnswers.map((a) => a.questionId)).size;
+
+  return {
+    answeredCount,
+    branchQuestionCount: flowComplete ? pathQuestionCount : totalBankQuestions,
+    totalBankQuestions,
+    isBranchCompleted: status === 'completed' || flowComplete,
+  };
+}
+
 export function estimateInterviewMinutes(
   def: InterviewDefinition,
   secondsPerQuestion: number = DEFAULT_ESTIMATED_SECONDS_PER_QUESTION,

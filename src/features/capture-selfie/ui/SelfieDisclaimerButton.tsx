@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { ShieldCheckIcon } from 'lucide-react';
 import { useT } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -22,6 +23,26 @@ interface SelfieDisclaimerButtonProps {
   aspectRatioLabel?: string;
   compact?: boolean;
   className?: string;
+  /** Optional sessionStorage key; when provided, opens the notice once automatically on first visit. */
+  defaultOpenOnceKey?: string;
+}
+
+function readSeenFlag(key: string): boolean {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeSeenFlag(key: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(key, '1');
+    }
+  } catch {
+    // Ignore storage restriction errors in strict privacy browsers.
+  }
 }
 
 /**
@@ -33,15 +54,29 @@ export function SelfieDisclaimerButton({
   aspectRatioLabel,
   compact = false,
   className,
+  defaultOpenOnceKey,
 }: SelfieDisclaimerButtonProps) {
   const t = useT(locale);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (selfieMode === 'disabled' || !defaultOpenOnceKey) return undefined;
+    if (readSeenFlag(defaultOpenOnceKey)) return undefined;
+
+    const timer = window.setTimeout(() => {
+      writeSeenFlag(defaultOpenOnceKey);
+      setOpen(true);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [defaultOpenOnceKey, selfieMode]);
 
   if (selfieMode === 'disabled') {
     return null;
   }
 
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         type="button"
         aria-label={t.selfieDisclaimerButton}

@@ -1,23 +1,64 @@
-import { BAYER_2X2, GRID_SIZE } from './constants';
+import {
+  BAYER_2X2,
+  GHOST_HEAD_CENTER_Y,
+  GHOST_HEAD_R,
+  GHOST_HEM_BASE_Y,
+  GHOST_SHADOW_CY,
+  GRID_SIZE,
+} from './constants';
+import { drawGhostFaceAndEmoteFx } from './ghost-face-renderer';
 import { clamp, smoothstep, type GhostPalette } from './palette';
+import {
+  VISEME_SHAPES,
+  type GhostEmotion,
+  type GhostEyeStyle,
+  type MouthShapeSpec,
+} from './viseme';
 
 export interface GhostFrameParams {
   t: number;
   bobOffset: number;
-  trailX: number;
-  flareVert: number;
+  spineBend: number;
+  clothMidX: number;
+  clothTailX: number;
+  clothTailY: number;
+  clothPhase: number;
+  clothFlutterPhase: number;
+  clothEnergy: number;
   gazeYaw: number;
   gazePitch: number;
   blinkScaleY: number;
   eyeWideFactor: number;
+  emotion?: GhostEmotion;
+  eyeStyle?: GhostEyeStyle;
+  showMouth?: boolean;
+  mouth?: MouthShapeSpec;
   voiceEnergy?: number;
   palette: GhostPalette;
 }
 
+function sampleClothCenterX(
+  u: number,
+  clothMidX: number,
+  clothTailX: number,
+  clothPhase: number,
+  clothFlutterPhase: number,
+  clothEnergy: number,
+): number {
+  const s = clamp(u, 0, 1.25);
+  const s01 = Math.min(1, s);
+  const bezierLag = 2 * (1 - s01) * s01 * clothMidX + s01 * s01 * clothTailX;
+  const extraTail = s > 1 ? (s - 1) * (clothTailX - clothMidX) * 1.15 : 0;
+  const windRipple =
+    Math.sin(clothPhase - s * 3.4) * (1.35 + clothEnergy * 1.65) * Math.pow(s01, 0.82) +
+    Math.sin(clothFlutterPhase - s * 5.6) * (0.45 + clothEnergy * 0.65) * s01;
+  return bezierLag + extraTail + windRipple;
+}
+
 function drawFloorShadow(data: Uint8ClampedArray, cx: number, bobOffset: number): void {
-  const shadowCy = 95.5;
-  const shadowRx = clamp(18.5 - bobOffset * 0.65, 11, 22);
-  const shadowRy = clamp(4.2 - bobOffset * 0.14, 2.4, 5.2);
+  const shadowCy = GHOST_SHADOW_CY;
+  const shadowRx = clamp(19.5 - bobOffset * 0.65, 11, 24);
+  const shadowRy = clamp(4.3 - bobOffset * 0.14, 2.4, 5.4);
 
   for (let y = Math.floor(shadowCy - shadowRy - 2); y <= Math.ceil(shadowCy + shadowRy + 2); y++) {
     if (y < 0 || y >= GRID_SIZE) continue;
@@ -44,32 +85,50 @@ function drawFloorShadow(data: Uint8ClampedArray, cx: number, bobOffset: number)
 function drawHollowCavity(
   data: Uint8ClampedArray,
   cx: number,
-  skirtTopY: number,
+  clothStartY: number,
+  clothSpanY: number,
   hemBaseY: number,
   headR: number,
   params: GhostFrameParams,
 ): void {
-  const { t, trailX, gazeYaw, palette } = params;
+  const { clothMidX, clothTailX, clothTailY, clothPhase, clothFlutterPhase, clothEnergy, gazeYaw, palette } =
+    params;
 
-  for (let y = Math.floor(hemBaseY - 8); y <= Math.ceil(hemBaseY + 11); y++) {
+  for (
+    let y = Math.floor(hemBaseY - 9 + clothTailY * 0.45);
+    y <= Math.ceil(hemBaseY + 15 + clothTailY);
+    y++
+  ) {
     if (y < 0 || y >= GRID_SIZE) continue;
     const bayerRow = BAYER_2X2[y & 1]!;
-    for (let x = 22; x < 90; x++) {
-      const flex = smoothstep(skirtTopY, hemBaseY, y);
-      const lagX = trailX * flex;
+    const uCloth = clamp((y - clothStartY) / clothSpanY, 0, 1.3);
+    const lagX = sampleClothCenterX(
+      uCloth,
+      clothMidX,
+      clothTailX,
+      clothPhase,
+      clothFlutterPhase,
+      clothEnergy,
+    );
+
+    const minBX = Math.max(6, Math.floor(cx + lagX - 38));
+    const maxBX = Math.min(GRID_SIZE - 7, Math.ceil(cx + lagX + 38));
+
+    for (let x = minBX; x <= maxBX; x++) {
       const relX = x - (cx + lagX);
-      const halfW = headR + 12.5 * Math.pow(flex, 1.15);
-      if (Math.abs(relX) > halfW * 0.82) continue;
+      const halfW = headR + 14.8 * Math.pow(Math.min(1.15, uCloth), 1.08);
+      if (Math.abs(relX) > halfW * 0.85) continue;
 
       const nx = relX / Math.max(1, halfW);
-      const backDragSkew = clamp(trailX * 0.03, -0.35, 0.35) * flex;
+      const backDragSkew = clamp(clothTailX * 0.04, -0.52, 0.52) * Math.min(1, uCloth);
       const backPhase = (nx - gazeYaw * 0.12) * Math.PI * 2.5 - backDragSkew;
-      const backWave =
-        Math.cos(backPhase + Math.PI) * 2.4 + Math.cos(Math.abs(nx) * 4.2 - t * 2.1) * 1.45;
-      const bottomLimit = hemBaseY + 4.4 + backWave * 0.65 - nx * nx * 2.6;
+      const flutter =
+        Math.cos(backPhase + Math.PI) * (2.8 + clothEnergy * 1.1) +
+        Math.cos(Math.abs(nx) * 4.4 - clothPhase) * (1.45 + clothEnergy * 0.65);
+      const bottomLimit = hemBaseY + 4.8 + clothTailY * 0.45 + flutter * 0.72 - nx * nx * 2.6;
 
-      if (y <= bottomLimit && y >= hemBaseY - 7) {
-        const shade = clamp((bottomLimit - y) / 9.5, 0, 1);
+      if (y <= bottomLimit && y >= hemBaseY - 8) {
+        const shade = clamp((bottomLimit - y) / 10.2, 0, 1);
         if (shade + bayerRow[x & 1]! * 0.25 > 0.14) {
           const pIdx = (y * GRID_SIZE + x) * 4;
           data[pIdx] = palette.cavity[0];
@@ -86,70 +145,104 @@ function drawGhostBody(
   data: Uint8ClampedArray,
   cx: number,
   headCenterY: number,
+  clothStartY: number,
+  clothSpanY: number,
   hemBaseY: number,
   headR: number,
   params: GhostFrameParams,
 ): void {
-  const { t, trailX, flareVert, gazeYaw, palette } = params;
-  const topLimitY = Math.max(2, Math.floor(headCenterY - headR - 3));
-  const botLimitY = Math.min(GRID_SIZE - 2, Math.ceil(hemBaseY + 12));
+  const {
+    spineBend,
+    clothMidX,
+    clothTailX,
+    clothTailY,
+    clothPhase,
+    clothFlutterPhase,
+    clothEnergy,
+    gazeYaw,
+    palette,
+  } = params;
+  const voiceBoost = clamp(params.voiceEnergy ?? 0, 0, 1);
+  const topLimitY = Math.max(2, Math.floor(headCenterY - headR - 4));
+  const botLimitY = Math.min(GRID_SIZE - 2, Math.ceil(hemBaseY + 17 + Math.max(0, clothTailY)));
 
   for (let y = topLimitY; y <= botLimitY; y++) {
     const bayerRow = BAYER_2X2[y & 1]!;
-    const vNorm = clamp((y - (headCenterY - headR)) / (hemBaseY - (headCenterY - headR)), 0, 1.25);
-    const flex = Math.pow(smoothstep(0.28, 1.0, vNorm), 1.45);
-    const lagX = trailX * flex;
+    const uCloth = clamp((y - clothStartY) / clothSpanY, 0, 1.35);
+    const u01 = Math.min(1, uCloth);
+
+    const headShift = -spineBend * (1 - smoothstep(0, 0.45, u01)) * 3.0;
+    const clothLagX =
+      y > clothStartY
+        ? sampleClothCenterX(
+            uCloth,
+            clothMidX,
+            clothTailX,
+            clothPhase,
+            clothFlutterPhase,
+            clothEnergy,
+          )
+        : 0;
+    const centerLineX = cx + headShift + clothLagX;
 
     let halfWidth = 0;
     if (y < headCenterY) {
       const dy = headCenterY - y;
       if (dy > headR) continue;
-      halfWidth = Math.sqrt(Math.max(0, headR * headR - dy * dy));
+      const domeW = Math.sqrt(Math.max(0, headR * headR - dy * dy));
+      const shoulderBlend = smoothstep(clothStartY, headCenterY, y);
+      halfWidth = domeW + shoulderBlend * Math.sin(clothPhase) * 0.45;
     } else {
-      const voiceBoost = clamp(params.voiceEnergy ?? 0, 0, 1);
-      const u = clamp((y - headCenterY) / (hemBaseY - headCenterY), 0, 1.25);
-      const bellPulse = Math.sin(t * 1.85 - u * 3.4) * (1.35 + voiceBoost * 0.45) * flex;
-      const flare = 13.8 * Math.pow(u, 1.28) + bellPulse + flareVert * flex;
-      halfWidth = headR + flare;
+      const skirtU = clamp((y - headCenterY) / (hemBaseY - headCenterY), 0, 1.32);
+      const billowMask = Math.pow(Math.min(1, skirtU), 0.78);
+      const bellWave =
+        Math.sin(clothPhase - skirtU * 3.9) * (2.15 + clothEnergy * 1.35 + voiceBoost * 0.4) * billowMask;
+      const fineRipple =
+        Math.cos(clothFlutterPhase - skirtU * 6.2) * (0.55 + clothEnergy * 0.55) * billowMask;
+      const flare = 16.0 * Math.pow(skirtU, 1.12) + bellWave + fineRipple + clothTailY * 0.28 * billowMask;
+      halfWidth = Math.max(4, headR + flare);
     }
 
-    const minX = Math.max(2, Math.floor(cx + lagX - halfWidth - 2));
-    const maxX = Math.min(GRID_SIZE - 3, Math.ceil(cx + lagX + halfWidth + 2));
+    const minX = Math.max(2, Math.floor(centerLineX - halfWidth - 2));
+    const maxX = Math.min(GRID_SIZE - 3, Math.ceil(centerLineX + halfWidth + 2));
 
     for (let x = minX; x <= maxX; x++) {
-      const relX = x - (cx + lagX);
+      const relX = x - centerLineX;
       if (Math.abs(relX) > halfWidth) continue;
 
       const nx = clamp(relX / Math.max(0.001, halfWidth), -1, 1);
-      const bodyTurnShift = gazeYaw * 0.16;
-      const dragSkew = clamp(trailX * 0.036, -0.4, 0.4) * flex;
-      const foldPhase = (nx - bodyTurnShift) * Math.PI * 2.5 - dragSkew;
+      const bodyTurnShift = gazeYaw * 0.14;
+      const dragSkew = clamp(clothLagX * 0.045, -0.58, 0.58) * Math.pow(u01, 0.75);
+      const windPhaseShift = Math.sin(clothPhase - u01 * 3.1) * 0.18 * u01;
+      const foldPhase = (nx - bodyTurnShift) * Math.PI * 2.5 - dragSkew + windPhaseShift;
 
-      if (y > headCenterY + 14) {
-        const radialBreath = Math.sin(t * 2.4 - Math.abs(nx) * 2.6);
+      if (y > headCenterY + 12) {
+        const radialBreath = Math.sin(clothPhase - Math.abs(nx) * 2.9);
+        const tipFlutter =
+          Math.sin(nx * Math.PI * 4.5 + clothFlutterPhase) * (0.65 + clothEnergy * 0.85);
         const hemWave =
-          Math.cos(foldPhase) * (3.6 + radialBreath * 0.85) +
-          Math.cos(Math.abs(nx) * Math.PI * 2.0 - t * 2.0) * 1.15;
-        const localHemY = hemBaseY + hemWave * smoothstep(0.55, 1.0, vNorm) - nx * nx * 2.2;
+          Math.cos(foldPhase) * (4.4 + radialBreath * 1.15 + clothEnergy * 1.1) +
+          Math.cos(Math.abs(nx) * Math.PI * 2.0 - clothPhase * 0.85) * 1.45 +
+          tipFlutter;
+        const localHemY =
+          hemBaseY + clothTailY * 0.45 + hemWave * smoothstep(0.45, 1.0, uCloth) - nx * nx * 2.4;
         if (y > localHemY) continue;
       }
 
       const nz = Math.sqrt(Math.max(0.04, 1 - nx * nx));
-      const ny = y < headCenterY ? clamp((y - headCenterY) / headR, -1, 0) : -0.08 + flex * 0.12;
-
-      const foldStrength = smoothstep(0.32, 0.95, vNorm);
-      const pleatPulse = 1.0 + Math.sin(t * 1.85 - vNorm * 3.4) * 0.13;
+      const ny = y < headCenterY ? clamp((y - headCenterY) / headR, -1, 0) : -0.08 + u01 * 0.14;
+      const foldStrength = smoothstep(0.14, 0.72, uCloth);
+      const pleatPulse = 1.0 + Math.sin(clothPhase - u01 * 3.8) * (0.2 + clothEnergy * 0.12);
       const foldVal = Math.cos(foldPhase) * foldStrength * pleatPulse;
-      const foldNormalShift = -Math.sin(foldPhase) * 0.36 * foldStrength * pleatPulse;
+      const foldNormalShift = -Math.sin(foldPhase) * 0.42 * foldStrength * pleatPulse;
 
-      // Soft upper-left key light and subtle right rim.
       const diffuse = clamp((nx + foldNormalShift) * -0.52 + ny * -0.56 + nz * 0.64, 0, 1);
-      const rim = Math.pow(1 - nz, 2.2) * (nx > 0 ? 0.32 : 0.16);
-      const valleyAO = Math.max(0, -foldVal) * 0.24;
-      const hemLift = smoothstep(0.84, 1.0, vNorm) * 0.08;
+      const rim = Math.pow(1 - nz, 2.1) * (nx > 0 ? 0.34 : 0.18);
+      const valleyAO = Math.max(0, -foldVal) * 0.27;
+      const hemLift = smoothstep(0.8, 1.0, uCloth) * 0.1;
 
       const lum = clamp(
-        0.24 + diffuse * 0.72 + rim - valleyAO + hemLift + clamp(params.voiceEnergy ?? 0, 0, 1) * 0.06,
+        0.23 + diffuse * 0.72 + rim - valleyAO + hemLift + voiceBoost * 0.05,
         0,
         0.999,
       );
@@ -170,51 +263,9 @@ function drawGhostBody(
   }
 }
 
-function drawGhostEyes(
-  data: Uint8ClampedArray,
-  cx: number,
-  headCenterY: number,
-  params: GhostFrameParams,
-): void {
-  const { gazeYaw, gazePitch, blinkScaleY, eyeWideFactor, palette } = params;
-  const eyeOffsetX = gazeYaw * 5.2;
-  const eyeOffsetY = gazePitch * 2.8;
-  const eyeBaseY = headCenterY + 2.6 + eyeOffsetY;
-  const eyeRx = 3.1 * eyeWideFactor;
-  const eyeRy = Math.max(0.75, 5.25 * blinkScaleY * eyeWideFactor);
-
-  for (const ecx of [cx - 5.1 + eyeOffsetX, cx + 5.1 + eyeOffsetX]) {
-    const minEX = Math.max(0, Math.floor(ecx - eyeRx - 1));
-    const maxEX = Math.min(GRID_SIZE - 1, Math.ceil(ecx + eyeRx + 1));
-    const minEY = Math.max(0, Math.floor(eyeBaseY - eyeRy - 1));
-    const maxEY = Math.min(GRID_SIZE - 1, Math.ceil(eyeBaseY + eyeRy + 1));
-
-    for (let y = minEY; y <= maxEY; y++) {
-      for (let x = minEX; x <= maxEX; x++) {
-        const dx = (x - ecx) / eyeRx;
-        const dy = (y - eyeBaseY) / eyeRy;
-        if (dx * dx + dy * dy > 1.0) continue;
-
-        const pIdx = (y * GRID_SIZE + x) * 4;
-        if (data[pIdx + 3] === 0) continue;
-
-        const isGlint =
-          blinkScaleY > 0.55 &&
-          Math.abs(x - Math.round(ecx - eyeRx * 0.32)) <= 0.5 &&
-          Math.abs(y - Math.round(eyeBaseY - eyeRy * 0.34)) <= 0.5;
-
-        const col = isGlint ? palette.eyeGlint : palette.eyeDark;
-        data[pIdx] = col[0];
-        data[pIdx + 1] = col[1];
-        data[pIdx + 2] = col[2];
-        data[pIdx + 3] = 255;
-      }
-    }
-  }
-}
-
 /**
- * Paints one 112x112 pixel-art frame of the ghost mascot directly into ImageData.
+ * Paints one 128x128 pixel-art frame featuring boneless 2-tier Bezier cloth,
+ * polarized/legacy eyes, optional mouthless or A/I/U/E/O morphing mouth, and cartoon emote FX.
  */
 export function renderGhostPixelFrame(
   ctx: CanvasRenderingContext2D,
@@ -224,15 +275,34 @@ export function renderGhostPixelFrame(
   const data = imageData.data;
   data.fill(0);
 
-  const cx = 56;
-  const headCenterY = 34 + params.bobOffset;
-  const headR = 17.5;
-  const hemBaseY = 79 + params.bobOffset;
+  const cx = GRID_SIZE * 0.5;
+  const headCenterY = GHOST_HEAD_CENTER_Y + params.bobOffset;
+  const headR = GHOST_HEAD_R;
+  const clothStartY = headCenterY - 4;
+  const hemBaseY = GHOST_HEM_BASE_Y + params.bobOffset;
+  const clothSpanY = hemBaseY - clothStartY;
 
   drawFloorShadow(data, cx, params.bobOffset);
-  drawHollowCavity(data, cx, headCenterY, hemBaseY, headR, params);
-  drawGhostBody(data, cx, headCenterY, hemBaseY, headR, params);
-  drawGhostEyes(data, cx, headCenterY, params);
+  drawHollowCavity(data, cx, clothStartY, clothSpanY, hemBaseY, headR, params);
+  drawGhostBody(data, cx, headCenterY, clothStartY, clothSpanY, hemBaseY, headR, params);
+
+  const headShiftX = -params.spineBend * 2.6 + params.clothMidX * 0.12;
+  drawGhostFaceAndEmoteFx(data, {
+    t: params.t,
+    cx,
+    headCenterY,
+    headR,
+    headShiftX,
+    gazeYaw: params.gazeYaw,
+    gazePitch: params.gazePitch,
+    blinkScaleY: params.blinkScaleY,
+    eyeWideFactor: params.eyeWideFactor,
+    emotion: params.emotion ?? 'happy',
+    eyeStyle: params.eyeStyle ?? 'expressive',
+    showMouth: params.showMouth ?? true,
+    mouth: params.mouth ?? VISEME_SHAPES.SMILE,
+    palette: params.palette,
+  });
 
   ctx.putImageData(imageData, 0, 0);
 }

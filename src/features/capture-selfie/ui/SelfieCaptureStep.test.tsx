@@ -27,6 +27,7 @@ describe('SelfieCaptureStep seamless full-screen camera UX', () => {
   let revokeUrlSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    window.sessionStorage.clear();
     enqueueSpy.mockClear();
     captureFrameSpy.mockClear();
     trackStopSpy = vi.fn();
@@ -75,6 +76,13 @@ describe('SelfieCaptureStep seamless full-screen camera UX', () => {
     expect(getUserMediaSpy).not.toHaveBeenCalled();
     expect(screen.getByText('4:3')).toBeInTheDocument();
 
+    // First entry auto-opens the privacy disclaimer AlertDialog once before camera interaction.
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mengerti' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
     const triggerBtn = screen.getByRole('button', { name: /Buka kamera untuk ambil selfie/i });
     fireEvent.click(triggerBtn);
 
@@ -118,6 +126,12 @@ describe('SelfieCaptureStep seamless full-screen camera UX', () => {
       />,
     );
 
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mengerti' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
     fireEvent.click(screen.getByRole('button', { name: /Buka kamera untuk ambil selfie/i }));
     await screen.findByRole('button', { name: /Ambil Foto/i });
 
@@ -129,7 +143,32 @@ describe('SelfieCaptureStep seamless full-screen camera UX', () => {
     expect(trackStopSpy).toHaveBeenCalled();
   });
 
-  it('opens the privacy disclaimer AlertDialog reflecting the interview selfie configuration', async () => {
+  it('auto-opens the privacy disclaimer AlertDialog once per sessionId and still reopens on manual button click', async () => {
+    const firstRender = render(
+      <SelfieCaptureStep
+        sessionId="ses-ui-3"
+        locale="id-ID"
+        mode="required"
+        aspectRatioLabel="1:1"
+        ratioValue={1}
+        canGoBackToReview={false}
+        onCapturedSuccess={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.getByText('Penggunaan Foto Selfie')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Pengaturan wawancara ini: Wajib · Bingkai 1:1\./i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mengerti' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    // Re-mounting the same sessionId does NOT auto-open again, but manual button still works.
+    firstRender.unmount();
     render(
       <SelfieCaptureStep
         sessionId="ses-ui-3"
@@ -142,17 +181,16 @@ describe('SelfieCaptureStep seamless full-screen camera UX', () => {
       />,
     );
 
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
     const disclaimerTrigger = screen.getByRole('button', {
       name: /Privasi & tujuan foto selfie/i,
     });
     fireEvent.click(disclaimerTrigger);
 
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
-    expect(screen.getByText('Penggunaan Foto Selfie')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Pengaturan wawancara ini: Wajib · Bingkai 1:1\./i),
-    ).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('button', { name: 'Mengerti' }));
     await waitFor(() => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();

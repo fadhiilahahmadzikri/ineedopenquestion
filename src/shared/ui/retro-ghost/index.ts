@@ -8,3 +8,10 @@ export {
 } from './constants';
 export { RetroGhostMascot } from './RetroGhostMascot';
 export { RetroGhostMiniAvatar } from './RetroGhostMiniAvatar';
+export {
+  INTERVIEW_EMOTION_POOL,
+  type GhostEmotion,
+  type GhostEmotionMode,
+  type GhostEyeStyle,
+  type VisemeKey,
+} from './viseme';

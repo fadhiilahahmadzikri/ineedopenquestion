@@ -80,6 +80,10 @@ describe('AdminSidebar inset shell, OrgSwitcher, and NavUser', () => {
     const insetEl = container.querySelector('[data-slot="sidebar-inset"]');
     expect(insetEl?.className).toContain('md:peer-data-[variant=inset]:rounded-xl');
 
+    const activeNavLink = screen.getByRole('link', { name: 'Wawancara' });
+    expect(activeNavLink.className).toContain('data-active:[&>svg]:text-sidebar-accent-foreground');
+    expect(activeNavLink.className).not.toContain('text-sidebar-primary');
+
     expect(screen.queryByText('Master Platform')).not.toBeInTheDocument();
     expect(screen.queryByText('Kelola Tenant')).not.toBeInTheDocument();
 

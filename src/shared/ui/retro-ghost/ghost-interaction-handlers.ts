@@ -1,10 +1,14 @@
 import type { RefObject } from 'react';
 import type { BubbleVariant, RetroGhostConfinement } from './constants';
-import type { GhostKinematicState } from './ghost-behavior-state';
-import { triggerSpoofSequence } from './ghost-behavior-stepper';
+import {
+  startSmoothGlide,
+  triggerSpoofSequence,
+  type GhostKinematicState,
+} from './ghost-behavior-state';
 import {
   isInteractiveGhostUiTarget,
   isOverlayDialogOpen,
+  pickWanderTarget,
   type GhostStripBounds,
 } from './motion-helpers';
 import { clamp } from './palette';
@@ -79,7 +83,8 @@ export function attachGhostWindowListeners({
     if (!touch) return;
     state.pointerTouchDown = true;
     state.rightBounceProgress = 0.0;
-    soundEngine.playBounce(soundEnabledRef.current);
+    state.dynSquash.impulse(0.9);
+    soundEngine.playBounce(soundEnabledRef.current, 1.0);
     spawnAnimeSmokeBurst(fxState, state.posX, state.posY + 12, 0, -1, 0.9, 'brake');
     activateDecoyPointer(touch.clientX, touch.clientY, true);
   };
@@ -101,6 +106,10 @@ export function attachGhostWindowListeners({
     }
   };
 
+  const handlePointerUnlock = () => {
+    soundEngine.unlock();
+  };
+
   const handleMouseDown = (e: MouseEvent) => {
     soundEngine.unlock();
     if (isOverlayDialogOpen() || isInteractiveGhostUiTarget(e.target)) return;
@@ -118,8 +127,24 @@ export function attachGhostWindowListeners({
       return;
     }
 
+    if (confinementRef.current !== 'strip' && Math.random() < 0.45) {
+      const target = pickWanderTarget(window.innerWidth, window.innerHeight, getStripBounds());
+      startSmoothGlide(
+        state,
+        target.x,
+        target.y,
+        target.z,
+        window.innerWidth,
+        window.innerHeight,
+        true,
+        getStripBounds(),
+      );
+      return;
+    }
+
     state.rightBounceProgress = 0.0;
-    soundEngine.playBounce(soundEnabledRef.current);
+    state.dynSquash.impulse(1.0);
+    soundEngine.playBounce(soundEnabledRef.current, 1.0);
     spawnAnimeSmokeBurst(fxState, state.posX, state.posY + 12, 0, -1, 1.0, 'dash');
     if (state.bubbleTimer <= 0) {
       spawnBubble('idle');
@@ -133,14 +158,18 @@ export function attachGhostWindowListeners({
     const vh = window.innerHeight;
     const stripBounds = getStripBounds();
     if (stripBounds) {
-      state.posX = clamp(state.posX, stripBounds.left, stripBounds.right);
-      state.posY = clamp(state.posY, stripBounds.minY, stripBounds.maxY);
+      state.goalX = clamp(state.goalX, stripBounds.left, stripBounds.right);
+      state.goalY = clamp(state.goalY, stripBounds.minY, stripBounds.maxY);
+      state.dynX.reset(clamp(state.dynX.y, stripBounds.left, stripBounds.right));
+      state.dynY.reset(clamp(state.dynY.y, stripBounds.minY, stripBounds.maxY));
     } else {
-      state.posX = clamp(state.posX, 56, Math.max(56, vw - 56));
-      state.posY = clamp(state.posY, 72, Math.max(72, vh - 96));
+      state.goalX = clamp(state.goalX, 56, Math.max(56, vw - 56));
+      state.goalY = clamp(state.goalY, 72, Math.max(72, vh - 96));
     }
   };
 
+  window.addEventListener('pointerdown', handlePointerUnlock, { passive: true });
+  window.addEventListener('keydown', handlePointerUnlock, { passive: true });
   window.addEventListener('mousemove', handleMouseMove, { passive: true });
   window.addEventListener('mousedown', handleMouseDown);
   window.addEventListener('touchstart', handleTouchStart, { passive: true });
@@ -151,6 +180,8 @@ export function attachGhostWindowListeners({
   window.addEventListener('scroll', updateHomeAnchor, { passive: true });
 
   return () => {
+    window.removeEventListener('pointerdown', handlePointerUnlock);
+    window.removeEventListener('keydown', handlePointerUnlock);
     window.removeEventListener('mousemove', handleMouseMove);
     window.removeEventListener('mousedown', handleMouseDown);
     window.removeEventListener('touchstart', handleTouchStart);

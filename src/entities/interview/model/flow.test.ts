@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import patientJourneyJson from '../../../../interviews/patient-journey.json';
 import { deriveFlow, offPathAnswerIds } from './flow';
-import { computeProgress, shortestRemaining } from './progress';
+import { computeProgress, shortestRemaining, summarizeSessionBranchProgress } from './progress';
 import type { InterviewDefinition } from './schema';
 
 const def = patientJourneyJson as InterviewDefinition;
@@ -66,5 +66,35 @@ describe('deriveFlow & progress engine', () => {
     expect(progress.questionNumber).toBe(2);
     expect(progress.percent).toBeGreaterThan(0);
     expect(progress.percent).toBeLessThan(100);
+  });
+
+  it('summarizes completed branching path length separately from full bank question count (18 / 18 vs 27 bank)', () => {
+    const completed18Branch = [
+      { questionId: 'p1', polarity: null },
+      { questionId: 'p2', polarity: null },
+      { questionId: 'p3', polarity: null },
+      { questionId: 'p4', polarity: null },
+      { questionId: 'p5', polarity: 'negative' as const },
+      { questionId: 'p7', polarity: null },
+      { questionId: 'p8', polarity: null },
+      { questionId: 'p9', polarity: null },
+      { questionId: 'p10', polarity: null },
+      { questionId: 'p11', polarity: null },
+      { questionId: 'p12', polarity: null },
+      { questionId: 'p13', polarity: 'negative' as const },
+      { questionId: 'p14', polarity: null },
+      { questionId: 'p14_enggan', polarity: 'negative' as const },
+      { questionId: 'p23', polarity: null },
+      { questionId: 'p24', polarity: null },
+      { questionId: 'p25', polarity: null },
+      { questionId: 'p26', polarity: null },
+    ];
+
+    expect(summarizeSessionBranchProgress(def, completed18Branch, 'completed')).toEqual({
+      answeredCount: 18,
+      branchQuestionCount: 18,
+      totalBankQuestions: 27,
+      isBranchCompleted: true,
+    });
   });
 });

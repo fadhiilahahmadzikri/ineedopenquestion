@@ -23,7 +23,9 @@ export {
   computeProgress,
   estimateInterviewMinutes,
   shortestRemaining,
+  summarizeSessionBranchProgress,
   type ProgressSnapshot,
+  type SessionBranchSummary,
 } from './model/progress';
 export {
   INTERVIEW_FIELD_LIMITS,

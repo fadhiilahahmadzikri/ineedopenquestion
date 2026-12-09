@@ -79,6 +79,7 @@ export function LandingHeroCard() {
                 confinement="strip"
                 wanderEnabled={false}
                 decoyEnabled={false}
+                soundEnabled={true}
                 enableBubble={true}
                 fogColorHex="#060911"
                 size={{ mobile: 168, desktop: 196 }}

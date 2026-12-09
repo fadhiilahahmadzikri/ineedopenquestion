@@ -72,9 +72,9 @@ const MASTER_NAV_ITEMS = [
   },
 ] as const;
 
-// Active = soft pill + medium weight + primary-coloured icon. Hover keeps a subtle tint.
+// Active = soft pill + medium weight + crisp foreground icon. Hover keeps a subtle tint.
 const ITEM_CLASS =
-  'text-sidebar-foreground/80 hover:bg-sidebar-accent/30 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent [&>svg]:text-sidebar-foreground/60 data-active:[&>svg:first-child]:text-sidebar-primary';
+  'text-sidebar-foreground/80 hover:bg-sidebar-accent/30 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent [&>svg]:text-sidebar-foreground/60 data-active:[&>svg]:text-sidebar-accent-foreground';
 // 4px horizontal padding on the icon rail lets 32px buttons fit the 2.375rem rail.
 const RAIL_PADDING = 'group-data-[collapsible=icon]:px-1';
 

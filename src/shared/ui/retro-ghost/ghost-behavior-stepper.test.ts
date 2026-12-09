@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { detectVocalFormantFromBins } from '@/shared/lib/voice';
 import { createInitialGhostState, stepGhostBehavior } from './ghost-behavior-stepper';
+import { SecondOrderDynamics } from './physics';
+import { INTERVIEW_EMOTION_POOL, charToVisemeKey } from './viseme';
 
 function createNoopEffects() {
   return {
@@ -68,8 +71,8 @@ describe('stepGhostBehavior state machine', () => {
     });
     expect(state.mode).toBe('returning');
 
-    // Step frames until settled back at anchor
-    for (let i = 0; i < 160; i++) {
+    // Wait frames until SecondOrderDynamics spring settles cleanly at home anchor
+    for (let i = 0; i < 240; i++) {
       stepGhostBehavior({
         state,
         nowMs: 3016 + i * 16,
@@ -88,7 +91,7 @@ describe('stepGhostBehavior state machine', () => {
     }
 
     expect(state.mode).toBe('home-idle');
-    expect(Math.hypot(state.posX - state.anchorX, state.posY - state.anchorY)).toBeLessThan(15);
+    expect(Math.hypot(state.posX - state.anchorX, state.posY - state.anchorY)).toBeLessThan(18);
   });
 
   it('performs subtle micro-motion at home-idle and can wander across the screen when idle timer expires', () => {
@@ -131,7 +134,7 @@ describe('stepGhostBehavior state machine', () => {
       effects,
     });
 
-    expect(['dash-prep', 'glide', 'spoof-prep']).toContain(state.mode);
+    expect(['move-prep', 'glide', 'spoof-prep']).toContain(state.mode);
   });
 
   it('spawns greeting bubbles in home-idle and tracks hop vertical velocity', () => {
@@ -235,5 +238,51 @@ describe('stepGhostBehavior state machine', () => {
     });
     expect(state.bounceDirection).toBe(-1);
     expect(Math.abs(latestResult.rightStretch)).toBeGreaterThan(0);
+  });
+
+  it('uses SecondOrderDynamics overshoot, waitingSleep mood, zero angry emotions, and A/I/U/E/O formants', () => {
+    expect(INTERVIEW_EMOTION_POOL as readonly string[]).not.toContain('angry');
+
+    const spring = new SecondOrderDynamics(2.0, 0.62, 0.0, 0);
+    let maxVal = 0;
+    for (let i = 0; i < 60; i++) {
+      maxVal = Math.max(maxVal, spring.update(0.016, 100));
+    }
+    expect(maxVal).toBeGreaterThan(100);
+    expect(spring.y).toBeGreaterThan(95);
+
+    const state = createInitialGhostState(300, 200);
+    const effects = createNoopEffects();
+    const sleepingStep = stepGhostBehavior({
+      state,
+      nowMs: 1000,
+      dt: 0.016,
+      elapsed: 0.5,
+      vw: 800,
+      vh: 600,
+      decoyEnabled: false,
+      wanderEnabled: false,
+      idleTimeoutMs: 1500,
+      overlayOpen: false,
+      waitingSleep: true,
+      effects,
+    });
+    expect(sleepingStep.effectiveEmotion).toBe('sleepy');
+
+    expect(charToVisemeKey('A')).toBe('A');
+    expect(charToVisemeKey('i')).toBe('I');
+    expect(charToVisemeKey('u')).toBe('U');
+    expect(charToVisemeKey('e')).toBe('E');
+    expect(charToVisemeKey('o')).toBe('O');
+    expect(charToVisemeKey('b')).toBe('REST');
+
+    const fft = new Uint8Array(128).fill(0);
+    // Boost high vocal band around ~2.2kHz -> bin ~13 at 44.1kHz/256
+    fft[11] = 220;
+    fft[12] = 240;
+    fft[13] = 220;
+    const sample = detectVocalFormantFromBins(fft, 44100, 128);
+    expect(['I', 'E']).toContain(sample.viseme);
+    expect(sample.energy).toBeGreaterThan(0.05);
   });
 });

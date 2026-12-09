@@ -10,7 +10,9 @@ describe('RetroGhostMascot', () => {
     const sprite = screen.getByRole('img', { name: 'Maskot hantu retro' });
     expect(sprite).toBeInTheDocument();
     expect(sprite).toHaveClass('retro-ghost-box');
-    expect(container.querySelectorAll('.retro-ghost-box')).toHaveLength(5);
+    expect(container.querySelectorAll('.retro-ghost-box')).toHaveLength(1);
+    expect(container.querySelector('[data-slot="retro-ghost-fx"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="retro-ghost-blur"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="retro-ghost-anchor"]')).toBeInTheDocument();
     expect(container.querySelector('[data-ghost-ui="true"]')).toBeNull();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

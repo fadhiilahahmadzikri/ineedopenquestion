@@ -13,6 +13,67 @@ export interface AmbientSpectrumFrame {
   active: boolean;
 }
 
+export type VocalVisemeKey = 'REST' | 'A' | 'I' | 'U' | 'E' | 'O';
+
+export interface VocalFormantSample {
+  viseme: VocalVisemeKey;
+  energy: number;
+}
+
+/**
+ * Maps live FFT frequency bins to 3 core human vocal formant bands -> A, I, U, E, O visemes.
+ */
+export function detectVocalFormantFromBins(
+  freqData: Uint8Array,
+  sampleRate: number,
+  binCount: number,
+): VocalFormantSample {
+  if (binCount <= 0 || freqData.length === 0) {
+    return { viseme: 'REST', energy: 0 };
+  }
+  const hzPerBin = Math.max(1, sampleRate / (binCount * 2));
+  const avgBand = (minHz: number, maxHz: number): number => {
+    const i0 = Math.max(0, Math.floor(minHz / hzPerBin));
+    const i1 = Math.min(binCount - 1, freqData.length - 1, Math.ceil(maxHz / hzPerBin));
+    if (i1 <= i0) return 0;
+    let sum = 0;
+    for (let i = i0; i <= i1; i++) {
+      sum += freqData[i] ?? 0;
+    }
+    return sum / ((i1 - i0 + 1) * 255);
+  };
+
+  const lowBand = avgBand(180, 620);
+  const midBand = avgBand(620, 1550);
+  const highBand = avgBand(1550, 3400);
+  const totalEnergy = Math.min(1, Math.max(0, lowBand * 0.42 + midBand * 0.45 + highBand * 0.35));
+
+  if (totalEnergy < 0.065) {
+    return { viseme: 'REST', energy: 0 };
+  }
+
+  const normSum = lowBand + midBand + highBand + 0.0001;
+  const rLow = lowBand / normSum;
+  const rMid = midBand / normSum;
+  const rHigh = highBand / normSum;
+
+  let viseme: VocalVisemeKey = 'O';
+  if (rHigh > 0.35 && highBand > midBand * 0.72) {
+    viseme = rMid > 0.3 ? 'E' : 'I';
+  } else if (rLow > 0.49 && midBand < lowBand * 0.78) {
+    viseme = totalEnergy > 0.28 ? 'O' : 'U';
+  } else if (rMid >= rLow * 0.85 && totalEnergy > 0.24) {
+    viseme = 'A';
+  } else if (rHigh > 0.25) {
+    viseme = 'E';
+  }
+
+  return {
+    viseme,
+    energy: Math.min(1, Math.max(0, totalEnergy * 2.1)),
+  };
+}
+
 export function sampleIdleFluidBands(
   numBands: number,
   t: number,
@@ -157,6 +218,18 @@ export class AmbientAudioSource {
 
     const energy = sampleIdleFluidBands(numBands, t, this.bands);
     return { bands: this.bands, energy, rawEnergy: 0, active: false };
+  }
+
+  sampleVocalFormants(): VocalFormantSample | null {
+    if (!this.ctx || !this.analyser || !this.freqData || this.ctx.state === 'suspended') {
+      return null;
+    }
+    this.analyser.getByteFrequencyData(this.freqData);
+    return detectVocalFormantFromBins(
+      this.freqData,
+      this.ctx.sampleRate || 44100,
+      this.analyser.frequencyBinCount,
+    );
   }
 }
 

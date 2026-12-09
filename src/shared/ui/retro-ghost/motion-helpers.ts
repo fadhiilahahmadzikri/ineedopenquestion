@@ -1,8 +1,10 @@
-import { resolveBubbleTipRatioX } from './bubble-mask';
+import type { MutableRefObject } from 'react';
 import {
   BUBBLE_DIMENSIONS,
+  GHOST_HEAD_CENTER_Y,
+  GHOST_HEAD_R,
   GRID_SIZE,
-  TRAIL_COUNT,
+  HISTORY_FRAMES,
   type BubbleTailSide,
   type RetroBubbleMeta,
 } from './constants';
@@ -23,12 +25,56 @@ export interface GhostStripBounds {
   maxY: number;
 }
 
-export interface TrailSnapshot {
+export interface BlurHistorySlot {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D | null;
   x: number;
   y: number;
   rot: number;
   sx: number;
   sy: number;
+  speed: number;
+  valid: boolean;
+}
+
+export interface MotionBlurRingBuffer {
+  slots: BlurHistorySlot[];
+  head: number;
+  hadPixels: boolean;
+}
+
+export const BLUR_PIXEL_RATIO = 2;
+
+export function createMotionBlurRingBuffer(): MotionBlurRingBuffer {
+  const canCreateCanvas = typeof document !== 'undefined';
+  const slots: BlurHistorySlot[] = Array.from({ length: HISTORY_FRAMES }, () => {
+    const c = canCreateCanvas ? document.createElement('canvas') : ({} as HTMLCanvasElement);
+    if (canCreateCanvas) {
+      c.width = GRID_SIZE;
+      c.height = GRID_SIZE;
+    }
+    let slotCtx: CanvasRenderingContext2D | null = null;
+    if (canCreateCanvas && typeof c.getContext === 'function') {
+      try {
+        slotCtx = c.getContext('2d', { alpha: true });
+      } catch {
+        slotCtx = null;
+      }
+    }
+    return {
+      canvas: c,
+      ctx: slotCtx,
+      x: 0,
+      y: 0,
+      rot: 0,
+      sx: 1,
+      sy: 1,
+      speed: 0,
+      valid: false,
+    };
+  });
+
+  return { slots, head: 0, hadPixels: false };
 }
 
 const INTERACTIVE_SELECTOR =
@@ -46,10 +92,6 @@ export function isOverlayDialogOpen(): boolean {
   return document.querySelector(MODAL_OVERLAY_SELECTOR) !== null;
 }
 
-/**
- * Measures the home center point from an anchor element or falls back to
- * balanced viewport center coordinates.
- */
 export interface GhostFrameSpace {
   vw: number;
   vh: number;
@@ -91,10 +133,6 @@ export function measureHomeAnchor(
   return { x: vw * 0.5, y: vh * 0.44 };
 }
 
-/**
- * Computes bounded horizontal patrol limits along an inline header/question strip
- * so the mascot only strolls left and right above the target content.
- */
 export function measureStripBounds(
   anchorEl: HTMLElement | null,
   anchorX: number,
@@ -129,10 +167,6 @@ export function measureStripBounds(
   };
 }
 
-/**
- * Picks a wandering destination spanning upper corners, lower flanks, and Z depth,
- * or constrained strictly left-to-right when inside strip confinement mode.
- */
 export function pickWanderTarget(
   vw: number,
   vh: number,
@@ -146,45 +180,41 @@ export function pickWanderTarget(
     };
   }
 
-  const marginX = clamp(vw * 0.12, 56, 120);
-  const marginTop = clamp(vh * 0.11, 68, 120);
-  const marginBottom = clamp(vh * 0.15, 96, 150);
+  const marginX = clamp(vw * 0.14, 78, 130);
+  const marginTop = clamp(vh * 0.14, 78, 130);
+  const marginBottom = clamp(vh * 0.22, 110, 180);
 
   return {
     x: lerp(marginX, Math.max(marginX + 10, vw - marginX), Math.random()),
     y: lerp(marginTop, Math.max(marginTop + 10, vh - marginBottom), Math.random()),
-    z: lerp(-0.76, 0.34, Math.random()),
+    z: lerp(-0.62, 0.3, Math.random()),
   };
 }
 
-/**
- * Selects centered head-crown tail by default and flips toward inner side only
- * near viewport edges to keep the bubble safely inside screen bounds.
- */
 export function resolveBubbleTailSide(posX: number, vw: number): BubbleTailSide {
   if (posX < vw * 0.26) return 'left';
   if (posX > vw * 0.74) return 'right';
   return 'center';
 }
 
-/**
- * Computes exact CSS Y coordinate of the ghost head top crown (grid y = 16.5 + bobOffset),
- * accounting for transformOrigin ('50% 62%') and live bounce/depth scaleY.
- */
 export function computeGhostCrownScreenY(params: {
   renderY: number;
   spritePx: number;
   scaleY: number;
   bobOffset: number;
 }): number {
-  const crownGridY = 16.5 + params.bobOffset;
+  const crownGridY = GHOST_HEAD_CENTER_Y - GHOST_HEAD_R + params.bobOffset;
   const crownFraction = crownGridY / GRID_SIZE;
-  return params.renderY + 0.12 * params.spritePx + (crownFraction - 0.62) * params.spritePx * params.scaleY;
+  return (
+    params.renderY +
+    0.12 * params.spritePx +
+    (crownFraction - 0.62) * params.spritePx * params.scaleY
+  );
 }
 
 /**
- * Computes clamped screen position and perspective scale for the speech bubble so
- * its tail stays locked snugly on the mascot head crown without clipping off-screen.
+ * Anchors the speech bubble pointer tip firmly above the mascot crown `posX`
+ * while shifting only the outer box horizontally to adapt width & respect viewport edges.
  */
 export function computeBubbleTransform(params: {
   posX: number;
@@ -192,20 +222,18 @@ export function computeBubbleTransform(params: {
   clampedZ: number;
   depthScale: number;
   tailSide: BubbleTailSide;
-  tipRatioX: number;
+  tipRatioX?: number;
   vw: number;
   vh: number;
   isContained?: boolean;
   bubbleWidth?: number;
   bubbleHeight?: number;
-}): { opacity: string; transform: string } {
+}): { opacity: string; transform: string; tipOffsetPx: number } {
   const {
     posX,
     crownScreenY,
     clampedZ,
     depthScale,
-    tailSide,
-    tipRatioX,
     vw,
     vh,
     isContained = false,
@@ -217,40 +245,95 @@ export function computeBubbleTransform(params: {
   const bubbleW = bubbleWidth && bubbleWidth > 0 ? bubbleWidth : fallbackDim.width;
   const bubbleH = bubbleHeight && bubbleHeight > 0 ? bubbleHeight : fallbackDim.height;
 
-  const bubbleScale = clamp(depthScale, 0.48, 1.36);
+  const bubbleScale = clamp(depthScale, 0.5, 1.34);
+  const edgeMarginX = isContained ? 10 : Math.max(6, Math.floor(vw * 0.02));
+  const scaledW = bubbleW * bubbleScale;
+  const minBx = edgeMarginX;
+  const maxBx = Math.max(minBx, vw - edgeMarginX - scaledW);
+  const idealBx = posX - scaledW * 0.5;
+  const finalBx = clamp(idealBx, minBx, maxBx);
 
-  const anchorOffsetX =
-    tailSide === 'center' ? 0 : (tailSide === 'left' ? 10 : -10) * depthScale;
-  const anchorX = posX + anchorOffsetX;
-  // Offset slightly below the 1px tip border (row 48 of 50) so the tip visually kisses the crown.
-  const anchorY = crownScreenY + 2.5 * bubbleScale;
-
-  const edgeMarginX = isContained ? 12 : Math.max(4, Math.floor(vw * 0.02));
-  const scaledLeftOverhang = bubbleW * tipRatioX * bubbleScale;
-  const scaledRightOverhang = bubbleW * (1 - tipRatioX) * bubbleScale;
-  const minAnchorX = edgeMarginX + scaledLeftOverhang;
-  const maxAnchorX = vw - edgeMarginX - scaledRightOverhang;
-  const clampedAnchorX = clamp(anchorX, minAnchorX, Math.max(minAnchorX, maxAnchorX));
+  const tipOffsetPx = clamp(
+    (posX - finalBx) / Math.max(0.25, bubbleScale),
+    16,
+    Math.max(16, bubbleW - 16),
+  );
 
   const scaledH = bubbleH * bubbleScale;
+  const rawAnchorY = crownScreenY + 2.0 * bubbleScale;
   const minAnchorY = isContained ? 4 + scaledH : 12 + scaledH;
   const maxAnchorY = isContained ? vh - 12 : vh - 120;
-  const clampedAnchorY = clamp(anchorY, minAnchorY, Math.max(minAnchorY, maxAnchorY));
-
-  const finalBx = clampedAnchorX - bubbleW * tipRatioX;
+  const clampedAnchorY = clamp(rawAnchorY, minAnchorY, Math.max(minAnchorY, maxAnchorY));
   const finalBy = clampedAnchorY - bubbleH;
-  const opacity = clampedZ < -0.15 ? Math.max(0.68, 1 + clampedZ * 0.28) : 1;
+
+  const opacity = clampedZ < -0.15 ? Math.max(0.7, 1 + clampedZ * 0.25) : 1;
 
   return {
     opacity: opacity.toFixed(2),
     transform: `translate3d(${finalBx.toFixed(1)}px, ${finalBy.toFixed(1)}px, 0) scale(${bubbleScale.toFixed(3)})`,
+    tipOffsetPx,
   };
 }
 
 /**
- * Applies GPU transform updates for the main ghost sprite, 4-layer motion-blur
- * afterimages, speedline streak, and attached speech bubble.
+ * Draws silky sub-frame interpolated cartoon motion blur from the snapshot ring buffer.
  */
+function renderInterpolatedMotionBlur(
+  blurCtx: CanvasRenderingContext2D | null,
+  blurCanvas: HTMLCanvasElement | null,
+  ring: MotionBlurRingBuffer,
+  spritePx: number,
+  speed: number,
+  speedZ: number,
+): void {
+  if (!blurCtx || !blurCanvas) return;
+  const totalMotion = speed + speedZ * 420;
+  if (totalMotion <= 175) {
+    if (ring.hadPixels) {
+      blurCtx.clearRect(0, 0, blurCanvas.width, blurCanvas.height);
+      ring.hadPixels = false;
+    }
+    return;
+  }
+
+  blurCtx.clearRect(0, 0, blurCanvas.width, blurCanvas.height);
+  ring.hadPixels = true;
+
+  const invBlur = 1 / BLUR_PIXEL_RATIO;
+  const drawSize = spritePx * invBlur;
+  const intensity = clamp((totalMotion - 175) / 640, 0, 1);
+
+  for (let age = HISTORY_FRAMES - 1; age >= 1; age--) {
+    const idxA = (ring.head - 1 - age + HISTORY_FRAMES * 2) % HISTORY_FRAMES;
+    const idxB = (ring.head - age + HISTORY_FRAMES * 2) % HISTORY_FRAMES;
+    const snapA = ring.slots[idxA];
+    const snapB = ring.slots[idxB];
+    if (!snapA?.valid || !snapB?.valid) continue;
+
+    const subSteps = 2;
+    for (let s = 0; s < subSteps; s++) {
+      const f = s / subSteps;
+      const ix = lerp(snapA.x, snapB.x, f) * invBlur;
+      const iy = lerp(snapA.y, snapB.y, f) * invBlur;
+      const irot = lerp(snapA.rot, snapB.rot, f);
+      const isx = lerp(snapA.sx, snapB.sx, f);
+      const isy = lerp(snapA.sy, snapB.sy, f);
+
+      const falloff = 1 - (age - f * 0.5) / HISTORY_FRAMES;
+      const alpha = clamp(falloff * falloff * 0.34 * intensity, 0, 0.32);
+      if (alpha < 0.015) continue;
+
+      blurCtx.save();
+      blurCtx.globalAlpha = alpha;
+      blurCtx.translate(ix, iy);
+      blurCtx.rotate(irot);
+      blurCtx.scale(isx, isy);
+      blurCtx.drawImage(snapA.canvas, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
+      blurCtx.restore();
+    }
+  }
+}
+
 export function applyGhostDomTransforms(params: {
   state: GhostKinematicState;
   step: StepBehaviorResult;
@@ -260,11 +343,11 @@ export function applyGhostDomTransforms(params: {
   vh: number;
   wrapper: HTMLDivElement;
   canvas: HTMLCanvasElement;
-  trailWraps: (HTMLDivElement | null)[];
-  trailCanvases: (HTMLCanvasElement | null)[];
-  trailHistory: TrailSnapshot[];
-  streakEl: HTMLDivElement | null;
+  blurCanvas: HTMLCanvasElement | null;
+  blurCtx: CanvasRenderingContext2D | null;
+  blurRing: MotionBlurRingBuffer;
   bubbleWrapEl: HTMLDivElement | null;
+  tipOffsetRef: MutableRefObject<number | null>;
   activeBubbleMeta: RetroBubbleMeta | null;
   elevatedOverlay?: boolean;
   spritePx: number;
@@ -280,11 +363,11 @@ export function applyGhostDomTransforms(params: {
     vh,
     wrapper,
     canvas,
-    trailWraps,
-    trailCanvases,
-    trailHistory,
-    streakEl,
+    blurCanvas,
+    blurCtx,
+    blurRing,
     bubbleWrapEl,
+    tipOffsetRef,
     activeBubbleMeta,
     elevatedOverlay = false,
     spritePx,
@@ -292,67 +375,40 @@ export function applyGhostDomTransforms(params: {
     isContained = false,
   } = params;
 
-  const vyWithHop = state.velY + step.hopVelY;
-  const effectiveSpeed = Math.hypot(state.velX, vyWithHop) + Math.abs(state.velZ) * 180;
-  const hRatio = effectiveSpeed > 1 ? Math.abs(state.velX) / effectiveSpeed : 1;
-  const vRatio = effectiveSpeed > 1 ? Math.abs(vyWithHop) / effectiveSpeed : 0;
-  const dashStretch = clamp(effectiveSpeed / 1900, 0, 0.24);
-  const tiltDeg = clamp(state.smoothVelX * 0.022, -14, 14) + step.rightTiltDeg;
-  const squishFactor = clamp(step.rightStretch, -0.1, 0.1);
-  const scaleX =
-    depthScale * (1 + dashStretch * hRatio - dashStretch * 0.35 * vRatio - squishFactor * 0.85);
-  const scaleY =
-    depthScale * (1 + dashStretch * 0.78 * vRatio - dashStretch * 0.4 * hRatio + squishFactor);
+  const speed = Math.hypot(state.smoothVelX, state.smoothVelY);
+  const speedZ = Math.abs(state.smoothVelZ);
+  const dashStretch = clamp(speed / 2400, 0, 0.14);
+  const tiltDeg = clamp(state.smoothVelX * 0.02 + step.spineBend * 3.5 + step.rightTiltDeg, -16, 16);
+  const jellySquash = clamp(step.jellySquash + step.rightStretch * 0.35, -0.18, 0.18);
+  const scaleX = depthScale * (1 - jellySquash * 0.55 + dashStretch * 0.65);
+  const scaleY = depthScale * (1 + jellySquash * 0.72 - dashStretch * 0.35);
   const renderY = state.posY + step.rightHopPx * depthScale;
 
   wrapper.style.transformOrigin = '50% 62%';
   wrapper.style.transform = `translate3d(${state.posX.toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
   wrapper.style.zIndex = elevatedOverlay ? '55' : clampedZ > 0.35 ? '25' : '20';
 
-  trailHistory.unshift({ x: state.posX, y: renderY, rot: tiltDeg, sx: scaleX, sy: scaleY });
-  if (trailHistory.length > TRAIL_COUNT * 2 + 2) trailHistory.pop();
-
-  const showTrail =
-    step.isDashMotion || effectiveSpeed > 110 || state.rightBounceProgress < 0.88;
-  const frameStride = step.isDashMotion || effectiveSpeed > 650 ? 1 : 2;
-
-  for (let i = 0; i < TRAIL_COUNT; i++) {
-    const tWrap = trailWraps[i];
-    const tCanvas = trailCanvases[i];
-    const snap = trailHistory[(i + 1) * frameStride] ?? trailHistory[i + 1];
-    if (!tWrap || !tCanvas) continue;
-
-    if (showTrail && snap) {
-      const tCtx = tCanvas.getContext('2d');
-      if (tCtx) {
-        tCtx.clearRect(0, 0, GRID_SIZE, GRID_SIZE);
-        tCtx.drawImage(canvas, 0, 0);
-      }
-      const intensity = step.isDashMotion ? 1.0 : clamp(effectiveSpeed / 460, 0.35, 1);
-      const alpha = clamp(intensity * (0.44 - i * 0.08), 0.1, 0.44);
-      tWrap.style.zIndex = elevatedOverlay ? '54' : '10';
-      tWrap.style.opacity = alpha.toFixed(2);
-      tWrap.style.transform = `translate3d(${snap.x.toFixed(1)}px, ${snap.y.toFixed(1)}px, 0) rotate(${snap.rot.toFixed(2)}deg) scale(${snap.sx.toFixed(3)}, ${snap.sy.toFixed(3)})`;
-    } else {
-      tWrap.style.opacity = '0';
+  const slot = blurRing.slots[blurRing.head];
+  if (slot) {
+    if (slot.ctx) {
+      slot.ctx.clearRect(0, 0, GRID_SIZE, GRID_SIZE);
+      slot.ctx.drawImage(canvas, 0, 0);
     }
+    slot.x = state.posX;
+    slot.y = renderY;
+    slot.rot = (tiltDeg * Math.PI) / 180;
+    slot.sx = scaleX;
+    slot.sy = scaleY;
+    slot.speed = speed + speedZ * 420;
+    slot.valid = true;
+    blurRing.head = (blurRing.head + 1) % HISTORY_FRAMES;
   }
 
-  if (streakEl) {
-    if (showTrail && effectiveSpeed > 210) {
-      const angle = Math.atan2(vyWithHop, state.velX) * (180 / Math.PI);
-      streakEl.style.opacity = clamp(effectiveSpeed / 820, 0.22, 0.8).toFixed(2);
-      streakEl.style.transform = `translate3d(${(state.posX - 86).toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${angle.toFixed(1)}deg) scaleX(${clamp(effectiveSpeed / 520, 0.75, 1.85).toFixed(2)})`;
-    } else {
-      streakEl.style.opacity = '0';
-    }
-  }
+  renderInterpolatedMotionBlur(blurCtx, blurCanvas, blurRing, spritePx, speed, speedZ);
 
   if (bubbleWrapEl) {
     bubbleWrapEl.style.zIndex = elevatedOverlay ? '60' : '30';
     if (activeBubbleMeta) {
-      const tailSide = activeBubbleMeta.tailSide;
-      const tipRatioX = resolveBubbleTipRatioX(tailSide);
       const isSubtitle = activeBubbleMeta.variant === 'subtitle';
       const crownScreenY = computeGhostCrownScreenY({
         renderY: isSubtitle ? state.posY : renderY,
@@ -365,14 +421,14 @@ export function applyGhostDomTransforms(params: {
         crownScreenY,
         clampedZ,
         depthScale,
-        tailSide,
-        tipRatioX,
+        tailSide: activeBubbleMeta.tailSide,
         vw,
         vh,
         isContained,
         bubbleWidth: bubbleWrapEl.offsetWidth || undefined,
         bubbleHeight: bubbleWrapEl.offsetHeight || undefined,
       });
+      tipOffsetRef.current = layout.tipOffsetPx;
       bubbleWrapEl.style.opacity = layout.opacity;
       bubbleWrapEl.style.transform = layout.transform;
     } else {

@@ -1,10 +1,13 @@
 import type { RefObject } from 'react';
 import type { TimedSrtWord } from '@/shared/lib/stt';
+import type { GhostEmotionMode } from './viseme';
 
-export const GRID_SIZE = 112;
-export const BUBBLE_W = 112;
-export const BUBBLE_H = 50;
-export const TRAIL_COUNT = 4;
+export const GRID_SIZE = 128;
+export const HISTORY_FRAMES = 7;
+export const GHOST_HEAD_CENTER_Y = 40;
+export const GHOST_HEAD_R = 18.0;
+export const GHOST_HEM_BASE_Y = 89;
+export const GHOST_SHADOW_CY = 109;
 
 export const DEFAULT_GHOST_COLOR = '#F6F9FF';
 export const DEFAULT_FOG_COLOR = '#060911';
@@ -140,6 +143,12 @@ export interface RetroGhostMascotProps {
   elevatedOverlay?: boolean;
   /** Controlled real-time speech bubble text (e.g., synchronized SRT subtitle cues). */
   externalBubble?: ExternalGhostBubble | null;
+  /** Preferred facial mood mode ('auto' cycles non-angry emotions safely for interviews). */
+  emotion?: GhostEmotionMode;
+  /** Gently switches mascot to sleepy/yawning waiting animation while audio or upload sync is pending. */
+  waitingSleep?: boolean;
+  /** Allows calm silent idle moments to alternate between legacy no-mouth look, no-blink gaze, and mouth expressions. */
+  allowLegacyAndMouthlessVariations?: boolean;
   /** Accessible label for the ghost sprite container. */
   ariaLabel?: string;
 }

@@ -15,8 +15,8 @@ import { RetroGhostSpriteCanvas } from './RetroGhostSpriteCanvas';
 import { useRetroGhostEngine } from './use-retro-ghost-engine';
 
 /**
- * Reusable interactive 2.5D retro pixel ghost mascot.
- * Supports both viewport-wide overlay positioning and container-local modal/card positioning.
+ * Reusable interactive 2.5D retro pixel ghost mascot with cartoon SecondOrderDynamics
+ * physics, live vocal lip-sync, facial expressions, and Bayer 2x2 dithered bubbles.
  */
 export function RetroGhostMascot({
   color = DEFAULT_GHOST_COLOR,
@@ -35,6 +35,9 @@ export function RetroGhostMascot({
   positioning = 'viewport',
   elevatedOverlay = false,
   externalBubble,
+  emotion = 'auto',
+  waitingSleep = false,
+  allowLegacyAndMouthlessVariations = true,
   anchorRef,
   className,
   ariaLabel = 'Maskot hantu retro',
@@ -60,6 +63,9 @@ export function RetroGhostMascot({
     positioning,
     elevatedOverlay,
     externalBubble,
+    emotion,
+    waitingSleep,
+    allowLegacyAndMouthlessVariations,
     anchorRef: resolvedAnchorRef,
     containerRef: stageContainerRef,
   });
@@ -71,7 +77,7 @@ export function RetroGhostMascot({
             id: externalBubble.id,
             text: externalBubble.text,
             variant: 'subtitle' as const,
-            tailSide: engine.externalTailSide,
+            tailSide: 'center' as const,
             cueStartSec: externalBubble.cueStartSec,
             cueEndSec: externalBubble.cueEndSec,
             words: externalBubble.words,
@@ -86,9 +92,7 @@ export function RetroGhostMascot({
         wrapperRef={engine.wrapperRef}
         canvasRef={engine.canvasRef}
         fxCanvasRef={engine.fxCanvasRef}
-        trailWrapRefs={engine.trailWrapRefs}
-        trailCanvasRefs={engine.trailCanvasRefs}
-        streakRef={engine.streakRef}
+        blurCanvasRef={engine.blurCanvasRef}
         size={size}
         positioning={positioning}
         ariaLabel={ariaLabel}
@@ -97,9 +101,12 @@ export function RetroGhostMascot({
       <RetroGhostBubble
         bubble={displayedBubble}
         bubbleWrapRef={engine.bubbleWrapRef}
+        tipOffsetRef={engine.tipOffsetRef}
         positioning={positioning}
+        emotion={engine.activeEmotion}
         onBubbleOpen={engine.handleBubbleOpen}
         onTypeChar={engine.handleTypeChar}
+        onTypingViseme={engine.handleTypingViseme}
       />
     </>
   );

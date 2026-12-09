@@ -33,14 +33,18 @@ export async function AdminSessionDetailPage({
   const payload = await listSessionAnswersWithAudioUseCase(sessionId, initialQuery, tenantScope);
   if (!payload) notFound();
 
-  const { session, totalCount, items } = payload;
+  const { session, totalCount, items, branchSummary } = payload;
 
   const respondentName =
     typeof session.metadata?.respondentName === 'string' && session.metadata.respondentName.trim()
       ? session.metadata.respondentName.trim()
       : null;
 
-  const totalQuestions = session.definition.questions.filter((q) => q.type !== 'end').length;
+  const answerSummaryLabel =
+    branchSummary.isBranchCompleted &&
+    branchSummary.branchQuestionCount < branchSummary.totalBankQuestions
+      ? `${branchSummary.answeredCount} / ${branchSummary.branchQuestionCount} jawaban jalur · bank ${branchSummary.totalBankQuestions} soal`
+      : `${branchSummary.answeredCount} / ${branchSummary.totalBankQuestions} jawaban`;
   const startedDateLabel = new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
@@ -73,7 +77,7 @@ export async function AdminSessionDetailPage({
         <p className="text-sm text-muted-foreground tabular-nums">
           {respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
           {' · '}
-          {totalCount} / {totalQuestions} jawaban
+          {answerSummaryLabel}
           {' · '}
           {startedDateLabel} {startedTimeLabel}
         </p>

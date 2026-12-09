@@ -1,6 +1,14 @@
 'use client';
 
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type RefObject,
+} from 'react';
 import { cn } from 'cn';
 import { QUESTION_SRT_CONFIG } from '@/shared/config';
 import {
@@ -10,17 +18,23 @@ import {
   type TimedSrtWord,
 } from '@/shared/lib/stt';
 import {
-  buildUnifiedBubbleSvgPath,
+  buildUnifiedBubbleMask,
+  renderUnifiedBubblePixelFrame,
   resolveBubbleTipRatioX,
+  resolveUnifiedBubbleGridMetrics,
 } from './bubble-mask';
 import type { RetroBubbleMeta, RetroGhostPositioning } from './constants';
+import { charToVisemeKey, type GhostEmotion, type VisemeKey } from './viseme';
 
 interface RetroGhostBubbleProps {
   bubble: RetroBubbleMeta | null;
   bubbleWrapRef: RefObject<HTMLDivElement | null>;
+  tipOffsetRef?: MutableRefObject<number | null>;
   positioning?: RetroGhostPositioning;
+  emotion?: GhostEmotion;
   onBubbleOpen?: () => void;
-  onTypeChar?: (charIndex: number) => void;
+  onTypeChar?: (ch: string, charIndex: number, emotion: GhostEmotion) => void;
+  onTypingViseme?: (viseme: VisemeKey, energy: number, isTyping: boolean) => void;
 }
 
 function resolveSubtitleTimedWords(bubble: RetroBubbleMeta): readonly TimedSrtWord[] {
@@ -93,10 +107,14 @@ function SubtitleBubbleText({
 
 function IdleOrSpoofBubbleText({
   bubble,
+  emotion,
   onTypeChar,
+  onTypingViseme,
 }: {
   bubble: RetroBubbleMeta;
-  onTypeChar?: (charIndex: number) => void;
+  emotion: GhostEmotion;
+  onTypeChar?: (ch: string, charIndex: number, emotion: GhostEmotion) => void;
+  onTypingViseme?: (viseme: VisemeKey, energy: number, isTyping: boolean) => void;
 }) {
   const isSpoof = bubble.variant === 'spoof';
   const pages = useMemo(
@@ -106,10 +124,20 @@ function IdleOrSpoofBubbleText({
   const [pageIndex, setPageIndex] = useState(0);
   const [visibleCount, setVisibleCount] = useState(0);
   const onTypeCharRef = useRef(onTypeChar);
+  const onTypingVisemeRef = useRef(onTypingViseme);
+  const emotionRef = useRef(emotion);
 
   useEffect(() => {
     onTypeCharRef.current = onTypeChar;
   }, [onTypeChar]);
+
+  useEffect(() => {
+    onTypingVisemeRef.current = onTypingViseme;
+  }, [onTypingViseme]);
+
+  useEffect(() => {
+    emotionRef.current = emotion;
+  }, [emotion]);
 
   useEffect(() => {
     if (pages.length <= 1) return undefined;
@@ -124,26 +152,47 @@ function IdleOrSpoofBubbleText({
   useEffect(() => {
     let index = 0;
     let timerId: number | null = null;
+    let closeMouthTimer: number | null = null;
+
     const tick = () => {
       index += 1;
       setVisibleCount(index);
       const ch = currentPage[index - 1];
+      const viseme = charToVisemeKey(ch);
+      const activeEmo = emotionRef.current;
+
       if (ch && ch !== ' ') {
-        onTypeCharRef.current?.(index);
+        onTypeCharRef.current?.(ch, index, activeEmo);
+        const energy =
+          ch === '!' || ch === '?' ? 1.0 : 'aiueoAIUEO'.includes(ch) ? 0.92 : 0.55;
+        onTypingVisemeRef.current?.(viseme, energy, true);
+      } else {
+        onTypingVisemeRef.current?.('REST', 0.12, true);
       }
+
       if (index < currentPage.length) {
-        const delay = ch === '.' || ch === '!' || ch === '?' ? 115 : 40 + (index % 3) * 10;
+        const isPause = ch === '.' || ch === '!' || ch === '?' || ch === ',';
+        const baseDelay = activeEmo === 'sleepy' ? 68 : isSpoof ? 34 : 44;
+        const delay = isPause ? baseDelay + 85 : baseDelay + (index % 3) * 10;
         timerId = window.setTimeout(tick, delay);
+      } else {
+        closeMouthTimer = window.setTimeout(() => {
+          onTypingVisemeRef.current?.('REST', 0, false);
+        }, 160);
       }
     };
-    timerId = window.setTimeout(tick, 95);
+
+    timerId = window.setTimeout(tick, 90);
     return () => {
       if (timerId !== null) window.clearTimeout(timerId);
+      if (closeMouthTimer !== null) window.clearTimeout(closeMouthTimer);
+      onTypingVisemeRef.current?.('REST', 0, false);
     };
-  }, [currentPage]);
+  }, [currentPage, isSpoof]);
 
   const shownText = currentPage.slice(0, visibleCount);
   const isTyping = visibleCount < currentPage.length;
+  const wordTokens = shownText.split(' ');
 
   return (
     <p
@@ -153,7 +202,12 @@ function IdleOrSpoofBubbleText({
           : 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight text-[#1a2038] sm:text-[14px]'
       }
     >
-      {shownText}
+      {wordTokens.map((word, wordIdx) => (
+        <Fragment key={`${bubble.id}:${pageIndex}:w:${wordIdx}`}>
+          {wordIdx > 0 ? ' ' : ''}
+          <span className="inline-block whitespace-nowrap">{word}</span>
+        </Fragment>
+      ))}
       {isTyping ? (
         <span
           className="ml-0.5 inline-block h-[12px] w-[2px] animate-pulse bg-[#1a2038] align-middle"
@@ -168,20 +222,29 @@ function ActiveRetroGhostBubble({
   bubble,
   subtitleWords,
   tipOriginX,
+  tipOffsetRef,
   isContained,
+  emotion,
   onBubbleOpen,
   onTypeChar,
+  onTypingViseme,
 }: {
   bubble: RetroBubbleMeta;
   subtitleWords?: readonly TimedSrtWord[];
   tipOriginX: number;
+  tipOffsetRef?: MutableRefObject<number | null>;
   isContained: boolean;
+  emotion: GhostEmotion;
   onBubbleOpen?: () => void;
-  onTypeChar?: (charIndex: number) => void;
+  onTypeChar?: (ch: string, charIndex: number, emotion: GhostEmotion) => void;
+  onTypingViseme?: (viseme: VisemeKey, energy: number, isTyping: boolean) => void;
 }) {
-  const gradientId = useId();
+  const bubbleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const measureRef = useRef<HTMLDivElement | null>(null);
-  const [boxSize, setBoxSize] = useState<{ width: number; height: number } | null>(null);
+  const [boxSize, setBoxSize] = useState<{ width: number; height: number }>({
+    width: 156,
+    height: 42,
+  });
   const onBubbleOpenRef = useRef(onBubbleOpen);
 
   useEffect(() => {
@@ -201,7 +264,7 @@ function ActiveRetroGhostBubble({
       const h = Math.ceil(el.offsetHeight);
       if (w > 0 && h > 0) {
         setBoxSize((prev) =>
-          prev && prev.width === w && prev.height === h ? prev : { width: w, height: h },
+          prev.width === w && prev.height === h ? prev : { width: w, height: h },
         );
       }
     };
@@ -212,51 +275,92 @@ function ActiveRetroGhostBubble({
     return () => ro.disconnect();
   }, []);
 
-  const contour = useMemo(
+  useEffect(() => {
+    const canvas = bubbleCanvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext('2d', { alpha: true });
+    if (!ctx) return undefined;
+
+    let lastGridKey = '';
+    let cachedMask = buildUnifiedBubbleMask(
+      resolveUnifiedBubbleGridMetrics({
+        width: boxSize.width,
+        height: boxSize.height,
+        tailSide: bubble.tailSide,
+        tipOffsetPx: tipOffsetRef?.current ?? undefined,
+      }),
+    );
+    let imageData = ctx.createImageData(
+      cachedMask.metrics.gridWidth,
+      cachedMask.metrics.gridHeight,
+    );
+    const startMs = performance.now();
+
+    const drawDitherFrame = (nowMs: number) => {
+      const tipPx = tipOffsetRef?.current ?? undefined;
+      const metrics = resolveUnifiedBubbleGridMetrics({
+        width: boxSize.width,
+        height: boxSize.height,
+        tailSide: bubble.tailSide,
+        tipOffsetPx: tipPx,
+      });
+      const gridKey = `${metrics.gridWidth}x${metrics.gridHeight}:${metrics.tipGridX}`;
+      if (gridKey !== lastGridKey) {
+        lastGridKey = gridKey;
+        cachedMask = buildUnifiedBubbleMask(metrics);
+        canvas.width = metrics.gridWidth;
+        canvas.height = metrics.gridHeight;
+        canvas.style.width = `${metrics.cssWidth}px`;
+        canvas.style.height = `${metrics.cssHeight}px`;
+        imageData = ctx.createImageData(metrics.gridWidth, metrics.gridHeight);
+      }
+      renderUnifiedBubblePixelFrame(
+        imageData.data,
+        cachedMask,
+        (nowMs - startMs) / 1000,
+        bubble.variant,
+      );
+      ctx.putImageData(imageData, 0, 0);
+    };
+
+    drawDitherFrame(startMs);
+    const intervalId = window.setInterval(() => {
+      drawDitherFrame(performance.now());
+    }, 75);
+
+    return () => window.clearInterval(intervalId);
+  }, [boxSize.height, boxSize.width, bubble.tailSide, bubble.variant, tipOffsetRef]);
+
+  const initialMetrics = useMemo(
     () =>
-      buildUnifiedBubbleSvgPath({
-        width: boxSize?.width ?? 156,
-        height: boxSize?.height ?? 42,
+      resolveUnifiedBubbleGridMetrics({
+        width: boxSize.width,
+        height: boxSize.height,
         tailSide: bubble.tailSide,
       }),
-    [boxSize?.height, boxSize?.width, bubble.tailSide],
+    [boxSize.height, boxSize.width, bubble.tailSide],
   );
 
-  // Fluid HUG sizing: keep short prompts compact while expanding up to 96% width (2% side margin)
-  // without locking measureRef to word-1 dimensions during kinetic playback.
+  // Fluid HUG sizing: keep short prompts compact while expanding cleanly up to 96% width.
   const widthCapClass = isContained ? 'max-w-[96%]' : 'max-w-[96vw]';
-  const fillStops =
-    bubble.variant === 'spoof'
-      ? { top: '#FFFDF7', mid: '#FFF3DA', bot: '#FFE0AE' }
-      : { top: '#FFFFFF', mid: '#EEF2FF', bot: '#CFD9FD' };
 
   return (
     <div className="retro-bubble-pop" style={{ transformOrigin: `${tipOriginX.toFixed(1)}% 100%` }}>
       <div className="relative flex flex-col items-start pb-3">
-        <svg
+        <canvas
+          ref={bubbleCanvasRef}
           data-slot="retro-bubble-contour"
+          data-dither="bayer-2x2"
+          width={initialMetrics.gridWidth}
+          height={initialMetrics.gridHeight}
           aria-hidden="true"
-          viewBox={contour.viewBox}
-          className="pointer-events-none absolute -top-[2px] -left-[2px] z-0 overflow-visible"
-          style={{ width: `${contour.svgWidth}px`, height: `${contour.svgHeight}px` }}
-        >
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={fillStops.top} />
-              <stop offset="56%" stopColor={fillStops.mid} />
-              <stop offset="100%" stopColor={fillStops.bot} />
-            </linearGradient>
-          </defs>
-          <path d={contour.shadowPathD} fill="rgba(9, 12, 24, 0.36)" />
-          <path
-            data-slot="retro-bubble-path"
-            d={contour.pathD}
-            fill={`url(#${gradientId})`}
-            stroke="#0C0F1C"
-            strokeWidth={1.75}
-            strokeLinejoin="round"
-          />
-        </svg>
+          className="pointer-events-none absolute -top-[2px] -left-[4px] z-0"
+          style={{
+            imageRendering: 'pixelated',
+            width: `${initialMetrics.cssWidth}px`,
+            height: `${initialMetrics.cssHeight}px`,
+          }}
+        />
 
         <div className="relative flex items-center justify-center">
           <div
@@ -273,7 +377,9 @@ function ActiveRetroGhostBubble({
               <IdleOrSpoofBubbleText
                 key={`${bubble.id}:${bubble.text}`}
                 bubble={bubble}
+                emotion={emotion}
                 onTypeChar={onTypeChar}
+                onTypingViseme={onTypingViseme}
               />
             )}
           </div>
@@ -284,18 +390,21 @@ function ActiveRetroGhostBubble({
 }
 
 /**
- * Unified SVG contour speech bubble overlay with content-hugging width,
- * integrated slanted pointer tail, and word-synced entrance once audio starts.
+ * Seam-free Bayer 2x2 pixel-dithered speech bubble overlay with content-hugging width,
+ * crown-locked pointer tail, and word/character synced typing playback.
  */
 export function RetroGhostBubble({
   bubble,
   bubbleWrapRef,
+  tipOffsetRef,
   positioning = 'viewport',
+  emotion = 'happy',
   onBubbleOpen,
   onTypeChar,
+  onTypingViseme,
 }: RetroGhostBubbleProps) {
   const isContained = positioning === 'container';
-  const tipOriginX = bubble ? resolveBubbleTipRatioX(bubble.tailSide) * 100 : 44;
+  const tipOriginX = bubble ? resolveBubbleTipRatioX(bubble.tailSide) * 100 : 50;
 
   const resolvedSubtitleWords = useMemo(
     () => (bubble && bubble.variant === 'subtitle' ? resolveSubtitleTimedWords(bubble) : null),
@@ -329,9 +438,12 @@ export function RetroGhostBubble({
           bubble={bubble}
           subtitleWords={resolvedSubtitleWords ?? undefined}
           tipOriginX={tipOriginX}
+          tipOffsetRef={tipOffsetRef}
           isContained={isContained}
+          emotion={emotion}
           onBubbleOpen={onBubbleOpen}
           onTypeChar={onTypeChar}
+          onTypingViseme={onTypingViseme}
         />
       ) : null}
     </div>

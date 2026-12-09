@@ -1,6 +1,10 @@
 import 'server-only';
 import { listAllAnswersForSession } from '@/entities/answer/server';
 import {
+  summarizeSessionBranchProgress,
+  type SessionBranchSummary,
+} from '@/entities/interview';
+import {
   findSessionWithInterviewById,
   resolveExportAnswersWithDefinition,
   type AdminSessionListResult,
@@ -26,6 +30,7 @@ export function serializeAdminSessionList(result: AdminSessionListResult): Admin
 export interface SessionAnswersPayload {
   session: SessionWithInterview;
   totalCount: number;
+  branchSummary: SessionBranchSummary;
   items: SessionAnswerItem[];
 }
 
@@ -90,9 +95,19 @@ export async function listSessionAnswersWithAudioUseCase(
       })
     : allItems;
 
+  const activeAnswersForFlow = attempts
+    .filter((attempt) => !attempt.supersededAt)
+    .map((attempt) => ({ questionId: attempt.questionId, polarity: attempt.polarity }));
+  const branchSummary = summarizeSessionBranchProgress(
+    session.definition,
+    activeAnswersForFlow,
+    session.status,
+  );
+
   return {
     session,
     totalCount: allItems.length,
+    branchSummary,
     items,
   };
 }

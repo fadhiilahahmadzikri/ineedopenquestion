@@ -4,7 +4,18 @@ export interface GhostPalette {
   ramp: readonly [RgbColor, RgbColor, RgbColor, RgbColor, RgbColor];
   cavity: RgbColor;
   eyeDark: RgbColor;
+  eyeIris: RgbColor;
   eyeGlint: RgbColor;
+  eyeSecondaryGlint: RgbColor;
+  mouthDark: RgbColor;
+  mouthTongue: RgbColor;
+  mouthTongueLit: RgbColor;
+  blush: RgbColor;
+  tearFill: RgbColor;
+  tearHighlight: RgbColor;
+  swirlColor: RgbColor;
+  zzzColor: RgbColor;
+  sparkColor: RgbColor;
 }
 
 const DEFAULT_FALLBACK_RGB: RgbColor = [246, 249, 255];
@@ -121,7 +132,18 @@ export function buildRetroGhostPalette(
   return {
     ramp: [deepFold, shadow, mid, lit, highlight],
     cavity,
-    eyeDark: mixRgbFog([18, 22, 40], fogRgb, fogFactor),
-    eyeGlint: mixRgbFog([215, 228, 255], fogRgb, fogFactor),
+    eyeDark: mixRgbFog([15, 19, 36], fogRgb, fogFactor),
+    eyeIris: mixRgbFog([36, 44, 78], fogRgb, fogFactor),
+    eyeGlint: mixRgbFog([242, 248, 255], fogRgb, fogFactor),
+    eyeSecondaryGlint: mixRgbFog([176, 198, 255], fogRgb, fogFactor),
+    mouthDark: mixRgbFog([34, 24, 48], fogRgb, fogFactor),
+    mouthTongue: mixRgbFog([242, 122, 148], fogRgb, fogFactor),
+    mouthTongueLit: mixRgbFog([255, 166, 186], fogRgb, fogFactor),
+    blush: mixRgbFog([255, 162, 192], fogRgb, fogFactor),
+    tearFill: mixRgbFog([124, 206, 255], fogRgb, fogFactor),
+    tearHighlight: mixRgbFog([235, 249, 255], fogRgb, fogFactor),
+    swirlColor: mixRgbFog([144, 152, 245], fogRgb, fogFactor),
+    zzzColor: mixRgbFog([186, 198, 255], fogRgb, fogFactor),
+    sparkColor: mixRgbFog([238, 244, 255], fogRgb, fogFactor),
   };
 }

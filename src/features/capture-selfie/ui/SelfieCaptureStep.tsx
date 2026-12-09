@@ -122,6 +122,7 @@ export function SelfieCaptureStep({
           locale={locale}
           selfieMode={mode}
           aspectRatioLabel={aspectRatioLabel}
+          defaultOpenOnceKey={`oq_selfie_privacy_seen:${sessionId}`}
         />
       </div>
 

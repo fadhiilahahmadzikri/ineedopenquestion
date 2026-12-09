@@ -108,7 +108,7 @@ export function ConsentForm({
           data-slot="mascot-stage"
           className="flex min-h-36 flex-1 items-center justify-center sm:min-h-48"
         >
-          <RetroGhostMascot />
+          <RetroGhostMascot soundEnabled />
         </div>
 
         <OnboardingActionDock
