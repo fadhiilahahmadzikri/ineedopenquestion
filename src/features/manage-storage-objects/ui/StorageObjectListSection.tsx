@@ -72,7 +72,7 @@ export function StorageObjectListSection({
       {previewItem ? (
         <div className="flex flex-col gap-2 border-b border-border/60 bg-muted/20 px-5 py-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate font-mono text-xs font-medium text-foreground">
+            <p className="truncate text-xs font-medium text-foreground">
               Pratinjau: {previewItem.key}
             </p>
             <Button
@@ -177,7 +177,7 @@ export function StorageObjectListSection({
                     </TableCell>
                     <TableCell className="max-w-[260px] whitespace-normal">
                       <div className="space-y-1">
-                        <p className="truncate font-mono text-xs text-foreground" title={item.key}>
+                        <p className="truncate text-xs text-foreground" title={item.key}>
                           {item.key}
                         </p>
                         {item.dbRef ? (
@@ -209,10 +209,10 @@ export function StorageObjectListSection({
                         {item.kind === 'audio' ? 'Audio' : 'Gambar'}
                       </span>
                     </TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
+                    <TableCell className="text-xs tabular-nums">
                       {formatBytes(item.sizeBytes)}
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
+                    <TableCell className="text-xs tabular-nums text-muted-foreground">
                       {new Date(item.lastModifiedAt).toLocaleString('id-ID')}
                     </TableCell>
                     <TableCell className="text-right">

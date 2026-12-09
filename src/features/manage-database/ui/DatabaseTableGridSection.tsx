@@ -99,7 +99,7 @@ export function DatabaseTableGridSection({
           </Alert>
         ) : !rowsData || rows.length === 0 ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
-            Tabel <span className="font-mono font-medium text-foreground">{selectedTable}</span>{' '}
+            Tabel <span className="font-medium text-foreground">{selectedTable}</span>{' '}
             tidak memiliki baris yang cocok.
           </div>
         ) : (
@@ -118,7 +118,7 @@ export function DatabaseTableGridSection({
                 ) : null}
                 <TableHead className="w-24">Aksi</TableHead>
                 {rowsData.table.columns.map((col) => (
-                  <TableHead key={col.name} className="font-mono text-xs">
+                  <TableHead key={col.name} className="text-xs">
                     {col.name}
                     {col.isPrimaryKey ? ' *' : ''}
                   </TableHead>
@@ -175,7 +175,7 @@ export function DatabaseTableGridSection({
                       return (
                         <TableCell
                           key={col.name}
-                          className="max-w-[240px] truncate font-mono text-xs"
+                          className="max-w-[240px] truncate text-xs"
                           title={preview}
                         >
                           {val === null || val === undefined ? (

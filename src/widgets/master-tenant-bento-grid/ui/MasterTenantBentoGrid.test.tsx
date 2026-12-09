@@ -74,7 +74,11 @@ describe('MasterTenantBentoGrid', () => {
 
     const grid = container.querySelector('[data-slot="master-tenant-bento-grid"]');
     expect(grid).toHaveClass('lg:grid-cols-3');
+    expect(grid).toHaveClass('gap-1');
+    const traySection = grid?.parentElement;
+    expect(traySection).toHaveClass('p-1');
     expect(container.querySelectorAll('[data-slot="tenant-bento-card"]')).toHaveLength(3);
+    expect(container.querySelector('[data-slot="tenant-bento-card"]')).toHaveClass('min-w-0');
 
     expect(screen.getByText('3 tenant tersedia')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lihat Semua Tenant' })).toHaveAttribute(

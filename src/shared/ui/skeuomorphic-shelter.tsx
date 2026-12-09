@@ -42,7 +42,7 @@ export function SkeuomorphicShelter({
     <div
       data-slot="skeuomorphic-shelter"
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center border font-mono text-xs font-semibold select-none',
+        'relative inline-flex shrink-0 items-center justify-center border text-xs font-semibold tabular-nums select-none',
         'shadow-[inset_0_2px_5px_rgba(0,0,0,0.78),inset_0_-1px_1px_rgba(255,255,255,0.08),0_1px_0_rgba(255,255,255,0.06)]',
         SIZE_CLASSES[size],
         TONE_CLASSES[tone],

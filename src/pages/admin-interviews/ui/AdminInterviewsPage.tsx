@@ -1,19 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import {
-  ArrowLeftIcon,
-  Building2Icon,
-  ClipboardListIcon,
-  PlusIcon,
-  SearchXIcon,
-  Share2Icon,
-} from 'lucide-react';
+import { ArrowLeftIcon, Building2Icon, ClipboardListIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import { listInterviewsForAdmin } from '@/entities/interview/server';
 import { listWorkspacesBasic, listWorkspacesWithStats } from '@/entities/workspace/server';
 import { requireAdminServer, resolveAdminReadTenantScope } from '@/features/admin-auth/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
-import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { buttonVariants } from '@/shared/ui/button';
 import {
@@ -27,6 +19,7 @@ import {
 import { TableCard } from '@/shared/ui/table';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { MasterTenantBentoGrid } from '@/widgets/master-tenant-bento-grid';
+import { AdminInterviewsActionsMenu } from './AdminInterviewsActionsMenu';
 import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 import { AdminInterviewsList } from './AdminInterviewsList';
 
@@ -63,28 +56,11 @@ export async function AdminInterviewsPage({
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight">Pilih Tenant: Daftar Wawancara</h1>
             <p className="text-sm text-muted-foreground">
-              Tinjau ringkasan instrumen wawancara, sesi responden, dan kapasitas media setiap tenant
-              sebelum membuka daftar wawancara.
+              Pilih organisasi untuk melihat daftar wawancara.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href={PAGE_ROUTES.ADMIN_SOCIALS}
-              prefetch={false}
-              className={buttonVariants({ variant: 'outline' })}
-              title="Kelola Link Sosial Media (Linktree)"
-            >
-              <Share2Icon className="size-4" aria-hidden="true" />
-              Sosmed
-            </Link>
-            <Link
-              href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW}
-              prefetch={false}
-              className={buttonVariants()}
-            >
-              <PlusIcon className="size-4" aria-hidden="true" />
-              Buat Wawancara
-            </Link>
+          <div className="flex shrink-0 items-center">
+            <AdminInterviewsActionsMenu />
           </div>
         </div>
 
@@ -170,24 +146,8 @@ export async function AdminInterviewsPage({
           initialQuery={query}
           initialStatus={status ?? ''}
         />
-        <div className="flex shrink-0 items-center gap-2">
-          <Link
-            href={PAGE_ROUTES.ADMIN_SOCIALS}
-            prefetch={false}
-            className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0')}
-            title="Kelola Link Sosial Media (Linktree)"
-          >
-            <Share2Icon className="size-4" aria-hidden="true" />
-            Sosmed
-          </Link>
-          <Link
-            href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW}
-            prefetch={false}
-            className={cn(buttonVariants(), 'shrink-0')}
-          >
-            <PlusIcon className="size-4" aria-hidden="true" />
-            Buat Wawancara
-          </Link>
+        <div className="flex shrink-0 items-center">
+          <AdminInterviewsActionsMenu />
         </div>
       </div>
 

@@ -81,9 +81,7 @@ export function QuestionEditorDialog({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium text-muted-foreground">Pertanyaan &amp; Audio</p>
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant="squircleNeutral" className="font-mono">
-                  {q.id}
-                </Badge>
+                <Badge variant="squircleNeutral">{q.id}</Badge>
                 <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
                   {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
                 </Badge>

@@ -80,7 +80,7 @@ function AtomicSubMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5 rounded-lg border border-border/50 bg-muted/25 px-2.5 py-2">
       <span className="text-[11px] text-muted-foreground">{label}</span>
-      <span className="font-mono text-xs font-medium text-foreground">{value}</span>
+      <span className="text-xs font-medium tabular-nums text-foreground">{value}</span>
     </div>
   );
 }
@@ -215,7 +215,7 @@ export function SupabaseQuotaKpiGrid({
               <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
                 {formatBytes(r2Stats.totalBytes)}
               </span>
-              <span className="font-mono text-xs text-muted-foreground">
+              <span className="text-xs tabular-nums text-muted-foreground">
                 {r2Pct}% terpakai
               </span>
             </div>
@@ -275,7 +275,7 @@ export function SupabaseQuotaKpiGrid({
               <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
                 {formatBytes(supabaseStats.totalBytes)}
               </span>
-              <span className="font-mono text-xs text-muted-foreground">
+              <span className="text-xs tabular-nums text-muted-foreground">
                 {storagePct}% terpakai
               </span>
             </div>
@@ -325,7 +325,7 @@ export function SupabaseQuotaKpiGrid({
               <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
                 {formatBytes(dbStats.databaseBytes)}
               </span>
-              <span className="font-mono text-xs text-muted-foreground">{dbPct}% terpakai</span>
+              <span className="text-xs tabular-nums text-muted-foreground">{dbPct}% terpakai</span>
             </div>
 
             <Progress value={dbPct} aria-label={`Penggunaan Database PostgreSQL ${dbPct}%`} />
@@ -389,7 +389,7 @@ export function SupabaseQuotaKpiGrid({
                     {activeDetail.tables.slice(0, 6).map((tbl) => (
                       <div
                         key={tbl.tableName}
-                        className="flex items-center justify-between rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground"
+                        className="flex items-center justify-between rounded-md bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground"
                       >
                         <span className="truncate">{tbl.tableName}</span>
                         <span className="shrink-0 text-foreground">

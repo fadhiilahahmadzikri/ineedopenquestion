@@ -73,8 +73,14 @@ export function OrgSwitcher() {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" disabled>
-            <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-              <Building2Icon className="size-4" aria-hidden="true" />
+            <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-tray ring-1 ring-border/75">
+              <Image
+                src="/images/brand-icon.png"
+                alt="open-question"
+                width={32}
+                height={32}
+                className="size-full object-cover"
+              />
             </div>
             <div
               className={`grid flex-1 text-left text-sm leading-tight transition-all duration-200 ease-in-out ${
@@ -101,8 +107,14 @@ export function OrgSwitcher() {
             onClick={() => router.push(PAGE_ROUTES.ADMIN_WORKSPACE)}
             className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
           >
-            <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-              <PlusIcon className="size-4" aria-hidden="true" />
+            <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-tray ring-1 ring-border/75">
+              <Image
+                src="/images/brand-icon.png"
+                alt="open-question"
+                width={32}
+                height={32}
+                className="size-full object-cover"
+              />
             </div>
             <div
               className={`grid flex-1 text-left text-sm leading-tight transition-all duration-200 ease-in-out ${
@@ -149,7 +161,7 @@ export function OrgSwitcher() {
               />
             }
           >
-            <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+            <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-tray ring-1 ring-border/75">
               {displayOrganization.hasImage && displayOrganization.imageUrl ? (
                 <Image
                   src={displayOrganization.imageUrl}
@@ -159,7 +171,13 @@ export function OrgSwitcher() {
                   className="size-full object-cover"
                 />
               ) : (
-                <Building2Icon className="size-4" aria-hidden="true" />
+                <Image
+                  src="/images/brand-icon.png"
+                  alt="open-question"
+                  width={32}
+                  height={32}
+                  className="size-full object-cover"
+                />
               )}
             </div>
             <div

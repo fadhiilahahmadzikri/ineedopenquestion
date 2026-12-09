@@ -1,6 +1,5 @@
 'use client';
 
-import { CameraIcon } from 'lucide-react';
 import {
   INTERVIEW_FIELD_LIMITS,
   type SelfieAspectRatio,
@@ -8,10 +7,10 @@ import {
 } from '@/entities/interview';
 import { formatNumberInput, parseNumberInput } from '@/shared/model';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
-import { Checkbox } from '@/shared/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
+import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import type { InterviewBuilderDraft } from '../model/builder';
 import { QuestionAudioField } from './QuestionAudioField';
@@ -25,8 +24,8 @@ interface InterviewAdvancedSettingsCardProps {
 }
 
 /**
- * Renders opening consent, limits, retention policy, and closing thank-you voice/CTA settings
- * directly inside the dedicated Pengaturan Lanjutan section tab.
+ * Renders advanced interview settings broken into calm, vertically stacked
+ * Clerk-style setting sections (bounds, opening consent, flow/selfie, closing).
  */
 export function InterviewAdvancedSettingsCard({
   interviewId,
@@ -47,214 +46,145 @@ export function InterviewAdvancedSettingsCard({
   const endActionUrlError = getError?.('endActionUrl');
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Layar Pembuka, Penutup &amp; Batas Sistem</CardTitle>
-        <CardDescription>
-          Atur persetujuan awal, batas waktu jawaban, retensi data, serta suara maskot dan tombol
-          aksi di halaman terima kasih.
-        </CardDescription>
-      </CardHeader>
+    <div className="flex flex-col gap-6">
+      <GroupedSection
+        title="Batas Waktu &amp; Retensi"
+        description="Durasi maksimal perekaman, masa simpan jawaban, dan versi persetujuan."
+      >
+        <GroupedList>
+          <GroupedListItem className="space-y-4">
+            <Field data-invalid={Boolean(maxSecError)}>
+              <FieldLabel htmlFor="iv-max-sec">Batas Rekam Default (detik)</FieldLabel>
+              <Input
+                id="iv-max-sec"
+                type="number"
+                min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
+                max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
+                aria-invalid={Boolean(maxSecError) || undefined}
+                value={formatNumberInput(draft.defaultMaxAnswerSeconds)}
+                onChange={(e) =>
+                  onUpdateDraft({
+                    defaultMaxAnswerSeconds: parseNumberInput(e.target.value),
+                  })
+                }
+                onBlur={() => onTouchField?.('defaultMaxAnswerSeconds')}
+                className="sm:max-w-xs"
+              />
+              <FieldError errors={maxSecError ? [{ message: maxSecError }] : undefined} />
+            </Field>
 
-      <CardContent className="flex flex-col gap-5">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field data-invalid={Boolean(maxSecError)}>
-            <FieldLabel htmlFor="iv-max-sec">Batas Rekam Default (dtk)</FieldLabel>
-            <Input
-              id="iv-max-sec"
-              type="number"
-              min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
-              max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
-              aria-invalid={Boolean(maxSecError) || undefined}
-              value={formatNumberInput(draft.defaultMaxAnswerSeconds)}
-              onChange={(e) =>
-                onUpdateDraft({
-                  defaultMaxAnswerSeconds: parseNumberInput(e.target.value),
-                })
-              }
-              onBlur={() => onTouchField?.('defaultMaxAnswerSeconds')}
-            />
-            <FieldError errors={maxSecError ? [{ message: maxSecError }] : undefined} />
-          </Field>
-          <Field data-invalid={Boolean(retentionError)}>
-            <FieldLabel htmlFor="iv-retention">Simpan Data (hari)</FieldLabel>
-            <Input
-              id="iv-retention"
-              type="number"
-              min={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN}
-              max={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX}
-              aria-invalid={Boolean(retentionError) || undefined}
-              value={formatNumberInput(draft.retentionDays)}
-              onChange={(e) =>
-                onUpdateDraft({
-                  retentionDays: parseNumberInput(e.target.value),
-                })
-              }
-              onBlur={() => onTouchField?.('retentionDays')}
-            />
-            <FieldError errors={retentionError ? [{ message: retentionError }] : undefined} />
-          </Field>
-          <Field data-invalid={Boolean(consentVersionError)}>
-            <FieldLabel htmlFor="iv-consent-ver">Versi Persetujuan</FieldLabel>
-            <Input
-              id="iv-consent-ver"
-              value={draft.consentVersion}
-              aria-invalid={Boolean(consentVersionError) || undefined}
-              onChange={(e) => onUpdateDraft({ consentVersion: e.target.value })}
-              onBlur={() => onTouchField?.('consentVersion')}
-            />
-            <FieldError
-              errors={consentVersionError ? [{ message: consentVersionError }] : undefined}
-            />
-          </Field>
-        </div>
+            <Field data-invalid={Boolean(retentionError)}>
+              <FieldLabel htmlFor="iv-retention">Simpan Data (hari)</FieldLabel>
+              <Input
+                id="iv-retention"
+                type="number"
+                min={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN}
+                max={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX}
+                aria-invalid={Boolean(retentionError) || undefined}
+                value={formatNumberInput(draft.retentionDays)}
+                onChange={(e) =>
+                  onUpdateDraft({
+                    retentionDays: parseNumberInput(e.target.value),
+                  })
+                }
+                onBlur={() => onTouchField?.('retentionDays')}
+                className="sm:max-w-xs"
+              />
+              <FieldError errors={retentionError ? [{ message: retentionError }] : undefined} />
+            </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field data-invalid={Boolean(consentTitleError)}>
-            <FieldLabel htmlFor="iv-consent-title">Judul Layar Pembuka</FieldLabel>
-            <Input
-              id="iv-consent-title"
-              value={draft.consentTitle}
-              aria-invalid={Boolean(consentTitleError) || undefined}
-              onChange={(e) => onUpdateDraft({ consentTitle: e.target.value })}
-              onBlur={() => onTouchField?.('consentTitle')}
-            />
-            <FieldError
-              errors={consentTitleError ? [{ message: consentTitleError }] : undefined}
-            />
-          </Field>
-          <Field data-invalid={Boolean(endTitleError)}>
-            <FieldLabel htmlFor="iv-end-title">Header Halaman Terima Kasih</FieldLabel>
-            <Input
-              id="iv-end-title"
-              value={draft.endTitle}
-              aria-invalid={Boolean(endTitleError) || undefined}
-              onChange={(e) => onUpdateDraft({ endTitle: e.target.value })}
-              onBlur={() => onTouchField?.('endTitle')}
-            />
-            <FieldError errors={endTitleError ? [{ message: endTitleError }] : undefined} />
-          </Field>
-        </div>
+            <Field data-invalid={Boolean(consentVersionError)}>
+              <FieldLabel htmlFor="iv-consent-ver">Versi Persetujuan</FieldLabel>
+              <Input
+                id="iv-consent-ver"
+                value={draft.consentVersion}
+                aria-invalid={Boolean(consentVersionError) || undefined}
+                onChange={(e) => onUpdateDraft({ consentVersion: e.target.value })}
+                onBlur={() => onTouchField?.('consentVersion')}
+                className="sm:max-w-xs"
+              />
+              <FieldError
+                errors={consentVersionError ? [{ message: consentVersionError }] : undefined}
+              />
+            </Field>
+          </GroupedListItem>
+        </GroupedList>
+      </GroupedSection>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field data-invalid={Boolean(consentBodyError)}>
-            <FieldLabel htmlFor="iv-consent-body">Teks Persetujuan Perekaman</FieldLabel>
-            <Textarea
-              id="iv-consent-body"
-              rows={3}
-              value={draft.consentBody}
-              aria-invalid={Boolean(consentBodyError) || undefined}
-              onChange={(e) => onUpdateDraft({ consentBody: e.target.value })}
-              onBlur={() => onTouchField?.('consentBody')}
-            />
-            <FieldError
-              errors={consentBodyError ? [{ message: consentBodyError }] : undefined}
-            />
-          </Field>
-          <Field data-invalid={Boolean(endMessageError)}>
-            <FieldLabel htmlFor="iv-end-msg">Subtitle / Transkrip Penutup</FieldLabel>
-            <Textarea
-              id="iv-end-msg"
-              rows={3}
-              value={draft.endMessage}
-              aria-invalid={Boolean(endMessageError) || undefined}
-              onChange={(e) => onUpdateDraft({ endMessage: e.target.value })}
-              onBlur={() => onTouchField?.('endMessage')}
-            />
-            <FieldError errors={endMessageError ? [{ message: endMessageError }] : undefined} />
-          </Field>
-        </div>
+      <GroupedSection
+        title="Layar Persetujuan Awal"
+        description="Informasi izin perekaman yang dibaca responden sebelum wawancara dimulai."
+      >
+        <GroupedList>
+          <GroupedListItem className="space-y-4">
+            <Field data-invalid={Boolean(consentTitleError)}>
+              <FieldLabel htmlFor="iv-consent-title">Judul Layar Pembuka</FieldLabel>
+              <Input
+                id="iv-consent-title"
+                value={draft.consentTitle}
+                aria-invalid={Boolean(consentTitleError) || undefined}
+                onChange={(e) => onUpdateDraft({ consentTitle: e.target.value })}
+                onBlur={() => onTouchField?.('consentTitle')}
+              />
+              <FieldError
+                errors={consentTitleError ? [{ message: consentTitleError }] : undefined}
+              />
+            </Field>
 
-        <QuestionAudioField
-          interviewId={interviewId}
-          locale={draft.locale}
-          questionId={draft.endId}
-          questionPrompt={draft.endMessage}
-          value={draft.endAudioUrl}
-          srtValue={draft.endAudioSrt ?? ''}
-          cacheKeyValue={draft.endAudioCacheKey ?? ''}
-          label="Suara Maskot Penutup (opsional, Google Drive / URL HTTPS)"
-          error={endAudioError}
-          onChange={(nextUrl) =>
-            onUpdateDraft({
-              endAudioUrl: nextUrl,
-              ...(nextUrl.trim() !== draft.endAudioUrl.trim()
-                ? { endAudioSrt: '', endAudioCacheKey: '' }
-                : {}),
-            })
-          }
-          onSrtGenerated={(next) =>
-            onUpdateDraft({
-              endAudioSrt: next.srt,
-              ...(next.cacheKey ? { endAudioCacheKey: next.cacheKey } : {}),
-            })
-          }
-          onSrtChange={(nextSrt) => onUpdateDraft({ endAudioSrt: nextSrt })}
-          onBlur={() => onTouchField?.('endAudioUrl')}
-        />
+            <Field data-invalid={Boolean(consentBodyError)}>
+              <FieldLabel htmlFor="iv-consent-body">Teks Persetujuan Perekaman</FieldLabel>
+              <Textarea
+                id="iv-consent-body"
+                rows={3}
+                value={draft.consentBody}
+                aria-invalid={Boolean(consentBodyError) || undefined}
+                onChange={(e) => onUpdateDraft({ consentBody: e.target.value })}
+                onBlur={() => onTouchField?.('consentBody')}
+              />
+              <FieldError
+                errors={consentBodyError ? [{ message: consentBodyError }] : undefined}
+              />
+            </Field>
+          </GroupedListItem>
+        </GroupedList>
+      </GroupedSection>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field data-invalid={Boolean(endActionLabelError)}>
-            <FieldLabel htmlFor="iv-end-action-label">Label Tombol Aksi Penutup (opsional)</FieldLabel>
-            <Input
-              id="iv-end-action-label"
-              placeholder="Contoh: Kembali ke Beranda"
-              value={draft.endActionLabel}
-              aria-invalid={Boolean(endActionLabelError) || undefined}
-              onChange={(e) => onUpdateDraft({ endActionLabel: e.target.value })}
-              onBlur={() => onTouchField?.('endActionLabel')}
-            />
-            <FieldError
-              errors={endActionLabelError ? [{ message: endActionLabelError }] : undefined}
-            />
-          </Field>
-          <Field data-invalid={Boolean(endActionUrlError)}>
-            <FieldLabel htmlFor="iv-end-action-url">URL Tombol Aksi Penutup (opsional)</FieldLabel>
-            <Input
-              id="iv-end-action-url"
-              type="url"
-              placeholder="https://contoh.id/selesai"
-              value={draft.endActionUrl}
-              aria-invalid={Boolean(endActionUrlError) || undefined}
-              onChange={(e) => onUpdateDraft({ endActionUrl: e.target.value })}
-              onBlur={() => onTouchField?.('endActionUrl')}
-            />
-            <FieldError
-              errors={endActionUrlError ? [{ message: endActionUrlError }] : undefined}
-            />
-          </Field>
-        </div>
-
-        <div className="flex flex-wrap gap-6 border-t border-border/60 pt-3 text-sm">
-          <label className="flex cursor-pointer items-center gap-2.5">
-            <Checkbox
-              checked={draft.perAnswerConfirm}
-              onCheckedChange={(c) => onUpdateDraft({ perAnswerConfirm: c === true })}
-            />
-            <span>Konfirmasi tiap jawaban sebelum lanjut</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-2.5">
-            <Checkbox
-              checked={draft.finalReview}
-              onCheckedChange={(c) => onUpdateDraft({ finalReview: c === true })}
-            />
-            <span>Tampilkan halaman ulasan akhir</span>
-          </label>
-        </div>
-
-        <div className="space-y-3 border-t border-border/60 pt-4">
-          <div className="flex items-center gap-2">
-            <CameraIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <div>
-              <p className="text-sm font-medium text-foreground">Dokumentasi Foto Selfie</p>
+      <GroupedSection
+        title="Alur Jawaban &amp; Dokumentasi Foto Selfie"
+        description="Kontrol konfirmasi tiap pertanyaan, halaman ulasan, dan pengambilan foto selfie."
+      >
+        <GroupedList>
+          <GroupedListItem interactive className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-foreground">
+                Konfirmasi tiap jawaban sebelum lanjut
+              </p>
               <p className="text-xs text-muted-foreground">
-                Diambil di akhir wawancara setelah narasumber meninjau jawaban, sebelum pengiriman
-                akhir.
+                Menampilkan ringkasan transkrip untuk diverifikasi narasumber per pertanyaan.
               </p>
             </div>
-          </div>
+            <Switch
+              checked={draft.perAnswerConfirm}
+              aria-label="Konfirmasi tiap jawaban sebelum lanjut"
+              onCheckedChange={(checked) => onUpdateDraft({ perAnswerConfirm: checked })}
+            />
+          </GroupedListItem>
 
-          <div className="grid gap-3 md:grid-cols-2">
+          <GroupedListItem interactive className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-foreground">Tampilkan halaman ulasan akhir</p>
+              <p className="text-xs text-muted-foreground">
+                Memungkinkan narasumber meninjau ulang seluruh jawaban sebelum pengiriman final.
+              </p>
+            </div>
+            <Switch
+              checked={draft.finalReview}
+              aria-label="Tampilkan halaman ulasan akhir"
+              onCheckedChange={(checked) => onUpdateDraft({ finalReview: checked })}
+            />
+          </GroupedListItem>
+
+          <GroupedListItem className="space-y-4">
             <Field>
               <FieldLabel>Kebutuhan Selfie</FieldLabel>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kebutuhan Selfie">
@@ -311,46 +241,147 @@ export function InterviewAdvancedSettingsCard({
                 </div>
               </Field>
             ) : null}
-          </div>
 
-          {draft.selfieMode !== 'disabled' && draft.selfieAspectRatio === 'custom' ? (
-            <div className="grid max-w-sm grid-cols-2 gap-3 rounded-xl border border-border/60 bg-muted/20 p-3">
-              <Field>
-                <FieldLabel htmlFor="builder-selfie-width">Rasio Lebar</FieldLabel>
-                <Input
-                  id="builder-selfie-width"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={formatNumberInput(draft.selfieCustomWidth)}
-                  onChange={(e) => {
-                    const parsed = parseNumberInput(e.target.value);
-                    onUpdateDraft({
-                      selfieCustomWidth: parsed !== undefined ? Math.max(1, Math.min(100, parsed)) : 1,
-                    });
-                  }}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="builder-selfie-height">Rasio Tinggi</FieldLabel>
-                <Input
-                  id="builder-selfie-height"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={formatNumberInput(draft.selfieCustomHeight)}
-                  onChange={(e) => {
-                    const parsed = parseNumberInput(e.target.value);
-                    onUpdateDraft({
-                      selfieCustomHeight: parsed !== undefined ? Math.max(1, Math.min(100, parsed)) : 1,
-                    });
-                  }}
-                />
-              </Field>
-            </div>
-          ) : null}
-        </div>
-      </CardContent>
-    </Card>
+            {draft.selfieMode !== 'disabled' && draft.selfieAspectRatio === 'custom' ? (
+              <div className="grid max-w-sm grid-cols-2 gap-3 rounded-xl border border-border/60 bg-surface-tray p-3">
+                <Field>
+                  <FieldLabel htmlFor="builder-selfie-width">Rasio Lebar</FieldLabel>
+                  <Input
+                    id="builder-selfie-width"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={formatNumberInput(draft.selfieCustomWidth)}
+                    onChange={(e) => {
+                      const parsed = parseNumberInput(e.target.value);
+                      onUpdateDraft({
+                        selfieCustomWidth: parsed !== undefined ? Math.max(1, Math.min(100, parsed)) : 1,
+                      });
+                    }}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="builder-selfie-height">Rasio Tinggi</FieldLabel>
+                  <Input
+                    id="builder-selfie-height"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={formatNumberInput(draft.selfieCustomHeight)}
+                    onChange={(e) => {
+                      const parsed = parseNumberInput(e.target.value);
+                      onUpdateDraft({
+                        selfieCustomHeight:
+                          parsed !== undefined ? Math.max(1, Math.min(100, parsed)) : 1,
+                      });
+                    }}
+                  />
+                </Field>
+              </div>
+            ) : null}
+          </GroupedListItem>
+        </GroupedList>
+      </GroupedSection>
+
+      <GroupedSection
+        title="Halaman Terima Kasih &amp; Suara Penutup"
+        description="Tampilan penutup setelah wawancara selesai dikirim beserta tombol aksi opsional."
+      >
+        <GroupedList>
+          <GroupedListItem className="space-y-4">
+            <Field data-invalid={Boolean(endTitleError)}>
+              <FieldLabel htmlFor="iv-end-title">Header Halaman Terima Kasih</FieldLabel>
+              <Input
+                id="iv-end-title"
+                value={draft.endTitle}
+                aria-invalid={Boolean(endTitleError) || undefined}
+                onChange={(e) => onUpdateDraft({ endTitle: e.target.value })}
+                onBlur={() => onTouchField?.('endTitle')}
+              />
+              <FieldError errors={endTitleError ? [{ message: endTitleError }] : undefined} />
+            </Field>
+
+            <Field data-invalid={Boolean(endMessageError)}>
+              <FieldLabel htmlFor="iv-end-msg">Subtitle / Transkrip Penutup</FieldLabel>
+              <Textarea
+                id="iv-end-msg"
+                rows={3}
+                value={draft.endMessage}
+                aria-invalid={Boolean(endMessageError) || undefined}
+                onChange={(e) => onUpdateDraft({ endMessage: e.target.value })}
+                onBlur={() => onTouchField?.('endMessage')}
+              />
+              <FieldError errors={endMessageError ? [{ message: endMessageError }] : undefined} />
+            </Field>
+
+            <QuestionAudioField
+              interviewId={interviewId}
+              locale={draft.locale}
+              questionId={draft.endId}
+              questionPrompt={draft.endMessage}
+              value={draft.endAudioUrl}
+              srtValue={draft.endAudioSrt ?? ''}
+              cacheKeyValue={draft.endAudioCacheKey ?? ''}
+              label="Suara Maskot Penutup (opsional, Google Drive / URL HTTPS)"
+              error={endAudioError}
+              onChange={(nextUrl) =>
+                onUpdateDraft({
+                  endAudioUrl: nextUrl,
+                  ...(nextUrl.trim() !== draft.endAudioUrl.trim()
+                    ? { endAudioSrt: '', endAudioCacheKey: '' }
+                    : {}),
+                })
+              }
+              onSrtGenerated={(next) =>
+                onUpdateDraft({
+                  endAudioSrt: next.srt,
+                  ...(next.cacheKey ? { endAudioCacheKey: next.cacheKey } : {}),
+                })
+              }
+              onSrtChange={(nextSrt) => onUpdateDraft({ endAudioSrt: nextSrt })}
+              onBlur={() => onTouchField?.('endAudioUrl')}
+            />
+          </GroupedListItem>
+
+          <GroupedListItem className="space-y-4">
+            <Field data-invalid={Boolean(endActionLabelError)}>
+              <FieldLabel htmlFor="iv-end-action-label">
+                Label Tombol Aksi Penutup (opsional)
+              </FieldLabel>
+              <Input
+                id="iv-end-action-label"
+                placeholder="Contoh: Kembali ke Beranda"
+                value={draft.endActionLabel}
+                aria-invalid={Boolean(endActionLabelError) || undefined}
+                onChange={(e) => onUpdateDraft({ endActionLabel: e.target.value })}
+                onBlur={() => onTouchField?.('endActionLabel')}
+                className="sm:max-w-md"
+              />
+              <FieldError
+                errors={endActionLabelError ? [{ message: endActionLabelError }] : undefined}
+              />
+            </Field>
+
+            <Field data-invalid={Boolean(endActionUrlError)}>
+              <FieldLabel htmlFor="iv-end-action-url">
+                URL Tombol Aksi Penutup (opsional)
+              </FieldLabel>
+              <Input
+                id="iv-end-action-url"
+                type="url"
+                placeholder="https://contoh.id/selesai"
+                value={draft.endActionUrl}
+                aria-invalid={Boolean(endActionUrlError) || undefined}
+                onChange={(e) => onUpdateDraft({ endActionUrl: e.target.value })}
+                onBlur={() => onTouchField?.('endActionUrl')}
+              />
+              <FieldError
+                errors={endActionUrlError ? [{ message: endActionUrlError }] : undefined}
+              />
+            </Field>
+          </GroupedListItem>
+        </GroupedList>
+      </GroupedSection>
+    </div>
   );
 }

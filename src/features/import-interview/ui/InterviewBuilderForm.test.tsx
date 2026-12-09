@@ -58,6 +58,14 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
       'aria-selected',
       'true',
     );
+    expect(screen.getByRole('heading', { name: 'Batas Waktu & Retensi' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Layar Persetujuan Awal' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Alur Jawaban & Dokumentasi Foto Selfie/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Halaman Terima Kasih & Suara Penutup/i }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Kembali ke Daftar Pertanyaan/i }));
     await user.click(screen.getByRole('button', { name: /Kembali ke Informasi Umum/i }));
     expect(screen.getByRole('tab', { name: 'Informasi Umum' })).toHaveAttribute(

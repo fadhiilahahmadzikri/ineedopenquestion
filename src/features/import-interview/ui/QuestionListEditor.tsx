@@ -409,11 +409,11 @@ export function QuestionListEditor({
               ))
             )}
 
-            <div className="grid grid-cols-1 gap-[2px] border-t border-border/50 bg-border/40 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-[1px] border-t border-border/55 bg-surface-tray sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => addQuestion('open')}
-                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/55 hover:text-foreground focus-visible:bg-accent/55 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
                 <PlusIcon className="size-4" aria-hidden="true" />
                 Membutuhkan Suara
@@ -421,7 +421,7 @@ export function QuestionListEditor({
               <button
                 type="button"
                 onClick={() => addQuestion('binary')}
-                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/55 hover:text-foreground focus-visible:bg-accent/55 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
                 <GitBranchIcon className="size-4" aria-hidden="true" />
                 Membutuhkan Pilihan

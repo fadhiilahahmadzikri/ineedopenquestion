@@ -161,11 +161,11 @@ export function MasterTenantBentoGrid({
       ) : (
         <section
           aria-label="Direktori tenant B2B"
-          className="rounded-2xl bg-surface-tray p-2 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] sm:p-2.5"
+          className="rounded-2xl bg-surface-tray p-1 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]"
         >
           <div
             data-slot="master-tenant-bento-grid"
-            className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-1 md:grid-cols-2 lg:grid-cols-3"
           >
             {filteredTenants.map((tenant) => {
               const isSuspended = tenant.status === 'suspended';
@@ -175,25 +175,25 @@ export function MasterTenantBentoGrid({
                 <Card
                   key={tenant.id}
                   data-slot="tenant-bento-card"
-                  className="justify-between rounded-xl py-0 transition-colors hover:ring-border"
+                  className="min-w-0 justify-between rounded-xl py-0 transition-colors hover:ring-border"
                 >
-                  <CardHeader className="gap-2.5 border-b border-border/55 px-4 pt-4 pb-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
+                  <CardHeader className="min-w-0 px-4 pt-4 pb-2">
+                    <div className="flex min-w-0 items-start justify-between gap-2.5">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <SkeuomorphicShelter size="sm" tone={isSuspended ? 'danger' : 'neutral'}>
                           <Building2Icon className="size-4" aria-hidden="true" />
                         </SkeuomorphicShelter>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <CardTitle className="truncate text-sm font-semibold">
                             {tenant.name}
                           </CardTitle>
-                          <CardDescription className="truncate font-mono text-[11px]">
+                          <CardDescription className="truncate text-xs">
                             {tenant.slug ? `/${tenant.slug}` : tenant.id}
                           </CardDescription>
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                      <div className="flex shrink-0 items-center justify-end gap-1">
                         <Badge variant={isSuspended ? 'squircleDestructive' : 'squircleEmerald'}>
                           {isSuspended ? 'Diblokir' : 'Aktif'}
                         </Badge>
@@ -204,7 +204,7 @@ export function MasterTenantBentoGrid({
                     </div>
                   </CardHeader>
 
-                  <CardContent className="flex flex-1 flex-col gap-3 px-4 py-3.5">
+                  <CardContent className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-3">
                     {mode === 'interviews' ? (
                       <div className="rounded-xl border border-border/60 bg-surface-tray/65 p-3">
                         <div className="flex items-center justify-between gap-2">
@@ -216,9 +216,9 @@ export function MasterTenantBentoGrid({
                             aria-hidden="true"
                           />
                         </div>
-                        <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
+                        <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                           {tenant.interviewCount}
-                          <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
+                          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                             wawancara
                           </span>
                         </p>
@@ -234,9 +234,9 @@ export function MasterTenantBentoGrid({
                             aria-hidden="true"
                           />
                         </div>
-                        <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground">
+                        <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                           {tenant.sessionCount}
-                          <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
+                          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                             sesi ({tenant.completedSessionCount} selesai)
                           </span>
                         </p>
@@ -245,33 +245,33 @@ export function MasterTenantBentoGrid({
 
                     <div className="grid grid-cols-2 gap-2">
                       {mode === 'interviews' ? (
-                        <div className="rounded-lg border border-border/50 bg-background/40 px-2.5 py-2">
+                        <div className="min-w-0 rounded-lg border border-border/50 bg-background/40 px-2.5 py-2">
                           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                             <MessageSquareTextIcon className="size-3 shrink-0" aria-hidden="true" />
                             <span className="truncate">Sesi Masuk</span>
                           </div>
-                          <p className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums text-foreground">
+                          <p className="mt-0.5 truncate text-xs font-semibold tabular-nums text-foreground">
                             {tenant.sessionCount} ({tenant.completedSessionCount} selesai)
                           </p>
                         </div>
                       ) : (
-                        <div className="rounded-lg border border-border/50 bg-background/40 px-2.5 py-2">
+                        <div className="min-w-0 rounded-lg border border-border/50 bg-background/40 px-2.5 py-2">
                           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                             <ClipboardListIcon className="size-3 shrink-0" aria-hidden="true" />
                             <span className="truncate">Wawancara</span>
                           </div>
-                          <p className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums text-foreground">
+                          <p className="mt-0.5 truncate text-xs font-semibold tabular-nums text-foreground">
                             {tenant.interviewCount} instrumen
                           </p>
                         </div>
                       )}
 
-                      <div className="rounded-lg border border-border/50 bg-background/40 px-2.5 py-2">
+                      <div className="min-w-0 rounded-lg border border-border/50 bg-background/40 px-2.5 py-2">
                         <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                           <HardDriveIcon className="size-3 shrink-0" aria-hidden="true" />
                           <span className="truncate">Media</span>
                         </div>
-                        <p className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums text-foreground">
+                        <p className="mt-0.5 truncate text-xs font-semibold tabular-nums text-foreground">
                           {formatBytes(tenant.mediaBytes)}
                         </p>
                       </div>

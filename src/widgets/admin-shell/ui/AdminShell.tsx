@@ -50,7 +50,7 @@ export function AdminShell({
                   tabIndex={-1}
                   className="min-h-0 min-w-0 overflow-hidden outline-none md:ring-1 md:ring-foreground/10 md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0.5"
                 >
-                  <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-background px-4 md:px-6">
+                  <header className="flex h-14 shrink-0 items-center gap-3 bg-background px-4 md:px-6">
                     <SidebarToggle />
                     <Separator
                       orientation="vertical"

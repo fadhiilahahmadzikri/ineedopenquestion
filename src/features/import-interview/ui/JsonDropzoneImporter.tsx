@@ -270,9 +270,7 @@ export function JsonDropzoneImporter({
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
             <CheckCircle2Icon className="size-4 shrink-0 text-emerald-400" aria-hidden="true" />
             {parseState.fileName ? (
-              <Badge variant="squircleNeutral" className="font-mono">
-                {parseState.fileName}
-              </Badge>
+              <Badge variant="squircleNeutral">{parseState.fileName}</Badge>
             ) : null}
             {parseState.status === 'valid-full' ? (
               <span className="text-muted-foreground">

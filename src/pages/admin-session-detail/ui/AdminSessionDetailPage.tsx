@@ -118,7 +118,7 @@ export async function AdminSessionDetailPage({
           icon={<CalendarClockIcon className="size-4" aria-hidden="true" />}
           value={
             <span className="tabular-nums">
-              {startedDateLabel} · <span className="font-mono">{startedTimeLabel}</span>
+              {startedDateLabel} · <span className="tabular-nums">{startedTimeLabel}</span>
             </span>
           }
         />

@@ -248,7 +248,7 @@ export function AdminSessionsTable({
           id: 'startedTime',
           header: 'Jam',
           cell: (info) => (
-            <span className="font-mono whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
               {formatSessionTime(info.row.original.startedAt)}
             </span>
           ),

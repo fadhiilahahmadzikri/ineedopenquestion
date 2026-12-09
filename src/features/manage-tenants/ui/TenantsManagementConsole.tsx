@@ -132,7 +132,7 @@ export function TenantsManagementConsole({
         <Card size="sm">
           <CardHeader className="pb-1">
             <CardDescription>Total Tenant</CardDescription>
-            <CardTitle className="font-mono text-2xl">{tenants.length}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums">{tenants.length}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             {totals.activeCount} aktif · {totals.suspendedCount} diblokir
@@ -141,21 +141,21 @@ export function TenantsManagementConsole({
         <Card size="sm">
           <CardHeader className="pb-1">
             <CardDescription>Total Wawancara</CardDescription>
-            <CardTitle className="font-mono text-2xl">{totals.totalInterviews}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums">{totals.totalInterviews}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">Lintas seluruh organisasi</CardContent>
         </Card>
         <Card size="sm">
           <CardHeader className="pb-1">
             <CardDescription>Total Sesi Responden</CardDescription>
-            <CardTitle className="font-mono text-2xl">{totals.totalSessions}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums">{totals.totalSessions}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">Agregat semua tenant</CardContent>
         </Card>
         <Card size="sm">
           <CardHeader className="pb-1">
             <CardDescription>Media Tersimpan</CardDescription>
-            <CardTitle className="font-mono text-2xl">
+            <CardTitle className="text-2xl tabular-nums">
               {formatBytes(totals.totalMediaBytes)}
             </CardTitle>
           </CardHeader>
@@ -199,7 +199,7 @@ export function TenantsManagementConsole({
                         <Badge variant="outline">Menunggu Klaim Lex Guardier</Badge>
                       ) : null}
                     </div>
-                    <p className="truncate font-mono text-xs text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                       {item.id}
                       {item.slug ? ` · /${item.slug}` : ''}
                     </p>

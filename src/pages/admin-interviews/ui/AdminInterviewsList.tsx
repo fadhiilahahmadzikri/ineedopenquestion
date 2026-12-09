@@ -120,7 +120,7 @@ export function AdminInterviewsList({
                   icon={<Link2Icon className="size-4" aria-hidden="true" />}
                   label="Tautan Narasumber"
                   value={
-                    <span className="font-mono text-xs sm:text-sm">/i/{item.slug}</span>
+                    <span className="text-xs sm:text-sm">/i/{item.slug}</span>
                   }
                 />
                 <KpiStatTile

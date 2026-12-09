@@ -53,8 +53,7 @@ export async function AdminSessionsPage({
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Pilih Tenant: Jawaban Masuk</h1>
           <p className="text-sm text-muted-foreground">
-            Tinjau jumlah sesi masuk, tingkat penyelesaian, dan volume media setiap tenant sebelum
-            membuka tabel jawaban responden.
+            Pilih organisasi untuk melihat jawaban masuk.
           </p>
         </div>
 

@@ -97,7 +97,7 @@ export function StorageDriverConfigCard({
             </CardDescription>
           </div>
           {config ? (
-            <Badge variant="outline" className="font-mono text-xs">
+            <Badge variant="outline" className="text-xs">
               Aktif: {PROVIDER_META[config.activeProvider].title}
             </Badge>
           ) : null}

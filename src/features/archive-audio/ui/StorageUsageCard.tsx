@@ -157,7 +157,7 @@ export function StorageUsageCard({
                     <p className="text-lg font-semibold tracking-tight tabular-nums text-foreground">
                       {item.value}
                     </p>
-                    <p className="truncate font-mono text-xs text-muted-foreground">
+                    <p className="truncate text-xs tabular-nums text-muted-foreground">
                       {item.detail}
                     </p>
                   </div>

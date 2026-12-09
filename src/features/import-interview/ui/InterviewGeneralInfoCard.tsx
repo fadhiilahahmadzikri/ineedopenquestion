@@ -95,7 +95,7 @@ export function InterviewGeneralInfoCard({
           <Field data-invalid={Boolean(slugError)}>
             <FieldLabel htmlFor="iv-slug">Slug Tautan Narasumber</FieldLabel>
             <InputGroup className="h-10">
-              <InputGroupAddon className="bg-muted/60 pr-2 font-mono text-xs">/i/</InputGroupAddon>
+              <InputGroupAddon className="bg-muted/60 pr-2 text-xs">/i/</InputGroupAddon>
               <InputGroupInput
                 id="iv-slug"
                 placeholder="survei-pengalaman-pengguna"
@@ -106,7 +106,6 @@ export function InterviewGeneralInfoCard({
                   onSlugBlur();
                   onTouchField?.('slug');
                 }}
-                className="font-mono"
               />
             </InputGroup>
             <FieldDescription>

@@ -63,7 +63,7 @@ export function InterviewDestinationsSection({
                     </Badge>
                     {!dest.isEnabled ? <Badge variant="squircleAmber">Nonaktif</Badge> : null}
                   </div>
-                  <p className="truncate font-mono text-xs text-muted-foreground">
+                  <p className="truncate text-xs text-muted-foreground">
                     {dest.maskedTarget}
                   </p>
                 </div>
