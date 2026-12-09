@@ -149,16 +149,14 @@ export function InterviewRowActions({
               }
               onClick={() => void handleCopyLink()}
             >
-              {copied ? (
+              {copyLinkDisabled ? (
+                <CopyIcon aria-hidden="true" />
+              ) : copied ? (
                 <CheckIcon className="text-emerald-500" aria-hidden="true" />
               ) : (
                 <CopyIcon aria-hidden="true" />
               )}
-              {copyLinkDisabled
-                ? 'Salin tautan (undang penerima dulu)'
-                : copied
-                  ? 'Tautan tersalin'
-                  : 'Salin tautan narasumber'}
+              {copied ? 'Tautan tersalin' : 'Salin tautan narasumber'}
             </DropdownMenuItem>
           ) : null}
 

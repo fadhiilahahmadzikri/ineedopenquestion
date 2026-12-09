@@ -8,14 +8,17 @@ export {
 export {
   purgeAlreadyArchivedStorageUseCase,
   purgeBackedUpSessionsUseCase,
+  purgeProviderMediaCategoryUseCase,
   type PurgeArchivedStorageResult,
   type PurgeBackedUpSessionsDeps,
   type PurgeBackedUpSessionsResult,
+  type PurgeMediaCategoryDeps,
   type PurgeStorageDeps,
 } from './api/archive-purge.server';
 export {
   createDestinationSchema,
   discoverTelegramSchema,
+  purgeArchiveMediaSchema,
   purgeBackedUpSessionsSchema,
   runArchiveBatchSchema,
   updateDestinationSchema,

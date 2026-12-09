@@ -1,6 +1,7 @@
 import { getNodesBounds, getSmoothStepPath, Position } from '@xyflow/react';
 import { triggerBlobDownload } from '@/shared/lib/utils';
 import {
+  computeConvergingTargetOffset,
   FLOWCHART_BOUNDARY_HEIGHT,
   FLOWCHART_BOUNDARY_WIDTH,
   FLOWCHART_EDGE_COLORS,
@@ -106,14 +107,19 @@ export function buildFlowchartSvgString(
 
       const src = sourceHandleCoordinates(sourceNode, edge.sourceHandle);
       const tgt = targetHandleCoordinates(targetNode);
+      const { targetOffsetY, stepOffset } = computeConvergingTargetOffset(
+        edge.data?.targetSlotIndex,
+        edge.data?.targetSlotCount,
+      );
       const [path, labelX, labelY] = getSmoothStepPath({
         sourceX: src.x + offsetX,
         sourceY: src.y + offsetY,
         sourcePosition: Position.Right,
         targetX: tgt.x + offsetX,
-        targetY: tgt.y + offsetY,
+        targetY: tgt.y + offsetY + targetOffsetY,
         targetPosition: Position.Left,
         borderRadius: 16,
+        offset: stepOffset,
       });
 
       const strokeColor = edge.data?.strokeColor ?? FLOWCHART_EDGE_COLORS.next;

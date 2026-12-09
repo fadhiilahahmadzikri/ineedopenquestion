@@ -2,8 +2,10 @@
 
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { CheckCircle2Icon, PlayIcon } from 'lucide-react';
+import { CheckCircle2Icon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type {
@@ -15,49 +17,62 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
   data,
 }: NodeProps<FlowchartBoundaryNode>) {
   const isStart = data.kind === 'start';
+  const isConnectTarget = Boolean(data.isConnectTarget);
 
   return (
-    <div
-      className={cn(
-        'relative flex h-[44px] w-[132px] items-center gap-2 rounded-xl bg-surface-tray px-3 py-2 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)]',
-        isStart ? 'ring-sky-500/35' : 'ring-border/80',
-      )}
-    >
-      {!isStart ? (
-        <Handle
-          type="target"
-          position={Position.Left}
-          aria-label="Titik masuk Selesai"
-          className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
-        />
+    <div className="relative w-[132px]">
+      {isConnectTarget ? (
+        <div className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-sky-500 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
+          Lepas di sini
+        </div>
       ) : null}
 
-      <span
+      <div
         className={cn(
-          'inline-flex size-5 shrink-0 items-center justify-center rounded-md',
-          isStart ? 'bg-sky-500/15 text-sky-400' : 'bg-muted text-muted-foreground',
+          'relative flex h-[44px] w-[132px] items-center gap-2 rounded-xl bg-surface-tray px-3 py-2 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] transition-all',
+          isConnectTarget
+            ? 'ring-2 ring-sky-400 shadow-[0_0_0_4px_oklch(0.6_0.19_255/22%)]'
+            : isStart
+              ? 'ring-sky-500/35'
+              : 'ring-border/80',
         )}
       >
-        {isStart ? (
-          <PlayIcon className="size-3" aria-hidden="true" />
-        ) : (
-          <CheckCircle2Icon className="size-3" aria-hidden="true" />
-        )}
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-xs font-semibold leading-tight text-foreground">{data.label}</p>
-        <p className="truncate text-[10px] leading-tight text-muted-foreground">{data.subtitle}</p>
-      </div>
+        {!isStart ? (
+          <Handle
+            type="target"
+            position={Position.Left}
+            aria-label="Titik masuk Selesai"
+            className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
+          />
+        ) : null}
 
-      {isStart ? (
-        <Handle
-          type="source"
-          id="start"
-          position={Position.Right}
-          aria-label="Titik keluar Mulai"
-          className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
-        />
-      ) : null}
+        <span
+          className={cn(
+            'inline-flex size-5 shrink-0 items-center justify-center rounded-md',
+            isStart ? 'bg-sky-500/15 text-sky-400' : 'bg-muted text-muted-foreground',
+          )}
+        >
+          {isStart ? (
+            <PlayIcon className="size-3" aria-hidden="true" />
+          ) : (
+            <CheckCircle2Icon className="size-3" aria-hidden="true" />
+          )}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold leading-tight text-foreground">{data.label}</p>
+          <p className="truncate text-[10px] leading-tight text-muted-foreground">{data.subtitle}</p>
+        </div>
+
+        {isStart ? (
+          <Handle
+            type="source"
+            id="start"
+            position={Position.Right}
+            aria-label="Titik keluar Mulai"
+            className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
+          />
+        ) : null}
+      </div>
     </div>
   );
 });
@@ -67,11 +82,23 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
   dragging,
   selected,
 }: NodeProps<FlowchartQuestionNode>) {
-  const { question, orderNumber, promptPreview, targetSummary, unreachable, isDropTarget } = data;
+  const {
+    question,
+    orderNumber,
+    totalQuestions = 1,
+    promptPreview,
+    targetSummary,
+    unreachable,
+    isDropTarget,
+    isConnectTarget,
+    onEditQuestion,
+    onDeleteQuestion,
+  } = data;
   const isDisabled = Boolean(question.disabled);
   const isBinary = question.type === 'binary';
   const hasAudio = Boolean(question.promptAudioUrl.trim());
   const hasSrt = Boolean(question.promptAudioSrt?.trim());
+  const canDelete = totalQuestions > 1;
 
   const shelterTone = isDisabled ? 'neutral' : isBinary ? 'warning' : 'sky';
   const subStatusLabel = isDisabled
@@ -84,10 +111,14 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
 
   return (
     <Tooltip open={dragging ? false : undefined}>
-      <div className="relative w-[224px]">
+      <div className="group/fnode relative w-[224px]">
         {isDropTarget ? (
           <div className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground shadow-sm">
             Lepas untuk tukar urutan
+          </div>
+        ) : isConnectTarget ? (
+          <div className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-sky-500 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
+            Lepas untuk sambungkan
           </div>
         ) : null}
 
@@ -99,9 +130,11 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
                 'relative w-[224px] rounded-xl bg-surface-tray p-1 ring-1 transition-all',
                 isDropTarget
                   ? 'ring-2 ring-primary shadow-[0_0_0_4px_oklch(0.6_0.19_255/20%)]'
-                  : selected
-                    ? 'ring-sky-400/70 shadow-[var(--shadow-clerk-tray)]'
-                    : 'ring-border/80 shadow-[var(--shadow-clerk-tray)] hover:ring-sky-400/40',
+                  : isConnectTarget
+                    ? 'ring-2 ring-sky-400 shadow-[0_0_0_4px_oklch(0.6_0.19_255/24%)]'
+                    : selected
+                      ? 'ring-sky-400/70 shadow-[var(--shadow-clerk-tray)]'
+                      : 'ring-border/80 shadow-[var(--shadow-clerk-tray)] hover:ring-sky-400/40',
                 isDisabled && 'opacity-55',
               )}
             />
@@ -125,6 +158,58 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
               </p>
               <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{subStatusLabel}</p>
             </div>
+
+            {onEditQuestion || onDeleteQuestion ? (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                className={cn(
+                  'nodrag nopan flex shrink-0 flex-col gap-0.5 transition-opacity duration-150',
+                  selected
+                    ? 'opacity-100'
+                    : 'opacity-0 group-hover/fnode:opacity-100 group-focus-within/fnode:opacity-100 [@media(hover:none)]:opacity-100',
+                )}
+              >
+                {onEditQuestion ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Edit pertanyaan #${orderNumber}`}
+                    title={`Edit pertanyaan #${orderNumber}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditQuestion(question.id);
+                    }}
+                    className="size-6 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <PencilIcon className="size-3" aria-hidden="true" />
+                  </Button>
+                ) : null}
+
+                {onDeleteQuestion ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Hapus pertanyaan #${orderNumber}`}
+                    title={
+                      canDelete
+                        ? `Hapus pertanyaan #${orderNumber}`
+                        : 'Minimal harus ada 1 pertanyaan'
+                    }
+                    disabled={!canDelete}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteQuestion(question.id);
+                    }}
+                    className="size-6 rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                  >
+                    <Trash2Icon className="size-3" aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {isBinary ? (
@@ -161,15 +246,15 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
       <TooltipContent
         side="top"
         sideOffset={8}
-        className="max-w-xs flex-col items-start gap-1.5 px-3.5 py-2.5 text-left"
+        className="max-w-xs flex-col items-start gap-2 px-3.5 py-2.5 text-left"
       >
         <div className="flex w-full items-center justify-between gap-2">
           <span className="font-semibold">
             Pertanyaan #{orderNumber} ({isBinary ? 'Pilihan' : 'Suara'})
           </span>
-          <span className="text-[11px] opacity-80">
+          <Badge className="bg-background/14 text-background dark:bg-slate-900/12 dark:text-slate-900">
             {isDisabled ? 'Nonaktif' : question.type === 'open' && question.optional ? 'Opsional' : 'Aktif'}
-          </span>
+          </Badge>
         </div>
 
         <p className="text-xs leading-relaxed">
@@ -180,10 +265,32 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
           <p className="text-[11px] opacity-80">{question.helper.trim()}</p>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-background/15 pt-1.5 text-[11px] opacity-85">
-          {question.type === 'open' ? <span>Batas {question.maxAnswerSeconds} dtk</span> : null}
-          <span>{hasAudio ? 'Ada audio' : 'Tanpa audio'}</span>
-          {hasAudio ? <span>{hasSrt ? 'Ada SRT' : 'Tanpa SRT'}</span> : null}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-background/15 pt-2">
+          {question.type === 'open' ? (
+            <Badge className="bg-background/14 text-background dark:bg-slate-900/12 dark:text-slate-900">
+              Batas {question.maxAnswerSeconds} dtk
+            </Badge>
+          ) : null}
+          <Badge
+            className={
+              hasAudio
+                ? 'bg-sky-400/20 text-sky-200 dark:bg-sky-600/15 dark:text-sky-900'
+                : 'bg-background/14 text-background dark:bg-slate-900/10 dark:text-slate-800'
+            }
+          >
+            {hasAudio ? 'Ada audio' : 'Tanpa audio'}
+          </Badge>
+          {hasAudio ? (
+            <Badge
+              className={
+                hasSrt
+                  ? 'bg-emerald-400/20 text-emerald-200 dark:bg-emerald-600/15 dark:text-emerald-900'
+                  : 'bg-amber-400/22 text-amber-200 dark:bg-amber-500/22 dark:text-amber-900'
+              }
+            >
+              {hasSrt ? 'Ada SRT' : 'Tanpa SRT'}
+            </Badge>
+          ) : null}
         </div>
 
         <p className="text-[11px] font-medium opacity-95">{targetSummary}</p>

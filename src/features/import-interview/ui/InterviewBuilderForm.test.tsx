@@ -173,7 +173,28 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     await user.click(await screen.findByRole('menuitem', { name: /Mode Flowchart/i }));
 
     expect(await screen.findByRole('heading', { name: 'Mode Flowchart' })).toBeInTheDocument();
+    const animToggle = screen.getByRole('button', { name: 'Tali: Animasi' });
+    expect(animToggle).toHaveAttribute('aria-pressed', 'true');
+    await user.click(animToggle);
+    expect(screen.getByRole('button', { name: 'Tali: Solid' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     expect(screen.getByRole('button', { name: 'Rapikan' })).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit pertanyaan #1' }));
+    expect(await screen.findByRole('heading', { name: 'Ubah Pertanyaan' })).toBeInTheDocument();
+    const qPromptInput = screen.getByLabelText('Teks Pertanyaan');
+    fireEvent.change(qPromptInput, { target: { value: 'Teks baru dari mode flowchart' } });
+    const doneButtons = screen.getAllByRole('button', { name: 'Selesai' });
+    await user.click(doneButtons[doneButtons.length - 1]!);
+    expect(
+      (await screen.findAllByText(/Teks baru dari mode flowchart/i)).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('button', { name: 'Hapus pertanyaan #1' }));
+    expect(await screen.findByRole('heading', { name: 'Hapus pertanyaan ini?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Batal' }));
 
     await user.click(screen.getByRole('button', { name: 'Unduh' }));
     expect(await screen.findByRole('menuitem', { name: 'Unduh PNG' })).toBeInTheDocument();

@@ -12,8 +12,11 @@ export type {
   UnarchivedAudioCandidate,
 } from './model/types';
 export { AnswerSummary } from './ui/AnswerSummary';
+export { AtomicSubMetric, type SubMetricPurgeAction } from './ui/QuotaTrayCard';
 export {
   SupabaseQuotaKpiGrid,
   type QuotaDetailKind,
+  type QuotaMediaCategory,
+  type QuotaMediaCategoryPurgeTarget,
   type QuotaPurgeMenuAction,
 } from './ui/SupabaseQuotaKpiGrid';

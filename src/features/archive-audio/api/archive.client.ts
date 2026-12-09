@@ -253,9 +253,13 @@ export async function runArchiveBatchClient(
   });
 }
 
-export async function purgeArchivedStorageClient(): Promise<z.infer<typeof purgeResponseSchema>> {
+export async function purgeArchivedStorageClient(target?: {
+  provider: StorageProviderId;
+  mediaCategory: 'audio' | 'selfie';
+}): Promise<z.infer<typeof purgeResponseSchema>> {
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_PURGE, purgeResponseSchema, {
     method: 'POST',
+    ...(target ? { body: JSON.stringify(target) } : {}),
   });
 }
 

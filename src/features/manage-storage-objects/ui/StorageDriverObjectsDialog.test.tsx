@@ -112,4 +112,37 @@ describe('StorageDriverObjectsDialog', () => {
       expect(onMutated).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('renders Rekaman Audio and Foto Selfie category cards with hover purge buttons in driver dialog', async () => {
+    const user = userEvent.setup();
+    const onPurgeCategory = vi.fn();
+
+    render(
+      <StorageDriverObjectsDialog
+        provider="r2"
+        activeProvider="r2"
+        usedBytes={6144}
+        providerStats={{
+          audioFileCount: 1,
+          audioBytes: 4096,
+          selfieFileCount: 1,
+          selfieBytes: 35520,
+          totalBytes: 39616,
+        }}
+        onPurgeCategory={onPurgeCategory}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText('Rekaman Audio')).toBeInTheDocument();
+    expect(screen.getByText('Foto Selfie')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Purge Foto Selfie Cloudflare R2 Storage' }));
+    expect(onPurgeCategory).toHaveBeenCalledWith({
+      provider: 'r2',
+      mediaCategory: 'selfie',
+      fileCount: 1,
+      bytes: 35520,
+    });
+  });
 });

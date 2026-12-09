@@ -463,6 +463,20 @@
   transform: scale(1.2);
 }
 
+@keyframes oqEdgeDashDraw {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+.oq-flowchart-canvas .react-flow__edge.animated path.react-flow__edge-path {
+  stroke-dasharray: 6 5;
+  animation: oqEdgeDashDraw 0.65s linear infinite;
+}
+
 .oq-workflow-flow .react-flow__node {
   cursor: grab;
   touch-action: none;

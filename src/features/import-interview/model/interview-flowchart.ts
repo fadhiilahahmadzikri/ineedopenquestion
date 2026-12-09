@@ -37,16 +37,21 @@ export type FlowchartSourceHandle = 'start' | 'next' | 'positiveNext' | 'negativ
 interface FlowchartQuestionNodeData extends Record<string, unknown> {
   question: BuilderQuestion;
   orderNumber: number;
+  totalQuestions?: number;
   promptPreview: string;
   targetSummary: string;
   unreachable: boolean;
   isDropTarget?: boolean;
+  isConnectTarget?: boolean;
+  onEditQuestion?: (questionId: string) => void;
+  onDeleteQuestion?: (questionId: string) => void;
 }
 
 interface FlowchartBoundaryNodeData extends Record<string, unknown> {
   kind: 'start' | 'end';
   label: string;
   subtitle: string;
+  isConnectTarget?: boolean;
 }
 
 export type FlowchartQuestionNode = Node<FlowchartQuestionNodeData, 'question'>;
@@ -57,11 +62,30 @@ interface FlowchartEdgeData extends Record<string, unknown> {
   sourceHandleKind: FlowchartSourceHandle;
   strokeColor: string;
   disabled?: boolean;
+  targetSlotIndex?: number;
+  targetSlotCount?: number;
+  isHovered?: boolean;
+  isDimmed?: boolean;
+  onStartTargetPull?: (edgeId: string, clientX: number, clientY: number) => void;
 }
 
-export type FlowchartEdge = Edge<FlowchartEdgeData, 'smoothstep'> & {
+export type FlowchartEdge = Edge<FlowchartEdgeData, 'flowchart'> & {
   pathOptions?: SmoothStepPathOptions;
 };
+
+export function computeConvergingTargetOffset(
+  slotIndex = 0,
+  slotCount = 1,
+): { targetOffsetY: number; stepOffset: number } {
+  if (slotCount <= 1) {
+    return { targetOffsetY: 0, stepOffset: 20 };
+  }
+  const spacing = Math.min(12, Math.floor(28 / Math.max(1, slotCount - 1)));
+  return {
+    targetOffsetY: (slotIndex - (slotCount - 1) / 2) * spacing,
+    stepOffset: 18 + slotIndex * 14,
+  };
+}
 
 export function truncateLabel(text: string, maxLen = PROMPT_PREVIEW_LIMIT): string {
   const clean = text.trim();
@@ -164,8 +188,9 @@ function makeEdge(params: {
     source: params.source,
     sourceHandle: params.sourceHandle,
     target: params.target,
-    type: 'smoothstep',
-    animated: params.animated ?? false,
+    type: 'flowchart',
+    animated: params.animated ?? true,
+    interactionWidth: 28,
     pathOptions: { borderRadius: 16 },
     ...(params.label ? { label: params.label } : {}),
     markerEnd: {
@@ -207,7 +232,9 @@ function makeEdge(params: {
 export function buildFlowchartGraph(
   draft: InterviewBuilderDraft,
   preservedPositions?: ReadonlyMap<string, { x: number; y: number }>,
+  options?: { animatedEdges?: boolean },
 ): { nodes: FlowchartNode[]; edges: FlowchartEdge[] } {
+  const animatedEdges = options?.animatedEdges ?? true;
   const byId = new Map<string, BuilderQuestion>();
   const indexById = new Map<string, number>();
 
@@ -308,6 +335,7 @@ export function buildFlowchartGraph(
       data: {
         question: q,
         orderNumber: idx + 1,
+        totalQuestions: draft.questions.length,
         promptPreview: truncateLabel(q.prompt),
         targetSummary: buildTargetSummary(q, indexById),
         unreachable: !reachable.has(q.id),
@@ -341,12 +369,13 @@ export function buildFlowchartGraph(
         sourceHandle: 'start',
         target: startId,
         strokeColor: FLOWCHART_EDGE_COLORS.start,
-        animated: true,
+        animated: animatedEdges,
       }),
     );
   }
 
   for (const q of draft.questions) {
+    const edgeAnimated = animatedEdges && !q.disabled;
     if (q.type === 'open') {
       if (q.next === END_NODE_ID || byId.has(q.next)) {
         edges.push(
@@ -358,6 +387,7 @@ export function buildFlowchartGraph(
             strokeColor: q.disabled
               ? FLOWCHART_EDGE_COLORS.disabled
               : FLOWCHART_EDGE_COLORS.next,
+            animated: edgeAnimated,
             disabled: Boolean(q.disabled),
           }),
         );
@@ -376,6 +406,7 @@ export function buildFlowchartGraph(
           strokeColor: q.disabled
             ? FLOWCHART_EDGE_COLORS.disabled
             : FLOWCHART_EDGE_COLORS.positiveNext,
+          animated: edgeAnimated,
           disabled: Boolean(q.disabled),
         }),
       );
@@ -392,10 +423,33 @@ export function buildFlowchartGraph(
           strokeColor: q.disabled
             ? FLOWCHART_EDGE_COLORS.disabled
             : FLOWCHART_EDGE_COLORS.negativeNext,
+          animated: edgeAnimated,
           disabled: Boolean(q.disabled),
         }),
       );
     }
+  }
+
+  // Spread converging target lanes vertically by source Y order so overlapping edges stay distinct.
+  const yByNodeId = new Map(nodes.map((n) => [n.id, n.position.y] as const));
+  const incomingGroups = new Map<string, FlowchartEdge[]>();
+  for (const edge of edges) {
+    const group = incomingGroups.get(edge.target) ?? [];
+    group.push(edge);
+    incomingGroups.set(edge.target, group);
+  }
+  for (const group of incomingGroups.values()) {
+    if (group.length <= 1) continue;
+    group.sort((a, b) => (yByNodeId.get(a.source) ?? 0) - (yByNodeId.get(b.source) ?? 0));
+    group.forEach((edge, slotIdx) => {
+      if (edge.data) {
+        edge.data = {
+          ...edge.data,
+          targetSlotIndex: slotIdx,
+          targetSlotCount: group.length,
+        };
+      }
+    });
   }
 
   return { nodes, edges };

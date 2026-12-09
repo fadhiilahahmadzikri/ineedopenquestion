@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, notInArray } from 'drizzle-orm';
 import { getDb, interviews, interviewSessions, sessionEvents } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
@@ -232,10 +232,32 @@ export interface ProviderSessionSelfieRef {
   interviewTitle: string;
 }
 
+const UNLINK_SESSION_SELFIE_VALUES = {
+  selfiePath: null,
+  selfieStorageProvider: null,
+  selfieMime: null,
+  selfieSizeBytes: null,
+  selfieWidth: null,
+  selfieHeight: null,
+  selfieCapturedAt: null,
+} as const;
+
 export async function listProviderSessionSelfieRefs(
   provider: StorageProviderId,
+  options?: { tenantId?: string; protectedSessionIds?: string[] },
 ): Promise<ProviderSessionSelfieRef[]> {
   const db = getDb();
+  const conds = [
+    eq(interviewSessions.selfieStorageProvider, provider),
+    isNotNull(interviewSessions.selfiePath),
+  ];
+  if (options?.tenantId) {
+    conds.push(eq(interviews.tenantId, options.tenantId));
+  }
+  if (options?.protectedSessionIds && options.protectedSessionIds.length > 0) {
+    conds.push(notInArray(interviewSessions.id, options.protectedSessionIds));
+  }
+
   const rows = await db
     .select({
       sessionId: interviewSessions.id,
@@ -248,12 +270,7 @@ export async function listProviderSessionSelfieRefs(
     })
     .from(interviewSessions)
     .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-    .where(
-      and(
-        eq(interviewSessions.selfieStorageProvider, provider),
-        isNotNull(interviewSessions.selfiePath),
-      ),
-    );
+    .where(and(...conds));
 
   return rows.filter(
     (r): r is ProviderSessionSelfieRef => Boolean(r.selfiePath),
@@ -311,19 +328,30 @@ export async function clearSessionSelfieReferencesByPaths(
   const db = getDb();
   const updated = await db
     .update(interviewSessions)
-    .set({
-      selfiePath: null,
-      selfieStorageProvider: null,
-      selfieMime: null,
-      selfieSizeBytes: null,
-      selfieWidth: null,
-      selfieHeight: null,
-      selfieCapturedAt: null,
-    })
+    .set(UNLINK_SESSION_SELFIE_VALUES)
     .where(
       and(
         eq(interviewSessions.selfieStorageProvider, provider),
         inArray(interviewSessions.selfiePath, paths),
+      ),
+    )
+    .returning({ id: interviewSessions.id });
+  return updated.length;
+}
+
+export async function clearSessionSelfieReferencesByIds(
+  provider: StorageProviderId,
+  sessionIds: string[],
+): Promise<number> {
+  if (sessionIds.length === 0) return 0;
+  const db = getDb();
+  const updated = await db
+    .update(interviewSessions)
+    .set(UNLINK_SESSION_SELFIE_VALUES)
+    .where(
+      and(
+        eq(interviewSessions.selfieStorageProvider, provider),
+        inArray(interviewSessions.id, sessionIds),
       ),
     )
     .returning({ id: interviewSessions.id });

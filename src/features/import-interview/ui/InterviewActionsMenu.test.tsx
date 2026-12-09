@@ -114,7 +114,7 @@ describe('InterviewActionsMenu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Menu aksi wawancara' }));
     expect(
-      await screen.findByRole('menuitem', { name: /Salin tautan \(undang penerima dulu\)/i }),
+      await screen.findByRole('menuitem', { name: 'Salin tautan narasumber' }),
     ).toHaveAttribute('aria-disabled', 'true');
     expect(
       screen.getByRole('menuitem', { name: 'Buka halaman narasumber' }),

@@ -1,7 +1,20 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QuotaCapacityBoard } from './QuotaCapacityBoard';
+
+const { purgeMediaSpy } = vi.hoisted(() => ({
+  purgeMediaSpy: vi.fn(),
+}));
+
+vi.mock('@/features/archive-audio', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/archive-audio')>();
+  return {
+    ...actual,
+    purgeArchivedStorageClient: (...args: unknown[]) => purgeMediaSpy(...args),
+    notifyStoragePurgeOutcome: vi.fn(),
+  };
+});
 
 vi.mock('@/features/manage-storage-objects', () => ({
   StorageDriverObjectsDialog: ({ provider }: { provider: string | null }) =>
@@ -60,5 +73,69 @@ describe('QuotaCapacityBoard', () => {
       screen.getByRole('button', { name: 'Lihat detail kapasitas Database PostgreSQL' }),
     );
     expect(screen.getByTestId('mock-db-dialog')).toHaveTextContent('db-open');
+  });
+
+  it('confirms and purges Selfie or Audio category for tenant admins from detail modal', async () => {
+    const user = userEvent.setup();
+    const onDataMutated = vi.fn();
+    purgeMediaSpy.mockResolvedValueOnce({
+      deletedCount: 1,
+      deletedOrphanCount: 0,
+      protectedActiveSessionsCount: 0,
+      stats: STATS,
+    });
+
+    const tenantStats = {
+      ...STATS,
+      byProvider: {
+        r2: {
+          audioFileCount: 0,
+          audioBytes: 0,
+          selfieFileCount: 1,
+          selfieBytes: 35520,
+          totalBytes: 35520,
+        },
+        supabase: {
+          audioFileCount: 0,
+          audioBytes: 0,
+          selfieFileCount: 0,
+          selfieBytes: 0,
+          totalBytes: 0,
+        },
+      },
+    };
+
+    render(
+      <QuotaCapacityBoard
+        stats={tenantStats}
+        dbStats={DB_STATS}
+        activeProvider="r2"
+        isPlatformAdmin={false}
+        onDataMutated={onDataMutated}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Lihat detail kapasitas Cloudflare R2 Storage' }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Purge Foto Selfie Cloudflare R2 Storage' }),
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: /Purge semua foto selfie di Cloudflare R2 Storage\?/i,
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Hapus Permanen' }));
+
+    await waitFor(() => {
+      expect(purgeMediaSpy).toHaveBeenCalledWith({
+        provider: 'r2',
+        mediaCategory: 'selfie',
+      });
+      expect(onDataMutated).toHaveBeenCalledTimes(1);
+    });
   });
 });

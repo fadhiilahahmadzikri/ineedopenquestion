@@ -361,6 +361,65 @@ export function withQuestionActiveState(
   return { ...next, disabled: true };
 }
 
+export function formatQuestionTargetLabel(
+  questions: readonly BuilderQuestion[],
+  targetId: string,
+): string {
+  if (targetId === END_NODE_ID) return 'Selesai (Halaman Terima Kasih)';
+  const idx = questions.findIndex((q) => q.id === targetId);
+  if (idx === -1) return 'Selesai';
+  const preview = questions[idx]?.prompt.trim() || '(Belum ditulis)';
+  return `#${idx + 1}: ${preview.slice(0, 36)}${preview.length > 36 ? '…' : ''}`;
+}
+
+export function patchBuilderQuestionAtIndex(
+  questions: readonly BuilderQuestion[],
+  index: number,
+  patch: Partial<BuilderQuestion>,
+): BuilderQuestion[] {
+  return questions.map((item, i) => {
+    if (i !== index) return item;
+    const merged = { ...item, ...patch } as BuilderQuestion;
+    return patch.disabled === undefined && 'disabled' in patch
+      ? withQuestionActiveState(merged, true)
+      : merged;
+  });
+}
+
+export function removeBuilderQuestionAtIndex<
+  T extends Pick<InterviewBuilderDraft, 'startId' | 'questions'>,
+>(draft: T, index: number): T {
+  if (draft.questions.length <= 1) return draft;
+  const removed = draft.questions[index];
+  if (!removed) return draft;
+  const fallbackNext = draft.questions[index + 1]?.id ?? END_NODE_ID;
+  const nextQuestions = draft.questions
+    .filter((_, i) => i !== index)
+    .map((q) => {
+      if (q.type === 'open') {
+        return { ...q, next: q.next === removed.id ? fallbackNext : q.next };
+      }
+      return {
+        ...q,
+        positiveNext: q.positiveNext === removed.id ? fallbackNext : q.positiveNext,
+        negativeNext: q.negativeNext === removed.id ? fallbackNext : q.negativeNext,
+      };
+    });
+
+  const nextStartId =
+    draft.startId === removed.id
+      ? fallbackNext !== END_NODE_ID
+        ? fallbackNext
+        : nextQuestions[0]?.id
+      : draft.startId;
+
+  return {
+    ...draft,
+    startId: nextStartId,
+    questions: nextQuestions,
+  };
+}
+
 export function nextAvailableQuestionId(questions: BuilderQuestion[]): string {
   const existing = new Set(questions.map((q) => q.id));
   let idx = questions.length + 1;

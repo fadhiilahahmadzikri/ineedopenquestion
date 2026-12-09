@@ -3,12 +3,19 @@ import {
   countInterviewBuilderUnsavedChanges,
   createEmptyBuilderDraft,
   END_NODE_ID,
+  removeBuilderQuestionAtIndex,
   type InterviewBuilderDraft,
 } from './builder';
-import { buildFlowchartGraph, FLOWCHART_START_NODE_ID } from './interview-flowchart';
+import {
+  buildFlowchartGraph,
+  computeConvergingTargetOffset,
+  FLOWCHART_START_NODE_ID,
+} from './interview-flowchart';
 import {
   applyFlowchartEdgeChange,
+  findFlowchartNodeAtPoint,
   findOverlappingQuestionNode,
+  resolveFlowchartEdgeSourcePoint,
   swapQuestionsOrder,
   validateFlowchartConnection,
 } from './interview-flowchart-mutations';
@@ -164,5 +171,40 @@ describe('interview-flowchart model', () => {
 
     const noHit = findOverlappingQuestionNode(q3, nodes);
     expect(noHit).toBeNull();
+  });
+
+  it('separates converging edges, supports node-body hit detection, toggles edge animation, and repairs links on delete', () => {
+    const draft = makeBranchingDraft();
+    const { nodes, edges } = buildFlowchartGraph(draft, undefined, { animatedEdges: true });
+
+    const convergingToQ3 = edges.filter((e) => e.target === 'q3');
+    expect(convergingToQ3).toHaveLength(2);
+    expect(convergingToQ3.map((e) => e.data?.targetSlotIndex)).toEqual([0, 1]);
+    expect(convergingToQ3.every((e) => e.data?.targetSlotCount === 2 && e.animated)).toBe(true);
+
+    const firstOffset = computeConvergingTargetOffset(0, 2);
+    const secondOffset = computeConvergingTargetOffset(1, 2);
+    expect(firstOffset.targetOffsetY).toBeLessThan(secondOffset.targetOffsetY);
+    expect(firstOffset.stepOffset).toBeLessThan(secondOffset.stepOffset);
+
+    const solidGraph = buildFlowchartGraph(draft, undefined, { animatedEdges: false });
+    expect(solidGraph.edges.every((e) => !e.animated)).toBe(true);
+
+    const q1 = nodes.find((n) => n.id === 'q1')!;
+    const q2 = nodes.find((n) => n.id === 'q2')!;
+    const hitAnywhereOnQ2 = findFlowchartNodeAtPoint(
+      { x: q2.position.x + 190, y: q2.position.y + 42 },
+      nodes,
+      'q1',
+    );
+    expect(hitAnywhereOnQ2?.id).toBe('q2');
+
+    const sourcePt = resolveFlowchartEdgeSourcePoint(q1, 'negativeNext');
+    expect(sourcePt.x).toBeGreaterThan(q1.position.x);
+    expect(sourcePt.y).toBeGreaterThan(q1.position.y);
+
+    const trimmed = removeBuilderQuestionAtIndex(draft, 1);
+    expect(trimmed.questions.map((q) => q.id)).toEqual(['q1', 'q3']);
+    expect(trimmed.questions[0]?.type === 'binary' && trimmed.questions[0].positiveNext).toBe('q3');
   });
 });

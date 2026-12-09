@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SupabaseQuotaKpiGrid } from './SupabaseQuotaKpiGrid';
 
 const SAMPLE_STATS = {
@@ -88,5 +88,45 @@ describe('SupabaseQuotaKpiGrid concise tray cards and MoreVert menu', () => {
     expect(screen.getByText('Data Aplikasi (public)')).toBeInTheDocument();
     expect(screen.getByText('Sistem Database')).toBeInTheDocument();
     expect(screen.getByText('answers')).toBeInTheDocument();
+  });
+
+  it('triggers per-category purge from Rekaman Audio and Foto Selfie hover cards in R2 and Supabase Storage details', async () => {
+    const user = userEvent.setup();
+    const onPurgeMediaCategory = vi.fn();
+
+    render(
+      <SupabaseQuotaKpiGrid
+        stats={SAMPLE_STATS}
+        dbStats={SAMPLE_DB_STATS}
+        activeProvider="r2"
+        onPurgeMediaCategory={onPurgeMediaCategory}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Lihat detail kapasitas Cloudflare R2 Storage' }));
+    await user.click(await screen.findByRole('button', { name: 'Purge Foto Selfie Cloudflare R2 Storage' }));
+
+    expect(onPurgeMediaCategory).toHaveBeenCalledWith({
+      provider: 'r2',
+      mediaCategory: 'selfie',
+      fileCount: 1,
+      bytes: 120_000,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Tutup' }));
+
+    await user.click(screen.getByRole('button', { name: 'Lihat detail kapasitas Supabase Storage' }));
+    const supabaseSelfieBtn = await screen.findByRole('button', {
+      name: 'Purge Foto Selfie Supabase Storage',
+    });
+    expect(supabaseSelfieBtn).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Purge Rekaman Audio Supabase Storage' }));
+    expect(onPurgeMediaCategory).toHaveBeenCalledWith({
+      provider: 'supabase',
+      mediaCategory: 'audio',
+      fileCount: 2,
+      bytes: 1_024,
+    });
   });
 });

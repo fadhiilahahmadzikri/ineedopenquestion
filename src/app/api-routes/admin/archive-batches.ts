@@ -3,11 +3,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   purgeAlreadyArchivedStorageUseCase,
+  purgeArchiveMediaSchema,
   purgeBackedUpSessionsSchema,
   purgeBackedUpSessionsUseCase,
+  purgeProviderMediaCategoryUseCase,
   runArchiveBatchSchema,
   runAudioArchiveBatchUseCase,
 } from '@/features/archive-audio/server';
+import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import {
   getRequestId,
   parseJsonBody,
@@ -43,6 +46,33 @@ export async function adminArchivePurgeHandler(request: NextRequest) {
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const rawBody = await request.text();
+  if (rawBody.trim().length > 0) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(rawBody);
+    } catch {
+      return problemResponse(
+        appError(ERROR_CODES.VALIDATION_ERROR, 'Format payload purge tidak valid.', 400),
+        requestId,
+      );
+    }
+    const parsed = purgeArchiveMediaSchema.safeParse(parsedJson);
+    if (!parsed.success) {
+      return problemResponse(
+        appError(
+          ERROR_CODES.VALIDATION_ERROR,
+          parsed.error.issues[0]?.message ?? 'Parameter purge tidak valid.',
+          400,
+        ),
+        requestId,
+      );
+    }
+    const res = await purgeProviderMediaCategoryUseCase(parsed.data, undefined, tenantScope);
+    if (!res.ok) return problemResponse(res.error, requestId);
+    return NextResponse.json(res.value);
+  }
+
   const res = await purgeAlreadyArchivedStorageUseCase(undefined, tenantScope);
   if (!res.ok) return problemResponse(res.error, requestId);
 

@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCwIcon, SearchIcon, Trash2Icon, UploadIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import type {
+  QuotaMediaCategoryPurgeTarget,
+  StorageProviderQuotaSummary,
+} from '@/entities/answer';
 import { ApiHttpError, type StorageMediaKind, type StorageProviderId } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { compressFilesToZipBlob, formatBytes, triggerBlobDownload } from '@/shared/lib/utils';
@@ -29,6 +33,7 @@ import {
   buildStorageObjectId,
   StorageObjectListSection,
 } from './StorageObjectListSection';
+import { StorageMediaCategorySummary } from './StorageMediaCategorySummary';
 import { StorageObjectEditDialog, StorageObjectUploadDialog } from './StorageObjectUploadDialog';
 
 type KindFilter = 'all' | StorageMediaKind;
@@ -37,6 +42,10 @@ interface StorageDriverObjectsDialogProps {
   provider: StorageProviderId | null;
   activeProvider?: StorageProviderId;
   usedBytes: number;
+  providerStats?: StorageProviderQuotaSummary;
+  purgingMediaKey?: string | null;
+  refreshKey?: number;
+  onPurgeCategory?: (target: QuotaMediaCategoryPurgeTarget) => void;
   onOpenChange: (open: boolean) => void;
   onMutated?: () => void | Promise<void>;
 }
@@ -50,6 +59,10 @@ export function StorageDriverObjectsDialog({
   provider,
   activeProvider,
   usedBytes,
+  providerStats,
+  purgingMediaKey = null,
+  refreshKey = 0,
+  onPurgeCategory,
   onOpenChange,
   onMutated,
 }: StorageDriverObjectsDialogProps) {
@@ -107,7 +120,7 @@ export function StorageDriverObjectsDialog({
     return () => {
       cancelled = true;
     };
-  }, [provider]);
+  }, [provider, refreshKey]);
 
   const loading = refreshing || Boolean(provider && data?.provider !== provider && !loadError);
 
@@ -124,8 +137,18 @@ export function StorageDriverObjectsDialog({
   }
 
   const allItems = useMemo(() => (data?.provider === provider ? data.items : []), [data, provider]);
-  const audioCount = useMemo(() => allItems.filter((i) => i.kind === 'audio').length, [allItems]);
-  const imageCount = useMemo(() => allItems.filter((i) => i.kind === 'image').length, [allItems]);
+  const audioItems = useMemo(() => allItems.filter((i) => i.kind === 'audio'), [allItems]);
+  const imageItems = useMemo(() => allItems.filter((i) => i.kind === 'image'), [allItems]);
+  const audioCount = audioItems.length;
+  const imageCount = imageItems.length;
+  const audioBytes = useMemo(
+    () => audioItems.reduce((sum, item) => sum + item.sizeBytes, 0),
+    [audioItems],
+  );
+  const imageBytes = useMemo(
+    () => imageItems.reduce((sum, item) => sum + item.sizeBytes, 0),
+    [imageItems],
+  );
   const orphanCount = useMemo(() => allItems.filter((i) => i.dbRef === null).length, [allItems]);
 
   const filteredItems = useMemo(() => {
@@ -278,6 +301,19 @@ export function StorageDriverObjectsDialog({
               className="mt-2"
               aria-label={`Penggunaan ${providerLabel} ${pct}%`}
             />
+            {provider ? (
+              <StorageMediaCategorySummary
+                provider={provider}
+                providerLabel={providerLabel}
+                bucketAudioCount={audioCount}
+                bucketAudioBytes={audioBytes}
+                bucketImageCount={imageCount}
+                bucketImageBytes={imageBytes}
+                providerStats={providerStats}
+                purgingMediaKey={purgingMediaKey}
+                onPurgeCategory={onPurgeCategory}
+              />
+            ) : null}
           </DialogHeader>
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 px-5 py-3">

@@ -25,7 +25,10 @@ import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/groupe
 import { generateQuestionAudioSrtClient } from '../api/interview.client';
 import {
   END_NODE_ID,
+  formatQuestionTargetLabel,
   nextAvailableQuestionId,
+  patchBuilderQuestionAtIndex,
+  removeBuilderQuestionAtIndex,
   withQuestionActiveState,
   type BuilderQuestion,
 } from '../model/builder';
@@ -88,23 +91,11 @@ export function QuestionListEditor({
   );
 
   function targetLabel(targetId: string): string {
-    if (targetId === END_NODE_ID) return 'Selesai (Halaman Terima Kasih)';
-    const idx = questions.findIndex((q) => q.id === targetId);
-    if (idx === -1) return 'Selesai';
-    const preview = questions[idx]?.prompt.trim() || '(Belum ditulis)';
-    return `#${idx + 1}: ${preview.slice(0, 36)}${preview.length > 36 ? '…' : ''}`;
+    return formatQuestionTargetLabel(questions, targetId);
   }
 
   function updateAt(idx: number, patch: Partial<BuilderQuestion>) {
-    onChange(
-      questions.map((item, i) => {
-        if (i !== idx) return item;
-        const merged = { ...item, ...patch } as BuilderQuestion;
-        return patch.disabled === undefined && 'disabled' in patch
-          ? withQuestionActiveState(merged, true)
-          : merged;
-      }),
-    );
+    onChange(patchBuilderQuestionAtIndex(questions, idx, patch));
   }
 
   function enterSelectionWithId(questionId: string) {
@@ -181,20 +172,8 @@ export function QuestionListEditor({
   function removeAt(idx: number) {
     if (questions.length <= 1) return;
     const removedId = questions[idx]?.id;
-    const fallbackNext = questions[idx + 1]?.id ?? END_NODE_ID;
-    const nextList = questions
-      .filter((_, i) => i !== idx)
-      .map((q) => {
-        if (q.type === 'open') {
-          return { ...q, next: q.next === removedId ? fallbackNext : q.next };
-        }
-        return {
-          ...q,
-          positiveNext: q.positiveNext === removedId ? fallbackNext : q.positiveNext,
-          negativeNext: q.negativeNext === removedId ? fallbackNext : q.negativeNext,
-        };
-      });
-    onChange(nextList);
+    const nextDraft = removeBuilderQuestionAtIndex({ startId: undefined, questions }, idx);
+    onChange(nextDraft.questions);
     onQuestionRemoved?.(idx);
     if (removedId && selectedSet.has(removedId)) {
       setSelectedIds(selectedIds.filter((id) => id !== removedId));

@@ -1,6 +1,11 @@
 export { AdminArchiveConsole } from './ui/AdminArchiveConsole';
 export { AdminWebhooksConsole } from './ui/AdminWebhooksConsole';
-export type { AdminStorageConfigDto, ArchiveOverviewData } from './api/archive.client';
+export {
+  purgeArchivedStorageClient,
+  type AdminStorageConfigDto,
+  type ArchiveOverviewData,
+} from './api/archive.client';
+export { notifyStoragePurgeOutcome } from './lib/purge-feedback';
 export {
   WebhookBackupProvider,
   useWebhookBackup,

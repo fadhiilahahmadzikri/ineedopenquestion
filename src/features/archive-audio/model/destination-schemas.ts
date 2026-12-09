@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storageProviderSchema } from '@/shared/api';
 import { createZodValidationPipeline } from '@/shared/model';
 import { parsePublicHttpsUrl } from '@/shared/lib/url';
 import { parseDiscordWebhookUrl } from '../lib/url-validation';
@@ -170,6 +171,13 @@ export const purgeBackedUpSessionsSchema = z.strictObject({
 });
 
 export type PurgeBackedUpSessionsInput = z.infer<typeof purgeBackedUpSessionsSchema>;
+
+export const purgeArchiveMediaSchema = z.strictObject({
+  provider: storageProviderSchema,
+  mediaCategory: z.enum(['audio', 'selfie']),
+});
+
+export type PurgeArchiveMediaInput = z.infer<typeof purgeArchiveMediaSchema>;
 
 /** Client form schema covering all 4 destination platforms (including Google Drive OAuth setup). */
 export const destinationFormSchema = z.discriminatedUnion('platform', [

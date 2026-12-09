@@ -156,7 +156,7 @@ export function InterviewActionsMenu({
             onClick={() => void handleCopyLink()}
           >
             <CopyIcon aria-hidden="true" />
-            {copyLinkDisabled ? 'Salin tautan (undang penerima dulu)' : 'Salin tautan narasumber'}
+            Salin tautan narasumber
           </DropdownMenuItem>
 
           <DropdownMenuItem

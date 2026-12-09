@@ -1,6 +1,8 @@
 import type { Connection } from '@xyflow/react';
 import { END_NODE_ID, type BuilderQuestion, type InterviewBuilderDraft } from './builder';
 import {
+  FLOWCHART_BOUNDARY_HEIGHT,
+  FLOWCHART_BOUNDARY_WIDTH,
   FLOWCHART_QUESTION_HEIGHT,
   FLOWCHART_QUESTION_WIDTH,
   FLOWCHART_START_NODE_ID,
@@ -251,4 +253,60 @@ export function findOverlappingQuestionNode(
   }
 
   return best;
+}
+
+export function getFlowchartNodeDimensions(node: FlowchartNode): {
+  width: number;
+  height: number;
+} {
+  const defaultWidth =
+    node.type === 'boundary' ? FLOWCHART_BOUNDARY_WIDTH : FLOWCHART_QUESTION_WIDTH;
+  const defaultHeight =
+    node.type === 'boundary' ? FLOWCHART_BOUNDARY_HEIGHT : FLOWCHART_QUESTION_HEIGHT;
+  return {
+    width: node.measured?.width ?? node.width ?? defaultWidth,
+    height: node.measured?.height ?? node.height ?? defaultHeight,
+  };
+}
+
+/**
+ * Resolves the absolute flow coordinate of an edge's source handle for live drag previewing.
+ */
+export function resolveFlowchartEdgeSourcePoint(
+  sourceNode: FlowchartNode,
+  sourceHandle?: string | null,
+): { x: number; y: number } {
+  const { width, height } = getFlowchartNodeDimensions(sourceNode);
+  let yRatio = 0.5;
+  if (sourceNode.type === 'question' && sourceNode.data.question.type === 'binary') {
+    yRatio = sourceHandle === 'negativeNext' ? 0.68 : 0.32;
+  }
+  return {
+    x: sourceNode.position.x + width,
+    y: sourceNode.position.y + height * yRatio,
+  };
+}
+
+/**
+ * Finds the flowchart node whose generous padded card area contains the flow-space cursor.
+ */
+export function findFlowchartNodeAtPoint(
+  point: { x: number; y: number },
+  allNodes: readonly FlowchartNode[],
+  excludeNodeId?: string | null,
+): FlowchartNode | null {
+  const pad = 10;
+  for (const node of allNodes) {
+    if (excludeNodeId && node.id === excludeNodeId) continue;
+    const { width, height } = getFlowchartNodeDimensions(node);
+    if (
+      point.x >= node.position.x - pad &&
+      point.x <= node.position.x + width + pad &&
+      point.y >= node.position.y - pad &&
+      point.y <= node.position.y + height + pad
+    ) {
+      return node;
+    }
+  }
+  return null;
 }

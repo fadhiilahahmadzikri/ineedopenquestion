@@ -67,6 +67,10 @@ const listOrphansSpy = vi.fn().mockResolvedValue([]);
 const resolveProtectedSpy = vi.fn().mockResolvedValue({ ok: true, value: [] as string[] });
 const listPurgeableArchivedSpy = vi.fn().mockResolvedValue([]);
 const listAllReferencedSpy = vi.fn().mockResolvedValue(new Set<string>());
+const listProviderAudioRefsSpy = vi.fn().mockResolvedValue([]);
+const clearAnswerAudioByIdsSpy = vi.fn().mockResolvedValue(0);
+const listProviderSelfieRefsSpy = vi.fn().mockResolvedValue([]);
+const clearSelfieByIdsSpy = vi.fn().mockResolvedValue(0);
 
 vi.mock('@/entities/answer/server', () => ({
   getAudioStorageStats: vi.fn().mockResolvedValue({
@@ -103,6 +107,8 @@ vi.mock('@/entities/answer/server', () => ({
   listAllReferencedAudioPaths: (...args: unknown[]) => listAllReferencedSpy(...args),
   listPurgeableBackedUpSessions: (...args: unknown[]) => listPurgeableSessionsSpy(...args),
   deleteBackedUpSessionsTx: (...args: unknown[]) => deletePurgeableSessionsTxSpy(...args),
+  listProviderAnswerAudioRefs: (...args: unknown[]) => listProviderAudioRefsSpy(...args),
+  clearAnswerAudioReferencesByIds: (...args: unknown[]) => clearAnswerAudioByIdsSpy(...args),
   listAnswersForSessionIds: vi.fn().mockResolvedValue(new Map()),
   markAnswersAudioArchivedTx: (...args: unknown[]) => markArchivedSpy(...args),
 }));
@@ -113,6 +119,8 @@ vi.mock('@/entities/session/server', async (importOriginal) => {
     ...actual,
     listExportableSessionsByIds: vi.fn().mockResolvedValue([]),
     listSelfieSourcesForSessionIds: vi.fn().mockResolvedValue([]),
+    listProviderSessionSelfieRefs: (...args: unknown[]) => listProviderSelfieRefsSpy(...args),
+    clearSessionSelfieReferencesByIds: (...args: unknown[]) => clearSelfieByIdsSpy(...args),
     listLiveProtectedSessionIdsBestEffort: vi.fn().mockResolvedValue([]),
     resolveProtectedLiveSessionIds: (...args: unknown[]) => resolveProtectedSpy(...args),
   };
@@ -168,6 +176,7 @@ import { runAudioArchiveBatchUseCase } from './archive-batch.server';
 import {
   purgeAlreadyArchivedStorageUseCase,
   purgeBackedUpSessionsUseCase,
+  purgeProviderMediaCategoryUseCase,
 } from './archive-purge.server';
 import { purgeBackedUpSessionsSchema, runArchiveBatchSchema } from './contracts';
 
@@ -181,6 +190,10 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     deletePurgeableSessionsTxSpy.mockClear();
     listPurgeableArchivedSpy.mockClear();
     listOrphansSpy.mockClear();
+    listProviderAudioRefsSpy.mockReset().mockResolvedValue([]);
+    clearAnswerAudioByIdsSpy.mockReset().mockResolvedValue(0);
+    listProviderSelfieRefsSpy.mockReset().mockResolvedValue([]);
+    clearSelfieByIdsSpy.mockReset().mockResolvedValue(0);
     resolveProtectedSpy.mockReset().mockResolvedValue({ ok: true, value: [] });
   });
 
@@ -667,6 +680,75 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     // Live session selfies stay in storage until purgeBackedUpSessionsUseCase
     expect(removeObjects).toHaveBeenCalledWith([
       { provider: 'supabase', kind: 'audio', key: 'i1/s1/a1.webm' },
+    ]);
+  });
+
+  it('purges selfie or audio media categories scoped cleanly per provider and spares live sessions', async () => {
+    const protectedId = '00000000-0000-4000-8000-0000000000bb';
+    listProviderSelfieRefsSpy.mockResolvedValueOnce([
+      {
+        sessionId: '00000000-0000-4000-8000-0000000000s1',
+        selfiePath: 'iv-1/s1/selfie.webp',
+      },
+      {
+        sessionId: protectedId,
+        selfiePath: 'iv-1/live/selfie.webp',
+      },
+    ]);
+
+    const removedBatches: StorageObjectRef[][] = [];
+    const tenantRes = await purgeProviderMediaCategoryUseCase(
+      { provider: 'r2', mediaCategory: 'selfie' },
+      {
+        removeObjects: async (items) => {
+          removedBatches.push(items);
+        },
+        resolveProtectedSessions: async () => ({ ok: true, value: [protectedId] }),
+      },
+      'org_tenant_a',
+    );
+
+    expect(tenantRes.ok).toBe(true);
+    if (tenantRes.ok) {
+      expect(tenantRes.value.deletedCount).toBe(1);
+      expect(tenantRes.value.deletedOrphanCount).toBe(0);
+      expect(tenantRes.value.protectedActiveSessionsCount).toBe(1);
+    }
+    expect(removedBatches[0]).toEqual([
+      { provider: 'r2', kind: 'image', key: 'iv-1/s1/selfie.webp' },
+    ]);
+    expect(clearSelfieByIdsSpy).toHaveBeenCalledWith('r2', [
+      '00000000-0000-4000-8000-0000000000s1',
+    ]);
+
+    listProviderAudioRefsSpy.mockResolvedValueOnce([
+      {
+        answerId: '00000000-0000-4000-8000-0000000000a1',
+        sessionId: '00000000-0000-4000-8000-0000000000s1',
+        audioPath: 'iv-1/s1/a1.webm',
+      },
+    ]);
+    const masterRes = await purgeProviderMediaCategoryUseCase(
+      { provider: 'supabase', mediaCategory: 'audio' },
+      {
+        removeObjects: async (items) => {
+          removedBatches.push(items);
+        },
+        resolveProtectedSessions: async () => ({ ok: true, value: [] }),
+        listBucketKeys: async () => ({
+          ok: true,
+          value: ['iv-1/s1/a1.webm', 'iv-1/orphan/a2.webm'],
+        }),
+      },
+    );
+
+    expect(masterRes.ok).toBe(true);
+    if (masterRes.ok) {
+      expect(masterRes.value.deletedCount).toBe(2);
+      expect(masterRes.value.deletedOrphanCount).toBe(1);
+    }
+    expect(clearAnswerAudioByIdsSpy).toHaveBeenCalledWith('supabase', [
+      '00000000-0000-4000-8000-0000000000a1',
     ]);
   });
 });

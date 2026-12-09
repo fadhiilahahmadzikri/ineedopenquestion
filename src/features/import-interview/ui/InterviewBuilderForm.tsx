@@ -471,12 +471,15 @@ export function InterviewBuilderForm({
       <InterviewFlowchartDialog
         open={flowchartOpen}
         onOpenChange={setFlowchartOpen}
+        interviewId={interviewId}
         draft={draft}
         onApplyDraft={(nextDraft) => {
           setDraft(nextDraft);
           validation.clearPathPrefix('questions');
           validation.clearPathPrefix('startId');
         }}
+        getError={validation.getError}
+        onTouchField={validation.touch}
       />
     </>
   );

@@ -13,6 +13,7 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import {
+  ActivityIcon,
   ArrowLeftRightIcon,
   DownloadIcon,
   FileCode2Icon,
@@ -21,6 +22,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { triggerJsonDownload } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
@@ -42,7 +44,12 @@ import {
   downloadFlowchartPng,
   downloadFlowchartSvg,
 } from '../lib/export-flowchart-image';
-import { type InterviewBuilderDraft } from '../model/builder';
+import {
+  formatQuestionTargetLabel,
+  patchBuilderQuestionAtIndex,
+  removeBuilderQuestionAtIndex,
+  type InterviewBuilderDraft,
+} from '../model/builder';
 import {
   buildFlowchartGraph,
   type FlowchartEdge,
@@ -55,8 +62,11 @@ import {
   validateFlowchartConnection,
   type PendingEdgeChange,
 } from '../model/interview-flowchart-mutations';
+import { useFlowchartEdgeInteractions } from '../model/use-flowchart-edge-interactions';
+import { FLOWCHART_EDGE_TYPES, FlowchartLivePullOverlay } from './FlowchartEdge';
 import { FlowchartPumlDialog } from './FlowchartPumlDialog';
 import { FLOWCHART_NODE_TYPES } from './FlowchartQuestionNode';
+import { QuestionEditorDialog } from './QuestionEditorDialog';
 
 interface SwapContextMenuState {
   sourceId: string;
@@ -70,43 +80,55 @@ interface SwapContextMenuState {
 interface InterviewFlowchartDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  interviewId?: string;
   draft: InterviewBuilderDraft;
   onApplyDraft: (nextDraft: InterviewBuilderDraft) => void;
+  getError?: (path: string) => string | undefined;
+  onTouchField?: (path: string) => void;
 }
 
 function FlowchartCanvasWorkspace({
+  interviewId,
   draft,
   onApplyDraft,
+  getError,
+  onTouchField,
 }: {
+  interviewId?: string;
   draft: InterviewBuilderDraft;
   onApplyDraft: (nextDraft: InterviewBuilderDraft) => void;
+  getError?: (path: string) => string | undefined;
+  onTouchField?: (path: string) => void;
 }) {
   const reactFlow = useReactFlow<FlowchartNode, FlowchartEdge>();
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const preservedPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   const dragOriginRef = useRef<Map<string, { x: number; y: number }>>(new Map());
 
+  const [animatedEdges, setAnimatedEdges] = useState(true);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const [swapMenu, setSwapMenu] = useState<SwapContextMenuState | null>(null);
   const [pendingEdgeConfirm, setPendingEdgeConfirm] = useState<{
     change: PendingEdgeChange;
     description: string;
   } | null>(null);
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  const [deleteQuestionId, setDeleteQuestionId] = useState<string | null>(null);
   const [exportingPng, setExportingPng] = useState(false);
   const [pumlOpen, setPumlOpen] = useState(false);
 
   const [{ nodes: initialNodes, edges: initialEdges }] = useState(() =>
-    buildFlowchartGraph(draft),
+    buildFlowchartGraph(draft, undefined, { animatedEdges: true }),
   );
 
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowchartNode>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowchartEdge>(initialEdges);
 
   useEffect(() => {
-    const fresh = buildFlowchartGraph(draft, preservedPositionsRef.current);
+    const fresh = buildFlowchartGraph(draft, preservedPositionsRef.current, { animatedEdges });
     setNodes(fresh.nodes);
     setEdges(fresh.edges);
-  }, [draft, setEdges, setNodes]);
+  }, [animatedEdges, draft, setEdges, setNodes]);
 
   useEffect(() => {
     if (!swapMenu) return;
@@ -119,35 +141,6 @@ function FlowchartCanvasWorkspace({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [swapMenu]);
-
-  const decoratedNodes = useMemo(
-    () =>
-      nodes.map((node) => {
-        if (node.type !== 'question') return node;
-        const isDropTarget = dropTargetId === node.id;
-        if (Boolean(node.data.isDropTarget) === isDropTarget) return node;
-        return {
-          ...node,
-          data: {
-            ...node.data,
-            isDropTarget,
-          },
-        };
-      }),
-    [dropTargetId, nodes],
-  );
-
-  const handleAutoLayout = useCallback(() => {
-    preservedPositionsRef.current.clear();
-    setDropTargetId(null);
-    setSwapMenu(null);
-    const fresh = buildFlowchartGraph(draft);
-    setNodes(fresh.nodes);
-    setEdges(fresh.edges);
-    requestAnimationFrame(() => {
-      void reactFlow.fitView({ padding: 0.18, duration: 220 });
-    });
-  }, [draft, reactFlow, setEdges, setNodes]);
 
   const handleConnectionAttempt = useCallback(
     (connection: Connection) => {
@@ -165,12 +158,108 @@ function FlowchartCanvasWorkspace({
     [draft],
   );
 
+  const edgeUx = useFlowchartEdgeInteractions({
+    reactFlow,
+    nodes,
+    edges,
+    onConnectionAttempt: handleConnectionAttempt,
+  });
+
+  const handleConnect = useCallback(
+    (connection: Connection) => {
+      edgeUx.markNativeHandled();
+      handleConnectionAttempt(connection);
+    },
+    [edgeUx, handleConnectionAttempt],
+  );
+
   const handleReconnect = useCallback(
     (_oldEdge: Edge, newConnection: Connection) => {
+      edgeUx.markNativeHandled();
       handleConnectionAttempt(newConnection);
     },
-    [handleConnectionAttempt],
+    [edgeUx, handleConnectionAttempt],
   );
+
+  const handleEditQuestion = useCallback((questionId: string) => {
+    setSwapMenu(null);
+    setEditingQuestionId(questionId);
+  }, []);
+
+  const handleDeleteQuestion = useCallback(
+    (questionId: string) => {
+      if (draft.questions.length <= 1) {
+        toast.error('Minimal harus tersisa 1 pertanyaan dalam wawancara.');
+        return;
+      }
+      setSwapMenu(null);
+      setDeleteQuestionId(questionId);
+    },
+    [draft.questions.length],
+  );
+
+  const decoratedNodes = useMemo(
+    () =>
+      nodes.map((node) => {
+        const isConnectTarget = edgeUx.connectHoverNodeId === node.id;
+        if (node.type === 'boundary') {
+          if (Boolean(node.data.isConnectTarget) === isConnectTarget) return node;
+          return {
+            ...node,
+            data: { ...node.data, isConnectTarget },
+          };
+        }
+        const isDropTarget = dropTargetId === node.id;
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            isDropTarget,
+            isConnectTarget,
+            onEditQuestion: handleEditQuestion,
+            onDeleteQuestion: handleDeleteQuestion,
+          },
+        };
+      }),
+    [
+      dropTargetId,
+      edgeUx.connectHoverNodeId,
+      handleDeleteQuestion,
+      handleEditQuestion,
+      nodes,
+    ],
+  );
+
+  const decoratedEdges = useMemo(() => {
+    const activeHoverId = edgeUx.hoveredEdgeId;
+    return edges.map((edge) => {
+      const isHovered = activeHoverId === edge.id;
+      const isDimmed = activeHoverId !== null && !isHovered && !edge.selected;
+      return {
+        ...edge,
+        zIndex: isHovered || edge.selected ? 1000 : 1,
+        animated: animatedEdges && !edge.data?.disabled,
+        data: {
+          ...edge.data!,
+          isHovered,
+          isDimmed,
+          onStartTargetPull: edgeUx.startEdgeTargetPull,
+        },
+      };
+    });
+  }, [animatedEdges, edgeUx.hoveredEdgeId, edgeUx.startEdgeTargetPull, edges]);
+
+  const handleAutoLayout = useCallback(() => {
+    preservedPositionsRef.current.clear();
+    setDropTargetId(null);
+    setSwapMenu(null);
+    const fresh = buildFlowchartGraph(draft, undefined, { animatedEdges });
+    setNodes(fresh.nodes);
+    setEdges(fresh.edges);
+    requestAnimationFrame(() => {
+      void reactFlow.fitView({ padding: 0.18, duration: 220 });
+    });
+  }, [animatedEdges, draft, reactFlow, setEdges, setNodes]);
 
   const handleNodeDragStart: OnNodeDrag<FlowchartNode> = useCallback((_event, node) => {
     setSwapMenu(null);
@@ -206,25 +295,20 @@ function FlowchartCanvasWorkspace({
 
       const rect = canvasWrapperRef.current?.getBoundingClientRect();
       const touch = 'changedTouches' in event ? event.changedTouches[0] : undefined;
-      const clientX =
-        'clientX' in event ? event.clientX : touch?.clientX;
-      const clientY =
-        'clientY' in event ? event.clientY : touch?.clientY;
+      const clientX = 'clientX' in event ? event.clientX : touch?.clientX;
+      const clientY = 'clientY' in event ? event.clientY : touch?.clientY;
       const pointerX =
         clientX !== undefined && rect ? clientX - rect.left : (rect?.width ?? 640) / 2;
       const pointerY =
         clientY !== undefined && rect ? clientY - rect.top : (rect?.height ?? 420) / 2;
-
-      const clampedX = Math.max(16, Math.min(pointerX, (rect?.width ?? 640) - 248));
-      const clampedY = Math.max(16, Math.min(pointerY, (rect?.height ?? 420) - 136));
 
       setSwapMenu({
         sourceId: draggedNode.id,
         sourceOrder: draggedNode.data.orderNumber,
         targetId: candidate.id,
         targetOrder: candidate.data.orderNumber,
-        x: clampedX,
-        y: clampedY,
+        x: Math.max(16, Math.min(pointerX, (rect?.width ?? 640) - 248)),
+        y: Math.max(16, Math.min(pointerY, (rect?.height ?? 420) - 136)),
       });
     },
     [nodes, setNodes],
@@ -249,10 +333,27 @@ function FlowchartCanvasWorkspace({
     toast.success('Alur pertanyaan diperbarui.');
   }
 
+  function executeDeleteQuestion(withBackup = false) {
+    if (!deleteQuestionId) return;
+    const idx = draft.questions.findIndex((q) => q.id === deleteQuestionId);
+    if (idx === -1 || draft.questions.length <= 1) {
+      setDeleteQuestionId(null);
+      return;
+    }
+    const target = draft.questions[idx]!;
+    if (withBackup) {
+      triggerJsonDownload(target, `backup-pertanyaan-${target.id}.json`);
+    }
+    if (editingQuestionId === target.id) setEditingQuestionId(null);
+    setDeleteQuestionId(null);
+    onApplyDraft(removeBuilderQuestionAtIndex(draft, idx));
+    toast.success(`Pertanyaan #${idx + 1} dihapus dari alur.`);
+  }
+
   function handleDownloadSvg() {
     downloadFlowchartSvg(
       decoratedNodes,
-      edges,
+      decoratedEdges,
       draft.slug || draft.title || 'wawancara',
       draft.title || 'Flowchart Wawancara',
     );
@@ -264,7 +365,7 @@ function FlowchartCanvasWorkspace({
     try {
       await downloadFlowchartPng(
         decoratedNodes,
-        edges,
+        decoratedEdges,
         draft.slug || draft.title || 'wawancara',
         draft.title || 'Flowchart Wawancara',
       );
@@ -276,18 +377,39 @@ function FlowchartCanvasWorkspace({
     }
   }
 
+  const editingIndex = editingQuestionId
+    ? draft.questions.findIndex((q) => q.id === editingQuestionId)
+    : -1;
+  const editingQuestion = editingIndex >= 0 ? (draft.questions[editingIndex] ?? null) : null;
+
+  const deleteIndex = deleteQuestionId
+    ? draft.questions.findIndex((q) => q.id === deleteQuestionId)
+    : -1;
+  const deleteQuestion = deleteIndex >= 0 ? (draft.questions[deleteIndex] ?? null) : null;
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3 pr-12 sm:px-5">
         <div className="min-w-0">
           <DialogTitle className="text-base">Mode Flowchart</DialogTitle>
           <DialogDescription className="text-xs">
-            Tarik kabel antar node untuk mengubah alur, atau seret satu pertanyaan ke atas pertanyaan
-            lain untuk menukar urutan.
+            Hover jalur lalu seret ke node tujuan, klik pensil untuk ubah pertanyaan, atau seret
+            kartu ke kartu lain untuk tukar urutan.
           </DialogDescription>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={animatedEdges ? 'secondary' : 'outline'}
+            size="sm"
+            aria-pressed={animatedEdges}
+            onClick={() => setAnimatedEdges((prev) => !prev)}
+          >
+            <ActivityIcon data-icon="inline-start" aria-hidden="true" />
+            {animatedEdges ? 'Tali: Animasi' : 'Tali: Solid'}
+          </Button>
+
           <Button type="button" variant="outline" size="sm" onClick={() => setPumlOpen(true)}>
             <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
             Kode PUML
@@ -336,16 +458,24 @@ function FlowchartCanvasWorkspace({
 
         <ReactFlow
           nodes={decoratedNodes}
-          edges={edges}
+          edges={decoratedEdges}
           nodeTypes={FLOWCHART_NODE_TYPES}
+          edgeTypes={FLOWCHART_EDGE_TYPES}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
-          onConnect={handleConnectionAttempt}
+          onConnect={handleConnect}
+          onConnectStart={edgeUx.handleConnectStart}
+          onConnectEnd={edgeUx.handleConnectEnd}
           onReconnect={handleReconnect}
+          onEdgeMouseEnter={edgeUx.handleEdgeMouseEnter}
+          onEdgeMouseLeave={edgeUx.handleEdgeMouseLeave}
           onNodeDragStart={handleNodeDragStart}
           onNodeDrag={handleNodeDrag}
           onNodeDragStop={handleNodeDragStop}
           onPaneClick={() => setSwapMenu(null)}
+          connectionRadius={44}
+          reconnectRadius={28}
+          panOnDrag={!edgeUx.cablePull}
           fitView
           fitViewOptions={{ padding: 0.18 }}
           minZoom={0.25}
@@ -356,6 +486,7 @@ function FlowchartCanvasWorkspace({
           proOptions={{ hideAttribution: true }}
         >
           <Controls position="bottom-left" showInteractive={false} />
+          <FlowchartLivePullOverlay cablePull={edgeUx.cablePull} />
         </ReactFlow>
 
         {swapMenu ? (
@@ -402,6 +533,49 @@ function FlowchartCanvasWorkspace({
         onConfirm={confirmEdgeChange}
       />
 
+      <ConfirmActionDialog
+        open={deleteQuestion !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setDeleteQuestionId(null);
+        }}
+        title="Hapus pertanyaan ini?"
+        description={
+          deleteQuestion
+            ? `Pertanyaan "${deleteQuestion.prompt.trim() || `#${deleteIndex + 1}`}" akan dihapus dan alur pertanyaan di sekitarnya otomatis disesuaikan.`
+            : undefined
+        }
+        confirmLabel="Hapus"
+        variant="destructive"
+        backupAction={{
+          label: 'Backup & Hapus',
+          onConfirmWithBackup: () => executeDeleteQuestion(true),
+        }}
+        onConfirm={() => executeDeleteQuestion(false)}
+      />
+
+      <QuestionEditorDialog
+        key={editingQuestion?.id ?? 'flowchart-editor-closed'}
+        open={editingQuestion !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setEditingQuestionId(null);
+        }}
+        interviewId={interviewId}
+        locale={draft.locale}
+        question={editingQuestion}
+        index={editingIndex}
+        questions={draft.questions}
+        targetLabel={(targetId) => formatQuestionTargetLabel(draft.questions, targetId)}
+        onPatch={(patch) => {
+          if (editingIndex < 0) return;
+          onApplyDraft({
+            ...draft,
+            questions: patchBuilderQuestionAtIndex(draft.questions, editingIndex, patch),
+          });
+        }}
+        getError={getError}
+        onTouchField={onTouchField}
+      />
+
       <FlowchartPumlDialog
         open={pumlOpen}
         onOpenChange={setPumlOpen}
@@ -424,8 +598,11 @@ function FlowchartCanvasWorkspace({
 export function InterviewFlowchartDialog({
   open,
   onOpenChange,
+  interviewId,
   draft,
   onApplyDraft,
+  getError,
+  onTouchField,
 }: InterviewFlowchartDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -443,7 +620,13 @@ export function InterviewFlowchartDialog({
         {open ? (
           <TooltipProvider delay={180}>
             <ReactFlowProvider>
-              <FlowchartCanvasWorkspace draft={draft} onApplyDraft={onApplyDraft} />
+              <FlowchartCanvasWorkspace
+                interviewId={interviewId}
+                draft={draft}
+                onApplyDraft={onApplyDraft}
+                getError={getError}
+                onTouchField={onTouchField}
+              />
             </ReactFlowProvider>
           </TooltipProvider>
         ) : null}

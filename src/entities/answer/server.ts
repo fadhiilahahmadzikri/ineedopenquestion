@@ -22,6 +22,7 @@ export {
 } from './api/answer-transcript.repo.server';
 export { streamAnswerAudioFromStorage } from './api/answer-audio-stream.server';
 export {
+  clearAnswerAudioReferencesByIds,
   clearAnswerAudioReferencesByPaths,
   commitAnswerTx,
   findAnswerAudioRecord,

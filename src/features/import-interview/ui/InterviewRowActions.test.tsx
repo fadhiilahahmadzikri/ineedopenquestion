@@ -91,7 +91,7 @@ describe('InterviewRowActions', () => {
     await user.click(screen.getByRole('button', { name: 'Menu aksi Survei Privat' }));
 
     const copyItem = await screen.findByRole('menuitem', {
-      name: /Salin tautan \(undang penerima dulu\)/i,
+      name: 'Salin tautan narasumber',
     });
     expect(copyItem).toHaveAttribute('aria-disabled', 'true');
 

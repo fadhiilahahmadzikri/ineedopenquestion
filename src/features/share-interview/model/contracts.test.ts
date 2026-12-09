@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEmailBatchInput } from './contracts';
+import { appendEmailTokensToChips, parseEmailBatchInput } from './contracts';
 
 describe('parseEmailBatchInput', () => {
   it('normalizes delimiters, deduplicates lowercase addresses, and separates invalid entries', () => {
@@ -18,5 +18,16 @@ describe('parseEmailBatchInput', () => {
 
     expect(res.validEmails).toHaveLength(20);
     expect(res.exceededBatchLimit).toBe(true);
+  });
+});
+
+describe('appendEmailTokensToChips', () => {
+  it('creates unique email chips and preserves invalid flags without exceeding batch limit', () => {
+    const first = appendEmailTokensToChips([], ['A@Klinik.ID', 'bad-token', 'a@klinik.id']);
+    expect(first.chips).toEqual([
+      { email: 'a@klinik.id', valid: true },
+      { email: 'bad-token', valid: false },
+    ]);
+    expect(first.exceededBatchLimit).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray } from 'drizzle-orm';
 import type { Polarity } from '@/entities/interview/@x/answer';
 import { answers, getDb, interviews, interviewSessions } from '@/shared/lib/db';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
@@ -353,10 +353,24 @@ export interface ProviderAnswerAudioRef {
   interviewTitle: string;
 }
 
+const UNLINK_ANSWER_AUDIO_VALUES = {
+  audioPath: null,
+  audioStorageProvider: null,
+} as const;
+
 export async function listProviderAnswerAudioRefs(
   provider: StorageProviderId,
+  options?: { tenantId?: string; protectedSessionIds?: string[] },
 ): Promise<ProviderAnswerAudioRef[]> {
   const db = getDb();
+  const conds = [eq(answers.audioStorageProvider, provider), isNotNull(answers.audioPath)];
+  if (options?.tenantId) {
+    conds.push(eq(interviews.tenantId, options.tenantId));
+  }
+  if (options?.protectedSessionIds && options.protectedSessionIds.length > 0) {
+    conds.push(notInArray(interviewSessions.id, options.protectedSessionIds));
+  }
+
   const rows = await db
     .select({
       answerId: answers.id,
@@ -371,7 +385,7 @@ export async function listProviderAnswerAudioRefs(
     .from(answers)
     .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
     .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-    .where(and(eq(answers.audioStorageProvider, provider), isNotNull(answers.audioPath)));
+    .where(and(...conds));
 
   return rows.filter(
     (r): r is ProviderAnswerAudioRef => Boolean(r.audioPath),
@@ -417,11 +431,22 @@ export async function clearAnswerAudioReferencesByPaths(
   const db = getDb();
   const updated = await db
     .update(answers)
-    .set({
-      audioPath: null,
-      audioStorageProvider: null,
-    })
+    .set(UNLINK_ANSWER_AUDIO_VALUES)
     .where(and(eq(answers.audioStorageProvider, provider), inArray(answers.audioPath, paths)))
+    .returning({ id: answers.id });
+  return updated.length;
+}
+
+export async function clearAnswerAudioReferencesByIds(
+  provider: StorageProviderId,
+  answerIds: string[],
+): Promise<number> {
+  if (answerIds.length === 0) return 0;
+  const db = getDb();
+  const updated = await db
+    .update(answers)
+    .set(UNLINK_ANSWER_AUDIO_VALUES)
+    .where(and(eq(answers.audioStorageProvider, provider), inArray(answers.id, answerIds)))
     .returning({ id: answers.id });
   return updated.length;
 }

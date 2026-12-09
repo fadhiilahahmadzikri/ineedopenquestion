@@ -1,29 +1,35 @@
 import 'server-only';
 import type { AudioStorageStats, SupabaseDatabaseQuotaStats } from '@/entities/answer';
 import {
+  clearAnswerAudioReferencesByIds,
   deleteBackedUpSessionsTx,
   getAudioStorageStats,
   getSupabaseDatabaseQuotaStats,
   listAllReferencedAudioPaths,
+  listProviderAnswerAudioRefs,
   listPurgeableArchivedAudio,
   listPurgeableBackedUpSessions,
   markAnswersAudioArchivedTx,
 } from '@/entities/answer/server';
 import {
+  clearSessionSelfieReferencesByIds,
   listAllReferencedSelfiePaths,
+  listProviderSessionSelfieRefs,
   resolveProtectedLiveSessionIds,
 } from '@/entities/session/server';
 import { AUDIO_ORPHAN_MANUAL_MIN_AGE_MS } from '@/shared/config';
 import type { AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { ok, type Result } from '@/shared/lib/result';
+import type { StorageMediaKind, StorageProviderId } from '@/shared/api';
 import {
   findOrphanObjectsAcrossProviders,
+  getStorageDriverById,
   removeObjectsAcrossProviders,
   type StorageObjectRef,
 } from '@/shared/api/server';
 import { groupSessionEvents } from './archive-batch.server';
-import type { PurgeBackedUpSessionsInput } from './contracts';
+import type { PurgeArchiveMediaInput, PurgeBackedUpSessionsInput } from './contracts';
 
 export interface PurgeBackedUpSessionsDeps {
   removeObjects: (items: StorageObjectRef[]) => Promise<void>;
@@ -226,6 +232,122 @@ export async function purgeAlreadyArchivedStorageUseCase(
   return ok({
     deletedCount: candidates.length + orphanItems.length,
     deletedOrphanCount: orphanItems.length,
+    protectedActiveSessionsCount: protectedSessionIds.length,
+    stats: await getAudioStorageStats(undefined, protectedSessionIds, tenantId),
+  });
+}
+
+export interface PurgeMediaCategoryDeps {
+  removeObjects: (items: StorageObjectRef[]) => Promise<void>;
+  resolveProtectedSessions?: (tenantId?: string) => Promise<Result<string[], AppError>>;
+  listBucketKeys?: (
+    provider: StorageProviderId,
+    kind: StorageMediaKind,
+  ) => Promise<Result<string[], AppError>>;
+}
+
+async function defaultListBucketKeys(
+  provider: StorageProviderId,
+  kind: StorageMediaKind,
+): Promise<Result<string[], AppError>> {
+  const driverRes = getStorageDriverById(provider);
+  if (!driverRes.ok) return driverRes;
+  const listed = await driverRes.value.listObjects({ kind });
+  if (!listed.ok) return listed;
+  return ok(listed.value.map((item) => item.key));
+}
+
+/**
+ * Purges either audio answers or respondent selfies for one storage provider, strictly scoped to
+ * the calling tenant unless running without `tenantId` (Master Admin platform scope, which also
+ * sweeps unreferenced bucket objects). Always spares live WebSocket-active sessions.
+ */
+export async function purgeProviderMediaCategoryUseCase(
+  input: PurgeArchiveMediaInput,
+  deps: PurgeMediaCategoryDeps = {
+    removeObjects: defaultRemoveStorageObjects,
+    resolveProtectedSessions: (tenantId) => resolveProtectedLiveSessionIds(undefined, tenantId),
+    listBucketKeys: defaultListBucketKeys,
+  },
+  tenantId?: string,
+): Promise<Result<PurgeArchivedStorageResult, AppError>> {
+  const resolveProtected =
+    deps.resolveProtectedSessions ??
+    ((tid?: string) => resolveProtectedLiveSessionIds(undefined, tid));
+  const protectedRes = await resolveProtected(tenantId);
+  if (!protectedRes.ok) {
+    return protectedRes;
+  }
+
+  const protectedSessionIds = protectedRes.value;
+  const protectedSet = new Set(protectedSessionIds);
+  const kind: StorageMediaKind = input.mediaCategory === 'audio' ? 'audio' : 'image';
+
+  const dbRefs =
+    input.mediaCategory === 'audio'
+      ? (await listProviderAnswerAudioRefs(input.provider, { tenantId })).map((r) => ({
+          id: r.answerId,
+          sessionId: r.sessionId,
+          key: r.audioPath,
+        }))
+      : (await listProviderSessionSelfieRefs(input.provider, { tenantId })).map((r) => ({
+          id: r.sessionId,
+          sessionId: r.sessionId,
+          key: r.selfiePath,
+        }));
+
+  const eligibleRefs = dbRefs.filter((r) => !protectedSet.has(r.sessionId));
+  const protectedKeys = new Set(
+    dbRefs.filter((r) => protectedSet.has(r.sessionId)).map((r) => r.key),
+  );
+  const dbKeys = new Set(eligibleRefs.map((r) => r.key));
+
+  const orphanKeys: string[] = [];
+  if (!tenantId) {
+    const listKeys = deps.listBucketKeys ?? defaultListBucketKeys;
+    const bucketRes = await listKeys(input.provider, kind);
+    if (!bucketRes.ok) {
+      return bucketRes;
+    }
+    for (const key of bucketRes.value) {
+      if (!dbKeys.has(key) && !protectedKeys.has(key)) {
+        orphanKeys.push(key);
+      }
+    }
+  }
+
+  const uniqueKeys = [...new Set([...dbKeys, ...orphanKeys])];
+  if (uniqueKeys.length > 0) {
+    await deps.removeObjects(
+      uniqueKeys.map((key) => ({
+        provider: input.provider,
+        kind,
+        key,
+      })),
+    );
+  }
+
+  const eligibleIds = eligibleRefs.map((r) => r.id);
+  if (eligibleIds.length > 0) {
+    if (input.mediaCategory === 'audio') {
+      await clearAnswerAudioReferencesByIds(input.provider, eligibleIds);
+    } else {
+      await clearSessionSelfieReferencesByIds(input.provider, eligibleIds);
+    }
+  }
+
+  serverLogger.info('Purged storage media category', {
+    provider: input.provider,
+    mediaCategory: input.mediaCategory,
+    tenantScoped: Boolean(tenantId),
+    deletedCount: uniqueKeys.length,
+    deletedOrphanCount: orphanKeys.length,
+    protectedActiveSessionsCount: protectedSessionIds.length,
+  });
+
+  return ok({
+    deletedCount: uniqueKeys.length,
+    deletedOrphanCount: orphanKeys.length,
     protectedActiveSessionsCount: protectedSessionIds.length,
     stats: await getAudioStorageStats(undefined, protectedSessionIds, tenantId),
   });

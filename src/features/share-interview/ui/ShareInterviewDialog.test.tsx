@@ -28,7 +28,7 @@ describe('ShareInterviewDialog', () => {
     vi.clearAllMocks();
   });
 
-  it('disables copy link in private mode when active share count is 0, allows multi-email invite, and supports revoke confirmation', async () => {
+  it('converts space-separated emails into interactive pills, opens confirm AlertDialog on Enter, and omits bloated quota/vendor copy', async () => {
     getSharingMock
       .mockResolvedValueOnce({
         interviewId: 'int_1',
@@ -97,9 +97,27 @@ describe('ShareInterviewDialog', () => {
     const copyBtn = await screen.findByRole('button', { name: /Salin Tautan Narasumber/i });
     expect(copyBtn).toBeDisabled();
 
-    const textarea = screen.getByLabelText('Daftar email penerima undangan');
-    await user.type(textarea, 'a@klinik.id, b@klinik.id');
-    await user.click(screen.getByRole('button', { name: /Undang \(2\)/i }));
+    // Ensure confusing quota badge, vendor name, and repetitive footer nags are absent
+    expect(screen.queryByText(/email hari ini/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Clerk/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Undang penerima dulu/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Undangan berlaku 14 hari/i)).not.toBeInTheDocument();
+
+    const input = screen.getByLabelText('Daftar email penerima undangan');
+    await user.type(input, 'a@klinik.id temp@klinik.id ');
+
+    // Space turned both into interactive pills with remove buttons
+    expect(screen.getByRole('button', { name: 'Hapus a@klinik.id' })).toBeInTheDocument();
+    const tempRemoveBtn = screen.getByRole('button', { name: 'Hapus temp@klinik.id' });
+    await user.click(tempRemoveBtn);
+    expect(screen.queryByRole('button', { name: 'Hapus temp@klinik.id' })).not.toBeInTheDocument();
+
+    // Pressing Enter commits remaining text and opens AlertDialog confirmation instead of sending blind
+    await user.type(input, 'b@klinik.id{Enter}');
+    expect(await screen.findByText('Undang 2 penerima?')).toBeInTheDocument();
+    expect(inviteSharesMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Kirim Undangan' }));
 
     await waitFor(() => {
       expect(inviteSharesMock).toHaveBeenCalledWith('int_1', ['a@klinik.id', 'b@klinik.id']);
