@@ -6,6 +6,7 @@ import {
   buildExportExcelBytes,
   buildSelfieArchiveFilePath,
   buildStructuredExportJson,
+  buildStructuredExportSql,
   type ExportSessionRecord,
   type SessionSelfieSource,
 } from '@/entities/session/server';
@@ -175,7 +176,10 @@ export async function buildArchiveZipPayloads(input: {
   maxPartBytes: number;
   deleteAfterSend: boolean;
 }): Promise<ZipPartPayload[]> {
-  const parts = chunkArchiveItems(input.downloaded, input.maxPartBytes);
+  const parts = chunkArchiveItems(input.downloaded, input.maxPartBytes, 512 * 1024, {
+    keyOf: (item) => item.candidate.sessionId,
+    costOf: (sessionId) => input.selfiesBySessionId?.get(sessionId)?.bytes.byteLength ?? 0,
+  });
   const totalParts = parts.length;
   const payloads: ZipPartPayload[] = [];
 
@@ -231,6 +235,11 @@ export async function buildArchiveZipPayloads(input: {
       partIndex: partNumber,
       totalParts,
     });
+    const structuredSql = buildStructuredExportSql(sessionsForPart, {
+      batchId: input.batchId,
+      partIndex: partNumber,
+      totalParts,
+    });
 
     const entries: ZipEntryInput[] = [
       {
@@ -241,6 +250,11 @@ export async function buildArchiveZipPayloads(input: {
       {
         name: `${partDir}/${EXPORT_CONFIG.JSON_FILENAME}`,
         data: new TextEncoder().encode(structuredJson),
+        compress: true,
+      },
+      {
+        name: `${partDir}/${EXPORT_CONFIG.SQL_FILENAME}`,
+        data: new TextEncoder().encode(structuredSql),
         compress: true,
       },
       {

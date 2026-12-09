@@ -28,6 +28,15 @@ export interface DecryptedDestination {
   isEnabled: boolean;
 }
 
+function isDestinationCredentialHealthy(encryptedConfig: string): boolean {
+  try {
+    decryptArchiveSecret(encryptedConfig);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function mapMasked(row: typeof archiveDestinations.$inferSelect): MaskedDestination {
   return {
     id: row.id,
@@ -35,6 +44,7 @@ function mapMasked(row: typeof archiveDestinations.$inferSelect): MaskedDestinat
     platform: row.platform,
     maskedTarget: row.maskedTarget,
     isEnabled: row.isEnabled,
+    credentialHealthy: isDestinationCredentialHealthy(row.encryptedConfig),
     createdAt: row.createdAt.toISOString(),
   };
 }

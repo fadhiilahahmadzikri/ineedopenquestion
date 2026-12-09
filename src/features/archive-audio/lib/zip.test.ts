@@ -77,4 +77,25 @@ describe('PKZIP builder and chunk splitter', () => {
     expect(telegramParts).toHaveLength(1);
     expect(telegramParts[0]).toHaveLength(4);
   });
+
+  it('accounts for once-per-session selfie cost when splitting chunks', () => {
+    const selfieSizes: Record<string, number> = {
+      'ses-1': 3 * 1024 * 1024,
+      'ses-2': 3 * 1024 * 1024,
+    };
+    const items = [
+      { id: 'a1', sessionId: 'ses-1', sizeBytes: 2 * 1024 * 1024 },
+      { id: 'a2', sessionId: 'ses-1', sizeBytes: 2 * 1024 * 1024 },
+      { id: 'a3', sessionId: 'ses-2', sizeBytes: 2 * 1024 * 1024 },
+    ];
+
+    const parts = chunkArchiveItems(items, 9 * 1024 * 1024, 512 * 1024, {
+      keyOf: (item) => item.sessionId,
+      costOf: (sessionId) => selfieSizes[sessionId] ?? 0,
+    });
+
+    // Chunk 1: ses-1 (selfie 3 MiB once + a1 2 MiB + a2 2 MiB = 7 MiB <= 8.5 MiB)
+    // Adding ses-2 would add selfie 3 MiB + a3 2 MiB = 5 MiB -> 12 MiB > 8.5 MiB, so ses-2 starts Chunk 2
+    expect(parts.map((p) => p.map((i) => i.id))).toEqual([['a1', 'a2'], ['a3']]);
+  });
 });

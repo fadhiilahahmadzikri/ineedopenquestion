@@ -1,4 +1,5 @@
 export { buildExportExcelBlob, buildExportExcelBytes } from './lib/export-xlsx';
+export { buildStructuredExportSql } from './lib/export-sql';
 export {
   mergeArchiveZips,
   type MergeArchiveBatchSummary,

@@ -12,6 +12,7 @@ import {
 import { API_ROUTES, ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { cn, formatBytes } from '@/shared/lib/utils';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
@@ -72,6 +73,7 @@ export function DestinationRow({
   const linkedIdSet = new Set(linkedInterviews.map((interview) => interview.id));
 
   const isBackingUp = backupJob?.status === 'running';
+  const credentialBroken = destination.credentialHealthy === false;
   const showProgressBar = backupJob !== null && backupJob !== undefined;
   const isIndeterminate =
     backupJob?.status === 'running' &&
@@ -91,8 +93,11 @@ export function DestinationRow({
           <PlatformLogo platform={destination.platform} dimmed={!destination.isEnabled} />
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="text-sm font-medium text-foreground">{destination.name}</span>
+              {credentialBroken ? (
+                <Badge variant="squircleDestructive">Kredensial tidak cocok</Badge>
+              ) : null}
               <span className="text-xs text-muted-foreground">
                 · {formatArchivePlatformLabel(destination.platform)} · Maks{' '}
                 {formatBytes(ARCHIVE_LIMITS.PLATFORMS[destination.platform].maxPartBytes)}
@@ -101,6 +106,11 @@ export function DestinationRow({
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {destination.maskedTarget}
             </p>
+            {credentialBroken ? (
+              <p className="mt-0.5 text-[11px] text-destructive">
+                Kunci SESSION_TOKEN_PEPPER tidak cocok — hubungkan ulang saluran sebelum backup.
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -147,7 +157,7 @@ export function DestinationRow({
 
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem
-                disabled={busy || (!isBackingUp && !destination.isEnabled)}
+                disabled={busy || (!isBackingUp && (!destination.isEnabled || credentialBroken))}
                 onClick={isBackingUp ? onCancelBackup : onBackup}
               >
                 {isBackingUp ? (
@@ -162,7 +172,7 @@ export function DestinationRow({
                   </>
                 )}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={busy || isBackingUp} onClick={onTest}>
+              <DropdownMenuItem disabled={busy || isBackingUp || credentialBroken} onClick={onTest}>
                 <BellRingIcon aria-hidden="true" />
                 Tes kirim
               </DropdownMenuItem>
@@ -199,7 +209,7 @@ export function DestinationRow({
             <InterviewMultiSelectPopover
               interviews={interviews}
               linkedIds={linkedIdSet}
-              disabled={busy || isBackingUp || !destination.isEnabled}
+              disabled={busy || isBackingUp || !destination.isEnabled || credentialBroken}
               onToggleInterviewLink={onToggleInterviewLink}
             />
           ) : (

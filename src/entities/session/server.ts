@@ -47,6 +47,7 @@ export {
   type HydratableSessionInput,
 } from './lib/export-enrich';
 export { buildExportExcelBytes } from './lib/export-xlsx';
+export { buildStructuredExportSql } from './lib/export-sql';
 export {
   mergeArchiveZips,
   type MergeArchiveBatchSummary,

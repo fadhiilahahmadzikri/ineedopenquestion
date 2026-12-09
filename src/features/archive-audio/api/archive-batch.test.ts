@@ -325,6 +325,11 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
             expect(jsonKey).toBeTruthy();
             const jsonText = new TextDecoder().decode(unpacked[jsonKey!]);
             expect(jsonText).toContain('Apakah puas?');
+            const sqlKey = keys.find((k) => k.endsWith('/jawaban-wawancara.sql'));
+            expect(sqlKey).toBeTruthy();
+            const sqlText = new TextDecoder().decode(unpacked[sqlKey!]);
+            expect(sqlText).toContain('CREATE TABLE IF NOT EXISTS archived_interview_sessions');
+            expect(sqlText).toContain('Apakah puas?');
             sentTo.push(`${cfg.platform}:${part.filename}`);
           },
         }),
@@ -336,6 +341,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       expect.arrayContaining([
         `${partPrefix}/jawaban-wawancara.xlsx`,
         `${partPrefix}/jawaban-wawancara.json`,
+        `${partPrefix}/jawaban-wawancara.sql`,
         `${partPrefix}/manifest.json`,
         'audio/patient-journey/00000000-0000-4000-8000-0000000000s1/01-P1__00000000-0000-4000-8000-0000000000a1.webm',
       ]),

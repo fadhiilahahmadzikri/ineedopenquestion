@@ -37,6 +37,7 @@ export interface MaskedDestination {
   platform: ArchivePlatform;
   maskedTarget: string;
   isEnabled: boolean;
+  credentialHealthy?: boolean;
   createdAt: string;
 }
 

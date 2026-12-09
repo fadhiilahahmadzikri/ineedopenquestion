@@ -125,26 +125,54 @@ export function buildZipArchive(entries: ZipEntryInput[]): Uint8Array<ArrayBuffe
   return copy;
 }
 
+export interface ChunkOnceCost<T> {
+  keyOf: (item: T) => string;
+  costOf: (key: string) => number;
+}
+
 export function chunkArchiveItems<T extends { sizeBytes: number }>(
   items: T[],
   maxPartBytes: number,
-  reserveMetadataBytes = 128 * 1024,
+  reserveMetadataBytes = 512 * 1024,
+  oncePerKey?: ChunkOnceCost<T>,
 ): T[][] {
   if (items.length === 0) return [];
   const effectiveCap = Math.max(256 * 1024, maxPartBytes - reserveMetadataBytes);
   const chunks: T[][] = [];
   let current: T[] = [];
   let currentBytes = 0;
+  let seenKeys = new Set<string>();
 
   for (const item of items) {
     const itemSize = Math.max(0, item.sizeBytes);
-    if (current.length > 0 && currentBytes + itemSize > effectiveCap) {
+    const onceKey = oncePerKey?.keyOf(item);
+    const onceCost =
+      oncePerKey && onceKey !== undefined && !seenKeys.has(onceKey)
+        ? Math.max(0, oncePerKey.costOf(onceKey))
+        : 0;
+    const additionBytes = itemSize + onceCost;
+
+    if (current.length > 0 && currentBytes + additionBytes > effectiveCap) {
       chunks.push(current);
       current = [];
       currentBytes = 0;
+      seenKeys = new Set<string>();
+
+      const freshOnceCost =
+        oncePerKey && onceKey !== undefined ? Math.max(0, oncePerKey.costOf(onceKey)) : 0;
+      current.push(item);
+      currentBytes += itemSize + freshOnceCost;
+      if (onceKey !== undefined) {
+        seenKeys.add(onceKey);
+      }
+      continue;
     }
+
     current.push(item);
-    currentBytes += itemSize;
+    currentBytes += additionBytes;
+    if (onceKey !== undefined) {
+      seenKeys.add(onceKey);
+    }
   }
 
   if (current.length > 0) {

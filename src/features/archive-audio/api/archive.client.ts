@@ -15,6 +15,7 @@ const maskedDestinationSchema: z.ZodType<MaskedDestination> = z.object({
   platform: z.enum(['discord_webhook', 'telegram_bot', 'generic_webhook', 'google_drive']),
   maskedTarget: z.string(),
   isEnabled: z.boolean(),
+  credentialHealthy: z.boolean().optional(),
   createdAt: z.string(),
 });
 

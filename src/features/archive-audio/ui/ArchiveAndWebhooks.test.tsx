@@ -457,4 +457,38 @@ describe('Archive and Webhooks refined UI', () => {
     await user.click(screen.getByRole('button', { name: 'Menu saluran Google Drive Klinik' }));
     expect(await screen.findByText('Hubungkan ulang Google')).toBeInTheDocument();
   });
+
+  it('displays credential mismatch badge and disables Backup/Tes kirim when credentialHealthy=false', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <DestinationRow
+          destination={{
+            id: 'dest-broken',
+            name: 'Backup Legacy',
+            platform: 'discord_webhook',
+            maskedTarget: 'https://discord.com/api/webhooks/1579...73/****',
+            isEnabled: true,
+            credentialHealthy: false,
+            createdAt: '2026-12-07T08:00:00.000Z',
+          }}
+          interviews={[]}
+          interviewLinks={[]}
+          busy={false}
+          onToggleEnabled={vi.fn()}
+          onToggleInterviewLink={vi.fn()}
+          onTest={vi.fn()}
+          onBackup={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByText('Kredensial tidak cocok')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Menu saluran Backup Legacy' }));
+    const backupItem = await screen.findByRole('menuitem', { name: 'Backup' });
+    const testItem = await screen.findByRole('menuitem', { name: 'Tes kirim' });
+    expect(backupItem).toHaveAttribute('aria-disabled', 'true');
+    expect(testItem).toHaveAttribute('aria-disabled', 'true');
+  });
 });

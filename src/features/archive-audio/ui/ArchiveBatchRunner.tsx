@@ -44,7 +44,9 @@ export function ArchiveBatchRunner({
   interviewLinks,
   onBatchFinished,
 }: ArchiveBatchRunnerProps) {
-  const enabledDestinations = destinations.filter((d) => d.isEnabled);
+  const enabledDestinations = destinations.filter(
+    (d) => d.isEnabled && d.credentialHealthy !== false,
+  );
   const hasCompletedOrAbandoned =
     stats.unarchivedCompletedCount > 0 || stats.unarchivedAbandonedCount > 0;
   const defaultBackupOnly = !hasCompletedOrAbandoned && stats.unarchivedInProgressCount > 0;

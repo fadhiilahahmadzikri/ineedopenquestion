@@ -34,7 +34,10 @@ vi.mock('@/shared/lib/db', () => ({
   getDb: () => ({
     select: () => ({
       from: () => ({
-        where: async () => mockState.rows,
+        where: () =>
+          Object.assign(Promise.resolve(mockState.rows), {
+            orderBy: async () => mockState.rows,
+          }),
       }),
     }),
   }),
@@ -42,6 +45,7 @@ vi.mock('@/shared/lib/db', () => ({
 
 import {
   listDecryptedDestinationsByIds,
+  listMaskedDestinations,
   testDestinationConnectionUseCase,
 } from './destinations.server';
 
@@ -75,5 +79,37 @@ describe('archive destination secret decryption portability', () => {
       expect(testRes.error.status).toBe(500);
       expect(testRes.error.message).toMatch(/SESSION_TOKEN_PEPPER/);
     }
+  });
+
+  it('marks credentialHealthy=false in listMaskedDestinations when encrypted_config cannot decrypt', async () => {
+    mockState.rows = [
+      {
+        id: '00000000-0000-4000-8000-0000000000d9',
+        name: 'bot keren',
+        platform: 'telegram_bot',
+        encryptedConfig: 'tampered-or-wrong-pepper',
+        maskedTarget: 'chat 5063…689',
+        isEnabled: true,
+        createdAt: new Date('2026-12-07T00:00:00.000Z'),
+        updatedAt: new Date('2026-12-07T00:00:00.000Z'),
+        createdBy: null,
+      },
+      {
+        id: '00000000-0000-4000-8000-0000000000da',
+        name: 'Gdrive arch',
+        platform: 'google_drive',
+        encryptedConfig: 'enc:{"platform":"google_drive"}',
+        maskedTarget: 'Drive: open-question-backup',
+        isEnabled: true,
+        createdAt: new Date('2026-12-09T00:00:00.000Z'),
+        updatedAt: new Date('2026-12-09T00:00:00.000Z'),
+        createdBy: null,
+      },
+    ];
+
+    const list = await listMaskedDestinations('tenant-1');
+    expect(list).toHaveLength(2);
+    expect(list[0]?.credentialHealthy).toBe(false);
+    expect(list[1]?.credentialHealthy).toBe(true);
   });
 });

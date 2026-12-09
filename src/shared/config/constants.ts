@@ -256,6 +256,7 @@ export const EXPORT_CONFIG = {
   AUDIO_DOWNLOAD_CONCURRENCY: 4,
   XLSX_FILENAME: 'jawaban-wawancara.xlsx',
   JSON_FILENAME: 'jawaban-wawancara.json',
+  SQL_FILENAME: 'jawaban-wawancara.sql',
   MISSING_AUDIO_REPORT_FILENAME: 'audio-tidak-tersedia.txt',
 } as const;
 
