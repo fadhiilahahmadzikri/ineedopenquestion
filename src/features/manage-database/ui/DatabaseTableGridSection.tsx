@@ -4,7 +4,7 @@ import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { Spinner } from '@/shared/ui/spinner';
+import { TableSkeleton } from '@/shared/ui/table-skeleton';
 import {
   Table,
   TableBody,
@@ -81,10 +81,11 @@ export function DatabaseTableGridSection({
   return (
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
         {loadingRows ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Spinner />
-            Memuat data tabel {selectedTable}...
-          </div>
+          <TableSkeleton
+            columns={5}
+            rows={6}
+            ariaLabel={`Memuat data tabel ${selectedTable}`}
+          />
         ) : error ? (
           <Alert variant="destructive">
             <AlertDescription className="text-xs">{error}</AlertDescription>

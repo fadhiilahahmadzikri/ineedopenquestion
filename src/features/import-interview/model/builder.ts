@@ -22,6 +22,7 @@ export interface BuilderOpenQuestion {
   promptAudioUrl: string;
   promptAudioSrt?: string;
   promptAudioCacheKey?: string;
+  disabled?: boolean;
   optional: boolean;
   maxAnswerSeconds: number;
   next: string;
@@ -35,6 +36,7 @@ export interface BuilderBinaryQuestion {
   promptAudioUrl: string;
   promptAudioSrt?: string;
   promptAudioCacheKey?: string;
+  disabled?: boolean;
   positiveLabel: string;
   positiveNext: string;
   negativeLabel: string;
@@ -159,6 +161,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
         promptAudioUrl: q.promptAudioUrl ?? '',
         ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
         ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
+        ...(q.disabled ? { disabled: true } : {}),
         optional: Boolean(q.optional),
         maxAnswerSeconds: q.maxAnswerSeconds ?? def.settings.maxAnswerSeconds,
         next: q.next === endId ? END_NODE_ID : q.next,
@@ -172,6 +175,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
       promptAudioUrl: q.promptAudioUrl ?? '',
       ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
       ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
+      ...(q.disabled ? { disabled: true } : {}),
       positiveLabel: q.positive.label,
       positiveNext: q.positive.next === endId ? END_NODE_ID : q.positive.next,
       negativeLabel: q.negative.label,
@@ -242,6 +246,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
         ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
         ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
+        ...(q.disabled ? { disabled: true } : {}),
         ...(q.optional ? { optional: true } : {}),
         ...(q.maxAnswerSeconds !== draft.defaultMaxAnswerSeconds
           ? { maxAnswerSeconds: q.maxAnswerSeconds }
@@ -258,6 +263,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
       ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
       ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
+      ...(q.disabled ? { disabled: true } : {}),
       positive: {
         label: q.positiveLabel.trim() || 'Ya',
         next: mapTarget(q.positiveNext),
@@ -336,6 +342,18 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
 export function previewEstimatedMinutes(draft: InterviewBuilderDraft): number {
   const def = builderDraftToDefinition({ ...draft, durationMode: 'auto' });
   return estimateInterviewMinutes(def);
+}
+
+export function withQuestionActiveState(
+  question: BuilderQuestion,
+  active: boolean,
+): BuilderQuestion {
+  const next = { ...question };
+  if (active) {
+    delete next.disabled;
+    return next;
+  }
+  return { ...next, disabled: true };
 }
 
 export function nextAvailableQuestionId(questions: BuilderQuestion[]): string {

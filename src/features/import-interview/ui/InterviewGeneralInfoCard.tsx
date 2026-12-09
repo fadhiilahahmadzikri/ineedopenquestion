@@ -2,12 +2,12 @@
 
 import { InfoIcon } from 'lucide-react';
 import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
-import { formatNumberInput, parseNumberInput } from '@/shared/model';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/shared/ui/input-group';
+import { ScrubField } from '@/shared/ui/scrub-field';
 import {
   Select,
   SelectContent,
@@ -175,25 +175,23 @@ export function InterviewGeneralInfoCard({
 
           {draft.durationMode === 'manual' ? (
             <Field data-invalid={Boolean(manualMinutesError)} className="w-fit pt-1">
-              <InputGroup className="h-9 w-40">
-                <InputGroupInput
-                  type="number"
-                  min={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN}
-                  max={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX}
-                  aria-label="Durasi manual dalam menit"
-                  aria-invalid={Boolean(manualMinutesError) || undefined}
-                  value={formatNumberInput(draft.manualMinutes)}
-                  onChange={(e) =>
-                    onUpdateDraft({
-                      manualMinutes: parseNumberInput(e.target.value),
-                    })
-                  }
-                  onBlur={() => onTouchField?.('manualMinutes')}
-                />
-                <InputGroupAddon align="inline-end" className="text-xs">
-                  menit
-                </InputGroupAddon>
-              </InputGroup>
+              <ScrubField
+                id="iv-manual-minutes"
+                label="Durasi"
+                suffix="mnt"
+                value={draft.manualMinutes}
+                defaultValue={5}
+                min={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN}
+                max={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX}
+                step={1}
+                coarseMultiplier={5}
+                fineMultiplier={1}
+                sensitivity={4}
+                invalid={Boolean(manualMinutesError)}
+                onChange={(next) => onUpdateDraft({ manualMinutes: next })}
+                onBlur={() => onTouchField?.('manualMinutes')}
+                className="w-44"
+              />
               <FieldError
                 errors={manualMinutesError ? [{ message: manualMinutesError }] : undefined}
               />

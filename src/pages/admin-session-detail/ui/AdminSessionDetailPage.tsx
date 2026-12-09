@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { resolveSelfieConfig } from '@/entities/interview';
 import { LiveSessionStatusBadge } from '@/entities/session';
 import { requireAdminServer } from '@/features/admin-auth/server';
 import { SessionActionsMenu } from '@/features/export-responses';
@@ -56,6 +57,14 @@ export async function AdminSessionDetailPage({
     hour12: false,
   }).format(session.startedAt);
 
+  const selfieAspectRatio =
+    session.selfieWidth &&
+    session.selfieHeight &&
+    session.selfieWidth > 0 &&
+    session.selfieHeight > 0
+      ? session.selfieWidth / session.selfieHeight
+      : resolveSelfieConfig(session.definition).ratioValue;
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
       <AdminBreadcrumbOverride
@@ -94,6 +103,7 @@ export async function AdminSessionDetailPage({
                 selfieUrl={API_ROUTES.ADMIN_SESSION_SELFIE(session.id)}
                 downloadUrl={API_ROUTES.ADMIN_SESSION_SELFIE(session.id, true)}
                 alt={respondentName ? `Selfie ${respondentName}` : 'Selfie narasumber'}
+                aspectRatio={selfieAspectRatio}
               />
             ) : null}
             <SessionActionsMenu

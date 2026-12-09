@@ -1,5 +1,5 @@
 import { DEFAULT_ESTIMATED_SECONDS_PER_QUESTION } from '@/shared/config';
-import { deriveFlow, type ActiveAnswer } from './flow';
+import { advanceDisabledQuestion, deriveFlow, type ActiveAnswer } from './flow';
 import type { InterviewDefinition } from './schema';
 
 export function shortestRemaining(def: InterviewDefinition, fromId: string): number {
@@ -12,6 +12,15 @@ export function shortestRemaining(def: InterviewDefinition, fromId: string): num
     const question = byId.get(current.id);
     if (!question) return 0;
     if (question.type === 'end') return current.depth;
+
+    if (question.disabled) {
+      const next = advanceDisabledQuestion(question);
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push({ id: next, depth: current.depth });
+      }
+      continue;
+    }
 
     const neighbors =
       question.type === 'open'
@@ -75,7 +84,7 @@ export function summarizeSessionBranchProgress(
   activeAnswers: ActiveAnswer[],
   status: string,
 ): SessionBranchSummary {
-  const totalBankQuestions = def.questions.filter((q) => q.type !== 'end').length;
+  const totalBankQuestions = def.questions.filter((q) => q.type !== 'end' && !q.disabled).length;
   const byId = new Map(def.questions.map((q) => [q.id, q] as const));
   let flowComplete = false;
   let pathQuestionCount = totalBankQuestions;
@@ -118,6 +127,10 @@ export function estimateInterviewMinutes(
 
     const nextTrail = new Set(trail);
     nextTrail.add(id);
+    if (question.disabled) {
+      dfs(advanceDisabledQuestion(question), depth, nextTrail);
+      return;
+    }
     if (question.type === 'open') {
       dfs(question.next, depth + 1, nextTrail);
     } else {
@@ -129,7 +142,7 @@ export function estimateInterviewMinutes(
   dfs(def.start, 0, new Set());
   const avgQuestions = Number.isFinite(shortest)
     ? (shortest + Math.max(shortest, longest)) / 2
-    : Math.max(1, def.questions.filter((q) => q.type !== 'end').length);
+    : Math.max(1, def.questions.filter((q) => q.type !== 'end' && !q.disabled).length);
 
   return Math.max(1, Math.ceil((avgQuestions * secondsPerQuestion) / 60));
 }

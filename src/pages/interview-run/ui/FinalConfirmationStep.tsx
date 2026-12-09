@@ -14,6 +14,7 @@ import { useT } from '@/shared/i18n';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
+import { ShimmerImage } from '@/shared/ui/shimmer-image';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 
@@ -163,18 +164,13 @@ export function FinalConfirmationStep({
             </div>
 
             {hasSelfie && selfieSrc ? (
-              <div
-                className="mx-auto w-full max-w-[220px] overflow-hidden rounded-xl border border-border/70 bg-muted"
-                style={{ aspectRatio: String(ratioValue) }}
-              >
-                {/* Local ObjectURL while background job uploads, then private proxy URL */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={selfieSrc}
-                  alt={t.selfieTitle}
-                  className="h-full w-full object-cover"
-                />
-              </div>
+              <ShimmerImage
+                src={selfieSrc}
+                alt={t.selfieTitle}
+                aspectRatio={ratioValue}
+                className="mx-auto w-full max-w-[220px] rounded-xl border border-border/70 bg-muted"
+                imgClassName="object-cover"
+              />
             ) : null}
 
             {selfieSyncPending ? (

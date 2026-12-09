@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
@@ -125,5 +125,48 @@ describe('QuestionListEditor', () => {
         }),
       ]),
     );
+  });
+
+  it('toggles individual active switcher and enters trailing checkbox mode on long-press for bulk disable', () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+
+    render(
+      <TooltipProvider>
+        <QuestionListEditor
+          questions={SAMPLE_QUESTIONS}
+          defaultMaxAnswerSeconds={90}
+          onChange={onChange}
+        />
+      </TooltipProvider>,
+    );
+
+    const row1Switch = screen.getByRole('switch', { name: 'Nonaktifkan pertanyaan 1' });
+    fireEvent.click(row1Switch);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ id: 'p1', disabled: true })]),
+    );
+
+    const row2Btn = screen.getByRole('button', {
+      name: /Ubah pertanyaan 2: Apakah petugas klinik ramah membantu/i,
+    });
+    fireEvent.pointerDown(row2Btn, { clientX: 20, clientY: 20, pointerType: 'touch', button: 0 });
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+    fireEvent.pointerUp(row2Btn);
+    fireEvent.click(row2Btn);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const checkboxes = screen.getAllByRole('checkbox', { name: /Pilih pertanyaan/i });
+    expect(checkboxes).toHaveLength(3);
+    expect(checkboxes[1]).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah ke Nonaktif' }));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.arrayContaining([expect.objectContaining({ id: 'p2', disabled: true })]),
+    );
+
+    vi.useRealTimers();
   });
 });

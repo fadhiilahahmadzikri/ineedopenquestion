@@ -97,4 +97,28 @@ describe('deriveFlow & progress engine', () => {
       isBranchCompleted: true,
     });
   });
+
+  it('skips disabled questions transparently in deriveFlow and remaining progress', () => {
+    const withDisabled: InterviewDefinition = {
+      ...def,
+      questions: def.questions.map((q) =>
+        q.id === 'p2' || q.id === 'p3' ? { ...q, disabled: true } : q,
+      ),
+    };
+
+    const flow = deriveFlow(withDisabled, [{ questionId: 'p1', polarity: null }]);
+    expect(flow.currentId).toBe('p4');
+    expect(flow.path).toEqual(['p1', 'p4']);
+    expect(flow.path).not.toContain('p2');
+    expect(flow.path).not.toContain('p3');
+
+    const withDisabledStart: InterviewDefinition = {
+      ...def,
+      questions: def.questions.map((q) => (q.id === 'p1' ? { ...q, disabled: true } : q)),
+    };
+    const startFlow = deriveFlow(withDisabledStart, []);
+    expect(startFlow.currentId).toBe('p2');
+
+    expect(shortestRemaining(withDisabled, 'p1')).toBeLessThan(shortestRemaining(def, 'p1'));
+  });
 });

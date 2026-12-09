@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/utils';
 import {
   AmbientAudioSource,
   FluidWaveRenderer,
+  computeFluidCanvasSize,
   type FluidPointerState,
 } from '@/shared/lib/voice';
 
@@ -18,6 +19,8 @@ interface FluidAmbientCoverProps {
 }
 
 const DEFAULT_IDLE_SOURCE = new AmbientAudioSource();
+const MAX_COVER_BUFFER_PX = 96;
+const IDLE_FRAME_INTERVAL_MS = 50;
 
 export function FluidAmbientCover({
   audioSource,
@@ -31,9 +34,11 @@ export function FluidAmbientCover({
   const pointerRef = useRef<FluidPointerState>({ x: 0.5, active: false });
   const pulseRef = useRef(0);
   const sourceRef = useRef<AmbientAudioSource>(audioSource ?? DEFAULT_IDLE_SOURCE);
+  const wakeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     sourceRef.current = audioSource ?? DEFAULT_IDLE_SOURCE;
+    wakeRef.current?.();
   }, [audioSource]);
 
   useEffect(() => {
@@ -42,16 +47,18 @@ export function FluidAmbientCover({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let width = 136;
-    let height = 136;
-    const renderer = new FluidWaveRenderer(11, 18);
+    let bufferW = MAX_COVER_BUFFER_PX;
+    let bufferH = MAX_COVER_BUFFER_PX;
+    const renderer = new FluidWaveRenderer(11, 10);
 
     let animationId: number | null = null;
-    let lastTime = performance.now();
+    let lastDrawTime = performance.now();
+    let isInViewport = true;
+    let isPageVisible = typeof document === 'undefined' || !document.hidden;
 
     const drawFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastDrawTime) / 1000));
+      lastDrawTime = now;
       const t = now / 1000;
 
       if (pulseRef.current > 0.001) {
@@ -60,7 +67,7 @@ export function FluidAmbientCover({
         pulseRef.current = 0;
       }
 
-      renderer.renderFrame(ctx, width, height, dt, t, sourceRef.current, {
+      renderer.renderFrame(ctx, bufferW, bufferH, dt, t, sourceRef.current, {
         withBackdrop: true,
         baseLiftRatio: 0.22,
         crestScale: 1.25,
@@ -71,33 +78,102 @@ export function FluidAmbientCover({
 
     const handleResize = () => {
       const rect = canvas.getBoundingClientRect();
-      width = rect.width || canvas.clientWidth || 136;
-      height = rect.height || canvas.clientHeight || 136;
-      const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
-      const targetW = Math.round(width * dpr);
-      const targetH = Math.round(height * dpr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
+      const logicalW = rect.width || canvas.clientWidth || 128;
+      const logicalH = rect.height || canvas.clientHeight || 112;
+      const sized = computeFluidCanvasSize(
+        logicalW,
+        logicalH,
+        MAX_COVER_BUFFER_PX,
+        MAX_COVER_BUFFER_PX,
+        48,
+        48,
+      );
+      bufferW = sized.width;
+      bufferH = sized.height;
+      if (canvas.width !== bufferW || canvas.height !== bufferH) {
+        canvas.width = bufferW;
+        canvas.height = bufferH;
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       drawFrame(performance.now());
     };
 
+    const stopLoop = () => {
+      if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+    };
+
+    const startLoop = () => {
+      if (animationId !== null || !isInViewport || !isPageVisible) return;
+      lastDrawTime = performance.now();
+      const tick = (now: number) => {
+        if (!isInViewport || !isPageVisible) {
+          animationId = null;
+          return;
+        }
+        const isHot =
+          sourceRef.current.isActive() ||
+          pointerRef.current.active ||
+          pulseRef.current > 0.01;
+        if (isHot || now - lastDrawTime >= IDLE_FRAME_INTERVAL_MS) {
+          drawFrame(now);
+        }
+        animationId = requestAnimationFrame(tick);
+      };
+      animationId = requestAnimationFrame(tick);
+    };
+
+    wakeRef.current = () => {
+      if (isInViewport && isPageVisible) {
+        drawFrame(performance.now());
+        startLoop();
+      }
+    };
+
     handleResize();
+
     const resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
     resizeObserver?.observe(canvas);
 
-    const tick = (now: number) => {
-      drawFrame(now);
-      animationId = requestAnimationFrame(tick);
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              isInViewport = entry.isIntersecting;
+              if (isInViewport && isPageVisible) {
+                startLoop();
+              } else {
+                stopLoop();
+              }
+            },
+            { threshold: 0.02 },
+          )
+        : null;
+    intersectionObserver?.observe(canvas);
+
+    const handleVisibilityChange = () => {
+      isPageVisible = !document.hidden;
+      if (isInViewport && isPageVisible) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
     };
-    animationId = requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    startLoop();
 
     return () => {
-      if (animationId !== null) cancelAnimationFrame(animationId);
+      wakeRef.current = null;
+      stopLoop();
       resizeObserver?.disconnect();
+      intersectionObserver?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
@@ -110,6 +186,7 @@ export function FluidAmbientCover({
       x: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
       active: true,
     };
+    wakeRef.current?.();
   };
 
   const overlayNode = overlayLabel ? (
@@ -141,6 +218,7 @@ export function FluidAmbientCover({
       aria-label={ariaLabel}
       onClick={() => {
         pulseRef.current = 1;
+        wakeRef.current?.();
         onTogglePlay?.();
       }}
       onMouseMove={(e) => updatePointer(e.clientX)}

@@ -66,6 +66,7 @@ export function InterviewCompleteClient({
 }: InterviewCompleteClientProps) {
   const t = useT(locale);
   const mascotTriggeredRef = useRef(false);
+  const closingStageRef = useRef<HTMLDivElement | null>(null);
   const [chimeDone, setChimeDone] = useState(false);
   const [revealStage, setRevealStage] = useState<RevealStage>('checkmark');
 
@@ -179,15 +180,6 @@ export function InterviewCompleteClient({
     return clean ? { id: 'closing-fallback', text: clean } : null;
   }, [closingWords, isAudiblePlaying, message, promptAudio.currentTimeSec, srtCues]);
 
-  const transcriptText = useMemo(() => {
-    if (srtCues.length === 0) return null;
-    const joined = srtCues
-      .map((cue) => cue.text.trim())
-      .filter(Boolean)
-      .join(' ');
-    return joined || null;
-  }, [srtCues]);
-
   const safeActionUrl = isSafeHttpOrRelativeUrl(actionUrl);
   const customCtaLabel = actionLabel?.trim();
   const safeSocialLinks = useMemo(
@@ -212,7 +204,7 @@ export function InterviewCompleteClient({
     >
       <div
         data-slot="complete-modal-shell"
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl bg-surface-tray p-1.5 text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] transition-all duration-300 dark:ring-white/[0.06]"
+        className="flex w-full max-w-md flex-col rounded-2xl bg-surface-tray p-1.5 text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] transition-all duration-300 dark:ring-white/[0.06]"
       >
         <div
           data-slot="complete-modal-card"
@@ -232,63 +224,44 @@ export function InterviewCompleteClient({
           ) : null}
 
           {showDetails && closingAudioSrc ? (
-            <div className="complete-morph-enter flex w-full flex-col items-center gap-3.5 pt-1">
-              <RetroGhostMascot
-                positioning="container"
-                className="h-[236px] w-full rounded-xl border border-border/50 bg-[#060911]"
-                confinement="strip"
-                decoyEnabled={false}
-                wanderEnabled={false}
-                soundEnabled={!isAudiblePlaying}
-                enableBubble
-                externalBubble={activeBubble}
-                voiceReactive={isAudiblePlaying}
-                waitingSleep={
-                  !isAudiblePlaying &&
-                  !promptAudio.hasCompletedOnce &&
-                  !promptAudio.playbackBlocked &&
-                  !promptAudio.loadFailed
-                }
-                voiceLevel={0}
-                fogColorHex="#060911"
-                size={{ mobile: 140, desktop: 160 }}
-                ariaLabel="Maskot penutup wawancara"
-              />
-
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={promptAudio.toggleOrReplay}
-                >
-                  {promptAudio.isPlaying ? (
-                    <>
-                      <SquareIcon className="size-3.5" aria-hidden="true" />
-                      Hentikan Suara Penutup
-                    </>
-                  ) : promptAudio.playbackBlocked ? (
-                    <>
-                      <Volume2Icon className="size-3.5" aria-hidden="true" />
-                      Putar Suara Penutup
-                    </>
-                  ) : (
-                    <>
-                      <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-                      Putar Ulang Pesan Penutup
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              {transcriptText ? (
-                <div className="w-full rounded-xl border border-border/60 bg-muted/25 px-4 py-3 text-left">
-                  <p className="mb-1 text-[11px] font-medium text-muted-foreground">
-                    Transkrip Pesan Penutup
-                  </p>
-                  <p className="text-xs leading-relaxed text-foreground/90">{transcriptText}</p>
+            <div className="animate-in fade-in duration-300 flex w-full flex-col items-center pt-1">
+              <div
+                data-slot="closing-mascot-terrain"
+                className="relative flex w-full flex-col items-center rounded-xl border border-border/50 bg-[#060911] px-3 pt-4 pb-3"
+              >
+                <div
+                  ref={closingStageRef}
+                  data-slot="closing-ghost-strip"
+                  aria-hidden="true"
+                  className="h-44 w-full sm:h-48"
+                />
+                <div className="relative z-[70] mt-1 flex items-center justify-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={promptAudio.toggleOrReplay}
+                    className="border border-white/15 bg-white/[0.06] text-slate-100 hover:bg-white/[0.12] hover:text-white"
+                  >
+                    {promptAudio.isPlaying ? (
+                      <>
+                        <SquareIcon className="size-3.5" aria-hidden="true" />
+                        Hentikan Suara Penutup
+                      </>
+                    ) : promptAudio.playbackBlocked ? (
+                      <>
+                        <Volume2Icon className="size-3.5" aria-hidden="true" />
+                        Putar Suara Penutup
+                      </>
+                    ) : (
+                      <>
+                        <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+                        Putar Ulang Pesan Penutup
+                      </>
+                    )}
+                  </Button>
                 </div>
-              ) : null}
+              </div>
             </div>
           ) : null}
         </div>
@@ -364,6 +337,31 @@ export function InterviewCompleteClient({
         <p className="complete-morph-enter px-4 text-center text-xs leading-relaxed text-muted-foreground">
           {t.doneLeavePageHint}
         </p>
+      ) : null}
+
+      {showDetails && closingAudioSrc ? (
+        <RetroGhostMascot
+          positioning="viewport"
+          confinement="strip"
+          anchorRef={closingStageRef}
+          elevatedOverlay
+          decoyEnabled={false}
+          wanderEnabled={false}
+          soundEnabled={!isAudiblePlaying}
+          enableBubble
+          externalBubble={activeBubble}
+          voiceReactive={isAudiblePlaying}
+          waitingSleep={
+            !isAudiblePlaying &&
+            !promptAudio.hasCompletedOnce &&
+            !promptAudio.playbackBlocked &&
+            !promptAudio.loadFailed
+          }
+          voiceLevel={0}
+          fogColorHex="#060911"
+          size={{ mobile: 180, desktop: 204 }}
+          ariaLabel="Maskot penutup wawancara"
+        />
       ) : null}
     </div>
   );

@@ -62,6 +62,7 @@ const openQuestionDraftSchema = z.object({
     .trim()
     .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
     .optional(),
+  disabled: z.boolean().optional(),
   optional: z.boolean(),
   maxAnswerSeconds: z
     .number()
@@ -109,6 +110,7 @@ const binaryQuestionDraftSchema = z.object({
     .trim()
     .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
     .optional(),
+  disabled: z.boolean().optional(),
   positiveLabel: z
     .string()
     .trim()
@@ -311,6 +313,8 @@ function formatDagIssueMessage(rule: string, message: string): string {
       return `Ada pertanyaan yang tidak dapat dijangkau dari pertanyaan pertama (${message}).`;
     case 'V6':
       return `Jalur pertanyaan belum mengarah ke layar penutup (${message}).`;
+    case 'V9':
+      return message;
     default:
       return `Alur pertanyaan perlu diperbaiki (${message}).`;
   }

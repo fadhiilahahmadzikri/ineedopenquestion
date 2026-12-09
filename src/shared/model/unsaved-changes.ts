@@ -16,7 +16,9 @@ export function countRecordFieldChanges<T extends Record<string, unknown>>(
   current: T,
   keys?: readonly (keyof T)[],
 ): number {
-  const targetKeys = keys ?? (Object.keys(current) as Array<keyof T>);
+  const targetKeys =
+    keys ??
+    (Array.from(new Set([...Object.keys(baseline), ...Object.keys(current)])) as Array<keyof T>);
   let changed = 0;
   for (const key of targetKeys) {
     if (!areSerializedValuesEqual(baseline[key], current[key])) {

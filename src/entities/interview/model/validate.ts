@@ -2,6 +2,7 @@ import type { $ZodIssue } from 'zod/v4/core';
 import { formatZodIssueId } from '@/shared/model';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { validateQuestionAudioUrl } from '../lib/question-audio';
+import { resolveActiveCursor } from './flow';
 import { interviewSchema, type InterviewDefinition, type Question } from './schema';
 
 export interface ValidationIssue {
@@ -239,6 +240,30 @@ export function validateInterview(
       });
     }
   });
+
+  if (errors.length === 0) {
+    const activeQuestions = def.questions.filter((q) => q.type !== 'end' && !q.disabled);
+    if (activeQuestions.length === 0) {
+      errors.push({
+        level: 'error',
+        rule: 'V9',
+        path: 'questions',
+        message: 'Minimal harus ada 1 pertanyaan aktif dalam wawancara.',
+      });
+    } else {
+      const firstActive = byId.get(resolveActiveCursor(byId, def.start));
+      if (!firstActive || firstActive.type === 'end') {
+        errors.push({
+          level: 'error',
+          rule: 'V9',
+          path: 'start',
+          questionId: def.start,
+          message:
+            'Tidak ada pertanyaan aktif yang terjangkau karena jalur awal seluruhnya dinonaktifkan.',
+        });
+      }
+    }
+  }
 
   if (errors.length > 0) return err(errors);
   return ok({ definition: def, warnings });

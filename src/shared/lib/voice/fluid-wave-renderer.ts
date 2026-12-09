@@ -19,12 +19,33 @@ export interface FluidPointerState {
 export interface FluidRenderOptions {
   withBackdrop: boolean;
   smokeCount?: number;
+  disableCpuBlur?: boolean;
   pointer?: FluidPointerState;
   pulseEnergy?: number;
   /** Raises wave baseline up from the bottom edge (0..0.35), useful for compact square covers. */
   baseLiftRatio?: number;
   /** Multiplier for vertical crest excursion when waves undulate. */
   crestScale?: number;
+}
+
+/**
+ * Computes a proportional low-resolution backing canvas size so soft Gaussian
+ * blur passes execute in a bounded pixel budget across mobile and desktop screens.
+ */
+export function computeFluidCanvasSize(
+  logicalWidth: number,
+  logicalHeight: number,
+  maxWidth: number,
+  maxHeight: number,
+  minWidth = 64,
+  minHeight = 48,
+): { width: number; height: number } {
+  const safeW = Math.max(1, logicalWidth);
+  const safeH = Math.max(1, logicalHeight);
+  const scale = Math.min(1, maxWidth / safeW, maxHeight / safeH);
+  const width = Math.max(Math.min(minWidth, Math.round(safeW)), Math.round(safeW * scale));
+  const height = Math.max(Math.min(minHeight, Math.round(safeH)), Math.round(safeH * scale));
+  return { width, height };
 }
 
 function createSmokePlumes(count: number): SmokePlume[] {
@@ -51,13 +72,15 @@ function drawLiquidWave(
   gradientStops: ReadonlyArray<[number, string]>,
   phaseOffset: number,
   t: number,
+  enableBlur: boolean,
 ) {
   ctx.save();
-  const useCpuBlur = width <= 640 && 'filter' in ctx;
+  const useCpuBlur = enableBlur && 'filter' in ctx;
   const scaledBlur = blurPx * Math.min(1, height / 210);
   if (useCpuBlur && scaledBlur > 0) {
     ctx.filter = `blur(${scaledBlur.toFixed(2)}px)`;
   }
+  const edgePad = Math.max(24, Math.ceil(scaledBlur * 2));
 
   const count = values.length;
   const stepX = width / Math.max(1, count - 1);
@@ -81,8 +104,8 @@ function drawLiquidWave(
   }
 
   ctx.beginPath();
-  ctx.moveTo(-48, height + 48);
-  ctx.lineTo(-48, first.y);
+  ctx.moveTo(-edgePad, height + edgePad);
+  ctx.lineTo(-edgePad, first.y);
 
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[i];
@@ -93,8 +116,8 @@ function drawLiquidWave(
     ctx.bezierCurveTo(cx1, p0.y, cx2, p1.y, p1.x, p1.y);
   }
 
-  ctx.lineTo(width + 48, last.y);
-  ctx.lineTo(width + 48, height + 48);
+  ctx.lineTo(width + edgePad, last.y);
+  ctx.lineTo(width + edgePad, height + edgePad);
   ctx.closePath();
 
   const gradTop = Math.max(0, Math.min(height * 0.85, crestTopY - 12));
@@ -152,6 +175,7 @@ export class FluidWaveRenderer {
     const pulseEnergy = options.pulseEnergy ?? 0;
     const baseLift = Math.max(0, Math.min(0.35, options.baseLiftRatio ?? 0));
     const crestScale = Math.max(0.5, options.crestScale ?? 1);
+    const enableBlur = !options.disableCpuBlur;
 
     for (let i = 0; i < this.lobeCount; i++) {
       const normX = i / Math.max(1, this.lobeCount - 1);
@@ -227,12 +251,13 @@ export class FluidWaveRenderer {
       ],
       1.8,
       t,
+      enableBlur,
     );
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    if (width <= 640 && 'filter' in ctx) {
-      const smokeBlur = Math.max(10, Math.round(26 * Math.min(1, height / 210)));
+    if (enableBlur && 'filter' in ctx) {
+      const smokeBlur = Math.max(6, Math.round(26 * Math.min(1, height / 210)));
       ctx.filter = `blur(${smokeBlur}px)`;
     }
     for (let i = 0; i < this.smokePlumes.length; i++) {
@@ -261,8 +286,8 @@ export class FluidWaveRenderer {
       if (smokeAlpha > 0.008) {
         const px = p.x * width;
         const py = p.y * height;
-        const rx = Math.max(20, p.rx * width) * (0.9 + p.life * 0.55);
-        const ry = Math.max(14, p.ry * height) * (0.9 + p.life * 0.55);
+        const rx = Math.max(width * 0.045, p.rx * width) * (0.9 + p.life * 0.55);
+        const ry = Math.max(height * 0.09, p.ry * height) * (0.9 + p.life * 0.55);
 
         ctx.save();
         ctx.translate(px, py);
@@ -302,6 +327,7 @@ export class FluidWaveRenderer {
       ],
       1.1,
       t,
+      enableBlur,
     );
 
     drawLiquidWave(
@@ -320,6 +346,7 @@ export class FluidWaveRenderer {
       ],
       0.35,
       t,
+      enableBlur,
     );
 
     for (let i = 0; i < this.lobeCount; i++) {
@@ -341,6 +368,19 @@ export class FluidWaveRenderer {
       ],
       0,
       t,
+      enableBlur,
     );
+
+    if (!options.withBackdrop) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-in';
+      const fadeMask = ctx.createLinearGradient(0, 0, 0, height);
+      fadeMask.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
+      fadeMask.addColorStop(0.24, 'rgba(0, 0, 0, 1)');
+      fadeMask.addColorStop(1.0, 'rgba(0, 0, 0, 1)');
+      ctx.fillStyle = fadeMask;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
   }
 }

@@ -85,7 +85,7 @@ describe('InterviewCompleteClient thank-you stage', () => {
     expect(screen.queryByRole('button', { name: /Suara Penutup/i })).not.toBeInTheDocument();
   });
 
-  it('renders closing mascot stage, transcript box, and safe external CTA in Clerk tray footer after reveal', () => {
+  it('renders closing mascot overlay outside card with replay control inside terrain shell and no transcript box', () => {
     const { container } = render(
       <InterviewCompleteClient
         locale="id-ID"
@@ -102,9 +102,17 @@ describe('InterviewCompleteClient thank-you stage', () => {
       vi.advanceTimersByTime(1200);
     });
 
-    expect(screen.getByLabelText('Maskot penutup wawancara')).toBeInTheDocument();
-    expect(screen.getByText('Transkrip Pesan Penutup')).toBeInTheDocument();
-    expect(screen.getByText('Terima kasih sudah berbagi cerita.')).toBeInTheDocument();
+    const mascot = screen.getByLabelText('Maskot penutup wawancara');
+    expect(mascot).toBeInTheDocument();
+    expect(screen.queryByText('Transkrip Pesan Penutup')).not.toBeInTheDocument();
+
+    const terrain = container.querySelector('[data-slot="closing-mascot-terrain"]');
+    expect(terrain).toBeInTheDocument();
+    expect(terrain).not.toContainElement(mascot);
+    const replayBtn = within(terrain as HTMLElement).getByRole('button', {
+      name: /Pesan Penutup|Suara Penutup/i,
+    });
+    expect(replayBtn).toBeInTheDocument();
 
     const footerTray = container.querySelector('[data-slot="complete-modal-footer"]');
     const ctaLink = within(footerTray as HTMLElement).getByRole('link', {

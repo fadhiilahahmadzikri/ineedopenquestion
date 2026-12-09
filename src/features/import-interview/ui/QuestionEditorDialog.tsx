@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
-import { countRecordFieldChanges, formatNumberInput, parseNumberInput } from '@/shared/model';
+import { countRecordFieldChanges } from '@/shared/model';
 import { Badge } from '@/shared/ui/badge';
 import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import { Button } from '@/shared/ui/button';
@@ -17,6 +17,7 @@ import {
 } from '@/shared/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
+import { ScrubField } from '@/shared/ui/scrub-field';
 import {
   Select,
   SelectContent,
@@ -25,6 +26,7 @@ import {
   SelectValue,
 } from '@/shared/ui/select';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import { END_NODE_ID, type BuilderQuestion } from '../model/builder';
 import { DecisionBranchEditor } from './DecisionBranchEditor';
@@ -96,6 +98,7 @@ export function QuestionEditorDialog({
                 <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
                   {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
                 </Badge>
+                {q.disabled ? <Badge variant="squircleNeutral">Nonaktif</Badge> : null}
               </div>
             </div>
 
@@ -186,6 +189,23 @@ export function QuestionEditorDialog({
 
           <div className="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-4">
             <p className="text-xs font-medium text-muted-foreground">Pengaturan Tambahan</p>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/55 bg-card/70 px-3 py-2">
+              <div className="space-y-0.5">
+                <p className="text-xs font-medium text-foreground">Status pertanyaan</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {q.disabled
+                    ? 'Nonaktif — dilewati otomatis saat responden mengisi wawancara.'
+                    : 'Aktif — ditampilkan kepada responden sesuai alur.'}
+                </p>
+              </div>
+              <Switch
+                checked={!q.disabled}
+                aria-label="Aktifkan pertanyaan ini dalam alur wawancara"
+                onCheckedChange={(checked) =>
+                  onPatch({ disabled: checked ? undefined : true })
+                }
+              />
+            </div>
             <Field data-invalid={Boolean(helperError)}>
               <FieldLabel htmlFor={`q-helper-${q.id}`}>Petunjuk singkat (opsional)</FieldLabel>
               <Input
@@ -210,29 +230,23 @@ export function QuestionEditorDialog({
                 </label>
 
                 <Field data-invalid={Boolean(maxSecondsError)}>
-                  <div className="flex items-center justify-between gap-3">
-                    <FieldLabel
-                      htmlFor={`q-max-sec-${q.id}`}
-                      className="text-xs font-normal text-foreground"
-                    >
-                      Batas waktu rekam (detik)
-                    </FieldLabel>
-                    <Input
-                      id={`q-max-sec-${q.id}`}
-                      type="number"
-                      min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
-                      max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
-                      className="w-24 shrink-0 text-right tabular-nums"
-                      aria-invalid={Boolean(maxSecondsError) || undefined}
-                      value={formatNumberInput(q.maxAnswerSeconds)}
-                      onChange={(e) =>
-                        onPatch({
-                          maxAnswerSeconds: parseNumberInput(e.target.value),
-                        })
-                      }
-                      onBlur={() => onTouchField?.(`questions.${idx}.maxAnswerSeconds`)}
-                    />
-                  </div>
+                  <ScrubField
+                    id={`q-max-sec-${q.id}`}
+                    label="Batas waktu rekam"
+                    suffix="dtk"
+                    value={q.maxAnswerSeconds}
+                    defaultValue={INTERVIEW_FIELD_LIMITS.DEFAULT_MAX_ANSWER_SECONDS}
+                    min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
+                    max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
+                    step={1}
+                    coarseMultiplier={10}
+                    fineMultiplier={1}
+                    sensitivity={3}
+                    invalid={Boolean(maxSecondsError)}
+                    onChange={(next) => onPatch({ maxAnswerSeconds: next })}
+                    onBlur={() => onTouchField?.(`questions.${idx}.maxAnswerSeconds`)}
+                    className="w-full"
+                  />
                   <FieldError
                     errors={maxSecondsError ? [{ message: maxSecondsError }] : undefined}
                   />

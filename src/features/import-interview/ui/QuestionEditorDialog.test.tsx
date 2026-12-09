@@ -37,8 +37,9 @@ describe('QuestionEditorDialog minimalist sections and record layout', () => {
     expect(screen.getByText('Alur Pertanyaan')).toBeInTheDocument();
     expect(screen.getByText('Pengaturan Tambahan')).toBeInTheDocument();
 
-    const maxSecInput = screen.getByLabelText('Batas waktu rekam (detik)');
-    expect(maxSecInput).toHaveValue(90);
-    expect(maxSecInput.parentElement).toHaveClass('flex', 'items-center', 'justify-between');
+    const maxSecInput = screen.getByRole('spinbutton', { name: 'Batas waktu rekam' });
+    expect(maxSecInput).toHaveValue('90');
+    expect(maxSecInput).toHaveAttribute('aria-valuenow', '90');
+    expect(maxSecInput.closest('[data-slot="scrub-field"]')).toBeInTheDocument();
   });
 });

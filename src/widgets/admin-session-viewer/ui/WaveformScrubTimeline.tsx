@@ -157,7 +157,7 @@ export function WaveformScrubTimeline({
         <div
           className={
             isLoadingBars
-              ? 'flex h-10 w-full animate-pulse items-end gap-[1.5px] opacity-60'
+              ? 'skeleton-shimmer flex h-10 w-full items-end gap-[1.5px] rounded-sm opacity-75'
               : 'flex h-10 w-full items-end gap-[1.5px]'
           }
         >
@@ -196,7 +196,7 @@ export function WaveformScrubTimeline({
         <div
           className={
             isLoadingBars
-              ? 'flex h-4 w-full animate-pulse items-start gap-[1.5px] opacity-40'
+              ? 'skeleton-shimmer flex h-4 w-full items-start gap-[1.5px] rounded-sm opacity-50'
               : 'flex h-4 w-full items-start gap-[1.5px]'
           }
         >

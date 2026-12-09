@@ -5,11 +5,11 @@ import {
   type SelfieAspectRatio,
   type SelfieMode,
 } from '@/entities/interview';
-import { formatNumberInput, parseNumberInput } from '@/shared/model';
 import { Button } from '@/shared/ui/button';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
+import { ScrubField } from '@/shared/ui/scrub-field';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import type { InterviewBuilderDraft } from '../model/builder';
@@ -36,7 +36,6 @@ export function InterviewAdvancedSettingsCard({
 }: InterviewAdvancedSettingsCardProps) {
   const maxSecError = getError?.('defaultMaxAnswerSeconds');
   const retentionError = getError?.('retentionDays');
-  const consentVersionError = getError?.('consentVersion');
   const consentTitleError = getError?.('consentTitle');
   const consentBodyError = getError?.('consentBody');
   const endTitleError = getError?.('endTitle');
@@ -49,64 +48,59 @@ export function InterviewAdvancedSettingsCard({
     <div className="flex flex-col gap-6">
       <GroupedSection
         title="Batas Waktu &amp; Retensi"
-        description="Durasi maksimal perekaman, masa simpan jawaban, dan versi persetujuan."
+        description="Durasi maksimal perekaman bawaan dan masa simpan data jawaban."
       >
         <GroupedList>
-          <GroupedListItem className="space-y-4">
-            <Field data-invalid={Boolean(maxSecError)}>
-              <FieldLabel htmlFor="iv-max-sec">Batas Rekam Default (detik)</FieldLabel>
-              <Input
-                id="iv-max-sec"
-                type="number"
-                min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
-                max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
-                aria-invalid={Boolean(maxSecError) || undefined}
-                value={formatNumberInput(draft.defaultMaxAnswerSeconds)}
-                onChange={(e) =>
-                  onUpdateDraft({
-                    defaultMaxAnswerSeconds: parseNumberInput(e.target.value),
-                  })
-                }
-                onBlur={() => onTouchField?.('defaultMaxAnswerSeconds')}
-                className="sm:max-w-xs"
-              />
-              <FieldError errors={maxSecError ? [{ message: maxSecError }] : undefined} />
-            </Field>
+          <GroupedListItem>
+            <div className="flex flex-wrap items-start gap-3">
+              <Field
+                data-invalid={Boolean(maxSecError)}
+                className="w-auto min-w-[196px] flex-1 sm:flex-initial"
+              >
+                <ScrubField
+                  id="iv-max-sec"
+                  label="Batas rekam"
+                  suffix="dtk"
+                  value={draft.defaultMaxAnswerSeconds}
+                  defaultValue={INTERVIEW_FIELD_LIMITS.DEFAULT_MAX_ANSWER_SECONDS}
+                  min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
+                  max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
+                  step={1}
+                  coarseMultiplier={10}
+                  fineMultiplier={1}
+                  sensitivity={3}
+                  invalid={Boolean(maxSecError)}
+                  onChange={(next) => onUpdateDraft({ defaultMaxAnswerSeconds: next })}
+                  onBlur={() => onTouchField?.('defaultMaxAnswerSeconds')}
+                  className="w-full sm:w-52"
+                />
+                <FieldError errors={maxSecError ? [{ message: maxSecError }] : undefined} />
+              </Field>
 
-            <Field data-invalid={Boolean(retentionError)}>
-              <FieldLabel htmlFor="iv-retention">Simpan Data (hari)</FieldLabel>
-              <Input
-                id="iv-retention"
-                type="number"
-                min={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN}
-                max={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX}
-                aria-invalid={Boolean(retentionError) || undefined}
-                value={formatNumberInput(draft.retentionDays)}
-                onChange={(e) =>
-                  onUpdateDraft({
-                    retentionDays: parseNumberInput(e.target.value),
-                  })
-                }
-                onBlur={() => onTouchField?.('retentionDays')}
-                className="sm:max-w-xs"
-              />
-              <FieldError errors={retentionError ? [{ message: retentionError }] : undefined} />
-            </Field>
-
-            <Field data-invalid={Boolean(consentVersionError)}>
-              <FieldLabel htmlFor="iv-consent-ver">Versi Persetujuan</FieldLabel>
-              <Input
-                id="iv-consent-ver"
-                value={draft.consentVersion}
-                aria-invalid={Boolean(consentVersionError) || undefined}
-                onChange={(e) => onUpdateDraft({ consentVersion: e.target.value })}
-                onBlur={() => onTouchField?.('consentVersion')}
-                className="sm:max-w-xs"
-              />
-              <FieldError
-                errors={consentVersionError ? [{ message: consentVersionError }] : undefined}
-              />
-            </Field>
+              <Field
+                data-invalid={Boolean(retentionError)}
+                className="w-auto min-w-[196px] flex-1 sm:flex-initial"
+              >
+                <ScrubField
+                  id="iv-retention"
+                  label="Simpan data"
+                  suffix="hr"
+                  value={draft.retentionDays}
+                  defaultValue={INTERVIEW_FIELD_LIMITS.DEFAULT_RETENTION_DAYS}
+                  min={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN}
+                  max={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX}
+                  step={1}
+                  coarseMultiplier={10}
+                  fineMultiplier={1}
+                  sensitivity={2}
+                  invalid={Boolean(retentionError)}
+                  onChange={(next) => onUpdateDraft({ retentionDays: next })}
+                  onBlur={() => onTouchField?.('retentionDays')}
+                  className="w-full sm:w-52"
+                />
+                <FieldError errors={retentionError ? [{ message: retentionError }] : undefined} />
+              </Field>
+            </div>
           </GroupedListItem>
         </GroupedList>
       </GroupedSection>
@@ -244,39 +238,34 @@ export function InterviewAdvancedSettingsCard({
 
             {draft.selfieMode !== 'disabled' && draft.selfieAspectRatio === 'custom' ? (
               <div className="grid max-w-sm grid-cols-2 gap-3 rounded-xl border border-border/60 bg-surface-tray p-3">
-                <Field>
-                  <FieldLabel htmlFor="builder-selfie-width">Rasio Lebar</FieldLabel>
-                  <Input
-                    id="builder-selfie-width"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={formatNumberInput(draft.selfieCustomWidth)}
-                    onChange={(e) => {
-                      const parsed = parseNumberInput(e.target.value);
-                      onUpdateDraft({
-                        selfieCustomWidth: parsed !== undefined ? Math.max(1, Math.min(100, parsed)) : 1,
-                      });
-                    }}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="builder-selfie-height">Rasio Tinggi</FieldLabel>
-                  <Input
-                    id="builder-selfie-height"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={formatNumberInput(draft.selfieCustomHeight)}
-                    onChange={(e) => {
-                      const parsed = parseNumberInput(e.target.value);
-                      onUpdateDraft({
-                        selfieCustomHeight:
-                          parsed !== undefined ? Math.max(1, Math.min(100, parsed)) : 1,
-                      });
-                    }}
-                  />
-                </Field>
+                <ScrubField
+                  id="builder-selfie-width"
+                  label="Lebar"
+                  value={draft.selfieCustomWidth}
+                  defaultValue={4}
+                  min={1}
+                  max={100}
+                  step={1}
+                  coarseMultiplier={5}
+                  fineMultiplier={1}
+                  sensitivity={3}
+                  onChange={(next) => onUpdateDraft({ selfieCustomWidth: next })}
+                  className="w-full"
+                />
+                <ScrubField
+                  id="builder-selfie-height"
+                  label="Tinggi"
+                  value={draft.selfieCustomHeight}
+                  defaultValue={3}
+                  min={1}
+                  max={100}
+                  step={1}
+                  coarseMultiplier={5}
+                  fineMultiplier={1}
+                  sensitivity={3}
+                  onChange={(next) => onUpdateDraft({ selfieCustomHeight: next })}
+                  className="w-full"
+                />
               </div>
             ) : null}
           </GroupedListItem>

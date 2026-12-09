@@ -137,4 +137,29 @@ describe('validateInterview (V1-V10)', () => {
       expect(result.error[0]?.rule).toBe('V1');
     }
   });
+
+  it('V9: allows selective disabled questions while requiring at least 1 active question', () => {
+    const twoQs = {
+      ...makeBaseInterview(),
+      questions: [
+        { id: 'q1', type: 'open', prompt: 'Q1', disabled: true, next: 'q2' },
+        { id: 'q2', type: 'open', prompt: 'Q2', next: 'done' },
+        { id: 'done', type: 'end', title: 'End', message: 'Bye' },
+      ],
+    };
+    expect(validateInterview(twoQs).ok).toBe(true);
+
+    const allDisabled = {
+      ...makeBaseInterview(),
+      questions: [
+        { id: 'q1', type: 'open', prompt: 'Question 1', disabled: true, next: 'done' },
+        { id: 'done', type: 'end', title: 'Thanks', message: 'Saved.' },
+      ],
+    };
+    const allDisabledRes = validateInterview(allDisabled);
+    expect(allDisabledRes.ok).toBe(false);
+    if (!allDisabledRes.ok) {
+      expect(allDisabledRes.error.some((e) => e.rule === 'V9')).toBe(true);
+    }
+  });
 });

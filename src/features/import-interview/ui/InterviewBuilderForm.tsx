@@ -18,8 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
+import { Tabs, TabsContent } from '@/shared/ui/tabs';
 import { publishInterviewClient } from '../api/interview.client';
 import {
   builderDraftToDefinition,
@@ -29,6 +28,7 @@ import {
   previewEstimatedMinutes,
   sanitizeSlugTyping,
   slugifyTitle,
+  withQuestionActiveState,
   type InterviewBuilderDraft,
 } from '../model/builder';
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
@@ -39,6 +39,11 @@ import {
   type SelectableWebhookDestination,
 } from './InterviewDestinationsSection';
 import { InterviewGeneralInfoCard } from './InterviewGeneralInfoCard';
+import {
+  InterviewStepperTabs,
+  resolveTabForErrorPath,
+  type BuilderSectionTab,
+} from './InterviewStepperTabs';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 import { QuestionListEditor } from './QuestionListEditor';
 
@@ -49,53 +54,6 @@ interface InterviewBuilderFormProps {
   availableDestinations: SelectableWebhookDestination[];
   initialLinkedDestinationIds?: string[];
   actionsSlot?: ReactNode;
-}
-
-type BuilderSectionTab = 'general' | 'questions' | 'advanced' | 'destinations';
-
-function resolveTabForErrorPath(path: string): BuilderSectionTab {
-  if (path.startsWith('questions')) return 'questions';
-  if (
-    path.startsWith('defaultMaxAnswerSeconds') ||
-    path.startsWith('retentionDays') ||
-    path.startsWith('consent') ||
-    path.startsWith('end')
-  ) {
-    return 'advanced';
-  }
-  return 'general';
-}
-
-function StepperDiamondConnector({ active }: { active?: boolean }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="flex shrink-0 items-center px-0.5 sm:min-w-4 sm:flex-1 sm:px-0.5"
-    >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 16 16"
-        fill="none"
-        className={active ? 'shrink-0 text-primary' : 'shrink-0 text-border'}
-      >
-        <path
-          d="M8 2L14 8L8 14L2 8L8 2Z"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          className="fill-background"
-        />
-        <path
-          d="M8 5L11 8L8 11L5 8L8 5Z"
-          stroke="currentColor"
-          strokeWidth="1.1"
-        />
-      </svg>
-      <span
-        className={active ? 'h-[1.5px] min-w-2 flex-1 bg-primary/65' : 'h-[1.5px] min-w-2 flex-1 bg-border/80'}
-      />
-    </div>
-  );
 }
 
 export function InterviewBuilderForm({
@@ -117,6 +75,7 @@ export function InterviewBuilderForm({
   const [draft, setDraft] = useState<InterviewBuilderDraft>(() => savedBaseline.draft);
   const [slugTouched, setSlugTouched] = useState(Boolean(initialDefinition));
   const [linkedDestIds, setLinkedDestIds] = useState<string[]>(() => savedBaseline.destIds);
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
 
   const [activeSection, setActiveSection] = useState<BuilderSectionTab>('general');
   const [jsonModalOpen, setJsonModalOpen] = useState(false);
@@ -132,7 +91,13 @@ export function InterviewBuilderForm({
     baselineDestIds: savedBaseline.destIds,
     currentDestIds: linkedDestIds,
   });
-  const showPublishCard = !isEditingExisting || unsavedChangesCount > 0;
+  const selectedSet = new Set(selectedQuestionIds);
+  const selectedQuestions = draft.questions.filter((q) => selectedSet.has(q.id));
+  const selectedActiveCount = selectedQuestions.filter((q) => !q.disabled).length;
+  const selectedInactiveCount = selectedQuestions.filter((q) => Boolean(q.disabled)).length;
+  const showPublishCard =
+    !isEditingExisting || unsavedChangesCount > 0 || selectedQuestions.length > 0;
+  const activeQuestionCount = draft.questions.filter((q) => !q.disabled).length;
   const questionsWithAudioCount = draft.questions.filter((q) => q.promptAudioUrl.trim()).length;
   const questionsWithSrtCount = draft.questions.filter(
     (q) => q.promptAudioUrl.trim() && q.promptAudioSrt?.trim(),
@@ -140,6 +105,17 @@ export function InterviewBuilderForm({
 
   function updateDraft(patch: Partial<InterviewBuilderDraft>) {
     setDraft((prev) => ({ ...prev, ...patch }));
+  }
+
+  function handleBulkSetDisabled(disabled: boolean) {
+    if (selectedSet.size === 0) return;
+    setDraft((prev) => ({
+      ...prev,
+      questions: prev.questions.map((q) =>
+        selectedSet.has(q.id) ? withQuestionActiveState(q, !disabled) : q,
+      ),
+    }));
+    setSelectedQuestionIds([]);
   }
 
   function handleTitleChange(nextTitle: string) {
@@ -198,6 +174,7 @@ export function InterviewBuilderForm({
       setSavedBaseline({ draft: syncedDraft, destIds: linkedDestIds });
       setPendingDefinition(null);
       setJsonModalOpen(false);
+      setSelectedQuestionIds([]);
       const message = interviewId
         ? 'Perubahan wawancara berhasil disimpan.'
         : 'Wawancara baru berhasil diterbitkan.';
@@ -228,6 +205,7 @@ export function InterviewBuilderForm({
 
   function handleLoadJsonToVisual(def: InterviewDefinition) {
     setDraft(definitionToBuilderDraft(def));
+    setSelectedQuestionIds([]);
     setSlugTouched(true);
     validation.reset();
     setJsonModalOpen(false);
@@ -260,51 +238,11 @@ export function InterviewBuilderForm({
               }
             }}
           >
-            <div className="sticky top-14 z-20 -mx-4 bg-background px-4 py-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background md:-mx-6 md:px-6 lg:mx-0 lg:px-0">
-              <div className="flex flex-col gap-2">
-                <TabsList
-                  variant="stepper"
-                  className="flex h-auto w-full flex-wrap items-center justify-start gap-y-2 bg-transparent p-0 ring-0"
-                >
-                  <TabsTrigger
-                    value="general"
-                    className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
-                  >
-                    Informasi Umum
-                  </TabsTrigger>
-                  <StepperDiamondConnector
-                    active={activeSection === 'questions' || activeSection === 'advanced' || activeSection === 'destinations'}
-                  />
-                  <TabsTrigger
-                    value="questions"
-                    className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
-                  >
-                    Daftar Pertanyaan ({draft.questions.length})
-                  </TabsTrigger>
-                  <StepperDiamondConnector
-                    active={activeSection === 'advanced' || activeSection === 'destinations'}
-                  />
-                  <TabsTrigger
-                    value="advanced"
-                    className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
-                  >
-                    Pengaturan Lanjutan
-                  </TabsTrigger>
-                  <StepperDiamondConnector active={activeSection === 'destinations'} />
-                  <TabsTrigger
-                    value="destinations"
-                    className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
-                  >
-                    Tujuan Pengiriman Audio
-                  </TabsTrigger>
-                </TabsList>
-                {unsavedChangesCount > 0 ? (
-                  <div className="flex justify-end lg:hidden">
-                    <UnsavedChangesIndicator count={unsavedChangesCount} />
-                  </div>
-                ) : null}
-              </div>
-            </div>
+            <InterviewStepperTabs
+              activeSection={activeSection}
+              questionCount={draft.questions.length}
+              unsavedChangesCount={unsavedChangesCount}
+            />
 
             <TabsContent value="general" className="relative z-0 space-y-4 pt-2">
               <InterviewGeneralInfoCard
@@ -338,6 +276,9 @@ export function InterviewBuilderForm({
                 locale={draft.locale}
                 questions={draft.questions}
                 defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
+                selectedIds={selectedQuestionIds}
+                onSelectedIdsChange={setSelectedQuestionIds}
+                onBulkSetDisabled={handleBulkSetDisabled}
                 onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
                 getError={validation.getError}
                 onTouchField={validation.touch}
@@ -424,11 +365,17 @@ export function InterviewBuilderForm({
           submitting={submitting}
           unsavedChangesCount={unsavedChangesCount}
           questionCount={draft.questions.length}
+          activeQuestionCount={activeQuestionCount}
           questionsWithAudioCount={questionsWithAudioCount}
           questionsWithSrtCount={questionsWithSrtCount}
           linkedDestinationsCount={linkedDestIds.length}
+          selectedCount={selectedQuestions.length}
+          selectedActiveCount={selectedActiveCount}
+          selectedInactiveCount={selectedInactiveCount}
           actionsSlot={actionsSlot}
           onOpenJsonModal={() => setJsonModalOpen(true)}
+          onBulkSetDisabled={handleBulkSetDisabled}
+          onClearSelection={() => setSelectedQuestionIds([])}
         />
       </form>
 
@@ -478,7 +425,7 @@ export function InterviewBuilderForm({
           pendingDefinition
             ? isEditingExisting
               ? `Perubahan pada "${pendingDefinition.title}" akan langsung berlaku di tautan /i/${pendingDefinition.slug}.`
-              : `Wawancara "${pendingDefinition.title}" dengan ${pendingDefinition.questions.filter((q) => q.type !== 'end').length} pertanyaan akan diterbitkan ke /i/${pendingDefinition.slug}.`
+              : `Wawancara "${pendingDefinition.title}" dengan ${pendingDefinition.questions.filter((q) => q.type !== 'end' && !q.disabled).length} pertanyaan aktif akan diterbitkan ke /i/${pendingDefinition.slug}.`
             : undefined
         }
         confirmLabel={isEditingExisting ? 'Simpan' : 'Terbitkan'}

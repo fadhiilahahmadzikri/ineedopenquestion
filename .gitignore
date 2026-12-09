@@ -30,6 +30,7 @@ yarn-error.log*
 # Local secrets folder (gitignored — NEVER commit)
 /secret/
 secret/
+myghost.tsx
 
 # Vercel
 .vercel

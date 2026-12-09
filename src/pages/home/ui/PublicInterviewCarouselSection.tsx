@@ -31,6 +31,7 @@ import { Input } from '@/shared/ui/input';
 import { CornerAnchorSquares, RailSection } from '@/shared/ui/landing-rails';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
+import { PublicCarouselCardsSkeleton } from '@/widgets/page-skeletons';
 
 interface PublicInterviewCarouselSectionProps {
   initialCatalog: PublicInterviewCatalogResult;
@@ -246,6 +247,8 @@ export function PublicInterviewCarouselSection({
                 Coba Lagi
               </Button>
             </Alert>
+          ) : loading && visibleItems.length === 0 ? (
+            <PublicCarouselCardsSkeleton />
           ) : visibleItems.length === 0 ? (
             <div className="rounded-2xl bg-surface-tray p-1.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
               <Empty className="rounded-xl border-0 bg-card py-12 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">

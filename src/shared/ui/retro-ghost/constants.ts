@@ -49,9 +49,9 @@ export const DEFAULT_IDLE_MESSAGES: readonly string[] = [
 ];
 
 export const DEFAULT_SPOOF_MESSAGES: readonly string[] = [
-  'BAAA!! DEKET KAN?!',
-  'CIILUUUK... BAA!!',
-  'HEHE KAGET YA?!',
+  'HIIIHUUU...!',
+  'SANTAI AJA BANG!',
+  'AKU TAU KAMU LAGI LIAT AKU!',
   'WOOO!! HALOOO!!',
 ];
 

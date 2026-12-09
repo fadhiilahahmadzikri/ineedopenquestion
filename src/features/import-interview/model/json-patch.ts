@@ -36,6 +36,7 @@ const patchQuestionItemSchema = z.strictObject({
   helper: z.string().optional(),
   promptAudioUrl: z.string().optional(),
   promptAudioSrt: z.string().optional(),
+  disabled: z.boolean().optional(),
   optional: z.boolean().optional(),
   maxAnswerSeconds: z.number().int().min(10).max(600).optional(),
   next: z.string().trim().min(1).optional(),
@@ -251,13 +252,20 @@ export function applyPartialJsonPatchToDraft(
           ? { promptAudioSrt: '', promptAudioCacheKey: '' }
           : {};
 
-    const common = {
+    const commonBase = {
       ...q,
       ...(patch.prompt !== undefined ? { prompt: patch.prompt } : {}),
       ...(patch.helper !== undefined ? { helper: patch.helper } : {}),
       ...(patch.promptAudioUrl !== undefined ? { promptAudioUrl: nextAudio } : {}),
       ...srtUpdate,
     };
+    const nextDisabled = patch.disabled !== undefined ? patch.disabled : Boolean(q.disabled);
+    const common = { ...commonBase };
+    if (nextDisabled) {
+      common.disabled = true;
+    } else {
+      delete common.disabled;
+    }
 
     if (common.type === 'open') {
       return {

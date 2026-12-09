@@ -6,11 +6,13 @@ import { cn } from '@/shared/lib/utils';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { buttonVariants } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
+import { ShimmerImage } from '@/shared/ui/shimmer-image';
 
 interface SessionSelfieModalTriggerProps {
   selfieUrl: string;
   downloadUrl: string;
   alt: string;
+  aspectRatio?: number;
   label?: string;
 }
 
@@ -19,9 +21,11 @@ export function SessionSelfieModalTrigger({
   selfieUrl,
   downloadUrl,
   alt,
+  aspectRatio = 1,
   label = 'Lihat foto selfie narasumber',
 }: SessionSelfieModalTriggerProps) {
   const [open, setOpen] = useState(false);
+  const safeRatio = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
 
   return (
     <>
@@ -38,12 +42,16 @@ export function SessionSelfieModalTrigger({
         <DialogContent className="max-w-lg" cardClassName="p-3 sm:p-4">
           <DialogTitle className="sr-only">{label}</DialogTitle>
           <div className="flex flex-col items-center gap-3 pb-1">
-            {/* Authenticated admin proxy endpoint serving private R2/Supabase image */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <ShimmerImage
               src={selfieUrl}
               alt={alt}
-              className="max-h-[75dvh] w-full rounded-lg bg-muted object-contain"
+              aspectRatio={safeRatio}
+              containerStyle={{
+                width: `min(100%, calc(70dvh * ${safeRatio}))`,
+              }}
+              className="rounded-lg bg-muted"
+              imgClassName="object-contain"
+              errorLabel="Foto selfie gagal dimuat."
             />
             <a
               href={downloadUrl}

@@ -59,6 +59,9 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
       'true',
     );
     expect(screen.getByRole('heading', { name: 'Batas Waktu & Retensi' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Versi Persetujuan/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Batas rekam' })).toHaveValue('90');
+    expect(screen.getByRole('spinbutton', { name: 'Simpan data' })).toHaveValue('365');
     expect(screen.getByRole('heading', { name: 'Layar Persetujuan Awal' })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /Alur Jawaban & Dokumentasi Foto Selfie/i }),
@@ -112,5 +115,16 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(publishMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/perubahan belum disimpan/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Terbitkan & Simpan')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Lanjut ke Daftar Pertanyaan/i }));
+    await user.click(screen.getByRole('button', { name: 'Pilih Massal' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Pilih pertanyaan 2' }));
+
+    const selectedIndicators = await screen.findAllByText('1 pertanyaan dipilih');
+    expect(selectedIndicators.length).toBeGreaterThanOrEqual(1);
+    await user.click(screen.getByRole('button', { name: /Ubah ke Nonaktif \(1\)/i }));
+
+    expect(screen.getByText('Nonaktif')).toBeInTheDocument();
+    expect(screen.getAllByText('1 perubahan belum disimpan').length).toBeGreaterThanOrEqual(1);
   });
 });

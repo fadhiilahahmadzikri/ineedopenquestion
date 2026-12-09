@@ -126,7 +126,7 @@ export async function listPublicPublishedInterviews(
       description: def.description ?? null,
       organizerName: row.organizerName,
       organizerSlug: row.organizerSlug,
-      questionCount: def.questions.filter((q) => q.type !== 'end').length,
+      questionCount: def.questions.filter((q) => q.type !== 'end' && !q.disabled).length,
       estimatedMinutes: def.estimatedMinutes ?? estimateInterviewMinutes(def),
       locale: def.locale,
       selfieMode: selfie.mode,
@@ -299,7 +299,7 @@ export async function listInterviewsForAdmin(
       title: r.title,
       description: def?.description ?? null,
       status: r.status,
-      questionCount: def ? def.questions.filter((q) => q.type !== 'end').length : 0,
+      questionCount: def ? def.questions.filter((q) => q.type !== 'end' && !q.disabled).length : 0,
       estimatedMinutes: def
         ? (def.estimatedMinutes ?? estimateInterviewMinutes(def))
         : 1,

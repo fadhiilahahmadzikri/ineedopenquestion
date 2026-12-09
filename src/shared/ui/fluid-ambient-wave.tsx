@@ -6,11 +6,14 @@ import {
   FLUID_AMBIENT_LOBES,
   FluidWaveRenderer,
   ambientAudioSource,
-  createFluidWaveGpuController,
+  computeFluidCanvasSize,
 } from '@/shared/lib/voice';
 
+const MAX_WAVE_BUFFER_W = 460;
+const MAX_WAVE_BUFFER_H = 170;
+
 function computeLobeCount(width: number): number {
-  return Math.max(FLUID_AMBIENT_LOBES, Math.min(29, Math.round(width / 44)));
+  return Math.max(FLUID_AMBIENT_LOBES, Math.min(25, Math.round(width / 22)));
 }
 
 interface FluidAmbientWaveProps {
@@ -19,9 +22,9 @@ interface FluidAmbientWaveProps {
 }
 
 /**
- * Uncaged cobalt-to-pastel-cyan fluid wave emerging from `#060911`.
- * Uses hardware WebGL fragment shader on contained hero surfaces and pauses
- * animation cleanly when scrolled outside the viewport or tab-hidden.
+ * Uncaged cobalt-to-pastel-cyan volumetric smoky wave emerging from `#060911`.
+ * Renders into a capped low-res buffer (`<= 460x170`) with CSS bilinear upscaling
+ * so 22 smoke plumes + GPU blur run smoothly across Android and Desktop Web.
  */
 export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWaveProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -31,14 +34,12 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
     const wrapper = wrapperRef.current;
     const canvas = canvasRef.current;
     if (!wrapper || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-    const gpu = createFluidWaveGpuController(canvas);
-    const ctx = gpu ? null : canvas.getContext('2d');
-    if (!gpu && !ctx) return;
-
-    let width = 800;
-    let height = 260;
-    const renderer = ctx ? new FluidWaveRenderer(computeLobeCount(width), mode === 'contained' ? 8 : 22) : null;
+    let bufferW = 360;
+    let bufferH = 140;
+    const renderer = new FluidWaveRenderer(computeLobeCount(bufferW), 22);
 
     let animationId: number | null = null;
     let lastTime = performance.now();
@@ -51,38 +52,31 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
       lastTime = now;
       activeTime += dt;
 
-      if (gpu) {
-        const energy = ambientAudioSource.isActive()
-          ? ambientAudioSource.sample(FLUID_AMBIENT_LOBES, activeTime).energy
-          : 0;
-        gpu.render(activeTime, energy);
-        return;
-      }
-      if (ctx && renderer) {
-        renderer.renderFrame(ctx, width, height, dt, activeTime, ambientAudioSource, {
-          withBackdrop: false,
-        });
-      }
+      renderer.renderFrame(ctx, bufferW, bufferH, dt, activeTime, ambientAudioSource, {
+        withBackdrop: false,
+      });
     };
 
     const handleResize = () => {
       const rect = canvas.getBoundingClientRect();
-      width = rect.width || canvas.clientWidth || 800;
-      height = rect.height || canvas.clientHeight || 260;
-      const scale = gpu ? 0.72 : 0.6;
-      const targetW = Math.max(1, Math.round(width * scale));
-      const targetH = Math.max(1, Math.round(height * scale));
-
-      if (gpu) {
-        gpu.resize(targetW, targetH);
-      } else if (ctx && renderer) {
-        renderer.setLobeCount(computeLobeCount(width));
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
-        }
-        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      const logicalW = rect.width || canvas.clientWidth || 800;
+      const logicalH = rect.height || canvas.clientHeight || 260;
+      const sized = computeFluidCanvasSize(
+        logicalW,
+        logicalH,
+        MAX_WAVE_BUFFER_W,
+        MAX_WAVE_BUFFER_H,
+        200,
+        80,
+      );
+      bufferW = sized.width;
+      bufferH = sized.height;
+      renderer.setLobeCount(computeLobeCount(bufferW));
+      if (canvas.width !== bufferW || canvas.height !== bufferH) {
+        canvas.width = bufferW;
+        canvas.height = bufferH;
       }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
 
       lastTime = performance.now();
       drawCurrentScene(lastTime);
@@ -150,7 +144,6 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      gpu?.dispose();
     };
   }, [mode]);
 

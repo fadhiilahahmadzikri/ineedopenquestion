@@ -14,7 +14,8 @@ import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { Spinner } from '@/shared/ui/spinner';
+import { ShimmerImage } from '@/shared/ui/shimmer-image';
+import { TableSkeleton } from '@/shared/ui/table-skeleton';
 import {
   Table,
   TableBody,
@@ -88,13 +89,13 @@ export function StorageObjectListSection({
           {previewItem.kind === 'audio' ? (
             <audio controls autoPlay src={previewItem.previewUrl} className="w-full" />
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <ShimmerImage
               src={previewItem.previewUrl}
               alt={previewItem.key}
-              width={360}
-              height={240}
-              className="max-h-56 w-auto self-start rounded-lg border border-border/60 object-contain"
+              aspectRatio={4 / 3}
+              className="max-h-56 w-72 max-w-full self-start rounded-lg border border-border/60 bg-muted/60"
+              imgClassName="object-contain"
+              errorLabel="Pratinjau gambar gagal dimuat."
             />
           )}
         </div>
@@ -117,10 +118,11 @@ export function StorageObjectListSection({
         ) : null}
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Spinner />
-            Memuat daftar objek dari {providerLabel}...
-          </div>
+          <TableSkeleton
+            columns={5}
+            rows={5}
+            ariaLabel={`Memuat daftar objek dari ${providerLabel}`}
+          />
         ) : loadError ? (
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">

@@ -24,13 +24,10 @@ export {
 } from './capture-session';
 export {
   FluidWaveRenderer,
+  computeFluidCanvasSize,
   type FluidPointerState,
   type FluidRenderOptions,
 } from './fluid-wave-renderer';
-export {
-  createFluidWaveGpuController,
-  type FluidWaveGpuController,
-} from './fluid-wave-gl';
 export { isSpeechEngineAvailable } from './engine-registry';
 export type { CaptureStrategy, DegradeReason } from './errors';
 export {

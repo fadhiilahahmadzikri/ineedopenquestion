@@ -107,6 +107,7 @@ const baseQuestionFields = {
       `Kunci cache audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX} karakter.`,
     )
     .optional(),
+  disabled: z.boolean().optional(),
 };
 
 export const openQuestionSchema = z.strictObject({

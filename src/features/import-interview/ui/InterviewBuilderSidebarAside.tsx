@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { FileSlidersIcon, SaveIcon } from 'lucide-react';
+import { FileSlidersIcon, SaveIcon, XIcon } from 'lucide-react';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
@@ -14,16 +14,22 @@ interface InterviewBuilderSidebarAsideProps {
   submitting: boolean;
   unsavedChangesCount: number;
   questionCount: number;
+  activeQuestionCount: number;
   questionsWithAudioCount: number;
   questionsWithSrtCount: number;
   linkedDestinationsCount: number;
+  selectedCount?: number;
+  selectedActiveCount?: number;
+  selectedInactiveCount?: number;
   actionsSlot?: ReactNode;
   onOpenJsonModal: () => void;
+  onBulkSetDisabled?: (disabled: boolean) => void;
+  onClearSelection?: () => void;
 }
 
 /**
  * Right-hand sticky builder sidebar containing JSON patch/import tools
- * and the conditional Publish & Save panel when dirty or creating new.
+ * and the conditional Publish & Save panel when dirty, selecting questions, or creating new.
  */
 export function InterviewBuilderSidebarAside({
   showPublishCard,
@@ -31,11 +37,17 @@ export function InterviewBuilderSidebarAside({
   submitting,
   unsavedChangesCount,
   questionCount,
+  activeQuestionCount,
   questionsWithAudioCount,
   questionsWithSrtCount,
   linkedDestinationsCount,
+  selectedCount = 0,
+  selectedActiveCount = 0,
+  selectedInactiveCount = 0,
   actionsSlot,
   onOpenJsonModal,
+  onBulkSetDisabled,
+  onClearSelection,
 }: InterviewBuilderSidebarAsideProps) {
   return (
     <aside className="relative z-10 space-y-4 lg:sticky lg:top-[72px]">
@@ -67,6 +79,49 @@ export function InterviewBuilderSidebarAside({
             <UnsavedChangesIndicator count={unsavedChangesCount} />
           </div>
           <div className="space-y-3.5 rounded-xl bg-card p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
+            {selectedCount > 0 ? (
+              <div className="space-y-2 rounded-lg border border-border/70 bg-muted/35 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-foreground">
+                    {selectedCount} pertanyaan dipilih
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Batalkan pilihan pertanyaan"
+                    onClick={onClearSelection}
+                  >
+                    <XIcon className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {selectedActiveCount > 0 ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => onBulkSetDisabled?.(true)}
+                    >
+                      Ubah ke Nonaktif ({selectedActiveCount})
+                    </Button>
+                  ) : null}
+                  {selectedInactiveCount > 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => onBulkSetDisabled?.(false)}
+                    >
+                      Aktifkan ({selectedInactiveCount})
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
             <div className="flex items-center gap-2">
               <Button
                 type="submit"
@@ -86,8 +141,12 @@ export function InterviewBuilderSidebarAside({
 
             <div className="space-y-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
               <div className="flex items-center justify-between gap-2">
-                <span>Total pertanyaan</span>
-                <Badge variant="squircleNeutral">{questionCount}</Badge>
+                <span>Pertanyaan aktif</span>
+                <Badge variant="squircleNeutral">
+                  {activeQuestionCount < questionCount
+                    ? `${activeQuestionCount} / ${questionCount}`
+                    : questionCount}
+                </Badge>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>Dengan audio</span>

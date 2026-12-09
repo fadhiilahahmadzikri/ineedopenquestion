@@ -89,14 +89,3 @@ export function createZodValidationPipeline<TInput, TOutput = TInput>(
 ): ZodValidationPipeline<TInput, TOutput> {
   return new ZodValidationPipeline({ schema, extraValidator });
 }
-
-/** Parses an `<input type="number">` string without silent clamping so invalid numbers are caught by Zod. */
-export function parseNumberInput(raw: string): number {
-  const trimmed = raw.trim();
-  return trimmed === '' ? Number.NaN : Number(trimmed);
-}
-
-/** Formats a finite numeric draft state back to an `<input type="number">` controlled value. */
-export function formatNumberInput(value: number): string {
-  return Number.isFinite(value) ? String(value) : '';
-}

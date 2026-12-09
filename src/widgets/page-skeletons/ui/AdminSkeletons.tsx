@@ -1,0 +1,226 @@
+import { Card } from '@/shared/ui/card';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { TableSkeleton } from '@/shared/ui/table-skeleton';
+import {
+  AdminFilterToolbarSkeleton,
+  AdminKpiGridSkeleton,
+  AdminPageHeaderSkeleton,
+} from './SkeletonBlocks';
+
+export function AdminGenericSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat halaman admin"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
+    >
+      <AdminPageHeaderSkeleton />
+      <AdminFilterToolbarSkeleton />
+      <GroupedSection>
+        <GroupedList>
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <GroupedListItem key={idx} className="flex items-center justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-5 w-64 max-w-[70vw]" />
+                <Skeleton className="h-3.5 w-80 max-w-full" />
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Skeleton className="h-6 w-20 rounded-md" />
+                <Skeleton className="size-8 rounded-lg" />
+              </div>
+            </GroupedListItem>
+          ))}
+        </GroupedList>
+      </GroupedSection>
+    </div>
+  );
+}
+
+export function AdminInterviewDetailSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat detail wawancara"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6"
+    >
+      <div className="-mx-4 bg-background px-4 md:-mx-6 md:px-6">
+        <div className="flex h-14 items-center justify-between gap-3">
+          <Skeleton className="h-7 w-72 max-w-[65vw] rounded-lg" />
+          <div className="flex shrink-0 items-center gap-2">
+            <Skeleton className="h-6 w-24 rounded-full" />
+            <Skeleton className="size-9 rounded-xl" />
+          </div>
+        </div>
+      </div>
+
+      <AdminKpiGridSkeleton count={4} />
+      <AdminFilterToolbarSkeleton />
+      <TableSkeleton columns={5} rows={6} />
+    </div>
+  );
+}
+
+export function AdminSessionsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat daftar jawaban masuk"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
+    >
+      <AdminPageHeaderSkeleton hasAction={false} />
+      <AdminFilterToolbarSkeleton />
+      <TableSkeleton columns={5} rows={7} />
+    </div>
+  );
+}
+
+export function AdminSessionDetailSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat detail jawaban sesi"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
+    >
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Skeleton className="h-7 w-72 max-w-[70vw] rounded-lg" />
+          <Skeleton className="h-6 w-24 rounded-full" />
+        </div>
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Skeleton className="h-10 w-full rounded-xl sm:max-w-md" />
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="size-9 rounded-xl" />
+          <Skeleton className="size-9 rounded-xl" />
+        </div>
+      </div>
+
+      <GroupedSection>
+        <GroupedList>
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <GroupedListItem
+              key={idx}
+              className="flex flex-col gap-4 p-4 sm:flex-row sm:items-stretch sm:gap-5 sm:p-5"
+            >
+              <Skeleton className="h-28 w-full shrink-0 rounded-xl sm:h-32 sm:w-32" />
+              <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-1 items-start gap-3">
+                    <Skeleton className="size-11 shrink-0 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-36" />
+                      <Skeleton className="h-5 w-4/5" />
+                    </div>
+                  </div>
+                  <Skeleton className="size-9 shrink-0 rounded-xl" />
+                </div>
+                <div className="space-y-1.5">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-3/4" />
+                </div>
+                <Skeleton className="h-14 w-full rounded-md" />
+              </div>
+            </GroupedListItem>
+          ))}
+        </GroupedList>
+      </GroupedSection>
+    </div>
+  );
+}
+
+export function AdminArchiveSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat penyimpanan dan arsip"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
+    >
+      <AdminPageHeaderSkeleton />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, idx) => (
+          <Card key={idx} variant="tray" className="p-1.5">
+            <div className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="size-9 rounded-lg" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
+                <Skeleton className="size-8 rounded-lg" />
+              </div>
+              <Skeleton className="h-7 w-24" />
+              <Skeleton className="h-2.5 w-full rounded-full" />
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+          </Card>
+        ))}
+      </div>
+      <GroupedSection>
+        <GroupedList>
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <GroupedListItem key={idx} className="flex items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-3.5 w-64" />
+              </div>
+              <Skeleton className="h-9 w-24 rounded-xl" />
+            </GroupedListItem>
+          ))}
+        </GroupedList>
+      </GroupedSection>
+    </div>
+  );
+}
+
+export function AdminWorkspaceSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat pemilih workspace"
+      className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col items-center justify-center gap-6 px-4 py-10"
+    >
+      <div className="flex w-full items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <Skeleton className="size-8 rounded-lg" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-3.5 w-64" />
+          </div>
+        </div>
+        <Skeleton className="h-9 w-24 rounded-xl" />
+      </div>
+
+      <Card variant="tray" className="w-full p-1.5">
+        <div className="space-y-3 rounded-xl bg-card p-5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
+          <Skeleton className="h-5 w-40" />
+          <div className="space-y-2.5 pt-2">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="flex items-center justify-between rounded-xl border border-border/60 p-3"
+              >
+                <div className="flex items-center gap-3">
+                  <Skeleton className="size-9 rounded-lg" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+                <Skeleton className="h-8 w-16 rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}

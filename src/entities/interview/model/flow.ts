@@ -27,11 +27,42 @@ export function nextId(question: Question, answer: ActiveAnswer): string {
   }
 }
 
+export function advanceDisabledQuestion(q: Question): string {
+  switch (q.type) {
+    case 'open':
+      return q.next;
+    case 'binary':
+      return q.negative.next;
+    case 'end':
+      return q.id;
+  }
+}
+
+export function resolveActiveCursor(
+  byId: ReadonlyMap<string, Question>,
+  startTargetId: string,
+): string {
+  let cursor = startTargetId;
+  const visited = new Set<string>();
+  while (!visited.has(cursor)) {
+    visited.add(cursor);
+    const question = byId.get(cursor);
+    if (!question) {
+      throw new Error(`Unknown question "${cursor}".`);
+    }
+    if (question.type === 'end' || !question.disabled) {
+      return cursor;
+    }
+    cursor = advanceDisabledQuestion(question);
+  }
+  throw new Error('Cycle detected while resolving active interview question.');
+}
+
 export function deriveFlow(def: InterviewDefinition, answers: ActiveAnswer[]): FlowState {
   const byId = new Map(def.questions.map((q) => [q.id, q] as const));
   const answered = new Map(answers.map((a) => [a.questionId, a] as const));
   const path: string[] = [];
-  let cursor = def.start;
+  let cursor = resolveActiveCursor(byId, def.start);
 
   for (let guard = 0; guard <= def.questions.length; guard++) {
     const question = byId.get(cursor);
@@ -46,7 +77,7 @@ export function deriveFlow(def: InterviewDefinition, answers: ActiveAnswer[]): F
     if (!answer) {
       return { path, currentId: cursor, complete: false };
     }
-    cursor = nextId(question, answer);
+    cursor = resolveActiveCursor(byId, nextId(question, answer));
   }
 
   throw new Error('Cycle detected while deriving interview flow.');
