@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import { PAGE_ROUTES } from '@/shared/config';
 
-const isAdminRoute = createRouteMatcher(['/admin(.*)', '/api/admin(.*)']);
-const isWorkspaceRoute = createRouteMatcher(['/admin/workspace(.*)']);
-const isLegacyLoginRoute = createRouteMatcher(['/admin/login(.*)']);
+const isAdminRoute = createRouteMatcher([`${PAGE_ROUTES.ADMIN_HOME}(.*)`, '/api/admin(.*)']);
+const isWorkspaceRoute = createRouteMatcher([`${PAGE_ROUTES.ADMIN_WORKSPACE}(.*)`]);
+const isLegacyLoginRoute = createRouteMatcher([`${PAGE_ROUTES.ADMIN_LOGIN}(.*)`]);
 
 export default clerkMiddleware(async (auth, req) => {
   if (isLegacyLoginRoute(req)) {
-    return NextResponse.redirect(new URL('/sign-in', req.url));
+    const signInUrl = new URL(PAGE_ROUTES.SIGN_IN, req.url);
+    signInUrl.searchParams.set('redirect_url', PAGE_ROUTES.ADMIN_HOME);
+    return NextResponse.redirect(signInUrl);
   }
 
   if (!isAdminRoute(req)) {
@@ -37,7 +40,7 @@ export default clerkMiddleware(async (auth, req) => {
         { status: 403 },
       );
     }
-    return NextResponse.redirect(new URL('/admin/workspace', req.url));
+    return NextResponse.redirect(new URL(PAGE_ROUTES.ADMIN_WORKSPACE, req.url));
   }
 
   return NextResponse.next();
