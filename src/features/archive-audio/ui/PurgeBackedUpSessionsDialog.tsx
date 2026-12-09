@@ -89,7 +89,7 @@ export function PurgeBackedUpSessionsDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="w-fit min-w-[min(24rem,calc(100vw-2rem))] max-w-[min(34rem,calc(100vw-2rem))] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Purge Sesi &amp; Jawaban Ter-backup</DialogTitle>
           <DialogDescription>

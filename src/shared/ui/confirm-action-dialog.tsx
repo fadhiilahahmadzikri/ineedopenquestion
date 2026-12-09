@@ -70,10 +70,7 @@ export function ConfirmActionDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <AlertDialogContent
-        size={children || backupAction ? 'default' : 'sm'}
-        className={backupAction ? 'sm:max-w-md' : undefined}
-      >
+      <AlertDialogContent size={children || backupAction ? 'default' : 'sm'}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? (

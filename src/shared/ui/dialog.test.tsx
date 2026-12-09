@@ -9,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog';
+import { ConfirmActionDialog } from './confirm-action-dialog';
 import {
   Dialog,
   DialogContent,
@@ -95,5 +96,33 @@ describe('Clerk nested tray-and-card Dialog & AlertDialog shell', () => {
     expect(card).toHaveClass('bg-card', 'rounded-xl');
     expect(card?.contains(footer)).toBe(false);
     expect(tray?.contains(footer)).toBe(true);
+  });
+
+  it('hugs content width and allows wrapping for multi-button ConfirmActionDialog with backupAction', () => {
+    render(
+      <ConfirmActionDialog
+        open
+        onOpenChange={() => {}}
+        title='Hapus permanen sesi "Sumanto"?'
+        description="Semua data akan dihapus permanen."
+        confirmLabel="Hapus Permanen"
+        variant="destructive"
+        backupAction={{
+          label: 'Backup & Hapus',
+          onConfirmWithBackup: () => {},
+        }}
+        onConfirm={() => {}}
+      />,
+    );
+
+    const tray = document.querySelector('[data-slot="alert-dialog-content"]');
+    const footer = document.querySelector('[data-slot="alert-dialog-footer"]');
+
+    expect(tray).toHaveAttribute('data-size', 'default');
+    expect(tray).toHaveClass('w-fit');
+    expect(footer).toHaveClass('sm:flex-wrap');
+    expect(screen.getByRole('button', { name: 'Batal' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Backup & Hapus' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hapus Permanen' })).toBeInTheDocument();
   });
 });
