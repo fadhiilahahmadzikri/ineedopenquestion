@@ -8,7 +8,6 @@ import {
 } from '@/entities/answer/server';
 import { appendSessionEvents, type SessionWithInterview } from '@/entities/session/server';
 import {
-  AUDIO_BUCKET_NAME,
   BACKGROUND_STT_TIMEOUT_MS,
   LIVE_STT_CONFIG,
   MIME_TYPES,
@@ -19,8 +18,8 @@ import {
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
+import { getStorageDriverById } from '@/shared/api/server';
 import { getSttProvider } from '@/shared/lib/stt/index.server';
-import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 import type { TranscribeRequest, TranscribeResponse } from './contracts';
 
 async function runSttProvider(
@@ -83,19 +82,30 @@ export async function transcribeAnswerUseCase(
     return err(appError(ERROR_CODES.INVALID_PATH, 'Invalid question id for transcription.', 400));
   }
 
-  const supabase = getSupabaseSecretClient();
-  const { data: downloaded, error } = await supabase.storage
-    .from(AUDIO_BUCKET_NAME)
-    .download(input.audioPath);
+  const driverRes = getStorageDriverById(input.provider);
+  if (!driverRes.ok) {
+    return driverRes;
+  }
 
-  if (error || !downloaded) {
+  const downloadRes = await driverRes.value.download({
+    kind: 'audio',
+    key: input.audioPath,
+  });
+  if (!downloadRes.ok) {
+    return downloadRes;
+  }
+  if (!downloadRes.value) {
     return err(
       appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Uploaded audio file could not be downloaded.', 404),
     );
   }
 
-  const audioBuffer = await downloaded.arrayBuffer();
-  const mime = input.mime || downloaded.type || 'audio/webm';
+  const bytes = downloadRes.value;
+  const audioBuffer = bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength,
+  ) as ArrayBuffer;
+  const mime = input.mime || 'audio/webm';
   const sttRes = await runSttProvider(audioBuffer, mime, session.definition.locale);
   if (!sttRes.ok) {
     return sttRes;
@@ -181,7 +191,7 @@ export async function transcribeSavedAnswerUseCase(
       }
     }
 
-    if (!row.audioPath || row.audioArchivedAt) {
+    if (!row.audioPath || !row.audioStorageProvider || row.audioArchivedAt) {
       await failSavedAnswerTranscription(
         sessionId,
         answerId,
@@ -197,12 +207,31 @@ export async function transcribeSavedAnswerUseCase(
       return err(appError(ERROR_CODES.FORBIDDEN, 'Audio path does not belong to this session.', 403));
     }
 
-    const supabase = getSupabaseSecretClient();
-    const { data: downloaded, error } = await supabase.storage
-      .from(AUDIO_BUCKET_NAME)
-      .download(row.audioPath);
+    const driverRes = getStorageDriverById(row.audioStorageProvider);
+    if (!driverRes.ok) {
+      await failSavedAnswerTranscription(
+        sessionId,
+        answerId,
+        row.questionId,
+        driverRes.error.code,
+      );
+      return driverRes;
+    }
 
-    if (error || !downloaded) {
+    const downloadRes = await driverRes.value.download({
+      kind: 'audio',
+      key: row.audioPath,
+    });
+    if (!downloadRes.ok) {
+      await failSavedAnswerTranscription(
+        sessionId,
+        answerId,
+        row.questionId,
+        downloadRes.error.code,
+      );
+      return downloadRes;
+    }
+    if (!downloadRes.value) {
       await failSavedAnswerTranscription(
         sessionId,
         answerId,
@@ -214,8 +243,12 @@ export async function transcribeSavedAnswerUseCase(
       );
     }
 
-    const audioBuffer = await downloaded.arrayBuffer();
-    const mime = row.audioMime || downloaded.type || 'audio/webm';
+    const bytes = downloadRes.value;
+    const audioBuffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    ) as ArrayBuffer;
+    const mime = row.audioMime || 'audio/webm';
     const sttRes = await runSttProvider(
       audioBuffer,
       mime,

@@ -13,6 +13,7 @@ import {
   type AudioStorageStats,
   type SupabaseDatabaseQuotaStats,
 } from '@/entities/answer';
+import type { StorageProviderId } from '@/shared/api';
 import { formatBytes } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -24,6 +25,7 @@ import { Spinner } from '@/shared/ui/spinner';
 interface StorageUsageCardProps {
   stats: AudioStorageStats;
   dbStats: SupabaseDatabaseQuotaStats;
+  activeProvider?: StorageProviderId;
   purging: boolean;
   onPurgeAlreadyArchived: () => void;
   onOpenPurgeSessions: () => void;
@@ -39,6 +41,7 @@ interface StatusKpiItem {
 export function StorageUsageCard({
   stats,
   dbStats,
+  activeProvider,
   purging,
   onPurgeAlreadyArchived,
   onOpenPurgeSessions,
@@ -82,6 +85,7 @@ export function StorageUsageCard({
       <SupabaseQuotaKpiGrid
         stats={stats}
         dbStats={dbStats}
+        activeProvider={activeProvider}
         storageAction={
           stats.archivedStillInStorageCount > 0 ? (
             <Button
@@ -147,7 +151,7 @@ export function StorageUsageCard({
         open={confirmCleanupOpen}
         onOpenChange={setConfirmCleanupOpen}
         title="Kosongkan file audio terarsip?"
-        description={`${stats.archivedStillInStorageCount} file rekaman di bucket Supabase Storage yang sudah ter-backup akan dihapus permanen. Data transkrip dan sesi di database tetap tersimpan.`}
+        description={`${stats.archivedStillInStorageCount} file rekaman di object storage yang sudah ter-backup akan dihapus permanen. Data transkrip dan sesi di database tetap tersimpan.`}
         confirmLabel="Bersihkan Storage"
         pendingLabel="Membersihkan..."
         variant="destructive"

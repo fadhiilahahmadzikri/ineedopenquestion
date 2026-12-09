@@ -23,6 +23,9 @@ export const API_ROUTES = {
   SESSION_DETAIL: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}`,
   SESSION_AUDIO_UPLOAD: (sessionId: string) =>
     `/api/sessions/${encodeURIComponent(sessionId)}/audio-upload`,
+  SESSION_SELFIE_UPLOAD: (sessionId: string) =>
+    `/api/sessions/${encodeURIComponent(sessionId)}/selfie-upload`,
+  SESSION_SELFIE: (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/selfie`,
   SESSION_TRANSCRIBE: (sessionId: string) =>
     `/api/sessions/${encodeURIComponent(sessionId)}/transcribe`,
   SESSION_TRANSCRIBE_LIVE: (sessionId: string) =>
@@ -40,6 +43,9 @@ export const API_ROUTES = {
     `/api/admin/sessions/${encodeURIComponent(sessionId)}`,
   ADMIN_ANSWER_AUDIO: (sessionId: string, answerId: string, download?: boolean) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/audio${download ? '?download=1' : ''}`,
+  ADMIN_SESSION_SELFIE: (sessionId: string, download?: boolean) =>
+    `/api/admin/sessions/${encodeURIComponent(sessionId)}/selfie${download ? '?download=1' : ''}`,
+  ADMIN_STORAGE_CONFIG: '/api/admin/storage/config',
   ADMIN_ANSWER_TRANSCRIBE: (sessionId: string, answerId: string) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/transcribe`,
   ADMIN_INTERVIEWS_PUBLISH: '/api/admin/interviews/publish',

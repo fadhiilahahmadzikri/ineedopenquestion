@@ -1,6 +1,6 @@
 import 'server-only';
 import { listActiveAnswers } from '@/entities/answer/server';
-import { deriveFlow } from '@/entities/interview';
+import { deriveFlow, resolveSelfieConfig } from '@/entities/interview';
 import {
   appendSessionEvents,
   markSessionCompleted,
@@ -30,6 +30,17 @@ export async function completeSessionUseCase(
       appError(
         ERROR_CODES.INCOMPLETE_FLOW,
         'Cannot complete interview before reaching the end.',
+        422,
+      ),
+    );
+  }
+
+  const selfieConfig = resolveSelfieConfig(session.definition);
+  if (selfieConfig.mode === 'required' && !session.selfiePath) {
+    return err(
+      appError(
+        ERROR_CODES.SELFIE_REQUIRED,
+        'Foto selfie wajib diambil sebelum menyelesaikan wawancara.',
         422,
       ),
     );

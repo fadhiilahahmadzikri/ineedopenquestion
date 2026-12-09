@@ -1,7 +1,13 @@
 'use client';
 
-import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
+import { CameraIcon } from 'lucide-react';
+import {
+  INTERVIEW_FIELD_LIMITS,
+  type SelfieAspectRatio,
+  type SelfieMode,
+} from '@/entities/interview';
 import { formatNumberInput, parseNumberInput } from '@/shared/model';
+import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
@@ -234,6 +240,115 @@ export function InterviewAdvancedSettingsCard({
             />
             <span>Tampilkan halaman ulasan akhir</span>
           </label>
+        </div>
+
+        <div className="space-y-3 border-t border-border/60 pt-4">
+          <div className="flex items-center gap-2">
+            <CameraIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-medium text-foreground">Dokumentasi Foto Selfie</p>
+              <p className="text-xs text-muted-foreground">
+                Diambil di akhir wawancara setelah narasumber meninjau jawaban, sebelum pengiriman
+                akhir.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field>
+              <FieldLabel>Kebutuhan Selfie</FieldLabel>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kebutuhan Selfie">
+                {(
+                  [
+                    { value: 'disabled', label: 'Nonaktif' },
+                    { value: 'optional', label: 'Opsional' },
+                    { value: 'required', label: 'Wajib' },
+                  ] as ReadonlyArray<{ value: SelfieMode; label: string }>
+                ).map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    size="sm"
+                    variant={draft.selfieMode === option.value ? 'default' : 'outline'}
+                    role="radio"
+                    aria-checked={draft.selfieMode === option.value}
+                    onClick={() => onUpdateDraft({ selfieMode: option.value })}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+            </Field>
+
+            {draft.selfieMode !== 'disabled' ? (
+              <Field>
+                <FieldLabel>Rasio Bingkai Kamera</FieldLabel>
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="radiogroup"
+                  aria-label="Rasio Bingkai Kamera"
+                >
+                  {(
+                    [
+                      { value: '1:1', label: '1:1 Persegi' },
+                      { value: '4:3', label: '4:3 Lanskap' },
+                      { value: '16:9', label: '16:9 Lebar' },
+                      { value: 'custom', label: 'Kustom' },
+                    ] as ReadonlyArray<{ value: SelfieAspectRatio; label: string }>
+                  ).map((ratio) => (
+                    <Button
+                      key={ratio.value}
+                      type="button"
+                      size="sm"
+                      variant={draft.selfieAspectRatio === ratio.value ? 'default' : 'outline'}
+                      role="radio"
+                      aria-checked={draft.selfieAspectRatio === ratio.value}
+                      onClick={() => onUpdateDraft({ selfieAspectRatio: ratio.value })}
+                    >
+                      {ratio.label}
+                    </Button>
+                  ))}
+                </div>
+              </Field>
+            ) : null}
+          </div>
+
+          {draft.selfieMode !== 'disabled' && draft.selfieAspectRatio === 'custom' ? (
+            <div className="grid max-w-sm grid-cols-2 gap-3 rounded-xl border border-border/60 bg-muted/20 p-3">
+              <Field>
+                <FieldLabel htmlFor="builder-selfie-width">Rasio Lebar</FieldLabel>
+                <Input
+                  id="builder-selfie-width"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={formatNumberInput(draft.selfieCustomWidth)}
+                  onChange={(e) => {
+                    const parsed = parseNumberInput(e.target.value);
+                    onUpdateDraft({
+                      selfieCustomWidth: parsed !== undefined ? Math.max(1, Math.min(100, parsed)) : 1,
+                    });
+                  }}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="builder-selfie-height">Rasio Tinggi</FieldLabel>
+                <Input
+                  id="builder-selfie-height"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={formatNumberInput(draft.selfieCustomHeight)}
+                  onChange={(e) => {
+                    const parsed = parseNumberInput(e.target.value);
+                    onUpdateDraft({
+                      selfieCustomHeight: parsed !== undefined ? Math.max(1, Math.min(100, parsed)) : 1,
+                    });
+                  }}
+                />
+              </Field>
+            </div>
+          ) : null}
         </div>
       </CardContent>
     </Card>

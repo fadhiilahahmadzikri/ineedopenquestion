@@ -32,6 +32,10 @@ export interface ExportSessionRecord {
   status: string;
   startedAt: string;
   completedAt: string | null;
+  selfieUrl?: string | null;
+  selfieDownloadUrl?: string | null;
+  selfieFile?: string | null;
+  selfieCapturedAt?: string | null;
   answers: ExportAnswerRecord[];
 }
 

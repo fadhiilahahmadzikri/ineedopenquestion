@@ -31,8 +31,15 @@ export {
   openQuestionSchema,
   qidSchema,
   questionSchema,
+  resolveSelfieConfig,
+  selfieAspectRatioSchema,
+  selfieModeSchema,
+  selfieSettingsSchema,
   type BinaryQuestion,
   type InterviewDefinition,
   type Question,
+  type ResolvedSelfieConfig,
+  type SelfieAspectRatio,
+  type SelfieMode,
 } from './model/schema';
 export { validateInterview, type ValidationIssue } from './model/validate';

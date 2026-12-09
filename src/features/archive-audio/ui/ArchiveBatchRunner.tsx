@@ -271,7 +271,7 @@ export function ArchiveBatchRunner({
               {deleteAfterSend ? <Badge>Dipilih</Badge> : null}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Kirim ZIP ke webhook, lalu hapus file audio asli dari Supabase Storage untuk menghemat
+              Kirim ZIP ke webhook, lalu hapus file audio asli dari object storage untuk menghemat
               kuota.
             </p>
           </button>
@@ -430,8 +430,8 @@ export function ArchiveBatchRunner({
         }
         description={
           deleteAfterSend
-            ? 'Paket ZIP akan dikirim ke saluran terpilih lalu rekaman audio sumber di Supabase Storage otomatis dibersihkan.'
-            : 'Paket ZIP akan dikirim ke saluran terpilih sambil tetap menyimpan rekaman asli di Supabase Storage.'
+            ? 'Paket ZIP akan dikirim ke saluran terpilih lalu rekaman audio sumber di object storage otomatis dibersihkan.'
+            : 'Paket ZIP akan dikirim ke saluran terpilih sambil tetap menyimpan rekaman asli di object storage.'
         }
         confirmLabel={pendingAutoLoop ? 'Jalankan Otomatis' : 'Kirim 1 Paket'}
         variant={deleteAfterSend ? 'destructive' : 'default'}

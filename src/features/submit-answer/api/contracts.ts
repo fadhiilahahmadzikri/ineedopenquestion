@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { signedUploadInstructionSchema, storageProviderSchema } from '@/shared/api';
 
 export const transcriptStatusEnumSchema = z.enum(['none', 'pending', 'done', 'failed']);
 
@@ -8,13 +9,11 @@ export const audioUploadRequestSchema = z.strictObject({
   sizeBytes: z.number().int().min(1).max(20 * 1024 * 1024),
 });
 
-export const audioUploadResponseSchema = z.strictObject({
-  path: z.string().min(1),
-  token: z.string().min(1),
-});
+export const audioUploadResponseSchema = signedUploadInstructionSchema;
 
 export const transcribeRequestSchema = z.strictObject({
   answerId: z.uuid(),
+  provider: storageProviderSchema,
   audioPath: z.string().min(1),
   questionId: z.string().min(1),
   mime: z.string().min(1).max(100).optional(),
@@ -35,6 +34,7 @@ export const commitAnswerRequestSchema = z.strictObject({
   transcriptConfidence: z.number().min(0).max(1).nullable(),
   audio: z
     .strictObject({
+      provider: storageProviderSchema,
       path: z.string().min(1),
       mime: z.string().min(1),
       durationMs: z.number().int().min(0),

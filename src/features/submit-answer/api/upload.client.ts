@@ -1,5 +1,5 @@
-import { createSupabaseBrowserClient, fetchJson } from '@/shared/api';
-import { API_ROUTES, AUDIO_BUCKET_NAME, HTTP_HEADERS, MIME_TYPES } from '@/shared/config';
+import { fetchJson, uploadBlobWithInstruction, type StorageProviderId } from '@/shared/api';
+import { API_ROUTES, HTTP_HEADERS, MIME_TYPES } from '@/shared/config';
 import { baseMime } from '@/shared/lib/voice';
 import {
   audioUploadResponseSchema,
@@ -12,7 +12,7 @@ export async function uploadAnswerAudio(
   answerId: string,
   blob: Blob,
   mime: string,
-): Promise<{ path: string; mime: string; sizeBytes: number }> {
+): Promise<{ provider: StorageProviderId; path: string; mime: string; sizeBytes: number }> {
   const normalizedMime = baseMime(mime || blob.type || 'audio/webm');
   const signed = await fetchJson(
     API_ROUTES.SESSION_AUDIO_UPLOAD(sessionId),
@@ -27,19 +27,10 @@ export async function uploadAnswerAudio(
     },
   );
 
-  const supabase = createSupabaseBrowserClient();
-  const { error } = await supabase.storage
-    .from(AUDIO_BUCKET_NAME)
-    .uploadToSignedUrl(signed.path, signed.token, blob, {
-      contentType: normalizedMime,
-      upsert: true,
-    });
-
-  if (error) {
-    throw new Error(`Storage upload failed: ${error.message}`);
-  }
+  await uploadBlobWithInstruction(signed, blob, normalizedMime);
 
   return {
+    provider: signed.provider,
     path: signed.path,
     mime: mime || normalizedMime,
     sizeBytes: blob.size,

@@ -9,6 +9,7 @@ import {
   sessionEvents,
   sqlUuidList,
 } from '@/shared/lib/db';
+import type { StorageProviderId } from '@/shared/api';
 import type { AudioStorageStats, UnarchivedAudioCandidate } from '../model/types';
 
 function buildInterviewScopeConditions(interviewScope?: string | string[]) {
@@ -27,28 +28,54 @@ export async function getAudioStorageStats(
 ): Promise<AudioStorageStats> {
   const db = getDb();
   const baseConds = [isNotNull(answers.audioPath), ...buildInterviewScopeConditions(interviewScope)];
+  const sessionScopeConds =
+    typeof interviewScope === 'string'
+      ? [eq(interviewSessions.interviewId, interviewScope)]
+      : Array.isArray(interviewScope) && interviewScope.length > 0
+        ? [inArray(interviewSessions.interviewId, interviewScope)]
+        : [];
   const archivedPurgeCondition =
     protectedSessionIds.length > 0
       ? sql`${answers.audioArchivedAt} is not null and ${interviewSessions.id} not in (${sqlUuidList(protectedSessionIds)})`
       : sql`${answers.audioArchivedAt} is not null`;
 
-  const [row] = await db
-    .select({
-      storedFileCount: sql<number>`count(*)::int`,
-      storedTotalBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}), 0)::bigint`,
-      unarchivedCompletedCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'completed')::int`,
-      unarchivedCompletedBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'completed'), 0)::bigint`,
-      unarchivedAbandonedCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'abandoned')::int`,
-      unarchivedAbandonedBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'abandoned'), 0)::bigint`,
-      unarchivedInProgressCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'in_progress')::int`,
-      unarchivedInProgressBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'in_progress'), 0)::bigint`,
-      archivedStillInStorageCount: sql<number>`count(*) filter (where ${archivedPurgeCondition})::int`,
-      archivedStillInStorageBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${archivedPurgeCondition}), 0)::bigint`,
-    })
-    .from(answers)
-    .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-    .where(and(...baseConds));
+  const [[row], [selfieRow]] = await Promise.all([
+    db
+      .select({
+        storedFileCount: sql<number>`count(*)::int`,
+        storedTotalBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}), 0)::bigint`,
+        unarchivedCompletedCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'completed')::int`,
+        unarchivedCompletedBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'completed'), 0)::bigint`,
+        unarchivedAbandonedCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'abandoned')::int`,
+        unarchivedAbandonedBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'abandoned'), 0)::bigint`,
+        unarchivedInProgressCount: sql<number>`count(*) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'in_progress')::int`,
+        unarchivedInProgressBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioArchivedAt} is null and ${interviewSessions.status} = 'in_progress'), 0)::bigint`,
+        archivedStillInStorageCount: sql<number>`count(*) filter (where ${archivedPurgeCondition})::int`,
+        archivedStillInStorageBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${archivedPurgeCondition}), 0)::bigint`,
+        r2AudioFileCount: sql<number>`count(*) filter (where ${answers.audioStorageProvider} = 'r2')::int`,
+        r2AudioBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioStorageProvider} = 'r2'), 0)::bigint`,
+        supabaseAudioFileCount: sql<number>`count(*) filter (where ${answers.audioStorageProvider} = 'supabase')::int`,
+        supabaseAudioBytes: sql<number>`coalesce(sum(${answers.audioSizeBytes}) filter (where ${answers.audioStorageProvider} = 'supabase'), 0)::bigint`,
+      })
+      .from(answers)
+      .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+      .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+      .where(and(...baseConds)),
+    db
+      .select({
+        r2SelfieFileCount: sql<number>`count(*) filter (where ${interviewSessions.selfieStorageProvider} = 'r2')::int`,
+        r2SelfieBytes: sql<number>`coalesce(sum(${interviewSessions.selfieSizeBytes}) filter (where ${interviewSessions.selfieStorageProvider} = 'r2'), 0)::bigint`,
+        supabaseSelfieFileCount: sql<number>`count(*) filter (where ${interviewSessions.selfieStorageProvider} = 'supabase')::int`,
+        supabaseSelfieBytes: sql<number>`coalesce(sum(${interviewSessions.selfieSizeBytes}) filter (where ${interviewSessions.selfieStorageProvider} = 'supabase'), 0)::bigint`,
+      })
+      .from(interviewSessions)
+      .where(and(isNotNull(interviewSessions.selfiePath), ...sessionScopeConds)),
+  ]);
+
+  const r2AudioBytes = Number(row?.r2AudioBytes ?? 0);
+  const r2SelfieBytes = Number(selfieRow?.r2SelfieBytes ?? 0);
+  const supabaseAudioBytes = Number(row?.supabaseAudioBytes ?? 0);
+  const supabaseSelfieBytes = Number(selfieRow?.supabaseSelfieBytes ?? 0);
 
   return {
     storedFileCount: Number(row?.storedFileCount ?? 0),
@@ -61,6 +88,22 @@ export async function getAudioStorageStats(
     unarchivedInProgressBytes: Number(row?.unarchivedInProgressBytes ?? 0),
     archivedStillInStorageCount: Number(row?.archivedStillInStorageCount ?? 0),
     archivedStillInStorageBytes: Number(row?.archivedStillInStorageBytes ?? 0),
+    byProvider: {
+      r2: {
+        audioFileCount: Number(row?.r2AudioFileCount ?? 0),
+        audioBytes: r2AudioBytes,
+        selfieFileCount: Number(selfieRow?.r2SelfieFileCount ?? 0),
+        selfieBytes: r2SelfieBytes,
+        totalBytes: r2AudioBytes + r2SelfieBytes,
+      },
+      supabase: {
+        audioFileCount: Number(row?.supabaseAudioFileCount ?? 0),
+        audioBytes: supabaseAudioBytes,
+        selfieFileCount: Number(selfieRow?.supabaseSelfieFileCount ?? 0),
+        selfieBytes: supabaseSelfieBytes,
+        totalBytes: supabaseAudioBytes + supabaseSelfieBytes,
+      },
+    },
   };
 }
 
@@ -122,6 +165,7 @@ export async function listUnarchivedAudioCandidates(options: {
       transcript: answers.transcript,
       transcriptSource: answers.transcriptSource,
       audioPath: answers.audioPath,
+      audioStorageProvider: answers.audioStorageProvider,
       audioMime: answers.audioMime,
       audioDurationMs: answers.audioDurationMs,
       audioSizeBytes: answers.audioSizeBytes,
@@ -136,7 +180,10 @@ export async function listUnarchivedAudioCandidates(options: {
     .limit(options.limit);
 
   return rows
-    .filter((r): r is typeof r & { audioPath: string } => Boolean(r.audioPath))
+    .filter(
+      (r): r is typeof r & { audioPath: string; audioStorageProvider: StorageProviderId } =>
+        Boolean(r.audioPath && r.audioStorageProvider),
+    )
     .map((r) => ({
       answerId: r.answerId,
       sessionId: r.sessionId,
@@ -150,6 +197,7 @@ export async function listUnarchivedAudioCandidates(options: {
       transcript: r.transcript,
       transcriptSource: r.transcriptSource,
       audioPath: r.audioPath,
+      audioStorageProvider: r.audioStorageProvider,
       audioMime: r.audioMime ?? 'audio/webm',
       audioDurationMs: r.audioDurationMs,
       audioSizeBytes: Number(r.audioSizeBytes ?? 0),
@@ -236,7 +284,14 @@ export async function countPendingBackupForDestinations(
 export async function listPurgeableArchivedAudio(options?: {
   limit?: number;
   protectedSessionIds?: string[];
-}): Promise<Array<{ answerId: string; sessionId: string; audioPath: string }>> {
+}): Promise<
+  Array<{
+    answerId: string;
+    sessionId: string;
+    audioPath: string;
+    audioStorageProvider: StorageProviderId;
+  }>
+> {
   const db = getDb();
   const limit = options?.limit ?? 500;
   const protectedSessionIds = options?.protectedSessionIds ?? [];
@@ -250,6 +305,7 @@ export async function listPurgeableArchivedAudio(options?: {
       answerId: answers.id,
       sessionId: answers.sessionId,
       audioPath: answers.audioPath,
+      audioStorageProvider: answers.audioStorageProvider,
     })
     .from(answers)
     .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
@@ -257,7 +313,10 @@ export async function listPurgeableArchivedAudio(options?: {
     .orderBy(asc(answers.createdAt))
     .limit(limit);
 
-  return rows.filter((r): r is typeof r & { audioPath: string } => Boolean(r.audioPath));
+  return rows.filter(
+    (r): r is typeof r & { audioPath: string; audioStorageProvider: StorageProviderId } =>
+      Boolean(r.audioPath && r.audioStorageProvider),
+  );
 }
 
 export async function markAnswersAudioArchivedTx(input: {
@@ -281,7 +340,7 @@ export async function markAnswersAudioArchivedTx(input: {
       .set({
         audioArchivedAt: now,
         ...(input.batchId ? { audioArchiveBatchId: input.batchId } : {}),
-        ...(input.clearAudioPath ? { audioPath: null } : {}),
+        ...(input.clearAudioPath ? { audioPath: null, audioStorageProvider: null } : {}),
       })
       .where(inArray(answers.id, input.answerIds));
 

@@ -1,5 +1,6 @@
 import { API_ROUTES } from '@/shared/config';
 import { formatPolarityLabel } from '@/shared/i18n';
+import { extensionForImageMime } from '@/shared/api';
 import { extensionForMime } from '@/shared/lib/voice';
 import type { ExportAnswerRecord, ExportSessionRecord } from './export-types';
 
@@ -53,6 +54,17 @@ export function buildAudioArchiveFilePath(input: {
   const answerSegment = sanitizeSegment(input.answerId);
   const ext = extensionForMime(input.audioMime ?? 'audio/webm');
   return `audio/${slug}/${sessionSegment}/${paddedNo}-${safeQId}__${answerSegment}.${ext}`;
+}
+
+export function buildSelfieArchiveFilePath(input: {
+  interviewSlug: string;
+  sessionId: string;
+  selfieMime: string | null;
+}): string {
+  const slug = sanitizeSegment(input.interviewSlug || 'wawancara');
+  const sessionSegment = sanitizeSegment(input.sessionId);
+  const ext = extensionForImageMime(input.selfieMime ?? 'image/webp');
+  return `selfies/${slug}/${sessionSegment}.${ext}`;
 }
 
 export function resolveExportAnswersWithDefinition(
@@ -146,6 +158,9 @@ export interface HydratableSessionInput {
   status: string;
   startedAt: Date | string;
   completedAt: Date | string | null;
+  selfiePath?: string | null;
+  selfieMime?: string | null;
+  selfieCapturedAt?: Date | string | null;
   definition: MinimalInterviewDef | Record<string, unknown>;
 }
 
@@ -161,6 +176,7 @@ export function hydrateExportSessions(
       session.definition,
       attempts,
     );
+    const hasSelfie = Boolean(session.selfiePath);
 
     return {
       sessionId: session.sessionId,
@@ -175,6 +191,19 @@ export function hydrateExportSessions(
         session.completedAt instanceof Date
           ? session.completedAt.toISOString()
           : session.completedAt,
+      selfieUrl: hasSelfie ? API_ROUTES.ADMIN_SESSION_SELFIE(session.sessionId) : null,
+      selfieDownloadUrl: hasSelfie ? API_ROUTES.ADMIN_SESSION_SELFIE(session.sessionId, true) : null,
+      selfieFile: hasSelfie
+        ? buildSelfieArchiveFilePath({
+            interviewSlug: session.interviewSlug,
+            sessionId: session.sessionId,
+            selfieMime: session.selfieMime ?? null,
+          })
+        : null,
+      selfieCapturedAt:
+        session.selfieCapturedAt instanceof Date
+          ? session.selfieCapturedAt.toISOString()
+          : (session.selfieCapturedAt ?? null),
       answers,
     };
   });

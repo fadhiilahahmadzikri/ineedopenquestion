@@ -28,6 +28,8 @@ interface AnswerReviewProps {
   firstFailedCode: string | null;
   onRetrySync: () => void;
   onEditQuestion: (questionId: string) => void;
+  onProceed?: () => void;
+  proceedLabel?: string;
 }
 
 export function AnswerReview({
@@ -40,6 +42,8 @@ export function AnswerReview({
   firstFailedCode,
   onRetrySync,
   onEditQuestion,
+  onProceed,
+  proceedLabel,
 }: AnswerReviewProps) {
   const t = useT(definition.locale);
   const [signedItems, setSignedItems] = useState<ReviewAnswerItem[] | null>(null);
@@ -216,12 +220,23 @@ export function AnswerReview({
       </Accordion>
 
       <div className="mt-auto pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <CompleteInterviewButton
-          sessionId={sessionId}
-          slug={slug}
-          locale={definition.locale}
-          disabled={pendingCount > 0 || failedCount > 0}
-        />
+        {onProceed ? (
+          <Button
+            type="button"
+            size="lg"
+            className="h-12 w-full rounded-xl"
+            onClick={onProceed}
+          >
+            {proceedLabel ?? t.continueToSelfie}
+          </Button>
+        ) : (
+          <CompleteInterviewButton
+            sessionId={sessionId}
+            slug={slug}
+            locale={definition.locale}
+            disabled={pendingCount > 0 || failedCount > 0}
+          />
+        )}
       </div>
     </div>
   );

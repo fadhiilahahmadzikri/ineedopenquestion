@@ -9,6 +9,8 @@ import {
   validateQuestionAudioUrl,
   type InterviewDefinition,
   type Question,
+  type SelfieAspectRatio,
+  type SelfieMode,
 } from '@/entities/interview';
 
 export interface BuilderOpenQuestion {
@@ -55,6 +57,10 @@ export interface InterviewBuilderDraft {
   retentionDays: number;
   perAnswerConfirm: boolean;
   finalReview: boolean;
+  selfieMode: SelfieMode;
+  selfieAspectRatio: SelfieAspectRatio;
+  selfieCustomWidth: number;
+  selfieCustomHeight: number;
   startId?: string;
   endId: string;
   endTitle: string;
@@ -102,6 +108,10 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
     retentionDays: DEFAULT_RETENTION_DAYS,
     perAnswerConfirm: true,
     finalReview: true,
+    selfieMode: 'disabled',
+    selfieAspectRatio: '1:1',
+    selfieCustomWidth: 3,
+    selfieCustomHeight: 4,
     endId: END_NODE_ID,
     endTitle: 'Terima kasih!',
     endMessage: 'Semua jawaban Anda sudah tersimpan dengan aman.',
@@ -183,6 +193,10 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     retentionDays: def.settings.retentionDays,
     perAnswerConfirm: def.settings.review.perAnswerConfirm,
     finalReview: def.settings.review.finalReview,
+    selfieMode: def.settings.selfie?.mode ?? 'disabled',
+    selfieAspectRatio: def.settings.selfie?.aspectRatio ?? '1:1',
+    selfieCustomWidth: def.settings.selfie?.customAspectWidth ?? 3,
+    selfieCustomHeight: def.settings.selfie?.customAspectHeight ?? 4,
     startId: def.start,
     endId,
     endTitle: endNode && endNode.type === 'end' ? endNode.title : 'Terima kasih!',
@@ -285,6 +299,26 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         finalReview: draft.finalReview,
       },
       ...(draft.collectRespondentName ? { collectRespondentName: true } : {}),
+      ...(draft.selfieMode !== 'disabled'
+        ? {
+            selfie: {
+              mode: draft.selfieMode,
+              aspectRatio: draft.selfieAspectRatio,
+              ...(draft.selfieAspectRatio === 'custom'
+                ? {
+                    customAspectWidth: Math.max(
+                      1,
+                      Math.min(100, Math.round(draft.selfieCustomWidth || 1)),
+                    ),
+                    customAspectHeight: Math.max(
+                      1,
+                      Math.min(100, Math.round(draft.selfieCustomHeight || 1)),
+                    ),
+                  }
+                : {}),
+            },
+          }
+        : {}),
       maxAnswerSeconds: draft.defaultMaxAnswerSeconds,
       retentionDays: draft.retentionDays,
       consent: {

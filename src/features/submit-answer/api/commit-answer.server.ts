@@ -3,10 +3,10 @@ import { type TranscriptStatus } from '@/entities/answer';
 import { commitAnswerTx, listActiveAnswers } from '@/entities/answer/server';
 import { deriveFlow, offPathAnswerIds, type ActiveAnswer, type Polarity } from '@/entities/interview';
 import { appendSessionEvents, type SessionWithInterview } from '@/entities/session/server';
-import { AUDIO_BUCKET_NAME } from '@/shared/config';
+import { AUDIO_MAX_BYTES } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
-import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
+import { getStorageDriverById } from '@/shared/api/server';
 import type { CommitAnswerRequest, CommitAnswerResponse } from './contracts';
 
 export async function commitAnswerUseCase(
@@ -61,17 +61,25 @@ export async function commitAnswerUseCase(
       return err(appError(ERROR_CODES.FORBIDDEN, 'Invalid audio path prefix.', 403));
     }
 
-    const folder = `${session.interviewId}/${session.id}`;
-    const filename = input.audio.path.slice(folder.length + 1);
-    const supabase = getSupabaseSecretClient();
-    const { data: files, error } = await supabase.storage
-      .from(AUDIO_BUCKET_NAME)
-      .list(folder, { search: filename, limit: 5 });
+    const driverRes = getStorageDriverById(input.audio.provider);
+    if (!driverRes.ok) {
+      return driverRes;
+    }
 
-    if (error || !files?.some((f) => f.name === filename)) {
+    const headRes = await driverRes.value.headObject({
+      kind: 'audio',
+      key: input.audio.path,
+    });
+    if (!headRes.ok) {
+      return headRes;
+    }
+    if (!headRes.value) {
       return err(
         appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Audio object has not been uploaded yet.', 422),
       );
+    }
+    if (headRes.value.contentLength !== null && headRes.value.contentLength > AUDIO_MAX_BYTES) {
+      return err(appError(ERROR_CODES.TOO_LARGE, 'Audio exceeds maximum allowed size.', 413));
     }
   }
 
@@ -102,6 +110,7 @@ export async function commitAnswerUseCase(
     transcriptStatus: initialTranscriptStatus,
     transcriptConfidence: input.transcriptConfidence,
     audioPath: input.audio?.path ?? null,
+    audioStorageProvider: input.audio?.provider ?? null,
     audioMime: input.audio?.mime ?? null,
     audioDurationMs: input.audio?.durationMs ?? null,
     audioSizeBytes: input.audio?.sizeBytes ?? null,
@@ -124,6 +133,7 @@ export async function commitAnswerUseCase(
           inputMethod: input.inputMethod,
           polarity: resolvedPolarity,
           strategy: input.capture.strategy,
+          audioProvider: input.audio?.provider ?? null,
           supersededCount: obsoleteIds.length,
         },
       },

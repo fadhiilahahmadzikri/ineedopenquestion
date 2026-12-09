@@ -12,8 +12,17 @@ const txExecuteMock = vi.fn();
 vi.mock('@/shared/lib/db', async () => {
   const { sql } = await import('drizzle-orm');
   return {
-    answers: { sessionId: 'session_id', audioPath: 'audio_path', id: 'id' },
-    interviewSessions: { id: 'id' },
+    answers: {
+      sessionId: 'session_id',
+      audioPath: 'audio_path',
+      audioStorageProvider: 'audio_storage_provider',
+      id: 'id',
+    },
+    interviewSessions: {
+      id: 'id',
+      selfiePath: 'selfie_path',
+      selfieStorageProvider: 'selfie_storage_provider',
+    },
     sqlUuidList: (ids: string[]) =>
       sql.join(
         ids.map((id) => sql`${id}::uuid`),
@@ -76,14 +85,20 @@ describe('answer-purge repository', () => {
       { session_id: 's1' },
       { session_id: 's-empty' },
     ]);
-    selectMock.mockReturnValueOnce({
-      from: () => ({
-        where: async () => [
-          { sessionId: 's1', audioPath: 'i1/s1/a1.webm' },
-          { sessionId: 's1', audioPath: null },
-        ],
-      }),
-    });
+    selectMock
+      .mockReturnValueOnce({
+        from: () => ({
+          where: async () => [
+            { sessionId: 's1', audioPath: 'i1/s1/a1.webm', audioStorageProvider: 'supabase' },
+            { sessionId: 's1', audioPath: null, audioStorageProvider: null },
+          ],
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: async () => [],
+        }),
+      });
 
     const rows = await listPurgeableBackedUpSessions({
       interviewIds: [
@@ -99,8 +114,13 @@ describe('answer-purge repository', () => {
     expect(compiled.sql).not.toMatch(/::uuid\[\]|=\s*any\(/i);
 
     expect(rows).toEqual([
-      { sessionId: 's1', audioPaths: ['i1/s1/a1.webm'], answerCount: 2 },
-      { sessionId: 's-empty', audioPaths: [], answerCount: 0 },
+      {
+        sessionId: 's1',
+        audioObjects: [{ provider: 'supabase', key: 'i1/s1/a1.webm' }],
+        selfieObject: null,
+        answerCount: 2,
+      },
+      { sessionId: 's-empty', audioObjects: [], selfieObject: null, answerCount: 0 },
     ]);
   });
 

@@ -48,6 +48,7 @@ export const archiveBatchStatusEnum = pgEnum('archive_batch_status', [
   'completed',
   'failed',
 ]);
+export const storageProviderEnum = pgEnum('storage_provider', ['r2', 'supabase']);
 
 export const interviews = pgTable(
   'interviews',
@@ -81,12 +82,31 @@ export const interviewSessions = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    selfieStorageProvider: storageProviderEnum('selfie_storage_provider'),
+    selfiePath: text('selfie_path'),
+    selfieMime: text('selfie_mime'),
+    selfieSizeBytes: bigint('selfie_size_bytes', { mode: 'number' }),
+    selfieWidth: integer('selfie_width'),
+    selfieHeight: integer('selfie_height'),
+    selfieCapturedAt: timestamp('selfie_captured_at', { withTimezone: true }),
   },
   (table) => [
     index('interview_sessions_interview_status_idx').on(
       table.interviewId,
       table.status,
       table.startedAt,
+    ),
+    check(
+      'interview_sessions_selfie_provider_pair_chk',
+      sql`(${table.selfiePath} is null) = (${table.selfieStorageProvider} is null)`,
+    ),
+    check(
+      'interview_sessions_selfie_size_chk',
+      sql`${table.selfieSizeBytes} is null or ${table.selfieSizeBytes} > 0`,
+    ),
+    check(
+      'interview_sessions_selfie_dims_chk',
+      sql`(${table.selfieWidth} is null or ${table.selfieWidth} > 0) and (${table.selfieHeight} is null or ${table.selfieHeight} > 0)`,
     ),
   ],
 );
@@ -143,6 +163,7 @@ export const answers = pgTable(
     transcriptUpdatedAt: timestamp('transcript_updated_at', { withTimezone: true }),
     transcriptConfidence: real('transcript_confidence'),
     audioPath: text('audio_path'),
+    audioStorageProvider: storageProviderEnum('audio_storage_provider'),
     audioMime: text('audio_mime'),
     audioDurationMs: integer('audio_duration_ms'),
     audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
@@ -179,6 +200,10 @@ export const answers = pgTable(
       'answers_transcript_error_only_when_failed_chk',
       sql`${table.transcriptStatus} = 'failed' or ${table.transcriptError} is null`,
     ),
+    check(
+      'answers_audio_provider_pair_chk',
+      sql`${table.audioPath} is null or ${table.audioStorageProvider} is not null`,
+    ),
   ],
 );
 
@@ -209,6 +234,17 @@ export const keepalive = pgTable(
     pingCount: bigint('ping_count', { mode: 'number' }).notNull().default(0),
   },
   (table) => [check('keepalive_id_singleton_chk', sql`${table.id} = 1`)],
+);
+
+export const storageSettings = pgTable(
+  'storage_settings',
+  {
+    id: smallint('id').primaryKey().default(1),
+    activeProvider: storageProviderEnum('active_provider').notNull().default('r2'),
+    updatedBy: uuid('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check('storage_settings_id_singleton_chk', sql`${table.id} = 1`)],
 );
 
 export const dbBackupRuns = pgTable(

@@ -29,6 +29,8 @@ export {
   sessionEvents,
   sessionEventsRelations,
   sessionStatusEnum,
+  storageProviderEnum,
+  storageSettings,
   transcriptSourceEnum,
   transcriptStatusEnum,
 } from './schema';

@@ -2,14 +2,16 @@ import 'server-only';
 export {
   getArchiveOverviewUseCase,
   listArchiveBatches,
-  purgeAlreadyArchivedStorageUseCase,
   runAudioArchiveBatchUseCase,
   type ArchiveBatchDeps,
 } from './api/archive-batch.server';
 export {
+  purgeAlreadyArchivedStorageUseCase,
   purgeBackedUpSessionsUseCase,
+  type PurgeArchivedStorageResult,
   type PurgeBackedUpSessionsDeps,
   type PurgeBackedUpSessionsResult,
+  type PurgeStorageDeps,
 } from './api/archive-purge.server';
 export {
   createDestinationSchema,
@@ -34,4 +36,11 @@ export {
   completeGoogleDriveOAuthUseCase,
   GDRIVE_OAUTH_STATE_COOKIE,
 } from './api/google-drive-oauth.server';
+export {
+  getAdminStorageConfigUseCase,
+  updateAdminStorageConfigUseCase,
+  updateStorageConfigSchema,
+  type AdminStorageConfig,
+  type UpdateStorageConfigInput,
+} from './api/storage-config.server';
 export { discoverTelegramChatsUseCase } from './api/telegram-discover.server';

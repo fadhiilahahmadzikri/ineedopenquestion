@@ -21,6 +21,7 @@ export {
   flushOutbox,
   getOutboxAnswerAudioBlob,
   retryFailedOutbox,
+  waitForAnswerOutboxSettled,
   type OutboxEntry,
 } from './model/outbox';
 export { useOutboxStatus } from './model/use-outbox-status';

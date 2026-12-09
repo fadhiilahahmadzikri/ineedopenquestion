@@ -40,6 +40,21 @@ function collectAudioTasks(sessions: ReadonlyArray<ExportSessionRecord>): ZipAud
   return tasks;
 }
 
+function collectSelfieTasks(
+  sessions: ReadonlyArray<ExportSessionRecord>,
+): Array<{ archivePath: string; streamUrl: string }> {
+  const tasks: Array<{ archivePath: string; streamUrl: string }> = [];
+  for (const session of sessions) {
+    if (session.selfieUrl && session.selfieFile) {
+      tasks.push({
+        archivePath: session.selfieFile,
+        streamUrl: session.selfieUrl,
+      });
+    }
+  }
+  return tasks;
+}
+
 function compressZipAsync(entries: AsyncZippable, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -133,6 +148,28 @@ export async function buildClientExportZipBlob(options: {
 
   if (totalAudio > 0) {
     await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  }
+
+  const selfieTasks = collectSelfieTasks(sessions);
+  for (const selfieTask of selfieTasks) {
+    if (signal?.aborted) {
+      throw new DOMException('Ekspor ZIP dibatalkan.', 'AbortError');
+    }
+    const res = await fetch(selfieTask.streamUrl, {
+      credentials: 'same-origin',
+      signal,
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('Sesi login admin berakhir. Silakan login kembali.');
+    }
+    if (res.ok) {
+      const buf = await res.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      audioEntries[selfieTask.archivePath] = [bytes, { level: 0 }];
+      downloadedBytes += bytes.byteLength;
+    } else {
+      missingAudioPaths.push(`${selfieTask.archivePath} (HTTP ${res.status})`);
+    }
   }
 
   if (signal?.aborted) {

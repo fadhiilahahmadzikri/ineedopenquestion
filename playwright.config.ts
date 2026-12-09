@@ -14,7 +14,7 @@ export default defineConfig({
     baseURL: E2E_ORIGIN,
     trace: 'on-first-retry',
     ...devices['Pixel 7'],
-    permissions: ['microphone'],
+    permissions: ['microphone', 'camera'],
     launchOptions: {
       args: [
         '--use-fake-ui-for-media-stream',

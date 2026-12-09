@@ -1,6 +1,6 @@
 import { unzipSync, zipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
-import { buildAudioArchiveFilePath } from './export-enrich';
+import { buildAudioArchiveFilePath, buildSelfieArchiveFilePath } from './export-enrich';
 import { buildExportWorkbookSheets, buildStructuredExportJson } from './export-workbook';
 import { mergeArchiveZips } from './archive-merge';
 import type { ExportSessionRecord } from './export-types';
@@ -13,6 +13,7 @@ function createSamplePartZip(input: {
   totalParts: number;
   session: ExportSessionRecord;
   audioBytes: Uint8Array;
+  selfieBytes?: Uint8Array;
 }): Uint8Array {
   const batchShort = input.batchId.slice(0, 8);
   const partDir = `parts/${batchShort}-part-${String(input.partIndex).padStart(2, '0')}-of-${String(input.totalParts).padStart(2, '0')}`;
@@ -50,6 +51,9 @@ function createSamplePartZip(input: {
       { level: 6 },
     ],
     [audioFile]: [input.audioBytes, { level: 0 }],
+    ...(input.session.selfieFile && input.selfieBytes
+      ? { [input.session.selfieFile]: [input.selfieBytes, { level: 0 }] }
+      : {}),
   });
 }
 
@@ -186,5 +190,138 @@ describe('mergeArchiveZips and full-UUID archive path', () => {
     );
     expect(new Uint8Array(unpackedMaster[path1]!)).toEqual(audio1);
     expect(new Uint8Array(unpackedMaster[path2]!)).toEqual(audio2);
+  });
+
+  it('preserves selfie files and detects missing selfies across merged ZIP parts', async () => {
+    const audio1 = new Uint8Array([1, 2, 3, 4]);
+    const selfie1 = new Uint8Array([82, 73, 70, 70, 99]);
+    const sessionId1 = '11111111-2222-4333-8444-555555555551';
+    const sessionId2 = '11111111-2222-4333-8444-555555555552';
+
+    const audioPath1 = buildAudioArchiveFilePath({
+      interviewSlug: 'pasien',
+      sessionId: sessionId1,
+      questionNumber: 1,
+      questionId: 'P1',
+      answerId: 'aaaaaaaa-0000-4000-8000-000000000011',
+      audioMime: 'audio/webm',
+    });
+    const selfiePath1 = buildSelfieArchiveFilePath({
+      interviewSlug: 'pasien',
+      sessionId: sessionId1,
+      selfieMime: 'image/webp',
+    });
+    const audioPath2 = buildAudioArchiveFilePath({
+      interviewSlug: 'pasien',
+      sessionId: sessionId2,
+      questionNumber: 1,
+      questionId: 'P1',
+      answerId: 'aaaaaaaa-0000-4000-8000-000000000012',
+      audioMime: 'audio/webm',
+    });
+    const missingSelfiePath2 = buildSelfieArchiveFilePath({
+      interviewSlug: 'pasien',
+      sessionId: sessionId2,
+      selfieMime: 'image/webp',
+    });
+
+    const part1Bytes = createSamplePartZip({
+      batchId: 'batch-selfie-0001',
+      partIndex: 1,
+      totalParts: 2,
+      audioBytes: audio1,
+      selfieBytes: selfie1,
+      session: {
+        sessionId: sessionId1,
+        interviewId: 'int-1',
+        interviewTitle: 'Survei Pasien',
+        interviewSlug: 'pasien',
+        respondentName: 'Siti',
+        status: 'completed',
+        startedAt: '2026-12-07T08:00:00.000Z',
+        completedAt: '2026-12-07T08:05:00.000Z',
+        selfieFile: selfiePath1,
+        selfieCapturedAt: '2026-12-07T08:04:50.000Z',
+        answers: [
+          {
+            answerId: 'aaaaaaaa-0000-4000-8000-000000000011',
+            questionNumber: 1,
+            questionId: 'P1',
+            questionPrompt: 'Pertanyaan 1',
+            inputMethod: 'voice',
+            polarity: null,
+            polarityLabel: null,
+            transcript: 'Halo',
+            transcriptSource: 'web_speech',
+            audioDurationMs: 1200,
+            audioMime: 'audio/webm',
+            audioSizeBytes: 4,
+            audioArchivedAt: null,
+            audioStreamUrl: null,
+            audioDownloadUrl: null,
+            audioFile: audioPath1,
+            supersededAt: null,
+            supersededReason: null,
+            createdAt: '2026-12-07T08:01:00.000Z',
+          },
+        ],
+      },
+    });
+
+    const part2Bytes = createSamplePartZip({
+      batchId: 'batch-selfie-0001',
+      partIndex: 2,
+      totalParts: 2,
+      audioBytes: audio1,
+      session: {
+        sessionId: sessionId2,
+        interviewId: 'int-1',
+        interviewTitle: 'Survei Pasien',
+        interviewSlug: 'pasien',
+        respondentName: 'Budi',
+        status: 'completed',
+        startedAt: '2026-12-07T09:00:00.000Z',
+        completedAt: '2026-12-07T09:05:00.000Z',
+        selfieFile: missingSelfiePath2,
+        selfieCapturedAt: '2026-12-07T09:04:50.000Z',
+        answers: [
+          {
+            answerId: 'aaaaaaaa-0000-4000-8000-000000000012',
+            questionNumber: 1,
+            questionId: 'P1',
+            questionPrompt: 'Pertanyaan 1',
+            inputMethod: 'voice',
+            polarity: null,
+            polarityLabel: null,
+            transcript: 'Hai',
+            transcriptSource: 'web_speech',
+            audioDurationMs: 1200,
+            audioMime: 'audio/webm',
+            audioSizeBytes: 4,
+            audioArchivedAt: null,
+            audioStreamUrl: null,
+            audioDownloadUrl: null,
+            audioFile: audioPath2,
+            supersededAt: null,
+            supersededReason: null,
+            createdAt: '2026-12-07T09:01:00.000Z',
+          },
+        ],
+      },
+    });
+
+    const merged = await mergeArchiveZips([
+      { filename: 'part-01.zip', bytes: part1Bytes },
+      { filename: 'part-02.zip', bytes: part2Bytes },
+    ]);
+
+    expect(merged.report.totalSelfieFiles).toBe(1);
+    expect(merged.report.missingSelfieFiles).toEqual([missingSelfiePath2]);
+    expect(merged.report.warnings).toContain(
+      '1 file selfie yang tercatat di JSON belum ditemukan di arsip yang dipilih.',
+    );
+
+    const unpackedMaster = unzipSync(merged.masterZipBytes);
+    expect(new Uint8Array(unpackedMaster[selfiePath1]!)).toEqual(selfie1);
   });
 });

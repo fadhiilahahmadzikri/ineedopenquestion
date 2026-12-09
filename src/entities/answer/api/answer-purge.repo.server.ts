@@ -2,11 +2,13 @@ import 'server-only';
 import { and, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { answers, getDb, interviewSessions, sqlUuidList } from '@/shared/lib/db';
+import type { StorageProviderId } from '@/shared/api';
 import type { SupabaseDatabaseQuotaStats, SupabaseTableSizeEntry } from '../model/types';
 
 export interface PurgeableSessionCandidate {
   sessionId: string;
-  audioPaths: string[];
+  audioObjects: Array<{ provider: StorageProviderId; key: string }>;
+  selfieObject: { provider: StorageProviderId; key: string } | null;
   answerCount: number;
 }
 
@@ -176,29 +178,51 @@ export async function listPurgeableBackedUpSessions(input?: {
     .filter(Boolean);
   if (sessionIds.length === 0) return [];
 
-  const answerRows = await db
-    .select({
-      sessionId: answers.sessionId,
-      audioPath: answers.audioPath,
-    })
-    .from(answers)
-    .where(inArray(answers.sessionId, sessionIds));
+  const [answerRows, selfieRows] = await Promise.all([
+    db
+      .select({
+        sessionId: answers.sessionId,
+        audioPath: answers.audioPath,
+        audioStorageProvider: answers.audioStorageProvider,
+      })
+      .from(answers)
+      .where(inArray(answers.sessionId, sessionIds)),
+    db
+      .select({
+        sessionId: interviewSessions.id,
+        selfiePath: interviewSessions.selfiePath,
+        selfieStorageProvider: interviewSessions.selfieStorageProvider,
+      })
+      .from(interviewSessions)
+      .where(and(inArray(interviewSessions.id, sessionIds), isNotNull(interviewSessions.selfiePath))),
+  ]);
 
-  const pathsBySession = new Map<string, string[]>();
+  const objectsBySession = new Map<string, Array<{ provider: StorageProviderId; key: string }>>();
+  const selfieBySession = new Map<string, { provider: StorageProviderId; key: string }>();
   const countBySession = new Map<string, number>();
 
   for (const row of answerRows) {
     countBySession.set(row.sessionId, (countBySession.get(row.sessionId) ?? 0) + 1);
-    if (row.audioPath) {
-      const list = pathsBySession.get(row.sessionId) ?? [];
-      list.push(row.audioPath);
-      pathsBySession.set(row.sessionId, list);
+    if (row.audioPath && row.audioStorageProvider) {
+      const list = objectsBySession.get(row.sessionId) ?? [];
+      list.push({ provider: row.audioStorageProvider, key: row.audioPath });
+      objectsBySession.set(row.sessionId, list);
+    }
+  }
+
+  for (const row of selfieRows) {
+    if (row.selfiePath && row.selfieStorageProvider) {
+      selfieBySession.set(row.sessionId, {
+        provider: row.selfieStorageProvider,
+        key: row.selfiePath,
+      });
     }
   }
 
   return sessionIds.map((sessionId) => ({
     sessionId,
-    audioPaths: pathsBySession.get(sessionId) ?? [],
+    audioObjects: objectsBySession.get(sessionId) ?? [],
+    selfieObject: selfieBySession.get(sessionId) ?? null,
     answerCount: countBySession.get(sessionId) ?? 0,
   }));
 }

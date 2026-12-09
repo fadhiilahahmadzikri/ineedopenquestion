@@ -178,6 +178,36 @@ export const questionSchema = z.discriminatedUnion('type', [
   endQuestionSchema,
 ]);
 
+export const selfieModeSchema = z.enum(['disabled', 'optional', 'required']);
+export const selfieAspectRatioSchema = z.enum(['1:1', '4:3', '16:9', 'custom']);
+
+export const selfieSettingsSchema = z
+  .strictObject({
+    mode: selfieModeSchema.default('disabled'),
+    aspectRatio: selfieAspectRatioSchema.default('1:1'),
+    customAspectWidth: z.number().int().min(1).max(100).optional(),
+    customAspectHeight: z.number().int().min(1).max(100).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.aspectRatio === 'custom') {
+      if (!val.customAspectWidth || !val.customAspectHeight) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Rasio aspek kustom memerlukan nilai lebar dan tinggi (1–100).',
+        });
+      }
+    }
+  });
+
+export type SelfieMode = z.infer<typeof selfieModeSchema>;
+export type SelfieAspectRatio = z.infer<typeof selfieAspectRatioSchema>;
+
+export interface ResolvedSelfieConfig {
+  mode: SelfieMode;
+  aspectRatio: SelfieAspectRatio;
+  ratioValue: number;
+}
+
 export const interviewSchema = z.strictObject({
   $schema: z.string().optional(),
   schemaVersion: z.literal(1),
@@ -225,6 +255,7 @@ export const interviewSchema = z.strictObject({
       finalReview: z.boolean().default(true),
     }),
     collectRespondentName: z.boolean().optional(),
+    selfie: selfieSettingsSchema.optional(),
     maxAnswerSeconds: z
       .number()
       .int('Durasi rekaman harus bilangan bulat.')
@@ -289,3 +320,35 @@ export const interviewSchema = z.strictObject({
 export type BinaryQuestion = z.infer<typeof binaryQuestionSchema>;
 export type Question = z.infer<typeof questionSchema>;
 export type InterviewDefinition = z.infer<typeof interviewSchema>;
+
+export function resolveSelfieConfig(definition: InterviewDefinition): ResolvedSelfieConfig {
+  const raw = definition.settings.selfie;
+  if (!raw) {
+    return { mode: 'disabled', aspectRatio: '1:1', ratioValue: 1 };
+  }
+
+  let ratioValue = 1;
+  switch (raw.aspectRatio) {
+    case '1:1':
+      ratioValue = 1;
+      break;
+    case '4:3':
+      ratioValue = 4 / 3;
+      break;
+    case '16:9':
+      ratioValue = 16 / 9;
+      break;
+    case 'custom': {
+      const w = raw.customAspectWidth && raw.customAspectWidth > 0 ? raw.customAspectWidth : 1;
+      const h = raw.customAspectHeight && raw.customAspectHeight > 0 ? raw.customAspectHeight : 1;
+      ratioValue = w / h;
+      break;
+    }
+  }
+
+  return {
+    mode: raw.mode,
+    aspectRatio: raw.aspectRatio,
+    ratioValue,
+  };
+}

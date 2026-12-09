@@ -29,6 +29,7 @@ export default defineConfig([
                 '@/shared/config/*',
                 '@/shared/i18n/*',
                 '@/shared/api/*',
+                '!@/shared/api/server',
               ],
               message:
                 'Import a slice or shared segment only through its public API (index.ts, server.ts, or @x/*).',

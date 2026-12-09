@@ -2,11 +2,15 @@ import 'server-only';
 import type { UnarchivedAudioCandidate } from '@/entities/answer';
 import { interviewSchema } from '@/entities/interview';
 import {
+  buildAudioArchiveFilePath,
   buildExportExcelBytes,
+  buildSelfieArchiveFilePath,
   buildStructuredExportJson,
   type ExportSessionRecord,
+  type SessionSelfieSource,
 } from '@/entities/session/server';
-import { EXPORT_CONFIG } from '@/shared/config';
+import type { StorageProviderId } from '@/shared/api';
+import { ARCHIVE_LIMITS, EXPORT_CONFIG } from '@/shared/config';
 import { formatBytes } from '@/shared/lib/utils';
 import {
   buildZipArchive,
@@ -22,6 +26,115 @@ export interface DownloadedCandidate {
   sizeBytes: number;
   archiveFilePath: string;
   questionPrompt: string;
+}
+
+export interface DownloadedSelfie {
+  sessionId: string;
+  archiveFilePath: string;
+  bytes: Uint8Array;
+  capturedAt: string | null;
+}
+
+/**
+ * Downloads candidate audio objects concurrently with bounded worker parallelism.
+ */
+export async function downloadCandidatesConcurrently(
+  selected: UnarchivedAudioCandidate[],
+  questionMetaMap: Map<string, { number: number; prompt: string }>,
+  downloadAudio: (path: string, provider: StorageProviderId) => Promise<Uint8Array | null>,
+): Promise<{ downloaded: DownloadedCandidate[]; missingIds: string[] }> {
+  const downloadedSlots: Array<DownloadedCandidate | null> = new Array(selected.length).fill(null);
+  const missingIds: string[] = [];
+  let cursor = 0;
+
+  async function runWorker() {
+    while (cursor < selected.length) {
+      const idx = cursor;
+      cursor += 1;
+      const candidate = selected[idx];
+      if (!candidate) continue;
+
+      const bytes = await downloadAudio(candidate.audioPath, candidate.audioStorageProvider);
+      if (!bytes || bytes.length === 0) {
+        missingIds.push(candidate.answerId);
+        continue;
+      }
+
+      const metaKey = `${candidate.interviewId}:${candidate.questionId}`;
+      const qMeta = questionMetaMap.get(metaKey);
+      downloadedSlots[idx] = {
+        candidate,
+        bytes,
+        sizeBytes: bytes.length,
+        archiveFilePath: buildAudioArchiveFilePath({
+          interviewSlug: candidate.interviewSlug,
+          sessionId: candidate.sessionId,
+          questionNumber: qMeta?.number ?? 1,
+          questionId: candidate.questionId,
+          answerId: candidate.answerId,
+          audioMime: candidate.audioMime,
+        }),
+        questionPrompt: qMeta?.prompt ?? candidate.questionId,
+      };
+    }
+  }
+
+  const workerCount = Math.min(ARCHIVE_LIMITS.AUDIO_DOWNLOAD_CONCURRENCY, selected.length);
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+
+  return {
+    downloaded: downloadedSlots.filter((item): item is DownloadedCandidate => item !== null),
+    missingIds,
+  };
+}
+
+/**
+ * Downloads session selfies referenced in the batch concurrently so each archive ZIP remains
+ * self-contained across storage or database platform migrations.
+ */
+export async function downloadSessionSelfiesConcurrently(
+  sources: ReadonlyArray<SessionSelfieSource>,
+  sessionsById: ReadonlyMap<string, ExportSessionRecord>,
+  downloadSelfie: (path: string, provider: StorageProviderId) => Promise<Uint8Array | null>,
+): Promise<Map<string, DownloadedSelfie>> {
+  const result = new Map<string, DownloadedSelfie>();
+  if (sources.length === 0) return result;
+
+  let cursor = 0;
+  async function runWorker() {
+    while (cursor < sources.length) {
+      const idx = cursor;
+      cursor += 1;
+      const src = sources[idx];
+      if (!src) continue;
+      const session = sessionsById.get(src.sessionId);
+      if (!session) continue;
+
+      const bytes = await downloadSelfie(src.selfiePath, src.selfieStorageProvider);
+      if (!bytes || bytes.length === 0) continue;
+
+      const archiveFilePath =
+        session.selfieFile ??
+        buildSelfieArchiveFilePath({
+          interviewSlug: session.interviewSlug,
+          sessionId: src.sessionId,
+          selfieMime: src.selfieMime,
+        });
+
+      result.set(src.sessionId, {
+        sessionId: src.sessionId,
+        archiveFilePath,
+        bytes,
+        capturedAt: src.selfieCapturedAt
+          ? src.selfieCapturedAt.toISOString()
+          : (session.selfieCapturedAt ?? null),
+      });
+    }
+  }
+
+  const workerCount = Math.min(ARCHIVE_LIMITS.AUDIO_DOWNLOAD_CONCURRENCY, sources.length);
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return result;
 }
 
 /**
@@ -52,12 +165,13 @@ export function buildQuestionOrdinalMap(
 
 /**
  * Chunks downloaded audio recordings into platform-bounded multi-part ZIP packages,
- * embedding structured Excel (.xlsx), JSON, manifest.json, and raw audio files per part.
+ * embedding structured Excel (.xlsx), JSON, manifest.json, raw audio files, and session selfies per part.
  */
 export async function buildArchiveZipPayloads(input: {
   batchId: string;
   downloaded: DownloadedCandidate[];
   sessionsById: Map<string, ExportSessionRecord>;
+  selfiesBySessionId?: ReadonlyMap<string, DownloadedSelfie>;
   maxPartBytes: number;
   deleteAfterSend: boolean;
 }): Promise<ZipPartPayload[]> {
@@ -92,6 +206,9 @@ export async function buildArchiveZipPayloads(input: {
     const sessionsForPart = partSessionIds
       .map((id) => input.sessionsById.get(id))
       .filter((s): s is ExportSessionRecord => Boolean(s));
+    const partSelfies = partSessionIds
+      .map((id) => input.selfiesBySessionId?.get(id))
+      .filter((s): s is DownloadedSelfie => Boolean(s));
 
     const metadataJson = {
       batchId: input.batchId,
@@ -100,6 +217,7 @@ export async function buildArchiveZipPayloads(input: {
       exportedAt: new Date().toISOString(),
       fileCount: manifestItems.length,
       sessionsIncluded: sessionsForPart.length,
+      selfiesIncluded: partSelfies.length,
       items: manifestItems,
     };
 
@@ -136,19 +254,30 @@ export async function buildArchiveZipPayloads(input: {
         compress: false,
         mtime: new Date(g.candidate.createdAt),
       })),
+      ...partSelfies.map((s) => ({
+        name: s.archiveFilePath,
+        data: s.bytes,
+        compress: false,
+        ...(s.capturedAt ? { mtime: new Date(s.capturedAt) } : {}),
+      })),
     ];
 
     const zipBytes = buildZipArchive(entries);
     const rawBytesInPart = group.reduce((s, g) => s + g.sizeBytes, 0);
+    const rawSelfieBytesInPart = partSelfies.reduce((s, sf) => s + sf.bytes.byteLength, 0);
+    const selfieSummary =
+      partSelfies.length > 0
+        ? ` | Selfie: ${partSelfies.length} (${formatBytes(rawSelfieBytesInPart)})`
+        : '';
     const slugs = [...new Set(group.map((g) => g.candidate.interviewSlug))].join(', ');
     const filename = `open-question-archive-${partLabel}.zip`;
 
     const summaryText = [
       `Archive Batch \`${input.batchId.slice(0, 8)}\` (${partNumber}/${totalParts})`,
-      `Interview: ${slugs} | Sessions: ${sessionsForPart.length} | Audio: ${group.length} file (${formatBytes(rawBytesInPart)}) | ZIP: ${formatBytes(zipBytes.length)}`,
+      `Interview: ${slugs} | Sessions: ${sessionsForPart.length} | Audio: ${group.length} file (${formatBytes(rawBytesInPart)})${selfieSummary} | ZIP: ${formatBytes(zipBytes.length)}`,
       input.deleteAfterSend
         ? 'Storage cleanup: audio source files will be removed after delivery.'
-        : 'Backup mode: audio files retained in Supabase Storage.',
+        : 'Backup mode: source media files retained in configured object storage.',
     ].join('\n');
 
     payloads.push({

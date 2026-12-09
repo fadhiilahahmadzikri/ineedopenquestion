@@ -26,7 +26,17 @@ export {
   type SessionWithInterview,
 } from './api/session.repo.server';
 export {
+  findSessionSelfieRecord,
+  listAllReferencedSelfiePaths,
+  listSelfieSourcesForSessionIds,
+  listSelfiesForInterview,
+  updateSessionSelfieTx,
+  type SessionSelfieRecord,
+  type SessionSelfieSource,
+} from './api/session-selfie.repo.server';
+export {
   buildAudioArchiveFilePath,
+  buildSelfieArchiveFilePath,
   hydrateExportSessions,
   resolveExportAnswersWithDefinition,
   type HydratableSessionInput,

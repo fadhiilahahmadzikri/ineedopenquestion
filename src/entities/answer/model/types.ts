@@ -1,4 +1,5 @@
 import type { Polarity } from '@/entities/interview/@x/answer';
+import type { StorageProviderId } from '@/shared/api';
 
 export type InputMethod = 'voice' | 'tap' | 'skip';
 export type TranscriptSource = 'web_speech' | 'server_stt' | 'none';
@@ -15,11 +16,20 @@ export interface ActiveAnswerRecord {
   transcriptError: string | null;
   transcriptConfidence: number | null;
   audioPath: string | null;
+  audioStorageProvider: StorageProviderId | null;
   audioMime: string | null;
   audioDurationMs: number | null;
   audioSizeBytes: number | null;
   audioArchivedAt: string | null;
   createdAt: string;
+}
+
+export interface StorageProviderQuotaSummary {
+  audioFileCount: number;
+  audioBytes: number;
+  selfieFileCount: number;
+  selfieBytes: number;
+  totalBytes: number;
 }
 
 export interface AudioStorageStats {
@@ -33,6 +43,10 @@ export interface AudioStorageStats {
   unarchivedInProgressBytes: number;
   archivedStillInStorageCount: number;
   archivedStillInStorageBytes: number;
+  byProvider: {
+    r2: StorageProviderQuotaSummary;
+    supabase: StorageProviderQuotaSummary;
+  };
 }
 
 export interface SupabaseTableSizeEntry {
@@ -66,6 +80,7 @@ export interface UnarchivedAudioCandidate {
   transcript: string | null;
   transcriptSource: TranscriptSource;
   audioPath: string;
+  audioStorageProvider: StorageProviderId;
   audioMime: string;
   audioDurationMs: number | null;
   audioSizeBytes: number;

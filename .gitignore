@@ -23,8 +23,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# Env files (exclude all .env* files from version control)
+# Env files (exclude all .env* files from version control except .env.example)
 .env*
+!.env.example
 
 # Local secrets folder (gitignored — NEVER commit)
 /secret/

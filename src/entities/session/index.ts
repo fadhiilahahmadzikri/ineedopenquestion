@@ -19,6 +19,13 @@ export type {
   ExportSessionsPagePayload,
 } from './lib/export-types';
 export { buildExportWorkbookSheets, buildStructuredExportJson } from './lib/export-workbook';
+export {
+  computeOutboxBackoffMs,
+  createIdbKeyedStore,
+  extractOutboxErrorCode,
+  isNonRetryableOutboxError,
+  type KeyedStore,
+} from './lib/outbox-store';
 export { useInterviewPresence } from './model/use-interview-presence';
 export type { SessionStatus } from './model/types';
 export {

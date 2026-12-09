@@ -58,6 +58,7 @@ export async function listSessionAnswersWithAudioUseCase(
       transcriptError: attempt?.transcriptError ?? null,
       transcriptConfidence: attempt?.transcriptConfidence ?? null,
       audioPath: attempt?.audioPath ?? null,
+      audioStorageProvider: attempt?.audioStorageProvider ?? null,
       audioMime: item.audioMime,
       audioDurationMs: item.audioDurationMs,
       audioSizeBytes: item.audioSizeBytes,

@@ -8,20 +8,15 @@ const SESSION_ID = '11111111-1111-4111-8111-111111111111';
 const ANSWER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const mockFindAnswerAudioRecord = vi.fn();
-const mockCreateSignedUrl = vi.fn();
+const mockCreateSignedReadUrl = vi.fn();
+const mockGetStorageDriverById = vi.fn();
 
 vi.mock('./answer.repo.server', () => ({
   findAnswerAudioRecord: (...args: unknown[]) => mockFindAnswerAudioRecord(...args),
 }));
 
-vi.mock('@/shared/lib/supabase-server', () => ({
-  getSupabaseSecretClient: () => ({
-    storage: {
-      from: () => ({
-        createSignedUrl: (...args: unknown[]) => mockCreateSignedUrl(...args),
-      }),
-    },
-  }),
+vi.mock('@/shared/api/server', () => ({
+  getStorageDriverById: (...args: unknown[]) => mockGetStorageDriverById(...args),
 }));
 
 describe('streamAnswerAudioFromStorage', () => {
@@ -31,12 +26,19 @@ describe('streamAnswerAudioFromStorage', () => {
       id: ANSWER_ID,
       questionId: 'q1',
       audioPath: 'interview/session/q1.webm',
+      audioStorageProvider: 'r2',
       audioMime: 'audio/webm;codecs=opus',
       audioSizeBytes: 1024,
     });
-    mockCreateSignedUrl.mockResolvedValue({
-      data: { signedUrl: 'https://storage.example.test/signed/q1.webm' },
-      error: null,
+    mockCreateSignedReadUrl.mockResolvedValue({
+      ok: true,
+      value: 'https://storage.example.test/signed/q1.webm',
+    });
+    mockGetStorageDriverById.mockReturnValue({
+      ok: true,
+      value: {
+        createSignedReadUrl: (...args: unknown[]) => mockCreateSignedReadUrl(...args),
+      },
     });
   });
 
@@ -62,9 +64,13 @@ describe('streamAnswerAudioFromStorage', () => {
   });
 
   it('returns 502 when creating signed URL fails without inventing fallback', async () => {
-    mockCreateSignedUrl.mockResolvedValue({
-      data: null,
-      error: { message: 'storage denied' },
+    mockCreateSignedReadUrl.mockResolvedValue({
+      ok: false,
+      error: {
+        code: ERROR_CODES.AUDIO_UNACCESSIBLE,
+        message: 'storage denied',
+        status: 502,
+      },
     });
 
     const res = await streamAnswerAudioFromStorage({

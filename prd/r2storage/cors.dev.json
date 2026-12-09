@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "id": "media-browser-access",
+      "allowed": {
+        "origins": [
+          "http://localhost:3000",
+          "https://REPLACE-WITH-DEV-OR-PREVIEW-ORIGIN"
+        ],
+        "methods": ["GET", "HEAD", "PUT"],
+        "headers": ["Content-Type", "Range"]
+      },
+      "exposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
+      "maxAgeSeconds": 3600
+    }
+  ]
+}

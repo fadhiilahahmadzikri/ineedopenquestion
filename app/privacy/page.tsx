@@ -63,8 +63,11 @@ export default function PrivacyPolicyPage() {
             participant reads the interview notice and actively submits consent. Includes audio
             recordings (<code>.webm</code>, <code>.mp4</code>, or <code>.ogg</code>), speech
             transcripts, binary tap selections, skipped-question records, audio duration/byte sizes,
-            question progression events, and an optional display name when enabled by the interview
-            organizer. No webcam video or image uploads are requested or collected.
+            question progression events, an optional display name when enabled by the interview
+            organizer, and an optional or required selfie photograph captured at the end of the
+            session only when configured for that interview (stored privately in configured object
+            storage such as Cloudflare R2 or Supabase Storage). No continuous webcam video is recorded
+            or stored.
           </li>
           <li>
             <strong>Session Cookies &amp; Local Offline Outbox:</strong> We store an essential

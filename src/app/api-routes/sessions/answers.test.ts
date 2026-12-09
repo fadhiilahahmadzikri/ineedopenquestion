@@ -59,6 +59,7 @@ describe('commitAnswerHandler background transcription scheduling', () => {
         transcriptSource: 'none',
         transcriptConfidence: null,
         audio: {
+          provider: 'r2',
           path: `interview/${SESSION_ID}/${ANSWER_ID}.webm`,
           mime: 'audio/webm',
           durationMs: 4200,

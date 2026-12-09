@@ -24,7 +24,9 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
   fetchArchiveOverviewClient,
+  fetchStorageConfigClient,
   purgeArchivedStorageClient,
+  type AdminStorageConfigDto,
   type ArchiveOverviewData,
 } from '../api/archive.client';
 import { notifyStoragePurgeOutcome } from '../lib/purge-feedback';
@@ -32,15 +34,24 @@ import { ArchiveBatchDialog } from './ArchiveBatchDialog';
 import { ArchiveBatchHistory } from './ArchiveBatchHistory';
 import { ArchiveMergeDialog } from './ArchiveMergeDialog';
 import { PurgeBackedUpSessionsDialog } from './PurgeBackedUpSessionsDialog';
+import { StorageDriverConfigCard } from './StorageDriverConfigCard';
 import { StorageUsageCard } from './StorageUsageCard';
 
 export function AdminArchiveConsole({
   initialOverview,
+  initialStorageConfig,
+  initialStorageError = null,
 }: {
   initialOverview: ArchiveOverviewData;
+  initialStorageConfig: AdminStorageConfigDto | null;
+  initialStorageError?: string | null;
 }) {
   const { subscribeDbChanges } = useAdminLivePresence();
   const [overview, setOverview] = useState<ArchiveOverviewData>(initialOverview);
+  const [storageConfig, setStorageConfig] = useState<AdminStorageConfigDto | null>(
+    initialStorageConfig,
+  );
+  const [storageError, setStorageError] = useState<string | null>(initialStorageError);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
   const [purgeSessionsModalOpen, setPurgeSessionsModalOpen] = useState(false);
@@ -48,8 +59,22 @@ export function AdminArchiveConsole({
 
   const refreshOverview = useCallback(async () => {
     try {
-      const next = await fetchArchiveOverviewClient();
+      const [next, nextStorage] = await Promise.all([
+        fetchArchiveOverviewClient(),
+        fetchStorageConfigClient().catch((err) => {
+          setStorageError(
+            err instanceof ApiHttpError
+              ? err.message
+              : 'Gagal memuat konfigurasi penyedia penyimpanan.',
+          );
+          return null;
+        }),
+      ]);
       setOverview(next);
+      if (nextStorage) {
+        setStorageConfig(nextStorage);
+        setStorageError(null);
+      }
     } catch (error) {
       toast.error(
         error instanceof ApiHttpError ? error.message : 'Gagal memuat ulang ringkasan arsip.',
@@ -90,7 +115,7 @@ export function AdminArchiveConsole({
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Penyimpanan &amp; Arsip Audio</h1>
           <p className="text-sm text-muted-foreground">
-            Pantau kuota Supabase, kelola pembersihan ter-backup, dan jalankan utilitas arsip.
+            Atur driver penyimpanan aktif (R2 / Supabase), pantau kuota, dan kelola arsip.
           </p>
         </div>
 
@@ -147,9 +172,19 @@ export function AdminArchiveConsole({
         </DropdownMenu>
       </div>
 
+      <StorageDriverConfigCard
+        config={storageConfig}
+        loadError={storageError}
+        onUpdated={(next) => {
+          setStorageConfig(next);
+          setStorageError(null);
+        }}
+      />
+
       <StorageUsageCard
         stats={overview.stats}
         dbStats={overview.dbStats}
+        activeProvider={storageConfig?.activeProvider}
         purging={purging}
         onPurgeAlreadyArchived={() => void handlePurgeArchived()}
         onOpenPurgeSessions={() => setPurgeSessionsModalOpen(true)}

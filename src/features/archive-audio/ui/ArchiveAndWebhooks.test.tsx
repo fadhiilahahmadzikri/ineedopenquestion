@@ -25,6 +25,21 @@ const SAMPLE_DB_STATS = {
   activeLiveSessionsCount: 1,
 };
 
+const EMPTY_BY_PROVIDER = {
+  r2: { audioFileCount: 1, audioBytes: 1024, selfieFileCount: 1, selfieBytes: 512, totalBytes: 1536 },
+  supabase: { audioFileCount: 2, audioBytes: 1024, selfieFileCount: 0, selfieBytes: 0, totalBytes: 1024 },
+};
+
+const SAMPLE_STORAGE_CONFIG = {
+  activeProvider: 'r2' as const,
+  updatedAt: '2026-12-09T00:00:00.000Z',
+  configError: null,
+  providers: [
+    { id: 'r2' as const, configured: true, missingKeys: [] },
+    { id: 'supabase' as const, configured: true, missingKeys: [] },
+  ],
+};
+
 describe('Archive and Webhooks refined UI', () => {
   it('renders 2-grid Supabase KPIs with logo, 4-grid status KPIs, and moves archive tooling into header MoreVert menu', async () => {
     const user = userEvent.setup();
@@ -32,6 +47,7 @@ describe('Archive and Webhooks refined UI', () => {
     const { container } = render(
       <TooltipProvider>
         <AdminArchiveConsole
+          initialStorageConfig={SAMPLE_STORAGE_CONFIG}
           initialOverview={{
             stats: {
               storedFileCount: 3,
@@ -44,6 +60,7 @@ describe('Archive and Webhooks refined UI', () => {
               unarchivedInProgressBytes: 0,
               archivedStillInStorageCount: 1,
               archivedStillInStorageBytes: 512,
+              byProvider: EMPTY_BY_PROVIDER,
             },
             dbStats: SAMPLE_DB_STATS,
             destinations: [
@@ -65,9 +82,12 @@ describe('Archive and Webhooks refined UI', () => {
       </TooltipProvider>,
     );
 
+    expect(screen.getByText('Driver Penyimpanan Aktif')).toBeInTheDocument();
+    expect(screen.getByText('Kapasitas Cloudflare R2 Storage')).toBeInTheDocument();
     expect(screen.getByText('Kapasitas Supabase Storage')).toBeInTheDocument();
     expect(screen.getByText('Kapasitas Supabase Postgres Database')).toBeInTheDocument();
-    expect(container.querySelectorAll('img[src="/brands/supabase.svg"]')).toHaveLength(2);
+    expect(container.querySelectorAll('img[src="/brands/supabase.svg"]')).toHaveLength(3);
+    expect(container.querySelectorAll('img[src="/brands/cloudflare-r2.svg"]')).toHaveLength(2);
 
     expect(screen.getByText('Total File Audio')).toBeInTheDocument();
     expect(screen.getByText('Siap Diarsipkan')).toBeInTheDocument();
@@ -182,6 +202,7 @@ describe('Archive and Webhooks refined UI', () => {
             unarchivedInProgressBytes: 1024,
             archivedStillInStorageCount: 0,
             archivedStillInStorageBytes: 0,
+            byProvider: EMPTY_BY_PROVIDER,
           }}
           dbStats={SAMPLE_DB_STATS}
           purging={false}
@@ -306,6 +327,7 @@ describe('Archive and Webhooks refined UI', () => {
                 unarchivedInProgressBytes: 0,
                 archivedStillInStorageCount: 0,
                 archivedStillInStorageBytes: 0,
+                byProvider: EMPTY_BY_PROVIDER,
               },
               dbStats: SAMPLE_DB_STATS,
               destinations: [],
@@ -336,6 +358,7 @@ describe('Archive and Webhooks refined UI', () => {
           unarchivedInProgressBytes: 1024,
           archivedStillInStorageCount: 0,
           archivedStillInStorageBytes: 0,
+          byProvider: EMPTY_BY_PROVIDER,
         }}
         interviews={[]}
         destinations={[

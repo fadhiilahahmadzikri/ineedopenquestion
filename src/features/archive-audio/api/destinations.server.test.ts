@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ERROR_CODES } from '@/shared/lib/errors';
+
+vi.mock('server-only', () => ({}));
+
+const mockState = {
+  rows: [] as Array<{
+    id: string;
+    name: string;
+    platform: 'telegram_bot' | 'discord_webhook' | 'generic_webhook' | 'google_drive';
+    encryptedConfig: string;
+    maskedTarget: string;
+    isEnabled: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    createdBy: string | null;
+  }>,
+};
+
+vi.mock('@/shared/lib/crypto', () => ({
+  encryptArchiveSecret: vi.fn((raw: string) => `enc:${raw}`),
+  decryptArchiveSecret: vi.fn((encoded: string) => {
+    if (encoded === 'tampered-or-wrong-pepper') {
+      throw new Error('Unsupported state or unable to authenticate data');
+    }
+    return encoded.replace(/^enc:/, '');
+  }),
+}));
+
+vi.mock('@/shared/lib/db', () => ({
+  archiveDestinations: { id: 'id', createdAt: 'created_at' },
+  interviewArchiveDestinations: {},
+  getDb: () => ({
+    select: () => ({
+      from: () => ({
+        where: async () => mockState.rows,
+      }),
+    }),
+  }),
+}));
+
+import {
+  listDecryptedDestinationsByIds,
+  testDestinationConnectionUseCase,
+} from './destinations.server';
+
+describe('archive destination secret decryption portability', () => {
+  it('throws a clear SESSION_TOKEN_PEPPER migration error if encrypted_config fails to decrypt', async () => {
+    mockState.rows = [
+      {
+        id: '00000000-0000-4000-8000-0000000000d9',
+        name: 'bot keren',
+        platform: 'telegram_bot',
+        encryptedConfig: 'tampered-or-wrong-pepper',
+        maskedTarget: 'chat 5063…689',
+        isEnabled: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: null,
+      },
+    ];
+
+    await expect(
+      listDecryptedDestinationsByIds(['00000000-0000-4000-8000-0000000000d9']),
+    ).rejects.toThrow(/bot keren.*telegram_bot.*SESSION_TOKEN_PEPPER/i);
+
+    const testRes = await testDestinationConnectionUseCase(
+      '00000000-0000-4000-8000-0000000000d9',
+    );
+    expect(testRes.ok).toBe(false);
+    if (!testRes.ok) {
+      expect(testRes.error.code).toBe(ERROR_CODES.INTERNAL_ERROR);
+      expect(testRes.error.status).toBe(500);
+      expect(testRes.error.message).toMatch(/SESSION_TOKEN_PEPPER/);
+    }
+  });
+});

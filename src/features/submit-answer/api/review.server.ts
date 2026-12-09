@@ -3,8 +3,8 @@ import { listActiveAnswers } from '@/entities/answer/server';
 import type { ReviewAnswerItem } from '@/entities/answer';
 import { deriveFlow } from '@/entities/interview';
 import type { SessionWithInterview } from '@/entities/session/server';
-import { AUDIO_BUCKET_NAME, AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS, PENDING_STT_STALE_MS } from '@/shared/config';
-import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
+import { AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS, PENDING_STT_STALE_MS } from '@/shared/config';
+import { getStorageDriverById } from '@/shared/api/server';
 
 export async function getSessionReviewUseCase(
   session: SessionWithInterview,
@@ -20,7 +20,6 @@ export async function getSessionReviewUseCase(
 
   const byQuestionId = new Map(active.map((a) => [a.questionId, a] as const));
   const questionById = new Map(session.definition.questions.map((q) => [q.id, q] as const));
-  const supabase = getSupabaseSecretClient();
   const items: ReviewAnswerItem[] = [];
   const stalePendingAnswerIds: string[] = [];
   const staleCutoffMs = Date.now() - PENDING_STT_STALE_MS;
@@ -31,11 +30,18 @@ export async function getSessionReviewUseCase(
     if (!question || question.type === 'end' || !answer) continue;
 
     let audioUrl: string | null = null;
-    if (answer.audioPath) {
-      const { data } = await supabase.storage
-        .from(AUDIO_BUCKET_NAME)
-        .createSignedUrl(answer.audioPath, AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS);
-      audioUrl = data?.signedUrl ?? null;
+    if (answer.audioPath && answer.audioStorageProvider) {
+      const driverRes = getStorageDriverById(answer.audioStorageProvider);
+      if (driverRes.ok) {
+        const signedRes = await driverRes.value.createSignedReadUrl({
+          kind: 'audio',
+          key: answer.audioPath,
+          expiresInSeconds: AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS,
+        });
+        if (signedRes.ok) {
+          audioUrl = signedRes.value;
+        }
+      }
     }
 
     const polarityLabel =

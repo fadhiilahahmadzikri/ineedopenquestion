@@ -4,8 +4,10 @@ import type { ReactNode } from 'react';
 import Image from 'next/image';
 import { AlertTriangleIcon } from 'lucide-react';
 import { ARCHIVE_BRAND_LOGOS, ARCHIVE_LIMITS } from '@/shared/config';
+import type { StorageProviderId } from '@/shared/api';
 import { formatBytes } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { Badge } from '@/shared/ui/badge';
 import {
   Card,
   CardContent,
@@ -21,6 +23,7 @@ import type { AudioStorageStats, SupabaseDatabaseQuotaStats } from '../model/typ
 interface SupabaseQuotaKpiGridProps {
   stats: AudioStorageStats;
   dbStats: SupabaseDatabaseQuotaStats;
+  activeProvider?: StorageProviderId;
   storageAction?: ReactNode;
   databaseAction?: ReactNode;
   showTableBreakdown?: boolean;
@@ -32,11 +35,11 @@ function getQuotaAlertLevel(pct: number): 'critical' | 'warn' | null {
   return null;
 }
 
-function SupabaseBrandMark() {
+function BrandMark({ src }: { src: string }) {
   return (
     <SkeuomorphicShelter size="md">
       <Image
-        src={ARCHIVE_BRAND_LOGOS.supabase}
+        src={src}
         alt=""
         width={18}
         height={18}
@@ -60,29 +63,98 @@ function AtomicSubMetric({ label, value }: { label: string; value: string }) {
 export function SupabaseQuotaKpiGrid({
   stats,
   dbStats,
+  activeProvider,
   storageAction,
   databaseAction,
   showTableBreakdown = true,
 }: SupabaseQuotaKpiGridProps) {
+  const r2Stats = stats.byProvider.r2;
+  const supabaseStats = stats.byProvider.supabase;
+
+  const r2Pct = Math.min(
+    100,
+    Math.round((r2Stats.totalBytes / ARCHIVE_LIMITS.R2_FREE_STORAGE_QUOTA_BYTES) * 1000) / 10,
+  );
   const storagePct = Math.min(
     100,
-    Math.round((stats.storedTotalBytes / ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES) * 1000) / 10,
+    Math.round((supabaseStats.totalBytes / ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES) * 1000) / 10,
   );
   const dbPct = Math.min(
     100,
     Math.round((dbStats.databaseBytes / dbStats.quotaBytes) * 1000) / 10,
   );
+  const r2Alert = getQuotaAlertLevel(r2Pct);
   const storageAlert = getQuotaAlertLevel(storagePct);
   const dbAlert = getQuotaAlertLevel(dbPct);
   const pendingArchiveCount = stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount;
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       <Card>
         <CardHeader className="flex flex-row items-start gap-3">
-          <SupabaseBrandMark />
+          <BrandMark src={ARCHIVE_BRAND_LOGOS.cloudflare_r2} />
           <div className="min-w-0 flex-1 space-y-1">
-            <CardTitle>Kapasitas Supabase Storage</CardTitle>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <CardTitle>Kapasitas Cloudflare R2 Storage</CardTitle>
+              {activeProvider === 'r2' ? (
+                <Badge className="text-[11px]">Aktif</Badge>
+              ) : null}
+            </div>
+            <CardDescription>
+              Bucket R2 Audio &amp; Selfie · Batas gratis{' '}
+              {formatBytes(ARCHIVE_LIMITS.R2_FREE_STORAGE_QUOTA_BYTES)}
+            </CardDescription>
+          </div>
+        </CardHeader>
+
+        <CardContent className="flex flex-1 flex-col gap-3.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {formatBytes(r2Stats.totalBytes)}
+            </span>
+            <span className="font-mono text-xs text-muted-foreground">
+              {r2Pct}% terpakai
+            </span>
+          </div>
+
+          <Progress value={r2Pct} aria-label={`Penggunaan Cloudflare R2 ${r2Pct}%`} />
+
+          {r2Alert ? (
+            <Alert variant={r2Alert === 'critical' ? 'destructive' : 'default'}>
+              <AlertTriangleIcon aria-hidden="true" />
+              <AlertDescription className="text-xs">
+                {r2Alert === 'critical'
+                  ? `Cloudflare R2 hampir memenuhi kuota gratis (${r2Pct}%).`
+                  : `Penggunaan Cloudflare R2 mencapai ${r2Pct}% dari batas gratis 10 GB.`}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2">
+            <AtomicSubMetric
+              label="Rekaman Audio"
+              value={`${r2Stats.audioFileCount} file (${formatBytes(r2Stats.audioBytes)})`}
+            />
+            <AtomicSubMetric
+              label="Foto Selfie"
+              value={`${r2Stats.selfieFileCount} file (${formatBytes(r2Stats.selfieBytes)})`}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-start gap-3">
+          <BrandMark src={ARCHIVE_BRAND_LOGOS.supabase} />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <CardTitle>Kapasitas Supabase Storage</CardTitle>
+              {activeProvider ? (
+                <Badge variant={activeProvider === 'supabase' ? 'default' : 'secondary'} className="text-[11px]">
+                  {activeProvider === 'supabase' ? 'Aktif' : 'Legacy'}
+                </Badge>
+              ) : null}
+            </div>
             <CardDescription>
               Bucket <code>interview-audio</code> · Batas gratis{' '}
               {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)}
@@ -93,7 +165,7 @@ export function SupabaseQuotaKpiGrid({
         <CardContent className="flex flex-1 flex-col gap-3.5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {formatBytes(stats.storedTotalBytes)}
+              {formatBytes(supabaseStats.totalBytes)}
             </span>
             <span className="font-mono text-xs text-muted-foreground">
               {storagePct}% terpakai
@@ -113,15 +185,15 @@ export function SupabaseQuotaKpiGrid({
             </Alert>
           ) : null}
 
-          {stats.storedFileCount === 0 ? (
+          {stats.storedFileCount === 0 && supabaseStats.selfieFileCount === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Bucket bersih. Belum ada file rekaman suara tersimpan.
+              Bucket bersih. Belum ada file tersimpan.
             </p>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <AtomicSubMetric
                 label="Tersimpan di Bucket"
-                value={`${stats.storedFileCount} file`}
+                value={`${supabaseStats.audioFileCount + supabaseStats.selfieFileCount} file`}
               />
               <AtomicSubMetric
                 label="Belum Diarsipkan"
@@ -138,7 +210,7 @@ export function SupabaseQuotaKpiGrid({
 
       <Card>
         <CardHeader className="flex flex-row items-start gap-3">
-          <SupabaseBrandMark />
+          <BrandMark src={ARCHIVE_BRAND_LOGOS.supabase} />
           <div className="min-w-0 flex-1 space-y-1">
             <CardTitle>Kapasitas Supabase Postgres Database</CardTitle>
             <CardDescription>

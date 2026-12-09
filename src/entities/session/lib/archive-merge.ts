@@ -23,8 +23,10 @@ export interface MergeArchiveReport {
   totalSessions: number;
   totalAnswers: number;
   totalAudioFiles: number;
+  totalSelfieFiles: number;
   batches: MergeArchiveBatchSummary[];
   missingAudioFiles: string[];
+  missingSelfieFiles: string[];
   warnings: string[];
 }
 
@@ -61,6 +63,8 @@ interface ParsedStructuredJson {
     status: string;
     startedAt: string;
     completedAt: string | null;
+    selfieFile?: string | null;
+    selfieCapturedAt?: string | null;
     answers?: Array<{
       answerId: string;
       questionNumber: number;
@@ -147,7 +151,7 @@ function upsertBatchPart(
 
 /**
  * Merges multiple split archive ZIP parts (chunks or single-part exports) into one deduplicated
- * master ZIP containing consolidated Excel, JSON, merge report, and unified audio directory.
+ * master ZIP containing consolidated Excel, JSON, merge report, and unified audio/selfie directories.
  */
 export async function mergeArchiveZips(
   inputs: ReadonlyArray<MergeArchiveInput>,
@@ -158,6 +162,7 @@ export async function mergeArchiveZips(
 
   const sessionsById = new Map<string, ExportSessionRecord>();
   const audioByPath = new Map<string, Uint8Array>();
+  const selfieByPath = new Map<string, Uint8Array>();
   const manifestMetaByAnswerId = new Map<string, ParsedManifestItem>();
   const batchTrackers = new Map<
     string,
@@ -233,12 +238,16 @@ export async function mergeArchiveZips(
                 status: s.status,
                 startedAt: s.startedAt,
                 completedAt: s.completedAt,
+                selfieFile: s.selfieFile ?? null,
+                selfieCapturedAt: s.selfieCapturedAt ?? null,
                 answers: mergeAnswerLists([], mappedAnswers),
               });
             } else {
               sessionsById.set(s.sessionId, {
                 ...existing,
                 completedAt: existing.completedAt ?? s.completedAt,
+                selfieFile: existing.selfieFile ?? s.selfieFile ?? null,
+                selfieCapturedAt: existing.selfieCapturedAt ?? s.selfieCapturedAt ?? null,
                 answers: mergeAnswerLists(existing.answers, mappedAnswers),
               });
             }
@@ -259,6 +268,20 @@ export async function mergeArchiveZips(
         }
         if (!existingAudio) {
           audioByPath.set(entryPath, rawBytes);
+        }
+        continue;
+      }
+
+      if (entryPath.startsWith('selfies/') && rawBytes.byteLength > 0) {
+        const existingSelfie = selfieByPath.get(entryPath);
+        if (existingSelfie && existingSelfie.byteLength !== rawBytes.byteLength) {
+          warnings.push(
+            `Konflik ukuran file selfie duplikat pada path "${entryPath}" di "${input.filename}".`,
+          );
+          continue;
+        }
+        if (!existingSelfie) {
+          selfieByPath.set(entryPath, rawBytes);
         }
       }
     }
@@ -312,7 +335,11 @@ export async function mergeArchiveZips(
   }
 
   const missingAudioFiles: string[] = [];
+  const missingSelfieFiles: string[] = [];
   for (const session of mergedSessions) {
+    if (session.selfieFile && !selfieByPath.has(session.selfieFile)) {
+      missingSelfieFiles.push(session.selfieFile);
+    }
     for (const ans of session.answers) {
       if (ans.audioFile && !audioByPath.has(ans.audioFile)) {
         missingAudioFiles.push(ans.audioFile);
@@ -324,6 +351,11 @@ export async function mergeArchiveZips(
       `${missingAudioFiles.length} file audio yang tercatat di JSON belum ditemukan di arsip yang dipilih.`,
     );
   }
+  if (missingSelfieFiles.length > 0) {
+    warnings.push(
+      `${missingSelfieFiles.length} file selfie yang tercatat di JSON belum ditemukan di arsip yang dipilih.`,
+    );
+  }
 
   const totalAnswers = mergedSessions.reduce((sum, s) => sum + s.answers.length, 0);
   const report: MergeArchiveReport = {
@@ -332,8 +364,10 @@ export async function mergeArchiveZips(
     totalSessions: mergedSessions.length,
     totalAnswers,
     totalAudioFiles: audioByPath.size,
+    totalSelfieFiles: selfieByPath.size,
     batches,
     missingAudioFiles,
+    missingSelfieFiles,
     warnings,
   };
 
@@ -341,6 +375,7 @@ export async function mergeArchiveZips(
   const jsonString = buildStructuredExportJson(mergedSessions, {
     mergedFromFiles: inputs.map((i) => i.filename),
     totalAudioFiles: audioByPath.size,
+    totalSelfieFiles: selfieByPath.size,
     incompleteBatches: batches.filter((b) => b.missingParts.length > 0).length,
   });
 
@@ -353,6 +388,12 @@ export async function mergeArchiveZips(
     const audioBytes = audioByPath.get(audioPath);
     if (audioBytes) {
       zipFiles[audioPath] = [audioBytes, { level: 0 }];
+    }
+  }
+  for (const selfiePath of Array.from(selfieByPath.keys()).sort()) {
+    const selfieBytes = selfieByPath.get(selfiePath);
+    if (selfieBytes) {
+      zipFiles[selfiePath] = [selfieBytes, { level: 0 }];
     }
   }
 

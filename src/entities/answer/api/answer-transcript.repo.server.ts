@@ -1,6 +1,7 @@
 import 'server-only';
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { answers, getDb, interviewSessions } from '@/shared/lib/db';
+import type { StorageProviderId } from '@/shared/api';
 import type { TranscriptStatus } from '../model/types';
 
 export interface AnswerTranscriptionJobRow {
@@ -11,6 +12,7 @@ export interface AnswerTranscriptionJobRow {
   questionId: string;
   transcriptStatus: TranscriptStatus;
   audioPath: string | null;
+  audioStorageProvider: StorageProviderId | null;
   audioMime: string | null;
   audioArchivedAt: Date | null;
   supersededAt: Date | null;
@@ -30,6 +32,7 @@ export async function findAnswerForTranscription(
       questionId: answers.questionId,
       transcriptStatus: answers.transcriptStatus,
       audioPath: answers.audioPath,
+      audioStorageProvider: answers.audioStorageProvider,
       audioMime: answers.audioMime,
       audioArchivedAt: answers.audioArchivedAt,
       supersededAt: answers.supersededAt,

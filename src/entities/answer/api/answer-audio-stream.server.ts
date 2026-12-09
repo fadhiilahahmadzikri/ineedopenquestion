@@ -1,6 +1,5 @@
 import 'server-only';
 import {
-  AUDIO_BUCKET_NAME,
   AUDIO_MAX_BYTES,
   AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS,
   QUESTION_AUDIO_CONFIG,
@@ -8,7 +7,7 @@ import {
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { proxyRangeAudioStream } from '@/shared/lib/http';
 import { err, type Result } from '@/shared/lib/result';
-import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
+import { getStorageDriverById } from '@/shared/api/server';
 import { baseMime, extensionForMime } from '@/shared/lib/voice';
 import { findAnswerAudioRecord } from './answer.repo.server';
 
@@ -23,19 +22,32 @@ export async function streamAnswerAudioFromStorage(input: {
   if (!row || !row.audioPath) {
     return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Rekaman audio tidak ditemukan.', 404));
   }
-
-  const supabase = getSupabaseSecretClient();
-  const { data, error } = await supabase.storage
-    .from(AUDIO_BUCKET_NAME)
-    .createSignedUrl(row.audioPath, AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS);
-
-  if (error || !data?.signedUrl) {
+  if (!row.audioStorageProvider) {
     return err(
       appError(
-        ERROR_CODES.AUDIO_UNACCESSIBLE,
-        error?.message ?? 'Gagal menyiapkan tautan streaming audio.',
-        502,
+        ERROR_CODES.STORAGE_PROVIDER_UNCONFIGURED,
+        'Identitas penyedia penyimpanan audio tidak ditemukan.',
+        500,
       ),
+    );
+  }
+
+  const driverRes = getStorageDriverById(row.audioStorageProvider);
+  if (!driverRes.ok) {
+    return driverRes;
+  }
+
+  const signedUrlRes = await driverRes.value.createSignedReadUrl({
+    kind: 'audio',
+    key: row.audioPath,
+    expiresInSeconds: AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS,
+  });
+  if (!signedUrlRes.ok) {
+    return signedUrlRes;
+  }
+  if (!signedUrlRes.value) {
+    return err(
+      appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Rekaman audio tidak ditemukan di penyimpanan.', 404),
     );
   }
 
@@ -43,7 +55,7 @@ export async function streamAnswerAudioFromStorage(input: {
   const ext = extensionForMime(fallbackMime);
   const safeQuestionId = row.questionId.replace(/[^a-zA-Z0-9_-]/g, '_');
 
-  return proxyRangeAudioStream(data.signedUrl, {
+  return proxyRangeAudioStream(signedUrlRes.value, {
     rangeHeader: input.rangeHeader,
     cacheControl: 'private, no-store',
     maxBytes: AUDIO_MAX_BYTES,

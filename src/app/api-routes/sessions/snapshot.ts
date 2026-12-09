@@ -25,6 +25,7 @@ export async function getSessionSnapshotHandler(
     sessionId: session.id,
     status: session.status,
     locale: session.locale,
+    selfieCaptured: Boolean(session.selfiePath),
     definition: session.definition,
     questionAudioMap: resolveQuestionAudioMap(session.interviewSlug, session.definition),
     answers,

@@ -4,6 +4,7 @@ export type {
   AudioStorageStats,
   InputMethod,
   ReviewAnswerItem,
+  StorageProviderQuotaSummary,
   SupabaseDatabaseQuotaStats,
   SupabaseTableSizeEntry,
   TranscriptSource,

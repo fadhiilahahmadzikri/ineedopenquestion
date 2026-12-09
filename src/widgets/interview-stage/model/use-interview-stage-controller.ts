@@ -90,14 +90,16 @@ export function useInterviewStageController({
         transcript: pending.transcript,
         transcriptSource: pending.transcriptSource,
         transcriptConfidence: pending.confidence,
-        audio: pending.audioPath
-          ? {
-              path: pending.audioPath,
-              mime: pending.mime,
-              durationMs: pending.durationMs,
-              sizeBytes: pending.audioSizeBytes ?? pending.blob?.size ?? 0,
-            }
-          : null,
+        audio:
+          pending.audioPath && pending.audioStorageProvider
+            ? {
+                provider: pending.audioStorageProvider,
+                path: pending.audioPath,
+                mime: pending.mime,
+                durationMs: pending.durationMs,
+                sizeBytes: pending.audioSizeBytes ?? pending.blob?.size ?? 0,
+              }
+            : null,
         capture: {
           strategy: pending.strategy,
           degradedReason: pending.degradedReason,
@@ -121,6 +123,7 @@ export function useInterviewStageController({
         transcriptError: null,
         transcriptConfidence: pending.confidence,
         audioPath: pending.audioPath,
+        audioStorageProvider: pending.audioStorageProvider,
         audioMime: pending.mime || null,
         audioDurationMs: pending.durationMs,
         audioSizeBytes: pending.audioSizeBytes ?? pending.blob?.size ?? null,
@@ -183,6 +186,7 @@ export function useInterviewStageController({
         mime: captured.mime,
         durationMs: captured.durationMs,
         audioPath: null,
+        audioStorageProvider: null,
         audioSizeBytes: captured.blob ? captured.blob.size : null,
         audioUploaded: !captured.blob,
         transcript,
@@ -321,6 +325,7 @@ export function useInterviewStageController({
       transcriptError: null,
       transcriptConfidence: null,
       audioPath: null,
+      audioStorageProvider: null,
       audioMime: null,
       audioDurationMs: null,
       audioSizeBytes: null,
@@ -358,6 +363,7 @@ export function useInterviewStageController({
       mime: '',
       durationMs: 0,
       audioPath: null,
+      audioStorageProvider: null,
       audioSizeBytes: null,
       audioUploaded: true,
       transcript: targetQuestion[polarity].label,

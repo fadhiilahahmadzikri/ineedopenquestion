@@ -1,0 +1,185 @@
+import 'server-only';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { getDb, interviewSessions, sessionEvents } from '@/shared/lib/db';
+import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
+import { err, ok, type Result } from '@/shared/lib/result';
+import type { StorageProviderId } from '@/shared/api';
+
+export interface SessionSelfieRecord {
+  id: string;
+  selfiePath: string | null;
+  selfieStorageProvider: StorageProviderId | null;
+  selfieMime: string | null;
+  selfieSizeBytes: number | null;
+  selfieWidth: number | null;
+  selfieHeight: number | null;
+  selfieCapturedAt: Date | null;
+}
+
+export async function findSessionSelfieRecord(
+  sessionId: string,
+): Promise<SessionSelfieRecord | null> {
+  const db = getDb();
+  const [row] = await db
+    .select({
+      id: interviewSessions.id,
+      selfiePath: interviewSessions.selfiePath,
+      selfieStorageProvider: interviewSessions.selfieStorageProvider,
+      selfieMime: interviewSessions.selfieMime,
+      selfieSizeBytes: interviewSessions.selfieSizeBytes,
+      selfieWidth: interviewSessions.selfieWidth,
+      selfieHeight: interviewSessions.selfieHeight,
+      selfieCapturedAt: interviewSessions.selfieCapturedAt,
+    })
+    .from(interviewSessions)
+    .where(eq(interviewSessions.id, sessionId))
+    .limit(1);
+
+  return row ?? null;
+}
+
+export async function updateSessionSelfieTx(input: {
+  sessionId: string;
+  selfiePath: string;
+  selfieStorageProvider: StorageProviderId;
+  selfieMime: string;
+  selfieSizeBytes: number;
+  selfieWidth: number;
+  selfieHeight: number;
+}): Promise<
+  Result<
+    {
+      previousSelfie: { provider: StorageProviderId; key: string } | null;
+      selfieCapturedAt: string;
+    },
+    AppError
+  >
+> {
+  const db = getDb();
+
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        status: interviewSessions.status,
+        selfiePath: interviewSessions.selfiePath,
+        selfieStorageProvider: interviewSessions.selfieStorageProvider,
+      })
+      .from(interviewSessions)
+      .where(eq(interviewSessions.id, input.sessionId))
+      .for('update');
+
+    if (!row) {
+      return err(appError(ERROR_CODES.SESSION_NOT_FOUND, 'Sesi wawancara tidak ditemukan.', 404));
+    }
+    if (row.status !== 'in_progress') {
+      return err(appError(ERROR_CODES.SESSION_CLOSED, 'Sesi wawancara sudah ditutup.', 409));
+    }
+
+    const previousSelfie =
+      row.selfiePath && row.selfieStorageProvider
+        ? { provider: row.selfieStorageProvider, key: row.selfiePath }
+        : null;
+
+    const now = new Date();
+    await tx
+      .update(interviewSessions)
+      .set({
+        selfiePath: input.selfiePath,
+        selfieStorageProvider: input.selfieStorageProvider,
+        selfieMime: input.selfieMime,
+        selfieSizeBytes: input.selfieSizeBytes,
+        selfieWidth: input.selfieWidth,
+        selfieHeight: input.selfieHeight,
+        selfieCapturedAt: now,
+        lastSeenAt: now,
+      })
+      .where(eq(interviewSessions.id, input.sessionId));
+
+    await tx.insert(sessionEvents).values({
+      sessionId: input.sessionId,
+      type: 'session.selfie_captured',
+      payload: {
+        provider: input.selfieStorageProvider,
+        mime: input.selfieMime,
+        sizeBytes: input.selfieSizeBytes,
+        width: input.selfieWidth,
+        height: input.selfieHeight,
+      },
+    });
+
+    return ok({
+      previousSelfie,
+      selfieCapturedAt: now.toISOString(),
+    });
+  });
+}
+
+export async function listSelfiesForInterview(
+  interviewId: string,
+): Promise<Array<{ provider: StorageProviderId; key: string }>> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      selfiePath: interviewSessions.selfiePath,
+      selfieStorageProvider: interviewSessions.selfieStorageProvider,
+    })
+    .from(interviewSessions)
+    .where(and(eq(interviewSessions.interviewId, interviewId), isNotNull(interviewSessions.selfiePath)));
+
+  return rows
+    .filter((r): r is { selfiePath: string; selfieStorageProvider: StorageProviderId } =>
+      Boolean(r.selfiePath && r.selfieStorageProvider),
+    )
+    .map((r) => ({ provider: r.selfieStorageProvider, key: r.selfiePath }));
+}
+
+export async function listAllReferencedSelfiePaths(
+  provider?: StorageProviderId,
+): Promise<Set<string>> {
+  const db = getDb();
+  const conds = [isNotNull(interviewSessions.selfiePath)];
+  if (provider) {
+    conds.push(eq(interviewSessions.selfieStorageProvider, provider));
+  }
+  const rows = await db
+    .select({ selfiePath: interviewSessions.selfiePath })
+    .from(interviewSessions)
+    .where(and(...conds));
+
+  return new Set(rows.map((r) => r.selfiePath).filter((p): p is string => Boolean(p)));
+}
+
+export interface SessionSelfieSource {
+  sessionId: string;
+  selfiePath: string;
+  selfieStorageProvider: StorageProviderId;
+  selfieMime: string | null;
+  selfieCapturedAt: Date | null;
+}
+
+export async function listSelfieSourcesForSessionIds(
+  sessionIds: string[],
+): Promise<SessionSelfieSource[]> {
+  if (sessionIds.length === 0) return [];
+  const db = getDb();
+  const rows = await db
+    .select({
+      sessionId: interviewSessions.id,
+      selfiePath: interviewSessions.selfiePath,
+      selfieStorageProvider: interviewSessions.selfieStorageProvider,
+      selfieMime: interviewSessions.selfieMime,
+      selfieCapturedAt: interviewSessions.selfieCapturedAt,
+    })
+    .from(interviewSessions)
+    .where(
+      and(
+        inArray(interviewSessions.id, sessionIds),
+        isNotNull(interviewSessions.selfiePath),
+        isNotNull(interviewSessions.selfieStorageProvider),
+      ),
+    );
+
+  return rows.filter(
+    (r): r is SessionSelfieSource => Boolean(r.selfiePath && r.selfieStorageProvider),
+  );
+}

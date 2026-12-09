@@ -30,6 +30,7 @@ describe('outbox durationMs preservation', () => {
 
   it('preserves audioDurationMs when audio upload happens later during background flush', async () => {
     uploadSpy.mockResolvedValue({
+      provider: 'r2',
       path: 'i1/s1/a1.webm',
       mime: 'audio/webm;codecs=opus',
       sizeBytes: 12345,
@@ -63,6 +64,7 @@ describe('outbox durationMs preservation', () => {
       'session-1',
       expect.objectContaining({
         audio: {
+          provider: 'r2',
           path: 'i1/s1/a1.webm',
           mime: 'audio/webm;codecs=opus',
           durationMs: 6420,

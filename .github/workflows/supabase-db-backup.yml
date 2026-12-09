@@ -23,7 +23,7 @@ env:
   RCLONE_INSTALL_VERSION: 'v1.68.2'
   AGE_INSTALL_VERSION: 'v1.4.0'
   DRIVE_REMOTE: 'gdrive:supabase-backups'
-  EXPECTED_TABLES: 'interviews interview_sessions answers keepalive'
+  EXPECTED_TABLES: 'interviews interview_sessions answers storage_settings archive_destinations keepalive'
   MIN_DUMP_BYTES: '10000'
 
 jobs:

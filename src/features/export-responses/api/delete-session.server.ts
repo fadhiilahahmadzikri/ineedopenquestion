@@ -6,14 +6,44 @@ import {
 import {
   deleteSessionRow,
   findExpiredSessionsForRetention,
+  findSessionSelfieRecord,
+  listAllReferencedSelfiePaths,
 } from '@/entities/session/server';
-import { AUDIO_BUCKET_NAME, AUDIO_ORPHAN_MIN_AGE_HOURS } from '@/shared/config';
+import { AUDIO_ORPHAN_MIN_AGE_HOURS } from '@/shared/config';
 import { serverLogger } from '@/shared/lib/logger';
-import { listOrphanBucketObjects, removeBucketObjects } from '@/shared/lib/supabase-server';
+import {
+  findOrphanObjectsAcrossProviders,
+  removeObjectsAcrossProviders,
+  type StorageObjectRef,
+} from '@/shared/api/server';
 
 export async function deleteSessionAndAudioUseCase(sessionId: string): Promise<void> {
-  const paths = await listAudioPathsForSession(sessionId);
-  await removeBucketObjects(AUDIO_BUCKET_NAME, paths);
+  const [audioRefs, selfieRow] = await Promise.all([
+    listAudioPathsForSession(sessionId),
+    findSessionSelfieRecord(sessionId),
+  ]);
+
+  const items: StorageObjectRef[] = audioRefs.map((ref) => ({
+    provider: ref.provider,
+    kind: 'audio',
+    key: ref.key,
+  }));
+
+  if (selfieRow?.selfiePath && selfieRow.selfieStorageProvider) {
+    items.push({
+      provider: selfieRow.selfieStorageProvider,
+      kind: 'image',
+      key: selfieRow.selfiePath,
+    });
+  }
+
+  if (items.length > 0) {
+    const rmRes = await removeObjectsAcrossProviders(items);
+    if (rmRes.failed.length > 0) {
+      throw new Error(rmRes.failed[0]!.error.message);
+    }
+  }
+
   await deleteSessionRow(sessionId);
 }
 
@@ -22,27 +52,62 @@ export async function runRetentionCleanupUseCase(): Promise<{
   deletedOrphanObjects: number;
 }> {
   const expired = await findExpiredSessionsForRetention();
+  let deletedSessions = 0;
+
   for (const item of expired) {
-    await removeBucketObjects(AUDIO_BUCKET_NAME, item.audioPaths);
+    const items: StorageObjectRef[] = item.audioObjects.map((ref) => ({
+      provider: ref.provider,
+      kind: 'audio',
+      key: ref.key,
+    }));
+    if (item.selfieObject) {
+      items.push({
+        provider: item.selfieObject.provider,
+        kind: 'image',
+        key: item.selfieObject.key,
+      });
+    }
+
+    if (items.length > 0) {
+      const rmRes = await removeObjectsAcrossProviders(items);
+      if (rmRes.failed.length > 0) {
+        serverLogger.error('Retention storage deletion failed for session', {
+          sessionId: item.sessionId,
+          code: rmRes.failed[0]!.error.code,
+        });
+        continue;
+      }
+    }
+
     await deleteSessionRow(item.sessionId);
+    deletedSessions += 1;
   }
 
-  // Sweep unreferenced orphan audio files older than 24 hours.
-  const referenced = await listAllReferencedAudioPaths();
-  const orphanPaths = await listOrphanBucketObjects({
-    bucket: AUDIO_BUCKET_NAME,
-    referencedPaths: referenced,
-    minAgeMs: AUDIO_ORPHAN_MIN_AGE_HOURS * 60 * 60 * 1000,
-  });
+  const minAgeMs = AUDIO_ORPHAN_MIN_AGE_HOURS * 60 * 60 * 1000;
+  const [audioOrphans, selfieOrphans] = await Promise.all([
+    findOrphanObjectsAcrossProviders({
+      kind: 'audio',
+      listReferencedKeysByProvider: (provider) => listAllReferencedAudioPaths(provider),
+      minAgeMs,
+    }),
+    findOrphanObjectsAcrossProviders({
+      kind: 'image',
+      listReferencedKeysByProvider: (provider) => listAllReferencedSelfiePaths(provider),
+      minAgeMs,
+    }),
+  ]);
 
-  await removeBucketObjects(AUDIO_BUCKET_NAME, orphanPaths);
+  const orphanItems = [...audioOrphans, ...selfieOrphans];
+  const rmOrphansRes =
+    orphanItems.length > 0 ? await removeObjectsAcrossProviders(orphanItems) : { deletedCount: 0 };
+
   serverLogger.info('Retention job finished', {
-    deletedSessions: expired.length,
-    deletedOrphanObjects: orphanPaths.length,
+    deletedSessions,
+    deletedOrphanObjects: rmOrphansRes.deletedCount,
   });
 
   return {
-    deletedSessions: expired.length,
-    deletedOrphanObjects: orphanPaths.length,
+    deletedSessions,
+    deletedOrphanObjects: rmOrphansRes.deletedCount,
   };
 }

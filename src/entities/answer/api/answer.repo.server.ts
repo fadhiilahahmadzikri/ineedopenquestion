@@ -4,6 +4,7 @@ import type { Polarity } from '@/entities/interview/@x/answer';
 import { answers, getDb, interviewSessions } from '@/shared/lib/db';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
+import type { StorageProviderId } from '@/shared/api';
 import type {
   ActiveAnswerRecord,
   AnswerAttemptRecord,
@@ -24,6 +25,7 @@ function mapRowToActive(row: typeof answers.$inferSelect): ActiveAnswerRecord {
     transcriptError: row.transcriptError,
     transcriptConfidence: row.transcriptConfidence,
     audioPath: row.audioPath,
+    audioStorageProvider: row.audioStorageProvider,
     audioMime: row.audioMime,
     audioDurationMs: row.audioDurationMs,
     audioSizeBytes: row.audioSizeBytes,
@@ -101,6 +103,7 @@ export async function findAnswerAudioRecord(
   id: string;
   questionId: string;
   audioPath: string | null;
+  audioStorageProvider: StorageProviderId | null;
   audioMime: string | null;
   audioSizeBytes: number | null;
 } | null> {
@@ -110,6 +113,7 @@ export async function findAnswerAudioRecord(
       id: answers.id,
       questionId: answers.questionId,
       audioPath: answers.audioPath,
+      audioStorageProvider: answers.audioStorageProvider,
       audioMime: answers.audioMime,
       audioSizeBytes: answers.audioSizeBytes,
     })
@@ -120,33 +124,62 @@ export async function findAnswerAudioRecord(
   return row ?? null;
 }
 
-export async function listAudioPathsForSession(sessionId: string): Promise<string[]> {
+export async function listAudioPathsForSession(
+  sessionId: string,
+): Promise<Array<{ provider: StorageProviderId; key: string }>> {
   const db = getDb();
   const rows = await db
-    .select({ audioPath: answers.audioPath })
+    .select({
+      audioPath: answers.audioPath,
+      audioStorageProvider: answers.audioStorageProvider,
+    })
     .from(answers)
     .where(and(eq(answers.sessionId, sessionId), isNotNull(answers.audioPath)));
 
-  return rows.map((r) => r.audioPath).filter((p): p is string => Boolean(p));
+  return rows
+    .filter((r): r is { audioPath: string; audioStorageProvider: StorageProviderId } =>
+      Boolean(r.audioPath && r.audioStorageProvider),
+    )
+    .map((r) => ({ provider: r.audioStorageProvider, key: r.audioPath }));
 }
 
-export async function listAudioPathsForInterview(interviewId: string): Promise<string[]> {
+export async function listAudioPathsForInterview(
+  interviewId: string,
+): Promise<Array<{ provider: StorageProviderId; key: string }>> {
   const db = getDb();
   const rows = await db
-    .select({ audioPath: answers.audioPath })
+    .select({
+      audioPath: answers.audioPath,
+      audioStorageProvider: answers.audioStorageProvider,
+    })
     .from(answers)
     .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
     .where(and(eq(interviewSessions.interviewId, interviewId), isNotNull(answers.audioPath)));
 
-  return Array.from(new Set(rows.map((r) => r.audioPath).filter((p): p is string => Boolean(p))));
+  const unique = new Map<string, { provider: StorageProviderId; key: string }>();
+  for (const row of rows) {
+    if (row.audioPath && row.audioStorageProvider) {
+      unique.set(`${row.audioStorageProvider}:${row.audioPath}`, {
+        provider: row.audioStorageProvider,
+        key: row.audioPath,
+      });
+    }
+  }
+  return Array.from(unique.values());
 }
 
-export async function listAllReferencedAudioPaths(): Promise<Set<string>> {
+export async function listAllReferencedAudioPaths(
+  provider?: StorageProviderId,
+): Promise<Set<string>> {
   const db = getDb();
+  const conds = [isNotNull(answers.audioPath)];
+  if (provider) {
+    conds.push(eq(answers.audioStorageProvider, provider));
+  }
   const rows = await db
     .select({ audioPath: answers.audioPath })
     .from(answers)
-    .where(isNotNull(answers.audioPath));
+    .where(and(...conds));
 
   return new Set(rows.map((r) => r.audioPath).filter((p): p is string => Boolean(p)));
 }
@@ -162,6 +195,7 @@ export interface CommitAnswerInput {
   transcriptStatus: TranscriptStatus;
   transcriptConfidence: number | null;
   audioPath: string | null;
+  audioStorageProvider: StorageProviderId | null;
   audioMime: string | null;
   audioDurationMs: number | null;
   audioSizeBytes: number | null;
@@ -243,6 +277,7 @@ export async function commitAnswerTx(
       transcriptUpdatedAt: input.transcriptStatus === 'done' ? now : null,
       transcriptConfidence: input.transcriptConfidence,
       audioPath: input.audioPath,
+      audioStorageProvider: input.audioStorageProvider,
       audioMime: input.audioMime,
       audioDurationMs: input.audioDurationMs,
       audioSizeBytes: input.audioSizeBytes,

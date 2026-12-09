@@ -16,7 +16,11 @@ export const APP_PUBLIC_INFO = {
 } as const;
 
 export const AUDIO_BUCKET_NAME = 'interview-audio' as const;
+export const SELFIE_BUCKET_NAME = 'interview-selfies' as const;
 export const AUDIO_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB
+export const SELFIE_MAX_BYTES = 5 * 1024 * 1024; // 5 MiB
+export const SELFIE_MAX_EDGE_PX = 1280;
+export const ALLOWED_IMAGE_MIMES = ['image/webp', 'image/jpeg', 'image/png'] as const;
 export const AUDIO_MIN_DURATION_MS = 500;
 export const AUDIO_SILENCE_HINT_MS = 8000;
 export const AUDIO_WATCHDOG_VOICED_MS = 2500;
@@ -106,6 +110,7 @@ export const REVIEW_POLL_INTERVAL_MS = 3_000;
 export const STT_RETRY_BATCH_LIMIT = 10;
 export const EVENTS_BATCH_LIMIT = 50;
 export const OUTBOX_DB_KEY_PREFIX = 'vi_outbox_' as const;
+export const SELFIE_OUTBOX_DB_KEY_PREFIX = 'vi_selfie_outbox_' as const;
 export const OUTBOX_MAX_BACKOFF_MS = 60_000;
 export const OUTBOX_BASE_BACKOFF_MS = 1000;
 export const SPEECH_MAX_RESTARTS = 20;
@@ -130,6 +135,7 @@ export const MIME_TYPES = {
 
 export const ARCHIVE_LIMITS = {
   FREE_STORAGE_QUOTA_BYTES: 1024 * 1024 * 1024, // 1 GiB Supabase Storage Free Plan ceiling
+  R2_FREE_STORAGE_QUOTA_BYTES: 10_000_000_000, // 10 GB Cloudflare R2 Free Tier ceiling
   FREE_DB_QUOTA_BYTES: 500 * 1024 * 1024, // 500 MiB Supabase Postgres Free Plan ceiling
   QUOTA_WARN_PCT: 80,
   QUOTA_CRITICAL_PCT: 95,
@@ -168,6 +174,7 @@ export const ARCHIVE_BRAND_LOGOS = {
   telegram_bot: '/brands/telegram.svg',
   google_drive: '/brands/gdrive.svg',
   supabase: '/brands/supabase.svg',
+  cloudflare_r2: '/brands/cloudflare-r2.svg',
 } as const;
 
 export const PUBLIC_SOUND_ASSETS = {
@@ -254,6 +261,8 @@ export const EXPORT_CONFIG = {
 export const RATE_LIMIT_WINDOWS = {
   START_SESSION_PER_MIN: { limit: 20, windowMs: 60_000 },
   AUDIO_UPLOAD_PER_MIN: { limit: 30, windowMs: 60_000 },
+  SELFIE_UPLOAD_PER_MIN: { limit: 20, windowMs: 60_000 },
+  SELFIE_COMMIT_PER_MIN: { limit: 20, windowMs: 60_000 },
   TRANSCRIBE_PER_MIN: { limit: 15, windowMs: 60_000 },
   TRANSCRIBE_LIVE_PER_MIN: { limit: 120, windowMs: 60_000 },
   COMMIT_PER_MIN: { limit: 40, windowMs: 60_000 },

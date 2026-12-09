@@ -10,6 +10,14 @@ const keepaliveStatusSchema: z.ZodType<KeepaliveStatus> = z.object({
   stale: z.boolean(),
 });
 
+const storageProviderQuotaSchema = z.object({
+  audioFileCount: z.number(),
+  audioBytes: z.number(),
+  selfieFileCount: z.number(),
+  selfieBytes: z.number(),
+  totalBytes: z.number(),
+});
+
 const systemOverviewSchema: z.ZodType<SystemMonitorOverview> = z.object({
   storage: z.object({
     storedFileCount: z.number(),
@@ -22,6 +30,10 @@ const systemOverviewSchema: z.ZodType<SystemMonitorOverview> = z.object({
     unarchivedInProgressBytes: z.number(),
     archivedStillInStorageCount: z.number(),
     archivedStillInStorageBytes: z.number(),
+    byProvider: z.object({
+      r2: storageProviderQuotaSchema,
+      supabase: storageProviderQuotaSchema,
+    }),
   }),
   database: z.object({
     databaseBytes: z.number(),

@@ -41,6 +41,7 @@ const mockState = {
       transcript: 'Saya Budi',
       transcriptSource: 'web_speech' as const,
       audioPath: 'i1/s1/a1.webm',
+      audioStorageProvider: 'supabase' as const,
       audioMime: 'audio/webm',
       audioDurationMs: 2500,
       audioSizeBytes: 128,
@@ -79,6 +80,10 @@ vi.mock('@/entities/answer/server', () => ({
     unarchivedInProgressBytes: 0,
     archivedStillInStorageCount: 0,
     archivedStillInStorageBytes: 0,
+    byProvider: {
+      r2: { audioFileCount: 0, audioBytes: 0, selfieFileCount: 0, selfieBytes: 0, totalBytes: 0 },
+      supabase: { audioFileCount: 0, audioBytes: 0, selfieFileCount: 0, selfieBytes: 0, totalBytes: 0 },
+    },
   }),
   getSupabaseDatabaseQuotaStats: vi.fn().mockResolvedValue({
     databaseBytes: 12_000_000,
@@ -107,6 +112,7 @@ vi.mock('@/entities/session/server', async (importOriginal) => {
   return {
     ...actual,
     listExportableSessionsByIds: vi.fn().mockResolvedValue([]),
+    listSelfieSourcesForSessionIds: vi.fn().mockResolvedValue([]),
     listLiveProtectedSessionIdsBestEffort: vi.fn().mockResolvedValue([]),
     resolveProtectedLiveSessionIds: (...args: unknown[]) => resolveProtectedSpy(...args),
   };
@@ -152,11 +158,12 @@ vi.mock('@/shared/lib/db', () => ({
 }));
 
 import { ERROR_CODES } from '@/shared/lib/errors';
+import type { StorageObjectRef } from '@/shared/api/server';
+import { runAudioArchiveBatchUseCase } from './archive-batch.server';
 import {
   purgeAlreadyArchivedStorageUseCase,
-  runAudioArchiveBatchUseCase,
-} from './archive-batch.server';
-import { purgeBackedUpSessionsUseCase } from './archive-purge.server';
+  purgeBackedUpSessionsUseCase,
+} from './archive-purge.server';
 import { purgeBackedUpSessionsSchema, runArchiveBatchSchema } from './contracts';
 
 describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
@@ -231,7 +238,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
   ]);
 
   it('never deletes Supabase Storage audio when any destination fails', async () => {
-    const removeAudio = vi.fn().mockResolvedValue(undefined);
+    const removeObjects = vi.fn().mockResolvedValue(undefined);
     const downloadAudio = vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3, 4]));
     let sendCount = 0;
 
@@ -249,7 +256,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       },
       {
         downloadAudio,
-        removeAudio,
+        removeObjects,
         loadSessionsForExport,
         createTransport: (cfg) => ({
           platform: cfg.platform,
@@ -270,13 +277,13 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       expect(res.error.code).toBe(ERROR_CODES.ARCHIVE_DELIVERY_FAILED);
       expect(res.error.message).toContain('Telegram timeout');
     }
-    expect(removeAudio).not.toHaveBeenCalled();
+    expect(removeObjects).not.toHaveBeenCalled();
     expect(markArchivedSpy).not.toHaveBeenCalled();
     expect(mockState.batchUpdates.at(-1)?.status).toBe('failed');
   });
 
   it('deletes storage files and clears audio_path only after all destinations confirm 2xx', async () => {
-    const removeAudio = vi.fn().mockResolvedValue(undefined);
+    const removeObjects = vi.fn().mockResolvedValue(undefined);
     const downloadAudio = vi.fn().mockResolvedValue(new Uint8Array([5, 6, 7, 8]));
     const sentTo: string[] = [];
 
@@ -296,7 +303,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       },
       {
         downloadAudio,
-        removeAudio,
+        removeObjects,
         loadSessionsForExport,
         createTransport: (cfg) => ({
           platform: cfg.platform,
@@ -335,8 +342,10 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       expect(res.value.partsSent).toBe(1);
     }
     expect(sentTo).toHaveLength(2);
-    expect(removeAudio).toHaveBeenCalledTimes(1);
-    expect(removeAudio).toHaveBeenCalledWith(['i1/s1/a1.webm']);
+    expect(removeObjects).toHaveBeenCalledTimes(1);
+    expect(removeObjects).toHaveBeenCalledWith([
+      { provider: 'supabase', kind: 'audio', key: 'i1/s1/a1.webm' },
+    ]);
     expect(markArchivedSpy).toHaveBeenCalledTimes(1);
     expect(markArchivedSpy.mock.calls[0]?.[0]).toMatchObject({
       batchId: mockState.batchRowId,
@@ -357,7 +366,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     });
     expect(schemaCheck.success).toBe(false);
 
-    const removeAudio = vi.fn().mockResolvedValue(undefined);
+    const removeObjects = vi.fn().mockResolvedValue(undefined);
     const downloadAudio = vi.fn().mockResolvedValue(new Uint8Array([9, 8, 7]));
 
     const res = await runAudioArchiveBatchUseCase(
@@ -371,7 +380,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       },
       {
         downloadAudio,
-        removeAudio,
+        removeObjects,
         loadSessionsForExport,
         createTransport: (cfg) => ({
           platform: cfg.platform,
@@ -388,7 +397,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       expect(res.value.deletedCount).toBe(0);
       expect(res.value.freedBytes).toBe(0);
     }
-    expect(removeAudio).not.toHaveBeenCalled();
+    expect(removeObjects).not.toHaveBeenCalled();
     expect(listCandidatesSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         backupTargetDestinationId: '00000000-0000-4000-8000-0000000000d1',
@@ -423,7 +432,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       },
       {
         downloadAudio: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
-        removeAudio: vi.fn(),
+        removeObjects: vi.fn(),
         loadSessionsForExport,
         createTransport: (cfg) => ({
           platform: cfg.platform,
@@ -455,7 +464,8 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     listPurgeableSessionsSpy.mockResolvedValueOnce([
       {
         sessionId: '00000000-0000-4000-8000-0000000000s9',
-        audioPaths: ['i1/s9/a1.webm'],
+        audioObjects: [{ provider: 'supabase', key: 'i1/s9/a1.webm' }],
+        selfieObject: null,
         answerCount: 2,
       },
     ]);
@@ -467,14 +477,14 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     const res = await purgeBackedUpSessionsUseCase(
       { confirm: true },
       {
-        removeAudio: async (paths) => {
-          callOrder.push(`storage:${paths.join(',')}`);
+        removeObjects: async (items) => {
+          callOrder.push(`storage:${items.map((i) => `${i.provider}:${i.key}`).join(',')}`);
         },
         resolveProtectedSessions: async () => ({ ok: true, value: [protectedId] }),
       },
     );
 
-    expect(callOrder).toEqual(['storage:i1/s9/a1.webm', 'db']);
+    expect(callOrder).toEqual(['storage:supabase:i1/s9/a1.webm', 'db']);
     expect(listPurgeableSessionsSpy).toHaveBeenCalledWith(
       expect.objectContaining({ protectedSessionIds: [protectedId] }),
     );
@@ -493,7 +503,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     const failClosed = await purgeBackedUpSessionsUseCase(
       { confirm: true },
       {
-        removeAudio: vi.fn(),
+        removeObjects: vi.fn(),
         resolveProtectedSessions: async () => ({
           ok: false,
           error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Realtime offline', status: 503 },
@@ -506,19 +516,22 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
 
   it('clears archived storage and unreferenced orphan audio while protecting live sessions', async () => {
     const protectedId = '00000000-0000-4000-8000-0000000000bb';
-    const removedBatches: string[][] = [];
+    const removedBatches: StorageObjectRef[][] = [];
     listPurgeableArchivedSpy.mockResolvedValueOnce([
       {
         answerId: '00000000-0000-4000-8000-0000000000a5',
         sessionId: '00000000-0000-4000-8000-0000000000s5',
         audioPath: 'i1/s5/a5.webm',
+        audioStorageProvider: 'supabase',
       },
     ]);
-    listOrphansSpy.mockResolvedValueOnce(['i1/s5/orphan-redo.webm']);
+    listOrphansSpy.mockResolvedValueOnce([
+      { provider: 'r2', kind: 'audio', key: 'i1/s5/orphan-redo.webm' },
+    ]);
 
     const res = await purgeAlreadyArchivedStorageUseCase({
-      removeAudio: async (paths) => {
-        removedBatches.push(paths);
+      removeObjects: async (items) => {
+        removedBatches.push(items);
       },
       resolveProtectedSessions: async () => ({ ok: true, value: [protectedId] }),
       listOrphans: listOrphansSpy,
@@ -530,11 +543,113 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
       expect(res.value.deletedOrphanCount).toBe(1);
       expect(res.value.protectedActiveSessionsCount).toBe(1);
     }
-    expect(removedBatches).toEqual([['i1/s5/a5.webm'], ['i1/s5/orphan-redo.webm']]);
+    expect(removedBatches).toEqual([
+      [{ provider: 'supabase', kind: 'audio', key: 'i1/s5/a5.webm' }],
+      [{ provider: 'r2', kind: 'audio', key: 'i1/s5/orphan-redo.webm' }],
+    ]);
     expect(listOrphansSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         excludeSessionIds: new Set([protectedId]),
       }),
     );
+  });
+
+  it('embeds session selfie images across providers into archive ZIPs without deleting live selfies', async () => {
+    const selfieBytes = new Uint8Array([82, 73, 70, 70, 1, 2, 3]);
+    const removeObjects = vi.fn().mockResolvedValue(undefined);
+    const downloadAudio = vi.fn().mockResolvedValue(new Uint8Array([5, 6, 7, 8]));
+    const downloadSelfie = vi.fn().mockResolvedValue(selfieBytes);
+    const listSelfieSources = vi.fn().mockResolvedValue([
+      {
+        sessionId: '00000000-0000-4000-8000-0000000000s1',
+        selfiePath: 'patient-journey/00000000-0000-4000-8000-0000000000s1/selfie.webp',
+        selfieStorageProvider: 'r2' as const,
+        selfieMime: 'image/webp',
+        selfieCapturedAt: new Date('2026-12-07T00:04:00.000Z'),
+      },
+    ]);
+
+    const loadSessionsWithSelfie = vi.fn().mockResolvedValue([
+      {
+        sessionId: '00000000-0000-4000-8000-0000000000s1',
+        interviewId: '00000000-0000-4000-8000-0000000000i1',
+        interviewTitle: 'Patient Journey',
+        interviewSlug: 'patient-journey',
+        respondentName: 'Budi',
+        status: 'completed',
+        startedAt: '2026-12-07T00:00:00.000Z',
+        completedAt: '2026-12-07T00:05:00.000Z',
+        selfieFile: 'selfies/patient-journey/00000000-0000-4000-8000-0000000000s1.webp',
+        selfieCapturedAt: '2026-12-07T00:04:00.000Z',
+        answers: [
+          {
+            answerId: '00000000-0000-4000-8000-0000000000a1',
+            questionNumber: 1,
+            questionId: 'P1',
+            questionPrompt: 'Siapa nama Anda?',
+            inputMethod: 'voice',
+            polarity: null,
+            polarityLabel: null,
+            transcript: 'Saya Budi',
+            transcriptSource: 'web_speech',
+            audioDurationMs: 2500,
+            audioMime: 'audio/webm',
+            audioSizeBytes: 128,
+            audioArchivedAt: null,
+            audioStreamUrl: null,
+            audioDownloadUrl: null,
+            audioFile:
+              'audio/patient-journey/00000000-0000-4000-8000-0000000000s1/01-P1__00000000-0000-4000-8000-0000000000a1.webm',
+            supersededAt: null,
+            supersededReason: null,
+            createdAt: '2026-12-07T00:00:00.000Z',
+          },
+        ],
+      },
+    ]);
+
+    const deliveredSelfies: Uint8Array[] = [];
+    const res = await runAudioArchiveBatchUseCase(
+      '00000000-0000-4000-8000-0000000000u1',
+      {
+        destinationIds: ['00000000-0000-4000-8000-0000000000d2'],
+        includeAbandoned: false,
+        includeInProgress: false,
+        includeSuperseded: false,
+        deleteAfterSend: true,
+      },
+      {
+        downloadAudio,
+        downloadSelfie,
+        listSelfieSources,
+        removeObjects,
+        loadSessionsForExport: loadSessionsWithSelfie,
+        createTransport: (cfg) => ({
+          platform: cfg.platform,
+          maxPartBytes: 40_000_000,
+          sendTestPing: vi.fn().mockResolvedValue(undefined),
+          sendZipPart: async (part) => {
+            expect(part.metadataJson.selfiesIncluded).toBe(1);
+            expect(part.summaryText).toContain('Selfie: 1');
+            const unpacked = unzipSync(part.zipBytes);
+            const selfieKey = 'selfies/patient-journey/00000000-0000-4000-8000-0000000000s1.webp';
+            expect(unpacked[selfieKey]).toBeTruthy();
+            deliveredSelfies.push(new Uint8Array(unpacked[selfieKey]!));
+          },
+        }),
+      },
+    );
+
+    expect(res.ok).toBe(true);
+    expect(downloadSelfie).toHaveBeenCalledWith(
+      'patient-journey/00000000-0000-4000-8000-0000000000s1/selfie.webp',
+      'r2',
+    );
+    expect(deliveredSelfies).toHaveLength(1);
+    expect(deliveredSelfies[0]).toEqual(selfieBytes);
+    // Live session selfies stay in storage until purgeBackedUpSessionsUseCase
+    expect(removeObjects).toHaveBeenCalledWith([
+      { provider: 'supabase', kind: 'audio', key: 'i1/s1/a1.webm' },
+    ]);
   });
 });

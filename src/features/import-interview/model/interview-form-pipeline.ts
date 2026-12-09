@@ -215,6 +215,10 @@ export const interviewBuilderDraftSchema = z
       ),
     perAnswerConfirm: z.boolean(),
     finalReview: z.boolean(),
+    selfieMode: z.enum(['disabled', 'optional', 'required']),
+    selfieAspectRatio: z.enum(['1:1', '4:3', '16:9', 'custom']),
+    selfieCustomWidth: z.number().int().min(1).max(100),
+    selfieCustomHeight: z.number().int().min(1).max(100),
     startId: z.string().optional(),
     endId: z.string(),
     questions: z

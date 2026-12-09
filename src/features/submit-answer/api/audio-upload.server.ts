@@ -2,12 +2,11 @@ import 'server-only';
 import type { SessionWithInterview } from '@/entities/session/server';
 import {
   ALLOWED_AUDIO_BASE_MIMES,
-  AUDIO_BUCKET_NAME,
   AUDIO_MAX_BYTES,
 } from '@/shared/config';
-import { getSupabaseSecretClient } from '@/shared/lib/supabase-server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
-import { err, ok, type Result } from '@/shared/lib/result';
+import { err, type Result } from '@/shared/lib/result';
+import { getActiveStorageDriver } from '@/shared/api/server';
 import { baseMime, extensionForMime } from '@/shared/lib/voice';
 import type { AudioUploadRequest, AudioUploadResponse } from './contracts';
 
@@ -28,26 +27,17 @@ export async function createAudioUploadUseCase(
     return err(appError(ERROR_CODES.BAD_MIME, `Unsupported audio MIME: ${normalizedMime}`, 415));
   }
 
-  const ext = extensionForMime(normalizedMime);
-  const objectPath = `${session.interviewId}/${session.id}/${input.answerId}.${ext}`;
-  const supabase = getSupabaseSecretClient();
-
-  const { data, error } = await supabase.storage
-    .from(AUDIO_BUCKET_NAME)
-    .createSignedUploadUrl(objectPath);
-
-  if (error || !data) {
-    return err(
-      appError(
-        ERROR_CODES.INTERNAL_ERROR,
-        error?.message ?? 'Failed to issue signed upload URL.',
-        500,
-      ),
-    );
+  const driverRes = await getActiveStorageDriver();
+  if (!driverRes.ok) {
+    return driverRes;
   }
 
-  return ok({
-    path: data.path,
-    token: data.token,
+  const ext = extensionForMime(normalizedMime);
+  const objectPath = `${session.interviewId}/${session.id}/${input.answerId}.${ext}`;
+  return driverRes.value.createSignedUpload({
+    kind: 'audio',
+    key: objectPath,
+    contentType: normalizedMime,
+    maxBytes: AUDIO_MAX_BYTES,
   });
 }

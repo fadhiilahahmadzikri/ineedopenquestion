@@ -30,6 +30,10 @@ vi.mock('@/entities/answer/server', () => ({
     unarchivedInProgressBytes: 0,
     archivedStillInStorageCount: 0,
     archivedStillInStorageBytes: 0,
+    byProvider: {
+      r2: { audioFileCount: 1, audioBytes: 2048, selfieFileCount: 0, selfieBytes: 0, totalBytes: 2048 },
+      supabase: { audioFileCount: 0, audioBytes: 0, selfieFileCount: 0, selfieBytes: 0, totalBytes: 0 },
+    },
   })),
   getSupabaseDatabaseQuotaStats: vi.fn(async () => ({
     databaseBytes: 12_000_000,

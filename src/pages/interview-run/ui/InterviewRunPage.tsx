@@ -41,6 +41,7 @@ export async function InterviewRunPage({
         questionAudioMap={resolveQuestionAudioMap(slug, session.definition)}
         questionAudioWordsMap={questionAudioWordsMap}
         initialAnswers={activeAnswers}
+        initialHasSelfie={Boolean(session.selfiePath)}
       />
     </div>
   );

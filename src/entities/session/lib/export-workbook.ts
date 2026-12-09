@@ -82,6 +82,7 @@ export function buildExportWorkbookSheets(
       'Jumlah Jawaban',
       'Waktu Mulai',
       'Waktu Selesai',
+      'File Selfie',
       'ID Sesi',
     ]),
   ];
@@ -98,6 +99,7 @@ export function buildExportWorkbookSheets(
       dataCell(session.answers.length, { rowIndex: sIdx, align: 'right', type: Number }),
       dataCell(formatLocalTimestamp(session.startedAt), { rowIndex: sIdx }),
       dataCell(formatLocalTimestamp(session.completedAt), { rowIndex: sIdx }),
+      dataCell(session.selfieFile ?? '-', { rowIndex: sIdx }),
       dataCell(session.sessionId, { rowIndex: sIdx }),
     ]);
 
@@ -158,6 +160,7 @@ export function buildExportWorkbookSheets(
       { width: 16 },
       { width: 22 },
       { width: 22 },
+      { width: 28 },
       { width: 38 },
     ],
     data: summaryRows,
@@ -186,6 +189,8 @@ export function buildStructuredExportJson(
       statusLabel: formatSessionStatusLabel(session.status),
       startedAt: session.startedAt,
       completedAt: session.completedAt,
+      selfieFile: session.selfieFile ?? null,
+      selfieCapturedAt: session.selfieCapturedAt ?? null,
       answers: session.answers.map((ans) => ({
         answerId: ans.answerId,
         questionNumber: ans.questionNumber,

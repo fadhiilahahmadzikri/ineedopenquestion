@@ -104,6 +104,7 @@ const SAVED_ANSWER: ActiveAnswerRecord = {
   transcriptError: null,
   transcriptConfidence: 0.92,
   audioPath: 'clinic-feedback/s1/a1.webm',
+  audioStorageProvider: 'supabase',
   audioMime: 'audio/webm;codecs=opus',
   audioDurationMs: 9000,
   audioSizeBytes: 8400,

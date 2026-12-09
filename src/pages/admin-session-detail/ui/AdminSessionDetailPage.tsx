@@ -10,7 +10,7 @@ import {
 import { LiveSessionStatusBadge } from '@/entities/session';
 import { SessionActionsMenu } from '@/features/export-responses';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
-import { PAGE_ROUTES } from '@/shared/config';
+import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -21,6 +21,7 @@ import {
 } from '@/shared/ui/breadcrumb';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import { SessionAnswersBrowser } from '@/widgets/admin-session-viewer';
+import { SessionSelfieModalTrigger } from './SessionSelfieModalTrigger';
 
 export async function AdminSessionDetailPage({
   params,
@@ -143,6 +144,15 @@ export async function AdminSessionDetailPage({
           />
         }
       />
+
+      {session.selfiePath ? (
+        <div className="flex justify-end pt-1">
+          <SessionSelfieModalTrigger
+            selfieUrl={API_ROUTES.ADMIN_SESSION_SELFIE(session.id)}
+            alt={respondentName ? `Selfie ${respondentName}` : 'Selfie narasumber'}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

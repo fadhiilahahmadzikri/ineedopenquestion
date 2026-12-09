@@ -16,6 +16,7 @@ interface CompleteInterviewButtonProps {
   slug: string;
   locale: string;
   disabled?: boolean;
+  onBeforeComplete?: () => Promise<boolean>;
 }
 
 export function CompleteInterviewButton({
@@ -23,6 +24,7 @@ export function CompleteInterviewButton({
   slug,
   locale,
   disabled,
+  onBeforeComplete,
 }: CompleteInterviewButtonProps) {
   const t = useT(locale);
   const router = useRouter();
@@ -33,6 +35,14 @@ export function CompleteInterviewButton({
     if (submitting || disabled) return;
     setSubmitting(true);
     try {
+      if (onBeforeComplete) {
+        const synced = await onBeforeComplete();
+        if (!synced) {
+          setConfirmOpen(false);
+          setSubmitting(false);
+          return;
+        }
+      }
       await completeSessionClient(sessionId);
       setConfirmOpen(false);
       router.push(PAGE_ROUTES.INTERVIEW_DONE(slug));

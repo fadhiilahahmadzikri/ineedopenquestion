@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ActiveAnswerRecord } from '@/entities/answer';
-import { fetchJson } from '@/shared/api';
+import { fetchJson, storageProviderSchema } from '@/shared/api';
 import { API_ROUTES } from '@/shared/config';
 import {
   commitAnswerResponseSchema,
@@ -56,6 +56,7 @@ const sessionSnapshotAnswersSchema = z.object({
       transcriptError: z.string().nullable(),
       transcriptConfidence: z.number().nullable(),
       audioPath: z.string().nullable(),
+      audioStorageProvider: storageProviderSchema.nullable(),
       audioMime: z.string().nullable(),
       audioDurationMs: z.number().nullable(),
       audioSizeBytes: z.number().nullable(),

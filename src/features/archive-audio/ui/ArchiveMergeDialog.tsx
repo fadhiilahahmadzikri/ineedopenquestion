@@ -78,8 +78,8 @@ export function ArchiveMergeDialog({ open, onOpenChange }: ArchiveMergeDialogPro
           <DialogTitle>Gabungkan ZIP Bagian</DialogTitle>
           <DialogDescription>
             Pilih beberapa file ZIP hasil backup (misalnya <code>part-01</code>,{' '}
-            <code>part-02</code>, dst.) untuk disatukan di browser menjadi 1 Excel, 1 JSON, dan 1
-            folder audio tanpa bentrok.
+            <code>part-02</code>, dst.) untuk disatukan di browser menjadi 1 Excel, 1 JSON, serta
+            folder audio dan selfie tanpa bentrok.
           </DialogDescription>
         </DialogHeader>
 
@@ -107,7 +107,7 @@ export function ArchiveMergeDialog({ open, onOpenChange }: ArchiveMergeDialogPro
 
         {result ? (
           <div className="space-y-3 rounded-lg border border-border bg-card p-3.5 text-sm">
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
               <div>
                 <p className="text-xs text-muted-foreground">Total Sesi</p>
                 <p className="font-mono font-semibold">{result.report.totalSessions}</p>
@@ -119,6 +119,10 @@ export function ArchiveMergeDialog({ open, onOpenChange }: ArchiveMergeDialogPro
               <div>
                 <p className="text-xs text-muted-foreground">File Audio</p>
                 <p className="font-mono font-semibold">{result.report.totalAudioFiles}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">File Selfie</p>
+                <p className="font-mono font-semibold">{result.report.totalSelfieFiles}</p>
               </div>
             </div>
 

@@ -52,7 +52,7 @@ export function PostBackupCleanupDialog({
       toast.error(
         error instanceof ApiHttpError
           ? error.message
-          : 'Gagal membersihkan file audio dari Supabase Storage.',
+          : 'Gagal membersihkan file audio dari object storage.',
       );
     } finally {
       setBusyAction(null);
@@ -93,10 +93,10 @@ export function PostBackupCleanupDialog({
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Backup Selesai: Kelola Penyimpanan Supabase</DialogTitle>
+          <DialogTitle>Backup Selesai: Kelola Penyimpanan</DialogTitle>
           <DialogDescription>
             {event
-              ? `${event.processedFiles} file dari saluran "${event.destinationName}" telah terkirim. Pilih tindakan terhadap data sumber di Supabase.`
+              ? `${event.processedFiles} file dari saluran "${event.destinationName}" telah terkirim. Pilih tindakan terhadap data sumber.`
               : null}
           </DialogDescription>
         </DialogHeader>
@@ -181,7 +181,7 @@ export function PostBackupCleanupDialog({
 
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busyAction !== null} onClick={handleClose}>
-            Biarkan Data di Supabase
+            Biarkan Data Tetap Tersimpan
           </Button>
         </DialogFooter>
       </DialogContent>

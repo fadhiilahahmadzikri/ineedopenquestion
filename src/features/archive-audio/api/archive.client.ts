@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fetchJson } from '@/shared/api';
+import { fetchJson, storageProviderSchema, type StorageProviderId } from '@/shared/api';
 import { API_ROUTES } from '@/shared/config';
 import type {
   ArchiveBatchRunResult,
@@ -18,6 +18,14 @@ const maskedDestinationSchema: z.ZodType<MaskedDestination> = z.object({
   createdAt: z.string(),
 });
 
+const storageProviderQuotaSchema = z.object({
+  audioFileCount: z.number(),
+  audioBytes: z.number(),
+  selfieFileCount: z.number(),
+  selfieBytes: z.number(),
+  totalBytes: z.number(),
+});
+
 const storageStatsSchema = z.object({
   storedFileCount: z.number(),
   storedTotalBytes: z.number(),
@@ -29,6 +37,10 @@ const storageStatsSchema = z.object({
   unarchivedInProgressBytes: z.number(),
   archivedStillInStorageCount: z.number(),
   archivedStillInStorageBytes: z.number(),
+  byProvider: z.object({
+    r2: storageProviderQuotaSchema,
+    supabase: storageProviderQuotaSchema,
+  }),
 });
 
 const dbQuotaStatsSchema = z.object({
@@ -139,6 +151,36 @@ const purgeSessionsResponseSchema = z.object({
 });
 
 export type ArchiveOverviewData = z.infer<typeof overviewResponseSchema>;
+
+const storageConfigResponseSchema = z.object({
+  activeProvider: storageProviderSchema,
+  updatedAt: z.string().nullable(),
+  configError: z.string().nullable(),
+  providers: z.array(
+    z.object({
+      id: storageProviderSchema,
+      configured: z.boolean(),
+      missingKeys: z.array(z.string()),
+    }),
+  ),
+});
+
+export type AdminStorageConfigDto = z.infer<typeof storageConfigResponseSchema>;
+
+export async function fetchStorageConfigClient(): Promise<AdminStorageConfigDto> {
+  return fetchJson(API_ROUTES.ADMIN_STORAGE_CONFIG, storageConfigResponseSchema, {
+    method: 'GET',
+  });
+}
+
+export async function updateStorageConfigClient(
+  activeProvider: StorageProviderId,
+): Promise<AdminStorageConfigDto> {
+  return fetchJson(API_ROUTES.ADMIN_STORAGE_CONFIG, storageConfigResponseSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ activeProvider }),
+  });
+}
 
 export async function fetchArchiveOverviewClient(): Promise<ArchiveOverviewData> {
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_OVERVIEW, overviewResponseSchema, {

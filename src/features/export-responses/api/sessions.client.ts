@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { fetchJson } from '@/shared/api';
 import { API_ROUTES, EXPORT_CONFIG } from '@/shared/config';
 import type { ExportSessionsPagePayload } from '@/entities/session';
+import { fetchJson, storageProviderSchema } from '@/shared/api';
 import type {
   AdminSessionListResponse,
   AdminSessionsQueryParams,
@@ -43,6 +43,7 @@ const sessionAnswerItemSchema = z.object({
   transcriptError: z.string().nullable(),
   transcriptConfidence: z.number().nullable(),
   audioPath: z.string().nullable(),
+  audioStorageProvider: storageProviderSchema.nullable(),
   audioMime: z.string().nullable(),
   audioDurationMs: z.number().nullable(),
   audioSizeBytes: z.number().nullable(),

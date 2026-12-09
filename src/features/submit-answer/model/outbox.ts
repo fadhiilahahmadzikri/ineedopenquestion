@@ -1,12 +1,12 @@
 'use client';
 
-import { get, set } from 'idb-keyval';
-import { ApiHttpError } from '@/shared/api';
+import { OUTBOX_DB_KEY_PREFIX } from '@/shared/config';
 import {
-  OUTBOX_BASE_BACKOFF_MS,
-  OUTBOX_DB_KEY_PREFIX,
-  OUTBOX_MAX_BACKOFF_MS,
-} from '@/shared/config';
+  computeOutboxBackoffMs,
+  createIdbKeyedStore,
+  extractOutboxErrorCode,
+  isNonRetryableOutboxError,
+} from '@/entities/session';
 import { commitAnswerClient } from '../api/commit.client';
 import type { CommitAnswerRequest } from '../api/contracts';
 import { uploadAnswerAudio } from '../api/upload.client';
@@ -28,64 +28,28 @@ export interface OutboxEntry {
   createdAt: number;
 }
 
-type OutboxListener = (entries: OutboxEntry[]) => void;
-
-const memoryStore = new Map<string, OutboxEntry[]>();
-const listeners = new Map<string, Set<OutboxListener>>();
-const flushingSessions = new Set<string>();
+const activeFlushes = new Map<string, Promise<void>>();
 const retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-function storeKey(sessionId: string): string {
-  return `${OUTBOX_DB_KEY_PREFIX}${sessionId}`;
-}
-
-async function readQueue(sessionId: string): Promise<OutboxEntry[]> {
-  const key = storeKey(sessionId);
-  try {
-    const items = await get<OutboxEntry[]>(key);
-    return Array.isArray(items) ? items : memoryStore.get(key) ?? [];
-  } catch {
-    return memoryStore.get(key) ?? [];
-  }
-}
-
-async function writeQueue(sessionId: string, entries: OutboxEntry[]): Promise<void> {
-  const key = storeKey(sessionId);
-  memoryStore.set(key, entries);
-  try {
-    await set(key, entries);
-  } catch {
-    // Keep memory fallback when IndexedDB is unavailable in private browsing modes.
-  }
-  notify(sessionId, entries);
-}
-
-function notify(sessionId: string, entries: OutboxEntry[]) {
-  const subs = listeners.get(sessionId);
-  if (!subs) return;
-  for (const cb of subs) cb(entries);
-}
+const answerOutboxStore = createIdbKeyedStore<OutboxEntry[]>(
+  OUTBOX_DB_KEY_PREFIX,
+  (raw, fallback) => (Array.isArray(raw) ? (raw as OutboxEntry[]) : (fallback ?? [])),
+);
 
 export async function getOutboxAnswerAudioBlob(
   sessionId: string,
   answerId: string,
 ): Promise<Blob | null> {
-  const entries = await readQueue(sessionId);
+  const entries = await answerOutboxStore.read(sessionId);
   const match = entries.find((e) => e.answerId === answerId);
   return match?.audioBlob ?? null;
 }
 
-export function subscribeOutbox(sessionId: string, cb: OutboxListener): () => void {
-  let setForSession = listeners.get(sessionId);
-  if (!setForSession) {
-    setForSession = new Set();
-    listeners.set(sessionId, setForSession);
-  }
-  setForSession.add(cb);
-  void readQueue(sessionId).then(cb);
-  return () => {
-    setForSession?.delete(cb);
-  };
+export function subscribeOutbox(
+  sessionId: string,
+  cb: (entries: OutboxEntry[]) => void,
+): () => void {
+  return answerOutboxStore.subscribe(sessionId, cb);
 }
 
 export async function enqueueOutboxAnswer(input: {
@@ -96,7 +60,7 @@ export async function enqueueOutboxAnswer(input: {
   audioDurationMs?: number;
   audioUploaded: boolean;
 }): Promise<void> {
-  const existing = await readQueue(input.sessionId);
+  const existing = await answerOutboxStore.read(input.sessionId);
   const filtered = existing.filter((e) => e.answerId !== input.payload.answerId);
   const nextSeq = filtered.reduce((max, e) => Math.max(max, e.seq), 0) + 1;
 
@@ -115,47 +79,40 @@ export async function enqueueOutboxAnswer(input: {
     createdAt: Date.now(),
   };
 
-  await writeQueue(input.sessionId, [...filtered, entry]);
+  await answerOutboxStore.write(input.sessionId, [...filtered, entry]);
   void flushOutbox(input.sessionId);
 }
 
 export async function retryFailedOutbox(sessionId: string): Promise<void> {
-  const entries = await readQueue(sessionId);
+  const entries = await answerOutboxStore.read(sessionId);
   const updated = entries.map((e) =>
     e.status === 'failed' ? { ...e, status: 'pending' as const, lastError: null } : e,
   );
-  await writeQueue(sessionId, updated);
+  await answerOutboxStore.write(sessionId, updated);
   await flushOutbox(sessionId);
 }
 
-function isNonRetryableError(error: unknown): boolean {
-  if (error instanceof ApiHttpError) {
-    return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
-  }
-  return false;
-}
-
 export async function flushOutbox(sessionId: string): Promise<void> {
-  if (flushingSessions.has(sessionId)) return;
+  const existing = activeFlushes.get(sessionId);
+  if (existing) return existing;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
-  flushingSessions.add(sessionId);
   const pendingTimer = retryTimers.get(sessionId);
   if (pendingTimer) {
     clearTimeout(pendingTimer);
     retryTimers.delete(sessionId);
   }
 
-  try {
+  const runPromise = (async () => {
     while (true) {
-      const queue = await readQueue(sessionId);
+      const queue = await answerOutboxStore.read(sessionId);
       const next = queue.find((e) => e.status !== 'failed');
       if (!next) break;
 
       try {
         let updatedPayload = next.payload;
         if (!next.audioUploaded && next.audioBlob) {
-          await writeQueue(
+          await answerOutboxStore.write(
             sessionId,
             queue.map((e) =>
               e.answerId === next.answerId ? { ...e, status: 'uploading' as const } : e,
@@ -170,6 +127,7 @@ export async function flushOutbox(sessionId: string): Promise<void> {
           updatedPayload = {
             ...next.payload,
             audio: {
+              provider: uploaded.provider,
               path: uploaded.path,
               mime: uploaded.mime,
               durationMs: next.payload.audio?.durationMs ?? next.audioDurationMs ?? 0,
@@ -177,8 +135,8 @@ export async function flushOutbox(sessionId: string): Promise<void> {
             },
           };
 
-          const afterUpload = await readQueue(sessionId);
-          await writeQueue(
+          const afterUpload = await answerOutboxStore.read(sessionId);
+          await answerOutboxStore.write(
             sessionId,
             afterUpload.map((e) =>
               e.answerId === next.answerId
@@ -192,7 +150,7 @@ export async function flushOutbox(sessionId: string): Promise<void> {
             ),
           );
         } else {
-          await writeQueue(
+          await answerOutboxStore.write(
             sessionId,
             queue.map((e) =>
               e.answerId === next.answerId ? { ...e, status: 'committing' as const } : e,
@@ -202,23 +160,18 @@ export async function flushOutbox(sessionId: string): Promise<void> {
 
         await commitAnswerClient(sessionId, updatedPayload);
 
-        const afterCommit = await readQueue(sessionId);
-        await writeQueue(
+        const afterCommit = await answerOutboxStore.read(sessionId);
+        await answerOutboxStore.write(
           sessionId,
           afterCommit.filter((e) => e.answerId !== next.answerId),
         );
       } catch (error) {
-        const currentQueue = await readQueue(sessionId);
+        const currentQueue = await answerOutboxStore.read(sessionId);
         const attempts = next.attempts + 1;
-        const message =
-          error instanceof ApiHttpError
-            ? error.code
-            : error instanceof Error
-              ? error.message
-              : 'sync_failed';
+        const message = extractOutboxErrorCode(error);
 
-        if (isNonRetryableError(error)) {
-          await writeQueue(
+        if (isNonRetryableOutboxError(error)) {
+          await answerOutboxStore.write(
             sessionId,
             currentQueue.map((e) =>
               e.answerId === next.answerId
@@ -229,7 +182,7 @@ export async function flushOutbox(sessionId: string): Promise<void> {
           break;
         }
 
-        await writeQueue(
+        await answerOutboxStore.write(
           sessionId,
           currentQueue.map((e) =>
             e.answerId === next.answerId
@@ -238,18 +191,29 @@ export async function flushOutbox(sessionId: string): Promise<void> {
           ),
         );
 
-        const baseDelay = Math.min(OUTBOX_MAX_BACKOFF_MS, OUTBOX_BASE_BACKOFF_MS * 2 ** attempts);
-        const jitter = Math.round(Math.random() * 400);
         retryTimers.set(
           sessionId,
           setTimeout(() => {
             void flushOutbox(sessionId);
-          }, baseDelay + jitter),
+          }, computeOutboxBackoffMs(attempts)),
         );
         break;
       }
     }
-  } finally {
-    flushingSessions.delete(sessionId);
+  })().finally(() => {
+    activeFlushes.delete(sessionId);
+  });
+
+  activeFlushes.set(sessionId, runPromise);
+  return runPromise;
+}
+
+export async function waitForAnswerOutboxSettled(sessionId: string): Promise<boolean> {
+  const inflight = activeFlushes.get(sessionId);
+  if (inflight) {
+    await inflight;
   }
+  await flushOutbox(sessionId);
+  const remaining = await answerOutboxStore.read(sessionId);
+  return remaining.length === 0;
 }

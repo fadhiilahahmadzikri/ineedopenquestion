@@ -13,6 +13,7 @@ import {
   interviewSessions,
   sessionEvents,
 } from '@/shared/lib/db';
+import type { StorageProviderId } from '@/shared/api';
 import type { SessionStatus } from '../model/types';
 
 export interface SessionWithInterview {
@@ -28,6 +29,13 @@ export interface SessionWithInterview {
   startedAt: Date;
   lastSeenAt: Date;
   completedAt: Date | null;
+  selfiePath: string | null;
+  selfieStorageProvider: StorageProviderId | null;
+  selfieMime: string | null;
+  selfieSizeBytes: number | null;
+  selfieWidth: number | null;
+  selfieHeight: number | null;
+  selfieCapturedAt: Date | null;
   metadata: Record<string, unknown>;
   definition: InterviewDefinition;
 }
@@ -104,6 +112,13 @@ export async function findSessionWithInterviewById(
       startedAt: interviewSessions.startedAt,
       lastSeenAt: interviewSessions.lastSeenAt,
       completedAt: interviewSessions.completedAt,
+      selfiePath: interviewSessions.selfiePath,
+      selfieStorageProvider: interviewSessions.selfieStorageProvider,
+      selfieMime: interviewSessions.selfieMime,
+      selfieSizeBytes: interviewSessions.selfieSizeBytes,
+      selfieWidth: interviewSessions.selfieWidth,
+      selfieHeight: interviewSessions.selfieHeight,
+      selfieCapturedAt: interviewSessions.selfieCapturedAt,
       metadata: interviewSessions.metadata,
       definition: interviews.definition,
     })
@@ -160,6 +175,9 @@ export interface ExportableSessionRow {
   status: SessionStatus;
   startedAt: Date;
   completedAt: Date | null;
+  selfiePath: string | null;
+  selfieMime: string | null;
+  selfieCapturedAt: Date | null;
   definition: InterviewDefinition;
 }
 
@@ -356,6 +374,9 @@ export async function listExportableSessionsPage(filters: {
       status: interviewSessions.status,
       startedAt: interviewSessions.startedAt,
       completedAt: interviewSessions.completedAt,
+      selfiePath: interviewSessions.selfiePath,
+      selfieMime: interviewSessions.selfieMime,
+      selfieCapturedAt: interviewSessions.selfieCapturedAt,
       definition: interviews.definition,
     })
     .from(interviewSessions)
@@ -393,6 +414,9 @@ export async function listExportableSessionsByIds(
       status: interviewSessions.status,
       startedAt: interviewSessions.startedAt,
       completedAt: interviewSessions.completedAt,
+      selfiePath: interviewSessions.selfiePath,
+      selfieMime: interviewSessions.selfieMime,
+      selfieCapturedAt: interviewSessions.selfieCapturedAt,
       definition: interviews.definition,
     })
     .from(interviewSessions)
@@ -413,13 +437,19 @@ export async function deleteSessionRow(sessionId: string): Promise<void> {
 }
 
 export async function findExpiredSessionsForRetention(): Promise<
-  Array<{ sessionId: string; audioPaths: string[] }>
+  Array<{
+    sessionId: string;
+    audioObjects: Array<{ provider: StorageProviderId; key: string }>;
+    selfieObject: { provider: StorageProviderId; key: string } | null;
+  }>
 > {
   const db = getDb();
   const rows = await db
     .select({
       id: interviewSessions.id,
       startedAt: interviewSessions.startedAt,
+      selfiePath: interviewSessions.selfiePath,
+      selfieStorageProvider: interviewSessions.selfieStorageProvider,
       definition: interviews.definition,
     })
     .from(interviewSessions)
@@ -427,36 +457,42 @@ export async function findExpiredSessionsForRetention(): Promise<
     .where(lt(interviewSessions.startedAt, new Date(Date.now() - 24 * 60 * 60 * 1000)));
 
   const nowMs = Date.now();
-  const expiredIds: string[] = [];
+  const expiredRows: typeof rows = [];
   for (const row of rows) {
     const def = interviewSchema.safeParse(row.definition);
     const retentionDays = def.success ? def.data.settings.retentionDays : 365;
     const cutoff = nowMs - retentionDays * 24 * 60 * 60 * 1000;
     if (row.startedAt.getTime() < cutoff) {
-      expiredIds.push(row.id);
+      expiredRows.push(row);
     }
   }
 
-  if (expiredIds.length === 0) return [];
+  if (expiredRows.length === 0) return [];
+  const expiredIds = expiredRows.map((r) => r.id);
 
   const audioRows = await db
     .select({
       sessionId: answers.sessionId,
       audioPath: answers.audioPath,
+      audioStorageProvider: answers.audioStorageProvider,
     })
     .from(answers)
     .where(inArray(answers.sessionId, expiredIds));
 
-  const bySession = new Map<string, string[]>();
+  const bySession = new Map<string, Array<{ provider: StorageProviderId; key: string }>>();
   for (const id of expiredIds) bySession.set(id, []);
   for (const r of audioRows) {
-    if (r.audioPath) {
-      bySession.get(r.sessionId)?.push(r.audioPath);
+    if (r.audioPath && r.audioStorageProvider) {
+      bySession.get(r.sessionId)?.push({ provider: r.audioStorageProvider, key: r.audioPath });
     }
   }
 
-  return expiredIds.map((sessionId) => ({
-    sessionId,
-    audioPaths: bySession.get(sessionId) ?? [],
+  return expiredRows.map((row) => ({
+    sessionId: row.id,
+    audioObjects: bySession.get(row.id) ?? [],
+    selfieObject:
+      row.selfiePath && row.selfieStorageProvider
+        ? { provider: row.selfieStorageProvider, key: row.selfiePath }
+        : null,
   }));
 }

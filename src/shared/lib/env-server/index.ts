@@ -43,6 +43,11 @@ const serverEnvSchema = z.object({
   GITHUB_BACKUP_DISPATCH_TOKEN: z.string().min(1).optional(),
   GITHUB_BACKUP_WORKFLOW_REPO: z.string().min(3).default('fadhiilahahmadzikri/ineedopenquestion'),
   NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: z.string().trim().min(1).optional(),
+  R2_ACCOUNT_ID: z.string().trim().min(1).optional(),
+  R2_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+  R2_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
+  R2_BUCKET_AUDIO: z.string().trim().min(1).optional(),
+  R2_BUCKET_IMAGES: z.string().trim().min(1).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -68,6 +73,11 @@ export function getServerEnv(): ServerEnv {
     GITHUB_BACKUP_DISPATCH_TOKEN: process.env.GITHUB_BACKUP_DISPATCH_TOKEN || undefined,
     NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:
       process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+    R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID || undefined,
+    R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID || undefined,
+    R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY || undefined,
+    R2_BUCKET_AUDIO: process.env.R2_BUCKET_AUDIO || undefined,
+    R2_BUCKET_IMAGES: process.env.R2_BUCKET_IMAGES || undefined,
   });
   return cachedServerEnv;
 }

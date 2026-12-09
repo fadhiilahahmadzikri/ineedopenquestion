@@ -48,6 +48,19 @@ export async function listMaskedDestinations(): Promise<MaskedDestination[]> {
   return rows.map(mapMasked);
 }
 
+function parseDestinationConfig(
+  row: Pick<typeof archiveDestinations.$inferSelect, 'name' | 'platform' | 'encryptedConfig'>,
+): ArchiveDestinationConfig {
+  try {
+    return JSON.parse(decryptArchiveSecret(row.encryptedConfig)) as ArchiveDestinationConfig;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'decrypt error';
+    throw new Error(
+      `Gagal mendekripsi kredensial saluran arsip "${row.name}" (${row.platform}). Pastikan SESSION_TOKEN_PEPPER sama dengan database asal atau hubungkan ulang saluran ini (${detail}).`,
+    );
+  }
+}
+
 export async function listDecryptedDestinationsByIds(
   ids: string[],
 ): Promise<DecryptedDestination[]> {
@@ -61,7 +74,7 @@ export async function listDecryptedDestinationsByIds(
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
-    config: JSON.parse(decryptArchiveSecret(row.encryptedConfig)) as ArchiveDestinationConfig,
+    config: parseDestinationConfig(row),
     isEnabled: row.isEnabled,
   }));
 }
@@ -242,7 +255,18 @@ export async function deleteDestinationUseCase(
 export async function testDestinationConnectionUseCase(
   destinationId: string,
 ): Promise<Result<void, AppError>> {
-  const items = await listDecryptedDestinationsByIds([destinationId]);
+  let items: DecryptedDestination[];
+  try {
+    items = await listDecryptedDestinationsByIds([destinationId]);
+  } catch (error) {
+    return err(
+      appError(
+        ERROR_CODES.INTERNAL_ERROR,
+        error instanceof Error ? error.message : 'Failed to decrypt destination configuration.',
+        500,
+      ),
+    );
+  }
   const target = items[0];
   if (!target) {
     return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Destination not found.', 404));
