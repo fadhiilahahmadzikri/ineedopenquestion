@@ -53,7 +53,7 @@ export function SkeuomorphicShelter({
         aria-hidden="true"
         className="pointer-events-none absolute inset-[1px] rounded-[inherit] bg-gradient-to-b from-white/[0.06] via-transparent to-black/30"
       />
-      <span className="relative z-10 inline-flex items-center justify-center">{children}</span>
+      <span className="relative z-[1] inline-flex items-center justify-center">{children}</span>
     </div>
   );
 }

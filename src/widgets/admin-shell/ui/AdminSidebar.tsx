@@ -1,20 +1,17 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { OrganizationSwitcher, useClerk, UserButton } from '@clerk/nextjs';
+import { usePathname } from 'next/navigation';
 import {
   ActivityIcon,
   BellRingIcon,
   Building2Icon,
   ClipboardListIcon,
   HardDriveIcon,
-  LogOutIcon,
   MessageSquareTextIcon,
 } from 'lucide-react';
 import type { PlatformRole } from '@/features/admin-auth';
-import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
+import { PAGE_ROUTES } from '@/shared/config';
 import {
   Sidebar,
   SidebarContent,
@@ -26,7 +23,11 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
+  useSidebar,
 } from '@/shared/ui/sidebar';
+import { NavUser } from './NavUser';
+import { OrgSwitcher } from './OrgSwitcher';
 
 const NAV_ITEMS = [
   {
@@ -71,6 +72,12 @@ const MASTER_NAV_ITEMS = [
   },
 ] as const;
 
+// Active = soft pill + medium weight + primary-coloured icon. Hover keeps a subtle tint.
+const ITEM_CLASS =
+  'text-sidebar-foreground/80 hover:bg-sidebar-accent/30 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent [&>svg]:text-sidebar-foreground/60 data-active:[&>svg:first-child]:text-sidebar-primary';
+// 4px horizontal padding on the icon rail lets 32px buttons fit the 2.375rem rail.
+const RAIL_PADDING = 'group-data-[collapsible=icon]:px-1';
+
 export function AdminSidebar({
   adminEmail,
   isPlatformAdmin,
@@ -79,62 +86,43 @@ export function AdminSidebar({
   isPlatformAdmin: boolean;
 }) {
   const pathname = usePathname() ?? PAGE_ROUTES.ADMIN_HOME;
-  const router = useRouter();
-  const { signOut } = useClerk();
-
-  async function handleSignOut() {
-    await signOut();
-    router.push(PAGE_ROUTES.HOME);
-    router.refresh();
-  }
-
+  const { setOpenMobile } = useSidebar();
   const role: PlatformRole = isPlatformAdmin ? 'master_admin' : 'tenant_admin';
   const roleLabel = role === 'master_admin' ? 'Master Admin' : 'Panel Pengelola';
+
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border px-3 py-0">
-        <Link href={PAGE_ROUTES.ADMIN_HOME} prefetch={false} className="flex items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#141824] ring-1 ring-white/10">
-            <Image
-              src="/images/ghost-mascot.png"
-              alt={APP_PUBLIC_INFO.APP_NAME}
-              width={1280}
-              height={1229}
-              className="size-6 object-contain"
-            />
-          </div>
-          <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-            <span className="truncate text-sm font-semibold tracking-tight">
-              {APP_PUBLIC_INFO.APP_NAME}
-            </span>
-            <span className="truncate text-xs text-muted-foreground">{roleLabel}</span>
-          </div>
-        </Link>
+    <Sidebar collapsible="icon" variant="inset">
+      <SidebarHeader className={RAIL_PADDING}>
+        <OrgSwitcher />
       </SidebarHeader>
 
-      <SidebarContent>
-        <div className="border-b border-sidebar-border px-3 py-2.5 group-data-[collapsible=icon]:hidden">
-          <OrganizationSwitcher
-            hidePersonal
-            afterSelectOrganizationUrl={PAGE_ROUTES.ADMIN_HOME}
-            afterCreateOrganizationUrl={PAGE_ROUTES.ADMIN_HOME}
-            afterLeaveOrganizationUrl={PAGE_ROUTES.ADMIN_WORKSPACE}
-          />
-        </div>
-        <SidebarGroup>
-          <SidebarGroupLabel>Menu Utama</SidebarGroupLabel>
+      <SidebarContent className="overflow-x-hidden">
+        <SidebarGroup className={RAIL_PADDING}>
+          <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+            Menu Utama
+          </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-0.5">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
+                const active = item.isActive(pathname);
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
-                      isActive={item.isActive(pathname)}
+                      isActive={active}
                       tooltip={item.label}
-                      render={<Link href={item.href} prefetch={false} />}
+                      className={ITEM_CLASS}
+                      onClick={() => setOpenMobile(false)}
+                      render={
+                        <Link
+                          href={item.href}
+                          prefetch={false}
+                          aria-label={item.label}
+                          aria-current={active ? 'page' : undefined}
+                        />
+                      }
                     >
-                      <Icon />
+                      <Icon aria-hidden="true" />
                       <span>{item.label}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -145,20 +133,32 @@ export function AdminSidebar({
         </SidebarGroup>
 
         {isPlatformAdmin ? (
-          <SidebarGroup>
-            <SidebarGroupLabel>Master Platform</SidebarGroupLabel>
+          <SidebarGroup className={RAIL_PADDING}>
+            <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+              Master Platform
+            </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-0.5">
                 {MASTER_NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
+                  const active = item.isActive(pathname);
                   return (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
-                        isActive={item.isActive(pathname)}
+                        isActive={active}
                         tooltip={item.label}
-                        render={<Link href={item.href} prefetch={false} />}
+                        className={ITEM_CLASS}
+                        onClick={() => setOpenMobile(false)}
+                        render={
+                          <Link
+                            href={item.href}
+                            prefetch={false}
+                            aria-label={item.label}
+                            aria-current={active ? 'page' : undefined}
+                          />
+                        }
                       >
-                        <Icon />
+                        <Icon aria-hidden="true" />
                         <span>{item.label}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -170,24 +170,10 @@ export function AdminSidebar({
         ) : null}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border p-3">
-        <div className="mb-1 flex items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center">
-          <UserButton />
-          {adminEmail ? (
-            <span className="truncate text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-              {adminEmail}
-            </span>
-          ) : null}
-        </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Keluar" onClick={() => void handleSignOut()}>
-              <LogOutIcon />
-              <span>Keluar</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      <SidebarFooter className={RAIL_PADDING}>
+        <NavUser adminEmail={adminEmail} roleLabel={roleLabel} />
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   );
 }

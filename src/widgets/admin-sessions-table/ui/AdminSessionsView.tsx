@@ -9,6 +9,7 @@ import {
 } from '@/features/export-responses';
 import { useDebouncedValue } from '@/shared/lib/hooks';
 import { Spinner } from '@/shared/ui/spinner';
+import { TableCard, TableCardToolbar } from '@/shared/ui/table';
 import { AdminSessionsFilterBar, type InterviewOption } from './AdminSessionsFilterBar';
 import { AdminSessionsTable } from './AdminSessionsTable';
 
@@ -18,6 +19,7 @@ interface AdminSessionsViewProps {
   basePath: string;
   tenants?: WorkspaceBasicInfo[];
   interviews?: InterviewOption[];
+  lockedTenantId?: string;
   lockedInterviewId?: string;
   showInterviewColumn?: boolean;
   showTenantColumn?: boolean;
@@ -32,6 +34,7 @@ export function AdminSessionsView({
   basePath,
   tenants,
   interviews,
+  lockedTenantId,
   lockedInterviewId,
   showInterviewColumn = true,
   showTenantColumn = false,
@@ -39,7 +42,7 @@ export function AdminSessionsView({
   headerActions,
   emptyMessage,
 }: AdminSessionsViewProps) {
-  const [tenantId, setTenantId] = useState(initialParams.tenantId ?? 'all');
+  const [tenantId, setTenantId] = useState(lockedTenantId ?? initialParams.tenantId ?? 'all');
   const [queryText, setQueryText] = useState(initialParams.query ?? '');
   const [status, setStatus] = useState(initialParams.status ?? '');
   const [interviewId, setInterviewId] = useState(
@@ -51,7 +54,8 @@ export function AdminSessionsView({
 
   const debouncedQuery = useDebouncedValue(queryText, 250);
   const effectiveInterviewId = lockedInterviewId ?? interviewId;
-  const effectiveTenantId = tenants && tenants.length > 0 ? tenantId : initialParams.tenantId;
+  const effectiveTenantId =
+    lockedTenantId ?? (tenants && tenants.length > 0 ? tenantId : initialParams.tenantId);
 
   const currentParams: AdminSessionsQueryParams = {
     tenantId: effectiveTenantId,
@@ -69,9 +73,11 @@ export function AdminSessionsView({
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     const updates: Record<string, string> = {
-      ...(tenants && tenants.length > 0
-        ? { tenantId: tenantId && tenantId !== 'all' ? tenantId : '' }
-        : {}),
+      ...(lockedTenantId
+        ? { tenantId: lockedTenantId }
+        : tenants && tenants.length > 0
+          ? { tenantId: tenantId || 'all' }
+          : {}),
       q: debouncedQuery.trim(),
       status,
       ...(lockedInterviewId ? {} : { interviewId }),
@@ -92,11 +98,22 @@ export function AdminSessionsView({
     if (changed) {
       window.history.replaceState(null, '', url.toString());
     }
-  }, [debouncedQuery, status, interviewId, dateFrom, dateTo, lockedInterviewId, page, tenantId, tenants]);
+  }, [
+    debouncedQuery,
+    status,
+    interviewId,
+    dateFrom,
+    dateTo,
+    lockedInterviewId,
+    lockedTenantId,
+    page,
+    tenantId,
+    tenants,
+  ]);
 
   const activeData = data ?? initialData;
   const hasActiveFilters = Boolean(
-    (tenants && tenants.length > 0 && tenantId && tenantId !== 'all') ||
+    (!lockedTenantId && tenants && tenants.length > 0 && tenantId && tenantId !== 'all') ||
       debouncedQuery.trim() ||
       status ||
       (!lockedInterviewId && interviewId) ||
@@ -105,7 +122,7 @@ export function AdminSessionsView({
   );
 
   function handleReset() {
-    if (tenants && tenants.length > 0) setTenantId('all');
+    if (!lockedTenantId && tenants && tenants.length > 0) setTenantId('all');
     setQueryText('');
     setStatus('');
     if (!lockedInterviewId) setInterviewId('');
@@ -116,9 +133,9 @@ export function AdminSessionsView({
 
   const filterBar = (
     <AdminSessionsFilterBar
-      tenants={tenants}
+      tenants={lockedTenantId ? undefined : tenants}
       interviews={lockedInterviewId ? undefined : interviews}
-      tenantId={tenantId}
+      tenantId={lockedTenantId ?? tenantId}
       query={queryText}
       status={status}
       interviewId={lockedInterviewId ? undefined : interviewId}
@@ -170,16 +187,16 @@ export function AdminSessionsView({
 
   if (embedded) {
     return (
-      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 px-4 py-3.5 sm:px-5">
+      <TableCard>
+        <TableCardToolbar>
           {filterBar}
           <div className="flex shrink-0 items-center gap-2">
             {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
             {headerActions}
           </div>
-        </div>
+        </TableCardToolbar>
         {tableNode}
-      </div>
+      </TableCard>
     );
   }
 

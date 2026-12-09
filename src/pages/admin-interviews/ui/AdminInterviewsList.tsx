@@ -21,6 +21,7 @@ import {
   PaginationPrevious,
   buildPaginationPages,
 } from '@/shared/ui/pagination';
+import { TableCard, TableCardFooter } from '@/shared/ui/table';
 
 export interface AdminInterviewListRowItem {
   id: string;
@@ -76,8 +77,8 @@ export function AdminInterviewsList({
   const pageItems = buildPaginationPages(safePage, totalPages);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-      <GroupedList className="rounded-none border-0">
+    <TableCard>
+      <GroupedList className="rounded-none bg-transparent p-0 ring-0 shadow-none">
         {visibleItems.map((item) => {
           const isPublished = item.status === 'published';
           return (
@@ -163,7 +164,7 @@ export function AdminInterviewsList({
         })}
       </GroupedList>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-card px-4 py-3 text-xs text-muted-foreground sm:px-5">
+      <TableCardFooter className="sm:px-5">
         <span>
           Menampilkan {rangeStart}-{rangeEnd} dari {totalCount} wawancara
         </span>
@@ -202,7 +203,7 @@ export function AdminInterviewsList({
             </PaginationItem>
           </PaginationContent>
         </Pagination>
-      </div>
-    </div>
+      </TableCardFooter>
+    </TableCard>
   );
 }

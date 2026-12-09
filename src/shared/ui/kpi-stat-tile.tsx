@@ -25,7 +25,7 @@ export function KpiStatTile({
   return (
     <div
       className={cn(
-        'flex min-w-0 items-center gap-3 rounded-xl border border-border/60 bg-card p-3',
+        'flex min-w-0 items-center gap-3 rounded-xl border border-border/65 bg-card p-3 shadow-[var(--shadow-clerk-card)]',
         className,
       )}
     >

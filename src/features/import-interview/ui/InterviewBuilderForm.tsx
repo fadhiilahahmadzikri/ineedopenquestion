@@ -123,6 +123,13 @@ export function InterviewBuilderForm({
 
   function switchSection(next: BuilderSectionTab) {
     setActiveSection(next);
+    if (typeof document !== 'undefined') {
+      const scroller = document.querySelector('[data-slot="page-scroller"]');
+      if (scroller && typeof scroller.scrollTo === 'function') {
+        scroller.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+    }
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -207,7 +214,7 @@ export function InterviewBuilderForm({
               }
             }}
           >
-            <div className="-mx-1 bg-background px-1 py-2 lg:sticky lg:top-28 lg:z-10">
+            <div className="sticky top-14 z-20 -mx-4 bg-background px-4 py-2 md:-mx-6 md:px-6 lg:mx-0 lg:px-0">
               <TabsList variant="default" className="flex w-full flex-wrap justify-start gap-1">
                 <TabsTrigger value="general" className="flex-initial">
                   Informasi Umum
@@ -224,7 +231,7 @@ export function InterviewBuilderForm({
               </TabsList>
             </div>
 
-            <TabsContent value="general" className="space-y-4 pt-2">
+            <TabsContent value="general" className="relative z-0 space-y-4 pt-2">
               <InterviewGeneralInfoCard
                 draft={draft}
                 autoMinutes={autoMinutes}
@@ -250,7 +257,7 @@ export function InterviewBuilderForm({
               </div>
             </TabsContent>
 
-            <TabsContent value="questions" className="space-y-4 pt-2">
+            <TabsContent value="questions" className="relative z-0 space-y-4 pt-2">
               <QuestionListEditor
                 interviewId={interviewId}
                 locale={draft.locale}
@@ -281,7 +288,7 @@ export function InterviewBuilderForm({
               </div>
             </TabsContent>
 
-            <TabsContent value="advanced" className="space-y-4 pt-2">
+            <TabsContent value="advanced" className="relative z-0 space-y-4 pt-2">
               <InterviewAdvancedSettingsCard
                 interviewId={interviewId}
                 draft={draft}
@@ -309,7 +316,7 @@ export function InterviewBuilderForm({
               </div>
             </TabsContent>
 
-            <TabsContent value="destinations" className="space-y-4 pt-2">
+            <TabsContent value="destinations" className="relative z-0 space-y-4 pt-2">
               <InterviewDestinationsSection
                 availableDestinations={availableDestinations}
                 linkedDestinationIds={linkedDestIds}
@@ -334,7 +341,7 @@ export function InterviewBuilderForm({
           </Tabs>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-[120px]">
+        <aside className="relative z-10 space-y-4 lg:sticky lg:top-[72px]">
           <Card size="sm" className="border-border/70">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">Impor &amp; Patch JSON</CardTitle>

@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'img.clerk.com' },
+      { protocol: 'https', hostname: 'clerk.com' },
+    ],
+  },
   serverExternalPackages: ['ffmpeg-static', 'ws', 'postgres'],
   outputFileTracingIncludes: {
     '/api/sessions/*/transcribe': ['./node_modules/ffmpeg-static/**/*'],

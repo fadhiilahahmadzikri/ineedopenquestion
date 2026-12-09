@@ -41,7 +41,7 @@ function GroupedList({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="grouped-list"
       className={cn(
-        'flex flex-col gap-[2px] overflow-hidden rounded-2xl border border-border/60 bg-border/40',
+        'relative z-0 isolate flex flex-col overflow-hidden rounded-2xl bg-surface-tray p-1 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] [&>*]:border-b [&>*]:border-border/55 [&>*:first-child]:rounded-t-xl [&>*:last-child]:rounded-b-xl [&>*:last-child]:border-b-0',
         className,
       )}
       {...props}
@@ -62,8 +62,8 @@ function GroupedListItem({
     <div
       data-slot="grouped-list-item"
       className={cn(
-        'bg-card px-4 py-3.5 transition-colors sm:px-5 sm:py-4',
-        interactive && 'hover:bg-accent/50',
+        'bg-card px-4 py-3.5 shadow-[inset_0_1px_0_0_oklch(1_0_0/4%)] transition-colors sm:px-5 sm:py-4',
+        interactive && 'hover:bg-surface-row-hover',
         className,
       )}
       {...props}

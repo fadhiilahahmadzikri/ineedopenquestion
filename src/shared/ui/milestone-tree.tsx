@@ -45,7 +45,7 @@ export function MilestoneTreeItem({
             className="absolute top-1/2 bottom-0 left-1/2 w-[1.5px] -translate-x-1/2 bg-gradient-to-b from-border/90 to-border/50"
           />
         ) : null}
-        <div className="relative z-10">{shelter}</div>
+        <div className="relative z-[1]">{shelter}</div>
       </div>
 
       <div className="min-w-0 flex-1">{children}</div>

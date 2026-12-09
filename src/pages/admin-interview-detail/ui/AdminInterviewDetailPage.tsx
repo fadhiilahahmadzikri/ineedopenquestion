@@ -101,8 +101,8 @@ export async function AdminInterviewDetailPage({
         }
       />
 
-      <div className="sticky top-14 z-15 -mx-6 border-b border-border/60 bg-background px-6">
-        <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 py-2.5 lg:h-14 lg:flex-nowrap lg:py-0">
+      <div className="sticky top-0 z-30 -mx-4 -mt-4 border-b border-border/60 bg-background px-4 md:-mx-6 md:-mt-6 md:px-6">
+        <div className="flex h-14 items-center justify-between gap-3">
           <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
             {interview.title}
           </h1>

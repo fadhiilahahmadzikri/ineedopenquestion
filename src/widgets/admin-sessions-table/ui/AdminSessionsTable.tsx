@@ -43,6 +43,16 @@ import {
 } from '@/shared/ui/pagination';
 import { RetroGhostMiniAvatar } from '@/shared/ui/retro-ghost';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import {
+  Table,
+  TableBody,
+  TableCard,
+  TableCardFooter,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/ui/table';
 
 export interface AdminSessionRowItem {
   id: string;
@@ -299,11 +309,13 @@ export function AdminSessionsTable({
       </Empty>
     );
 
-    return embedded ? (
-      emptyBlock
-    ) : (
-      <div className="rounded-2xl border border-border/60 bg-card">{emptyBlock}</div>
+    const emptySurface = (
+      <div className="rounded-xl bg-card ring-1 ring-border/70 shadow-[var(--shadow-clerk-card)]">
+        {emptyBlock}
+      </div>
     );
+
+    return embedded ? emptySurface : <TableCard>{emptySurface}</TableCard>;
   }
 
   const rangeStart = (page - 1) * pageSize + 1;
@@ -313,93 +325,88 @@ export function AdminSessionsTable({
 
   const tableContent = (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-border/60 bg-muted/25 text-xs font-medium text-muted-foreground">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  const colId = header.column.id;
-                  const canSort = header.column.getCanSort();
-                  const isActions = colId === 'actions';
-                  const hiddenMobile =
-                    colId === 'interview' ||
-                    colId === 'answers' ||
-                    colId === 'startedDate' ||
-                    colId === 'startedTime'
-                      ? 'hidden sm:table-cell'
-                      : '';
-                  return (
-                    <th
-                      key={header.id}
-                      scope="col"
-                      className={cn(
-                        'px-4 py-2.5 font-medium whitespace-nowrap sm:px-5',
-                        hiddenMobile,
-                        isActions && 'sticky right-0 z-10 bg-card text-right',
-                      )}
-                    >
-                      {header.isPlaceholder ? null : canSort ? (
-                        <button
-                          type="button"
-                          onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex cursor-pointer items-center gap-1.5 hover:text-foreground"
-                        >
-                          <table.FlexRender header={header} />
-                          <SortIndicator sorted={header.column.getIsSorted()} />
-                        </button>
-                      ) : (
+      <Table className="text-left">
+        <TableHeader>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id}>
+              {headerGroup.headers.map((header) => {
+                const colId = header.column.id;
+                const canSort = header.column.getCanSort();
+                const isActions = colId === 'actions';
+                const hiddenMobile =
+                  colId === 'interview' ||
+                  colId === 'answers' ||
+                  colId === 'startedDate' ||
+                  colId === 'startedTime'
+                    ? 'hidden sm:table-cell'
+                    : '';
+                return (
+                  <TableHead
+                    key={header.id}
+                    scope="col"
+                    className={cn(
+                      'px-4 sm:px-5',
+                      hiddenMobile,
+                      isActions && 'sticky right-0 z-10 bg-surface-tray text-right',
+                    )}
+                  >
+                    {header.isPlaceholder ? null : canSort ? (
+                      <button
+                        type="button"
+                        onClick={header.column.getToggleSortingHandler()}
+                        className="inline-flex cursor-pointer items-center gap-1.5 hover:text-foreground"
+                      >
                         <table.FlexRender header={header} />
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody className="divide-y divide-border/50 bg-card">
-            {table.getRowModel().rows.map((row) => (
-              <tr
-                key={row.id}
-                className="group/tr transition-colors hover:bg-muted/25"
-              >
-                {row.getAllCells().map((cell) => {
-                  const colId = cell.column.id;
-                  const isActions = colId === 'actions';
-                  const hiddenMobile =
-                    colId === 'interview' ||
-                    colId === 'answers' ||
-                    colId === 'startedDate' ||
-                    colId === 'startedTime'
-                      ? 'hidden sm:table-cell'
-                      : '';
-                  return (
-                    <td
-                      key={cell.id}
-                      className={cn(
-                        'px-4 py-3 align-middle sm:px-5',
-                        hiddenMobile,
-                        colId === 'status' ||
-                          colId === 'answers' ||
-                          colId === 'startedDate' ||
-                          colId === 'startedTime'
-                          ? 'whitespace-nowrap'
-                          : '',
-                        isActions &&
-                          'sticky right-0 z-10 bg-card transition-colors group-hover/tr:bg-card',
-                      )}
-                    >
-                      <table.FlexRender cell={cell} />
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                        <SortIndicator sorted={header.column.getIsSorted()} />
+                      </button>
+                    ) : (
+                      <table.FlexRender header={header} />
+                    )}
+                  </TableHead>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getAllCells().map((cell) => {
+                const colId = cell.column.id;
+                const isActions = colId === 'actions';
+                const hiddenMobile =
+                  colId === 'interview' ||
+                  colId === 'answers' ||
+                  colId === 'startedDate' ||
+                  colId === 'startedTime'
+                    ? 'hidden sm:table-cell'
+                    : '';
+                return (
+                  <TableCell
+                    key={cell.id}
+                    className={cn(
+                      'px-4 py-3 sm:px-5',
+                      hiddenMobile,
+                      colId === 'status' ||
+                        colId === 'answers' ||
+                        colId === 'startedDate' ||
+                        colId === 'startedTime'
+                        ? 'whitespace-nowrap'
+                        : 'whitespace-normal',
+                      isActions &&
+                        'sticky right-0 z-10 bg-card text-right transition-colors group-hover/table-row:bg-surface-row-hover',
+                    )}
+                  >
+                    <table.FlexRender cell={cell} />
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-card px-4 py-3 text-xs text-muted-foreground sm:px-5">
+      <TableCardFooter className="sm:px-5">
         <span>
           Menampilkan {rangeStart}-{rangeEnd} dari {totalCount} sesi
         </span>
@@ -447,7 +454,7 @@ export function AdminSessionsTable({
             </PaginationItem>
           </PaginationContent>
         </Pagination>
-      </div>
+      </TableCardFooter>
     </>
   );
 
@@ -455,7 +462,5 @@ export function AdminSessionsTable({
     return <div>{tableContent}</div>;
   }
 
-  return (
-    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">{tableContent}</div>
-  );
+  return <TableCard>{tableContent}</TableCard>;
 }

@@ -35,7 +35,13 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
 
     expect(screen.queryByRole('tab', { name: 'Editor Visual' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Informasi Umum' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Daftar Pertanyaan/i })).toBeInTheDocument();
+    const questionsTab = screen.getByRole('tab', { name: /Daftar Pertanyaan/i });
+    expect(questionsTab).toBeInTheDocument();
+    const stickyTabsContainer = questionsTab.closest('div[class*="sticky"]');
+    expect(stickyTabsContainer).not.toBeNull();
+    expect(stickyTabsContainer?.className).toContain('sticky');
+    expect(stickyTabsContainer?.className).toContain('z-20');
+    expect(stickyTabsContainer?.className).toContain('top-14');
     expect(screen.getByRole('tab', { name: 'Pengaturan Lanjutan' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Tujuan Pengiriman Audio' })).toBeInTheDocument();
 
@@ -44,6 +50,9 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
       'aria-selected',
       'true',
     );
+    const groupedListEl = document.querySelector('[data-slot="grouped-list"]');
+    expect(groupedListEl?.className).toContain('isolate');
+    expect(groupedListEl?.className).toContain('z-0');
     await user.click(screen.getByRole('button', { name: /Lanjut ke Pengaturan Lanjutan/i }));
     expect(screen.getByRole('tab', { name: 'Pengaturan Lanjutan' })).toHaveAttribute(
       'aria-selected',

@@ -167,4 +167,55 @@ describe('AdminSessionsView', () => {
       );
     });
   });
+
+  it('preserves lockedTenantId in queries and URL when search filters are cleared', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify(INITIAL_DATA), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    window.history.replaceState(null, '', '/admin/sessions?tenantId=org_b');
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: 30_000, retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <AdminSessionsView
+            initialData={INITIAL_DATA}
+            initialParams={{ tenantId: 'org_b' }}
+            basePath="/admin/sessions"
+            lockedTenantId="org_b"
+          />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Reset pencarian & filter' })).not.toBeInTheDocument();
+
+    const searchInput = screen.getByRole('searchbox');
+    fireEvent.change(searchInput, { target: { value: 'Budi' } });
+
+    await waitFor(
+      () => {
+        expect(fetchSpy).toHaveBeenCalledWith(
+          '/api/admin/sessions?tenantId=org_b&q=Budi',
+          expect.anything(),
+        );
+      },
+      { timeout: 1500 },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Reset pencarian & filter' }));
+    await waitFor(
+      () => {
+        expect(window.location.search).toBe('?tenantId=org_b');
+      },
+      { timeout: 1500 },
+    );
+  });
 });

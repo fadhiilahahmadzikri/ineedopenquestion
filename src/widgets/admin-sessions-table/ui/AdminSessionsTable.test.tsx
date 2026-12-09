@@ -38,6 +38,10 @@ describe('AdminSessionsTable', () => {
     expect(screen.getByText('Tanggal')).toBeInTheDocument();
     expect(screen.getByText('Jam')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navigasi halaman' })).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="table-card"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="table-header"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="table-body"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="table-card-footer"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="skeuomorphic-shelter"]')).toHaveClass('size-12');
     expect(screen.getByRole('link', { name: 'Lihat detail jawaban' })).toHaveAttribute(
       'href',

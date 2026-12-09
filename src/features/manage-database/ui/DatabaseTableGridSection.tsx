@@ -9,6 +9,7 @@ import { Spinner } from '@/shared/ui/spinner';
 import {
   Table,
   TableBody,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -102,8 +103,9 @@ export function DatabaseTableGridSection({
             tidak memiliki baris yang cocok.
           </div>
         ) : (
-          <Table>
-            <TableHeader>
+          <TableCard>
+            <Table>
+              <TableHeader>
               <TableRow>
                 {canMutateRows ? (
                   <TableHead className="w-10">
@@ -188,7 +190,8 @@ export function DatabaseTableGridSection({
                 );
               })}
             </TableBody>
-          </Table>
+            </Table>
+          </TableCard>
         )}
       </div>
 

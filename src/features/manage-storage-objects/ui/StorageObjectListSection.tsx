@@ -18,6 +18,7 @@ import { Spinner } from '@/shared/ui/spinner';
 import {
   Table,
   TableBody,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -143,8 +144,9 @@ export function StorageObjectListSection({
             </p>
           </div>
         ) : (
-          <Table>
-            <TableHeader>
+          <TableCard>
+            <Table>
+              <TableHeader>
               <TableRow>
                 <TableHead className="w-10">
                   <Checkbox
@@ -261,7 +263,8 @@ export function StorageObjectListSection({
                 );
               })}
             </TableBody>
-          </Table>
+            </Table>
+          </TableCard>
         )}
       </div>
     </>

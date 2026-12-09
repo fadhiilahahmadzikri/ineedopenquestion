@@ -1,0 +1,163 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const routerReplaceMock = vi.fn();
+const requireAdminServerMock = vi.fn();
+const resolveAdminReadTenantScopeMock = vi.fn();
+const listWorkspacesBasicMock = vi.fn();
+const listWorkspacesWithStatsMock = vi.fn();
+const listInterviewsForAdminMock = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn(),
+  useRouter: () => ({ replace: routerReplaceMock, push: vi.fn() }),
+  usePathname: () => '/admin',
+  useSearchParams: () => new URLSearchParams('tenantId=org_b&q=klinik'),
+}));
+
+vi.mock('@/features/admin-auth/server', () => ({
+  requireAdminServer: () => requireAdminServerMock(),
+  resolveAdminReadTenantScope: (...args: unknown[]) => resolveAdminReadTenantScopeMock(...args),
+}));
+
+vi.mock('@/entities/workspace/server', () => ({
+  listWorkspacesBasic: () => listWorkspacesBasicMock(),
+  listWorkspacesWithStats: () => listWorkspacesWithStatsMock(),
+}));
+
+vi.mock('@/entities/interview/server', () => ({
+  listInterviewsForAdmin: (...args: unknown[]) => listInterviewsForAdminMock(...args),
+}));
+
+vi.mock('@/widgets/admin-shell', () => ({
+  AdminBreadcrumbOverride: () => null,
+}));
+
+vi.mock('@/entities/session', () => ({
+  LiveInterviewBadge: () => null,
+}));
+
+vi.mock('@/features/import-interview', () => ({
+  InterviewRowActions: ({ title }: { title: string }) => <button type="button">{title}</button>,
+}));
+
+import { TooltipProvider } from '@/shared/ui/tooltip';
+import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
+import { AdminInterviewsPage } from './AdminInterviewsPage';
+
+describe('AdminInterviewsPage Master Admin Bento interception & filter reset', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('intercepts Master Admin with 3-col tenant bento grid when tenantId is omitted', async () => {
+    requireAdminServerMock.mockResolvedValue({
+      ok: true,
+      value: {
+        userId: 'usr_master',
+        email: 'master@openquestion.my.id',
+        tenantId: 'org_master',
+        tenantName: 'Master Workspace',
+        isMasterAdmin: true,
+      },
+    });
+    listWorkspacesWithStatsMock.mockResolvedValue([
+      {
+        id: 'org_b',
+        name: 'Tenant Beta',
+        slug: 'tenant-beta',
+        status: 'active',
+        ownerClerkUserId: 'usr_b',
+        isLegacyClaimable: false,
+        suspendedAt: null,
+        suspendedReason: null,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-08T00:00:00.000Z',
+        interviewCount: 2,
+        sessionCount: 5,
+        completedSessionCount: 4,
+        webhookCount: 1,
+        mediaBytes: 1024,
+      },
+    ]);
+
+    const ui = await AdminInterviewsPage({ searchParams: Promise.resolve({}) });
+    render(<TooltipProvider>{ui}</TooltipProvider>);
+
+    expect(screen.getByRole('heading', { name: 'Pilih Tenant: Daftar Wawancara' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Buka Daftar Wawancara' })).toHaveAttribute(
+      'href',
+      '/admin?tenantId=org_b',
+    );
+    expect(listInterviewsForAdminMock).not.toHaveBeenCalled();
+  });
+
+  it('renders scoped interview list and back navigation when Master Admin selects a tenantId', async () => {
+    requireAdminServerMock.mockResolvedValue({
+      ok: true,
+      value: {
+        userId: 'usr_master',
+        email: 'master@openquestion.my.id',
+        tenantId: 'org_master',
+        tenantName: 'Master Workspace',
+        isMasterAdmin: true,
+      },
+    });
+    resolveAdminReadTenantScopeMock.mockReturnValue('org_b');
+    listWorkspacesBasicMock.mockResolvedValue([
+      { id: 'org_b', name: 'Tenant Beta', slug: 'tenant-beta', status: 'active' },
+    ]);
+    listInterviewsForAdminMock.mockResolvedValue([]);
+
+    const ui = await AdminInterviewsPage({
+      searchParams: Promise.resolve({ tenantId: 'org_b', q: 'klinik' }),
+    });
+    render(<TooltipProvider>{ui}</TooltipProvider>);
+
+    expect(screen.getByRole('heading', { name: 'Daftar Wawancara' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pilih Tenant Lain' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: 'Tampilkan Semua' })).toHaveAttribute(
+      'href',
+      '/admin?tenantId=org_b',
+    );
+  });
+
+  it('does not intercept regular Tenant Admin when tenantId is omitted', async () => {
+    requireAdminServerMock.mockResolvedValue({
+      ok: true,
+      value: {
+        userId: 'usr_tenant',
+        email: 'tenant@example.com',
+        tenantId: 'org_a',
+        tenantName: 'Tenant Alpha',
+        isMasterAdmin: false,
+      },
+    });
+    resolveAdminReadTenantScopeMock.mockReturnValue('org_a');
+    listInterviewsForAdminMock.mockResolvedValue([]);
+
+    const ui = await AdminInterviewsPage({ searchParams: Promise.resolve({}) });
+    render(<TooltipProvider>{ui}</TooltipProvider>);
+
+    expect(screen.getByRole('heading', { name: 'Daftar Wawancara' })).toBeInTheDocument();
+    expect(listWorkspacesWithStatsMock).not.toHaveBeenCalled();
+  });
+
+  it('preserves lockedTenantId when AdminInterviewsFilterBar resets search/status filters', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <TooltipProvider>
+        <AdminInterviewsFilterBar
+          lockedTenantId="org_b"
+          initialTenantId="org_b"
+          initialQuery="klinik"
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Reset pencarian & filter' }));
+    expect(routerReplaceMock).toHaveBeenCalledWith('/admin?tenantId=org_b', { scroll: false });
+  });
+});

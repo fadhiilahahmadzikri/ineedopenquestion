@@ -16,6 +16,8 @@ import {
 
 interface AdminInterviewsFilterBarProps {
   tenants?: WorkspaceBasicInfo[];
+  lockedTenantId?: string;
+  preserveAllTenants?: boolean;
   initialTenantId?: string;
   initialQuery?: string;
   initialStatus?: string;
@@ -31,6 +33,8 @@ const STATUS_ITEMS: Record<string, string> = {
 
 export function AdminInterviewsFilterBar({
   tenants,
+  lockedTenantId,
+  preserveAllTenants = false,
   initialTenantId = '',
   initialQuery = '',
   initialStatus = '',
@@ -68,9 +72,11 @@ export function AdminInterviewsFilterBar({
     pushParams({ q: queryText.trim() || null });
   }
 
-  const tenantValue = initialTenantId || ALL_TENANTS;
+  const tenantValue = lockedTenantId || initialTenantId || ALL_TENANTS;
   const hasFilters = Boolean(
-    queryText.trim() || initialStatus || (tenants && tenants.length > 0 && tenantValue !== ALL_TENANTS),
+    queryText.trim() ||
+      initialStatus ||
+      (!lockedTenantId && tenants && tenants.length > 0 && tenantValue !== ALL_TENANTS),
   );
   const selectValue = initialStatus || 'all';
   const selectedTenantName =
@@ -95,11 +101,18 @@ export function AdminInterviewsFilterBar({
         />
       </div>
 
-      {tenants && tenants.length > 0 ? (
+      {!lockedTenantId && tenants && tenants.length > 0 ? (
         <Select
           value={tenantValue}
           onValueChange={(next) =>
-            pushParams({ tenantId: next && next !== ALL_TENANTS ? next : null })
+            pushParams({
+              tenantId:
+                next && next !== ALL_TENANTS
+                  ? next
+                  : preserveAllTenants
+                    ? ALL_TENANTS
+                    : null,
+            })
           }
         >
           <SelectTrigger className="w-48" aria-label="Filter tenant">
@@ -135,7 +148,15 @@ export function AdminInterviewsFilterBar({
           label="Reset pencarian & filter"
           onClick={() => {
             setQueryText('');
-            pushParams({ q: null, status: null, tenantId: null });
+            pushParams({
+              q: null,
+              status: null,
+              tenantId: lockedTenantId
+                ? lockedTenantId
+                : preserveAllTenants
+                  ? ALL_TENANTS
+                  : null,
+            });
           }}
           icon={<XIcon className="size-4" aria-hidden="true" />}
         />

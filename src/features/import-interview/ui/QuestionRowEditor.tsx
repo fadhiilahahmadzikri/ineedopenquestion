@@ -92,7 +92,7 @@ export function QuestionRowEditor({
         transition,
       }}
       className={cn(
-        'relative border-b border-border/50 last:border-b-0',
+        'relative z-0 border-b border-border/50 last:border-b-0',
         isDragging && 'z-20 rounded-xl bg-card/95 shadow-lg ring-1 ring-primary/40',
       )}
     >

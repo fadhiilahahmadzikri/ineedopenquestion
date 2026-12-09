@@ -192,7 +192,7 @@ export function TenantsManagementConsole({
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-foreground">{item.name}</span>
-                      <Badge variant={isSuspended ? 'destructive' : 'secondary'}>
+                      <Badge variant={isSuspended ? 'destructive' : 'squircleEmerald'}>
                         {isSuspended ? 'Diblokir' : 'Aktif'}
                       </Badge>
                       {item.isLegacyClaimable ? (

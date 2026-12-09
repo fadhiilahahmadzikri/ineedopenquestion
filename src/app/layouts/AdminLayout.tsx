@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { listWorkspacesBasic } from '@/entities/workspace/server';
@@ -5,6 +6,8 @@ import { requireAdminServer } from '@/features/admin-auth/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { AdminShell } from '@/widgets/admin-shell';
+
+const SIDEBAR_STATE_COOKIE = 'sidebar_state';
 
 export async function AdminLayout({ children }: { children: ReactNode }) {
   const auth = await requireAdminServer();
@@ -15,9 +18,14 @@ export async function AdminLayout({ children }: { children: ReactNode }) {
     redirect(PAGE_ROUTES.ADMIN_WORKSPACE);
   }
 
-  const tenantIds = auth.value.isMasterAdmin
-    ? (await listWorkspacesBasic()).map((w) => w.id)
-    : [auth.value.tenantId];
+  const [cookieStore, workspaces] = await Promise.all([
+    cookies(),
+    auth.value.isMasterAdmin ? listWorkspacesBasic() : Promise.resolve(null),
+  ]);
+
+  const sidebarCookie = cookieStore.get(SIDEBAR_STATE_COOKIE)?.value;
+  const defaultSidebarOpen = sidebarCookie === undefined ? true : sidebarCookie === 'true';
+  const tenantIds = workspaces ? workspaces.map((w) => w.id) : [auth.value.tenantId];
 
   return (
     <AdminShell
@@ -25,6 +33,7 @@ export async function AdminLayout({ children }: { children: ReactNode }) {
       tenantId={auth.value.tenantId}
       tenantIds={tenantIds}
       isPlatformAdmin={auth.value.isMasterAdmin}
+      defaultSidebarOpen={defaultSidebarOpen}
     >
       {children}
     </AdminShell>
