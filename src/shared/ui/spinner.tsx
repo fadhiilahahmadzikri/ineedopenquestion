@@ -11,13 +11,13 @@ const SPINNER_SIZE_CLASSES: Record<SpinnerSize, string> = {
 
 const SPINNER_BLADE_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const
 
-interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
+interface SpinnerProps extends React.HTMLAttributes<HTMLSpanElement> {
   size?: SpinnerSize
 }
 
 function Spinner({ className, size = "md", ...props }: SpinnerProps) {
   return (
-    <div
+    <span
       data-slot="spinner"
       role="status"
       aria-label="Loading"
@@ -25,9 +25,9 @@ function Spinner({ className, size = "md", ...props }: SpinnerProps) {
       {...props}
     >
       {SPINNER_BLADE_INDICES.map((idx) => (
-        <div key={idx} className="spinner-blade" aria-hidden="true" />
+        <span key={idx} className="spinner-blade" aria-hidden="true" />
       ))}
-    </div>
+    </span>
   )
 }
 
