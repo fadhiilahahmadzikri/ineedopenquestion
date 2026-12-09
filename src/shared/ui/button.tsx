@@ -1,6 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
+import { Spinner } from "@/shared/ui/spinner"
 
 const buttonVariants = cva(
   "group/button relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[0.375rem] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none before:pointer-events-none before:absolute before:inset-0 before:bg-linear-to-b before:transition-opacity hover:before:opacity-0 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -44,14 +45,34 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  loading = false,
+  disabled,
+  children,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonPrimitive.Props &
+  VariantProps<typeof buttonVariants> & {
+    loading?: boolean
+  }) {
+  const isIconSize =
+    size === "icon" || size === "icon-xs" || size === "icon-sm" || size === "icon-lg"
+
   return (
     <ButtonPrimitive
       data-slot="button"
+      disabled={Boolean(disabled || loading)}
+      aria-busy={loading || undefined}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {loading && isIconSize ? (
+        <Spinner className="size-4" aria-hidden="true" />
+      ) : (
+        <>
+          {loading ? <Spinner data-icon="inline-start" aria-hidden="true" /> : null}
+          {children}
+        </>
+      )}
+    </ButtonPrimitive>
   )
 }
 

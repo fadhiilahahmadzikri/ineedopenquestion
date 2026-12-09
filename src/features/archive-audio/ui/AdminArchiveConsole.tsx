@@ -10,7 +10,11 @@ import {
   MoreVerticalIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { AudioStorageStats, SupabaseDatabaseQuotaStats } from '@/entities/answer';
+import type {
+  AudioStorageStats,
+  QuotaPurgeMenuAction,
+  SupabaseDatabaseQuotaStats,
+} from '@/entities/answer';
 import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError, type StorageProviderId } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
@@ -42,8 +46,8 @@ export interface ArchiveQuotaSlotProps {
   stats: AudioStorageStats;
   dbStats: SupabaseDatabaseQuotaStats;
   activeProvider?: StorageProviderId;
-  storageAction: ReactNode;
-  databaseAction: ReactNode;
+  storagePurge: QuotaPurgeMenuAction;
+  databasePurge: QuotaPurgeMenuAction;
   onRefresh: () => Promise<void>;
 }
 
@@ -126,7 +130,7 @@ export function AdminArchiveConsole({
   const totalUnarchivedCount = readyArchiveCount + overview.stats.unarchivedInProgressCount;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Penyimpanan &amp; Arsip Audio</h1>

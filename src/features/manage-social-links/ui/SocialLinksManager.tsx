@@ -14,9 +14,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/shared/ui/empty';
-import { GroupedList } from '@/shared/ui/grouped-list';
+import { GroupedList, GroupedSection } from '@/shared/ui/grouped-list';
+import { TableCard } from '@/shared/ui/table';
 import { deleteSocialLinkClient, updateSocialLinkClient } from '../api/social-links.client';
-import { SocialLinkRow } from './SocialLinkRow';
+import { SocialLinkRow, type SocialRowActionKind } from './SocialLinkRow';
 
 interface SocialLinksManagerProps {
   items: SocialLinkRecord[];
@@ -31,10 +32,14 @@ export function SocialLinksManager({
   onEdit,
   onRefresh,
 }: SocialLinksManagerProps) {
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<{
+    id: string;
+    kind: SocialRowActionKind;
+  } | null>(null);
 
   async function handleToggle(item: SocialLinkRecord, nextEnabled: boolean) {
-    setBusyId(item.id);
+    if (busyAction) return;
+    setBusyAction({ id: item.id, kind: 'toggle' });
     try {
       await updateSocialLinkClient(item.id, { isEnabled: nextEnabled });
       toast.success(
@@ -44,17 +49,18 @@ export function SocialLinksManager({
     } catch (error) {
       toast.error(error instanceof ApiHttpError ? error.message : 'Gagal memperbarui status.');
     } finally {
-      setBusyId(null);
+      setBusyAction(null);
     }
   }
 
   async function handleMove(index: number, direction: 'up' | 'down') {
+    if (busyAction) return;
     const current = items[index];
     const swapIdx = direction === 'up' ? index - 1 : index + 1;
     const neighbor = items[swapIdx];
     if (!current || !neighbor) return;
 
-    setBusyId(current.id);
+    setBusyAction({ id: current.id, kind: direction });
     try {
       const targetOrder =
         current.sortOrder === neighbor.sortOrder
@@ -62,7 +68,8 @@ export function SocialLinksManager({
             ? Math.max(0, neighbor.sortOrder - 1)
             : neighbor.sortOrder + 1
           : neighbor.sortOrder;
-      const neighborOrder = current.sortOrder === neighbor.sortOrder ? neighbor.sortOrder + 1 : current.sortOrder;
+      const neighborOrder =
+        current.sortOrder === neighbor.sortOrder ? neighbor.sortOrder + 1 : current.sortOrder;
 
       await Promise.all([
         updateSocialLinkClient(current.id, { sortOrder: targetOrder }),
@@ -72,12 +79,13 @@ export function SocialLinksManager({
     } catch (error) {
       toast.error(error instanceof ApiHttpError ? error.message : 'Gagal mengubah urutan tautan.');
     } finally {
-      setBusyId(null);
+      setBusyAction(null);
     }
   }
 
   async function handleDelete(item: SocialLinkRecord) {
-    setBusyId(item.id);
+    if (busyAction) return;
+    setBusyAction({ id: item.id, kind: 'delete' });
     try {
       await deleteSocialLinkClient(item.id);
       toast.success(`Tautan "${item.title}" dihapus.`);
@@ -85,50 +93,58 @@ export function SocialLinksManager({
     } catch (error) {
       toast.error(error instanceof ApiHttpError ? error.message : 'Gagal menghapus tautan.');
     } finally {
-      setBusyId(null);
+      setBusyAction(null);
     }
   }
 
   if (items.length === 0) {
     return (
-      <div className="rounded-2xl border border-border/60 bg-card">
-        <Empty className="py-12">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Share2Icon aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>Belum ada link sosial media</EmptyTitle>
-            <EmptyDescription>
-              Tambahkan Instagram, YouTube, TikTok, X, GitHub, Discord, atau tautan web kustom
-              untuk ditampilkan di halaman selesai narasumber.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button type="button" variant="outline" size="sm" onClick={onOpenAdd}>
-              <PlusIcon data-icon="inline-start" aria-hidden="true" />
-              Tambah Link Pertama
-            </Button>
-          </EmptyContent>
-        </Empty>
-      </div>
+      <TableCard>
+        <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
+          <Empty className="py-12">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Share2Icon aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>Belum ada link sosial media</EmptyTitle>
+              <EmptyDescription>
+                Tambahkan Instagram, YouTube, TikTok, X, GitHub, Discord, atau tautan web kustom
+                untuk ditampilkan di halaman selesai narasumber.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button type="button" variant="outline" size="sm" onClick={onOpenAdd}>
+                <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                Tambah Link Pertama
+              </Button>
+            </EmptyContent>
+          </Empty>
+        </div>
+      </TableCard>
     );
   }
 
   return (
-    <GroupedList>
-      {items.map((item, idx) => (
-        <SocialLinkRow
-          key={item.id}
-          item={item}
-          isFirst={idx === 0}
-          isLast={idx === items.length - 1}
-          busy={busyId === item.id}
-          onToggleEnabled={(checked) => void handleToggle(item, checked)}
-          onMove={(dir) => void handleMove(idx, dir)}
-          onEdit={() => onEdit(item)}
-          onDelete={() => void handleDelete(item)}
-        />
-      ))}
-    </GroupedList>
+    <GroupedSection
+      title={`Daftar Tautan (${items.length})`}
+      description="Atur urutan, status tampil, atau ubah detail masing-masing tautan."
+    >
+      <GroupedList>
+        {items.map((item, idx) => (
+          <SocialLinkRow
+            key={item.id}
+            item={item}
+            isFirst={idx === 0}
+            isLast={idx === items.length - 1}
+            busyKind={busyAction?.id === item.id ? busyAction.kind : null}
+            globalBusy={busyAction !== null}
+            onToggleEnabled={(checked) => void handleToggle(item, checked)}
+            onMove={(dir) => void handleMove(idx, dir)}
+            onEdit={() => onEdit(item)}
+            onDelete={() => void handleDelete(item)}
+          />
+        ))}
+      </GroupedList>
+    </GroupedSection>
   );
 }

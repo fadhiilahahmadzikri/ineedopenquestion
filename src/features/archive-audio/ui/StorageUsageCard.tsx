@@ -6,21 +6,19 @@ import {
   CheckCircle2Icon,
   DatabaseIcon,
   HardDriveIcon,
-  Trash2Icon,
 } from 'lucide-react';
 import {
   SupabaseQuotaKpiGrid,
   type AudioStorageStats,
+  type QuotaPurgeMenuAction,
   type SupabaseDatabaseQuotaStats,
 } from '@/entities/answer';
 import type { StorageProviderId } from '@/shared/api';
 import { formatBytes } from '@/shared/lib/utils';
-import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { GroupedSection } from '@/shared/ui/grouped-list';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
-import { Spinner } from '@/shared/ui/spinner';
 
 interface StorageUsageCardProps {
   stats: AudioStorageStats;
@@ -33,8 +31,8 @@ interface StorageUsageCardProps {
     stats: AudioStorageStats;
     dbStats: SupabaseDatabaseQuotaStats;
     activeProvider?: StorageProviderId;
-    storageAction: ReactNode;
-    databaseAction: ReactNode;
+    storagePurge: QuotaPurgeMenuAction;
+    databasePurge: QuotaPurgeMenuAction;
   }) => ReactNode;
 }
 
@@ -88,36 +86,16 @@ export function StorageUsageCard({
     },
   ];
 
-  const storageActionNode =
-    stats.archivedStillInStorageCount > 0 ? (
-      <Button
-        type="button"
-        variant="destructive"
-        size="sm"
-        disabled={purging}
-        onClick={() => setConfirmCleanupOpen(true)}
-      >
-        {purging ? (
-          <Spinner className="size-3.5" />
-        ) : (
-          <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-        )}
-        Bersihkan {stats.archivedStillInStorageCount} File Terarsip
-      </Button>
-    ) : null;
+  const storagePurge: QuotaPurgeMenuAction = {
+    count: stats.archivedStillInStorageCount,
+    pending: purging,
+    onTrigger: () => setConfirmCleanupOpen(true),
+  };
 
-  const databaseActionNode = (
-    <Button
-      type="button"
-      variant="destructive"
-      size="sm"
-      disabled={dbStats.purgeableBackedUpSessionsCount === 0}
-      onClick={onOpenPurgeSessions}
-    >
-      <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-      Purge Sesi Ter-backup ({dbStats.purgeableBackedUpSessionsCount})
-    </Button>
-  );
+  const databasePurge: QuotaPurgeMenuAction = {
+    count: dbStats.purgeableBackedUpSessionsCount,
+    onTrigger: onOpenPurgeSessions,
+  };
 
   return (
     <div className="space-y-6">
@@ -126,16 +104,16 @@ export function StorageUsageCard({
           stats,
           dbStats,
           activeProvider,
-          storageAction: storageActionNode,
-          databaseAction: databaseActionNode,
+          storagePurge,
+          databasePurge,
         })
       ) : (
         <SupabaseQuotaKpiGrid
           stats={stats}
           dbStats={dbStats}
           activeProvider={activeProvider}
-          storageAction={storageActionNode}
-          databaseAction={databaseActionNode}
+          storagePurge={storagePurge}
+          databasePurge={databasePurge}
         />
       )}
 

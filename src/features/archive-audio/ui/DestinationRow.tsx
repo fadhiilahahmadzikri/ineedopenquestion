@@ -98,7 +98,7 @@ export function DestinationRow({
                 {formatBytes(ARCHIVE_LIMITS.PLATFORMS[destination.platform].maxPartBytes)}
               </span>
             </div>
-            <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {destination.maskedTarget}
             </p>
           </div>
@@ -207,13 +207,13 @@ export function DestinationRow({
           )}
 
           {backupJob?.status === 'running' ? (
-            <span className="font-mono text-[11px] text-primary">
+            <span className="text-[11px] tabular-nums text-primary">
               {backupJob.totalFiles > 0
                 ? `Membackup ${backupJob.processedFiles}/${backupJob.totalFiles} file`
                 : 'Mengirim ZIP backup…'}
             </span>
           ) : backupJob?.status === 'completed' ? (
-            <span className="font-mono text-[11px] text-primary">
+            <span className="text-[11px] tabular-nums text-primary">
               Terkirim {backupJob.processedFiles} file
             </span>
           ) : backupJob?.status === 'error' ? (
@@ -221,7 +221,7 @@ export function DestinationRow({
               {backupJob.errorMessage ?? 'Gagal mengirim backup'}
             </span>
           ) : typeof pendingCount === 'number' && pendingCount > 0 ? (
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="text-[11px] tabular-nums text-muted-foreground">
               {pendingCount} file siap backup
             </span>
           ) : null}

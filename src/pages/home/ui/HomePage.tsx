@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CheckCircle2Icon, Link2Icon, MicIcon, ShieldCheckIcon } from 'lucide-react';
 import {
   listPublicPublishedInterviews,
   type PublicInterviewCatalogResult,
@@ -17,53 +18,41 @@ import {
   DotBackdrop,
   RailSection,
 } from '@/shared/ui/landing-rails';
+import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { LandingHeroCard } from './LandingHeroCard';
+import { LandingSeoJsonLd } from './LandingSeoJsonLd';
 import { GitHubMark, LandingSiteHeader } from './LandingSiteHeader';
+import { LandingWorkflowDiagram } from './LandingWorkflowDiagram';
 import { PublicInterviewCarouselSection } from './PublicInterviewCarouselSection';
 
-const WORKFLOW_STEPS = [
+const TUTORIAL_STEPS = [
   {
-    id: 'discover-link',
-    title: 'Cari penyelenggara atau buka tautan sesi langsung',
+    id: 'open',
+    title: 'Buka kartu atau tautan wawancara',
     detail:
-      'Responden menemukan wawancara aktif berdasarkan nama pembuat di katalog beranda atau langsung membuka tautan /i/[slug] tanpa perlu mendaftar akun.',
+      'Cari nama penyelenggara di atas dan langsung masuk dari browser tanpa perlu mendaftar akun terlebih dahulu.',
+    icon: Link2Icon,
   },
   {
-    id: 'consent-voice',
-    title: 'Persetujuan eksplisit sebelum perekaman suara dimulai',
+    id: 'consent',
+    title: 'Baca pemberitahuan dan berikan izin',
     detail:
-      'Setiap sesi diawali layar pemberitahuan izin perekaman suara dan retensi data. Aplikasi tidak pernah merekam video webcam secara terus-menerus.',
+      'Anda dapat membaca tujuan wawancara beserta pemberitahuan penggunaan suara dengan jelas sebelum mulai berbicara.',
+    icon: ShieldCheckIcon,
   },
   {
-    id: 'optional-selfie',
-    title: 'Dokumentasi foto selfie akhir sesi saat diaktifkan penyelenggara',
+    id: 'speak',
+    title: 'Ceritakan jawaban lewat suara',
     detail:
-      'Bila wawancara mengaktifkan verifikasi opsional atau wajib, responden mengambil satu foto pratinjau yang dapat diulang sebelum pengiriman final.',
+      'Rekam jawaban satu per satu dengan tempo santai dan tinjau ulang sebelum dikirim.',
+    icon: MicIcon,
   },
   {
-    id: 'multi-archive',
-    title: 'Ekspor lokal serta backup ke R2, Telegram, Discord, atau Google Drive',
+    id: 'done',
+    title: 'Tersimpan aman untuk penyelenggara',
     detail:
-      'Penyelenggara meninjau gelombang suara dan transkrip terstruktur, mengunduh Excel (.xlsx), JSON, dan ZIP lokal, serta memilih driver storage R2 atau Supabase.',
-  },
-] as const;
-
-const ARCHIVE_STRUCTURE = [
-  {
-    path: 'parts/<batch>-part-01-of-NN/jawaban-wawancara.xlsx',
-    note: 'Two-sheet Excel workbook containing per-answer transcripts and session summaries.',
-  },
-  {
-    path: 'parts/<batch>-part-01-of-NN/jawaban-wawancara.json',
-    note: 'Structured JSON export with question prompts, polarities, durations, and timestamps.',
-  },
-  {
-    path: 'parts/<batch>-part-01-of-NN/manifest.json',
-    note: 'Batch metadata and file index used to merge split ZIP chunks cleanly without collisions.',
-  },
-  {
-    path: 'audio/<slug>/<sessionId>/<no>-<questionId>__<answerId>.webm',
-    note: 'Participant voice audio stored cleanly inside isolated storage keys.',
+      'Rekaman suara dan ringkasan jawaban diterima penyelenggara dalam bentuk dokumen siap olah.',
+    icon: CheckCircle2Icon,
   },
 ] as const;
 
@@ -72,25 +61,25 @@ const FAQ_ITEMS = [
     id: 'no-account',
     question: 'Apakah narasumber harus membuat akun atau login dulu untuk ikut wawancara?',
     answer:
-      'Tidak perlu. Responden cukup memilih kartu wawancara dari nama pembuat di katalog beranda atau membuka tautan sesi yang dibagikan, membaca izin perekaman, lalu langsung menjawab dengan suara.',
+      'Tidak perlu. Responden cukup memilih kartu wawancara dari nama pembuat di beranda, membaca pemberitahuan izin, lalu langsung menjawab lewat suara.',
   },
   {
     id: 'find-creator',
     question: 'Bagaimana cara menemukan wawancara dari peneliti atau organisasi tertentu?',
     answer:
-      'Ketik nama penyelenggara pada kolom pencarian di bagian Jelajahi Wawancara Aktif atau klik chip nama penyelenggara yang tersedia, lalu tekan Mulai Wawancara pada kartu yang sesuai.',
+      'Ketik nama penyelenggara pada kolom pencarian di bagian Jelajahi Wawancara Aktif, lalu klik Mulai Wawancara pada kartu yang sesuai.',
   },
   {
-    id: 'selfie-moment',
-    question: 'Apakah kamera menyala sepanjang wawancara atau kapan foto selfie diambil?',
+    id: 'voice-result',
+    question: 'Apa bentuk hasil akhir yang diterima penyelenggara wawancara?',
     answer:
-      'Kamera tidak pernah merekam video terus-menerus. Apabila penyelenggara mengaktifkan fitur selfie (opsional maupun wajib), layar pengambilan foto hanya muncul di tahap akhir sebelum konfirmasi pengiriman.',
+      'Penyelenggara menerima rekaman suara asli beserta transkrip jawaban yang sudah tertata per pertanyaan agar mudah didengar ulang maupun diunduh.',
   },
   {
     id: 'google-drive-scope',
-    question: 'Mengapa panel admin meminta izin Google Drive drive.file bagi penyelenggara?',
+    question: 'Mengapa penyelenggara bisa menghubungkan Google Drive di panel admin?',
     answer:
-      'Izin tersebut bersifat opsional khusus penyelenggara yang ingin mencadangkan arsip ZIP jawaban secara otomatis ke folder Google Drive miliknya sendiri. open-question tidak membaca atau mengubah file pribadi lain di luar folder yang dibuatnya.',
+      'Koneksi Google Drive bersifat opsional bagi penyelenggara untuk mencadangkan paket arsip wawancara ke folder pribadinya melalui izin folder khusus drive.file tanpa mengakses file pribadi lain.',
   },
 ] as const;
 
@@ -107,6 +96,7 @@ export async function HomePage() {
 
   return (
     <div className="relative flex min-h-svh w-full flex-col overflow-x-clip bg-background">
+      <LandingSeoJsonLd faqItems={FAQ_ITEMS} />
       <DotBackdrop />
       <LandingSiteHeader />
 
@@ -119,109 +109,65 @@ export async function HomePage() {
         />
 
         <RailSection id="workflow" className="pb-6 md:pb-8">
-          <div className="relative grid grid-cols-1 border-y border-border bg-background lg:grid-cols-[5fr_8fr]">
+          <div className="relative border-y border-border bg-background">
             <CornerAnchorSquares />
 
-            <div className="flex flex-col justify-between gap-4 border-b border-border p-6 md:p-8 lg:border-r lg:border-b-0">
-              <div className="space-y-2.5">
+            <div className="border-b border-border p-6 md:p-8">
+              <div className="max-w-2xl space-y-2">
                 <h2 className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl">
                   Bagaimana satu sesi wawancara berjalan
                 </h2>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  Narasumber cukup berfokus menjawab dari browser tanpa akun, sementara penyelenggara
-                  mengelola pertanyaan bercabang, transkrip, serta tujuan penyimpanan.
+                  Alur dibuat sederhana agar responden cukup berbicara senyamannya, sementara hasil
+                  wawancara langsung tersusun rapi untuk penyelenggara.
                 </p>
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Media audio dan foto tersimpan terpisah berdasarkan driver aktif per konfigurasi
-                server, tetap dapat dibuka meski administrator mengganti penyedia penyimpanan.
-              </p>
             </div>
 
-            <div className="p-4 md:p-6">
-              <GroupedSection>
-                <GroupedList>
-                  {WORKFLOW_STEPS.map((item, idx) => (
-                    <GroupedListItem key={item.id} className="flex items-start gap-3.5">
-                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-surface-tray text-xs font-semibold text-foreground ring-1 ring-border/70">
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0 space-y-1">
-                        <h3 className="text-sm font-medium text-foreground">{item.title}</h3>
-                        <p className="text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
-                      </div>
-                    </GroupedListItem>
-                  ))}
-                </GroupedList>
-              </GroupedSection>
+            <div className="p-4 sm:p-6 md:p-8">
+              <LandingWorkflowDiagram />
             </div>
-          </div>
-        </RailSection>
 
-        <RailSection id="privacy-archive" className="pb-6 md:pb-8">
-          <div className="relative grid grid-cols-1 border-y border-border bg-background md:grid-cols-2">
-            <CornerAnchorSquares />
-
-            <div className="flex flex-col gap-4 border-b border-border p-6 md:border-r md:border-b-0 md:p-8">
-              <div className="space-y-2">
-                <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                  Google Drive ZIP archive layout (drive.file)
-                </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  When an organizer connects Google Drive, <strong>{APP_PUBLIC_INFO.APP_NAME}</strong>{' '}
-                  requests only{' '}
-                  <code className="break-all rounded bg-surface-tray px-1.5 py-0.5 text-xs text-foreground">
-                    https://www.googleapis.com/auth/drive.file
-                  </code>{' '}
-                  to create its dedicated backup folder and upload archive ZIP parts containing:
-                </p>
+            <div className="grid grid-cols-1 border-t border-border lg:grid-cols-[7fr_5fr]">
+              <div className="border-b border-border p-4 sm:p-6 lg:border-r lg:border-b-0">
+                <GroupedSection>
+                  <GroupedList>
+                    {TUTORIAL_STEPS.map((item) => {
+                      const StepIcon = item.icon;
+                      return (
+                        <GroupedListItem key={item.id} className="flex items-start gap-3.5">
+                          <SkeuomorphicShelter size="sm" tone="neutral">
+                            <StepIcon className="size-3.5" aria-hidden="true" />
+                          </SkeuomorphicShelter>
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="text-sm font-medium text-foreground">{item.title}</h3>
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              {item.detail}
+                            </p>
+                          </div>
+                        </GroupedListItem>
+                      );
+                    })}
+                  </GroupedList>
+                </GroupedSection>
               </div>
 
-              <GroupedSection>
-                <GroupedList>
-                  {ARCHIVE_STRUCTURE.map((entry) => (
-                    <GroupedListItem key={entry.path} className="space-y-1 py-3">
-                      <p className="break-all text-xs font-medium text-foreground">{entry.path}</p>
-                      <p className="text-xs leading-relaxed text-muted-foreground">{entry.note}</p>
-                    </GroupedListItem>
-                  ))}
-                </GroupedList>
-              </GroupedSection>
-            </div>
-
-            <div className="flex flex-col justify-between gap-5 p-6 md:p-8">
-              <div className="space-y-3">
-                <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                  Google APIs Terms and participant privacy notice
-                </h2>
+              <div id="privacy-archive" className="flex flex-col justify-center gap-3 p-6 md:p-8">
+                <h3 className="text-base font-semibold tracking-tight text-foreground">
+                  Arsip hasil wawancara &amp; Google APIs compliance
+                </h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> is an open-source voice interview and
-                  response archival web application. It only accesses folders and ZIP archives that
-                  it creates under <code>drive.file</code> and never reads, indexes, or alters any
-                  pre-existing user files.
+                  response archival web application. Penyelenggara menerima rekaman suara beserta
+                  ringkasan transkrip yang siap dibaca maupun diunduh dalam bentuk dokumen kerja
+                  dan arsip terstruktur.
                 </p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  All interviews are strictly participant-consented voice interviews with optional
-                  end-of-session still selfie documentation configured by the organizer. The
-                  application provides zero image or video generation features and strictly prohibits
-                  any non-consensual content, including AI-generated Non-Consensual Intimate Imagery
-                  (NCII), in full compliance with the Google APIs Terms of Service.
+                  Opsional bagi penyelenggara yang menghubungkan Google Drive, aplikasi hanya
+                  meminta izin folder khusus <code>drive.file</code> dan tidak pernah membaca atau
+                  mengubah berkas lain, serta melarang keras konten non-konsensual maupun
+                  Non-Consensual Intimate Imagery (NCII).
                 </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2 text-xs text-muted-foreground">
-                <Link
-                  href={PAGE_ROUTES.PRIVACY}
-                  className="inline-flex min-h-11 items-center rounded-xl bg-surface-tray px-3.5 font-medium text-foreground transition-colors hover:bg-muted"
-                >
-                  Privacy Policy
-                </Link>
-                <Link
-                  href={PAGE_ROUTES.TERMS}
-                  className="inline-flex min-h-11 items-center rounded-xl bg-surface-tray px-3.5 font-medium text-foreground transition-colors hover:bg-muted"
-                >
-                  Terms of Service
-                </Link>
               </div>
             </div>
           </div>
@@ -236,8 +182,7 @@ export async function HomePage() {
                 Pertanyaan yang sering diajukan
               </h2>
               <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-                Ringkasan akses narasumber, cara mencari pembuat wawancara, kebijakan kamera, dan
-                pengelolaan arsip.
+                Ringkasan akses responden, cara menemukan wawancara, serta bentuk hasil wawancara.
               </p>
             </div>
 

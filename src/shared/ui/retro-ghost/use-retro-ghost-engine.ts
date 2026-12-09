@@ -186,14 +186,21 @@ export function useRetroGhostEngine({
     const soundEngine = createRetroSoundEngine();
     soundEngineRef.current = soundEngine;
 
-    const getSpace = () =>
-      resolveGhostFrameSpace(
+    let cachedSpace = resolveGhostFrameSpace(
+      positioningRef.current === 'container' ? (containerRef?.current ?? null) : null,
+    );
+    const getSpace = () => cachedSpace;
+
+    const refreshCachedSpace = () => {
+      cachedSpace = resolveGhostFrameSpace(
         positioningRef.current === 'container' ? (containerRef?.current ?? null) : null,
       );
+      return cachedSpace;
+    };
 
     const resizeFxCanvas = () => {
       if (!fxCanvas || typeof window === 'undefined') return;
-      const space = getSpace();
+      const space = refreshCachedSpace();
       fxCanvas.width = Math.max(1, Math.ceil(space.vw / FX_PIXEL_RATIO));
       fxCanvas.height = Math.max(1, Math.ceil(space.vh / FX_PIXEL_RATIO));
     };
@@ -202,7 +209,7 @@ export function useRetroGhostEngine({
     const imageData = ctx.createImageData(GRID_SIZE, GRID_SIZE);
     const currentRgb: [number, number, number] = [...targetRgbRef.current];
 
-    const initSpace = getSpace();
+    const initSpace = refreshCachedSpace();
     const initAnchor = measureHomeAnchor(
       anchorRef.current,
       initSpace.vw,
@@ -236,7 +243,7 @@ export function useRetroGhostEngine({
 
     const updateHomeAnchor = () => {
       if (typeof window === 'undefined') return;
-      const space = getSpace();
+      const space = refreshCachedSpace();
       if (confinementRef.current === 'strip') {
         stripBounds = measureStripBounds(
           anchorRef.current,
@@ -317,32 +324,23 @@ export function useRetroGhostEngine({
 
     let rafId: number | null = null;
     let lastTime = performance.now();
-    const startTime = lastTime;
+    let elapsed = 0;
     let smoothedVoice = 0;
+    let isInViewport = true;
+    let isPageVisible = typeof document === 'undefined' || !document.hidden;
 
     const animate = (now: number) => {
+      if (!isInViewport || !isPageVisible) {
+        rafId = null;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      const elapsed = (now - startTime) / 1000;
-      const space = getSpace();
+      elapsed += dt;
+      const space = cachedSpace;
       const vw = space.vw;
       const vh = space.vh;
-
-      if (confinementRef.current === 'strip') {
-        stripBounds = measureStripBounds(
-          anchorRef.current,
-          state.anchorX,
-          state.anchorY,
-          resolveSpriteSizePx(sizeRef.current) / 2,
-          space.originX,
-          space.originY,
-        );
-        state.anchorX = (stripBounds.left + stripBounds.right) / 2;
-        state.anchorY = stripBounds.centerY;
-      } else {
-        stripBounds = null;
-      }
 
       const goalRgb = targetRgbRef.current;
       const colorLerp = Math.min(1, dt * 8);
@@ -459,10 +457,60 @@ export function useRetroGhostEngine({
       updateAndDrawAnimeSmoke(fxState, fxCtx, fxCanvas, dt);
     };
 
-    rafId = requestAnimationFrame(animate);
+    const stopRaf = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const startRaf = () => {
+      if (rafId !== null || !isInViewport || !isPageVisible) return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(animate);
+    };
+
+    const visibilityTarget = containerRef?.current;
+    const intersectionObserver =
+      positioningRef.current === 'container' &&
+      visibilityTarget &&
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              isInViewport = entry.isIntersecting;
+              if (isInViewport && isPageVisible) {
+                refreshCachedSpace();
+                updateHomeAnchor();
+                startRaf();
+              } else {
+                stopRaf();
+              }
+            },
+            { threshold: 0.02 },
+          )
+        : null;
+    if (visibilityTarget) {
+      intersectionObserver?.observe(visibilityTarget);
+    }
+
+    const handleVisibilityChange = () => {
+      isPageVisible = !document.hidden;
+      if (isInViewport && isPageVisible) {
+        startRaf();
+      } else {
+        stopRaf();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    startRaf();
 
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      stopRaf();
+      intersectionObserver?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       resizeObserver?.disconnect();
       detachWindowListeners();
       soundEngine.dispose();

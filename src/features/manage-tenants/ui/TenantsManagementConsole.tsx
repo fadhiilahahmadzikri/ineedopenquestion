@@ -119,7 +119,7 @@ export function TenantsManagementConsole({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
       <div className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Kelola Tenant Organisasi</h1>
         <p className="text-sm text-muted-foreground">
@@ -281,6 +281,7 @@ export function TenantsManagementConsole({
       <Dialog
         open={Boolean(suspendTarget)}
         onOpenChange={(open) => {
+          if (suspendTarget && busyId === suspendTarget.id) return;
           if (!open) {
             setSuspendTarget(null);
             setSuspendReason('');
@@ -310,6 +311,7 @@ export function TenantsManagementConsole({
           <DialogFooter>
             <Button
               variant="outline"
+              disabled={Boolean(suspendTarget && busyId === suspendTarget.id)}
               onClick={() => {
                 setSuspendTarget(null);
                 setSuspendReason('');

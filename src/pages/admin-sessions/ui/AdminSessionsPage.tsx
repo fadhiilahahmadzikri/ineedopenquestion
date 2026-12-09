@@ -49,7 +49,7 @@ export async function AdminSessionsPage({
   if (admin.isMasterAdmin && !rawTenantId) {
     const workspacesWithStats = await listWorkspacesWithStats();
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Pilih Tenant: Jawaban Masuk</h1>
           <p className="text-sm text-muted-foreground">
@@ -100,7 +100,7 @@ export async function AdminSessionsPage({
     : (workspaces?.find((w) => w.id === lockedTenantId)?.name ?? lockedTenantId ?? admin.tenantName);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
       {admin.isMasterAdmin ? (
         <AdminBreadcrumbOverride
           items={[

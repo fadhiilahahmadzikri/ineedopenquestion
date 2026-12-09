@@ -47,8 +47,8 @@ const SAMPLE_DB_STATS = {
   activeLiveSessionsCount: 1,
 };
 
-describe('SupabaseQuotaKpiGrid minimalist cards and detail modal', () => {
-  it('hides empirical sub-metrics by default and opens minimalist modal on Lihat detail click', async () => {
+describe('SupabaseQuotaKpiGrid concise tray cards and MoreVert menu', () => {
+  it('hides empirical sub-metrics by default and opens detail modal via MoreVert menu', async () => {
     const user = userEvent.setup();
 
     render(
@@ -59,17 +59,17 @@ describe('SupabaseQuotaKpiGrid minimalist cards and detail modal', () => {
       />,
     );
 
-    expect(screen.getByText('Kapasitas Cloudflare R2 Storage')).toBeInTheDocument();
-    expect(screen.getByText('Kapasitas Supabase Storage')).toBeInTheDocument();
-    expect(screen.getByText('Kapasitas Database PostgreSQL')).toBeInTheDocument();
+    expect(screen.getByText('Cloudflare R2 Storage')).toBeInTheDocument();
+    expect(screen.getByText('Supabase Storage')).toBeInTheDocument();
+    expect(screen.getByText('Database PostgreSQL')).toBeInTheDocument();
 
+    expect(screen.queryByRole('button', { name: 'Lihat detail' })).not.toBeInTheDocument();
     expect(screen.queryByText('Rekaman Audio')).not.toBeInTheDocument();
     expect(screen.queryByText('Data Aplikasi (public)')).not.toBeInTheDocument();
-    expect(screen.queryByText('answers')).not.toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole('button', { name: 'Lihat detail kapasitas Cloudflare R2 Storage' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Menu kapasitas Cloudflare R2 Storage' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Lihat detail' }));
+
     expect(await screen.findByRole('heading', { name: 'Detail Cloudflare R2 Storage' })).toBeInTheDocument();
     expect(screen.getByText('Rekaman Audio')).toBeInTheDocument();
     expect(screen.getByText('Foto Selfie')).toBeInTheDocument();
@@ -81,9 +81,9 @@ describe('SupabaseQuotaKpiGrid minimalist cards and detail modal', () => {
       ).not.toBeInTheDocument();
     });
 
-    await user.click(
-      screen.getByRole('button', { name: 'Lihat detail kapasitas Database PostgreSQL' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Menu kapasitas Database PostgreSQL' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Lihat detail' }));
+
     expect(await screen.findByRole('heading', { name: 'Detail Database PostgreSQL' })).toBeInTheDocument();
     expect(screen.getByText('Data Aplikasi (public)')).toBeInTheDocument();
     expect(screen.getByText('Sistem Database')).toBeInTheDocument();

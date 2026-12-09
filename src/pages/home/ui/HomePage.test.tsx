@@ -47,14 +47,14 @@ const SAMPLE_CATALOG: PublicInterviewCatalogResult = {
   ],
 };
 
-describe('HomePage layout, live mascot hero, creator directory, and OAuth compliance', () => {
+describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', () => {
   beforeEach(() => {
     listPublicPublishedInterviewsMock.mockReset();
     listPublicPublishedInterviewsMock.mockResolvedValue(SAMPLE_CATALOG);
   });
 
-  it('renders persuasive hero with stationary RetroGhostMascot, creator search carousel, FAQ, and footer legal links', async () => {
-    render(await HomePage());
+  it('renders GPU hero, React Flow diagram, JSON-LD SEO, omits card selfie/count clutter, and keeps footer legal links', async () => {
+    const { container } = render(await HomePage());
 
     expect(
       screen.getByRole('heading', {
@@ -64,20 +64,26 @@ describe('HomePage layout, live mascot hero, creator directory, and OAuth compli
     ).toBeInTheDocument();
 
     expect(screen.getByRole('img', { name: 'Maskot interaktif open-question' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Diagram alur wawancara suara')).toBeInTheDocument();
+    expect(screen.getByText('Buka Tautan')).toBeInTheDocument();
+    expect(screen.getByText('Jawab Lewat Suara')).toBeInTheDocument();
+
+    const jsonLdEl = container.querySelector('script[type="application/ld+json"]');
+    expect(jsonLdEl).not.toBeNull();
+    expect(jsonLdEl?.textContent).toContain('SearchAction');
+    expect(jsonLdEl?.textContent).toContain('FAQPage');
+
+    expect(screen.queryByText(/Selfie opsional/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Selfie wajib/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Menampilkan \d+ wawancara/i)).not.toBeInTheDocument();
+    expect(container.querySelectorAll('a[href="/privacy"]')).toHaveLength(1);
+    expect(container.querySelectorAll('a[href="/terms"]')).toHaveLength(1);
 
     const header = screen.getByRole('banner');
     expect(within(header).getByRole('link', { name: /GitHub/i })).toHaveAttribute(
       'href',
       APP_PUBLIC_INFO.GITHUB_REPO_URL,
     );
-    expect(within(header).getByRole('link', { name: /Portal Penyelenggara/i })).toHaveAttribute(
-      'href',
-      PAGE_ROUTES.SIGN_IN,
-    );
-
-    const amanahLinks = screen.getAllByRole('link', { name: /Mulai Wawancara/i });
-    expect(amanahLinks[0]).toHaveAttribute('href', PAGE_ROUTES.INTERVIEW_LANDING('patient-journey'));
-    expect(amanahLinks[1]).toHaveAttribute('href', PAGE_ROUTES.INTERVIEW_LANDING('campus-feedback'));
 
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByRole('link', { name: /Privacy Policy/i })).toHaveAttribute(
@@ -88,26 +94,22 @@ describe('HomePage layout, live mascot hero, creator directory, and OAuth compli
       'href',
       PAGE_ROUTES.TERMS,
     );
-    expect(within(footer).getByRole('link', { name: /Organizer Sign In/i })).toHaveAttribute(
-      'href',
-      PAGE_ROUTES.SIGN_IN,
-    );
     expect(within(footer).getByRole('link', { name: APP_PUBLIC_INFO.SUPPORT_EMAIL })).toHaveAttribute(
       'href',
       `mailto:${APP_PUBLIC_INFO.SUPPORT_EMAIL}`,
     );
 
-    expect(screen.getByText(/open-source voice interview and response archival/i)).toBeInTheDocument();
     expect(screen.getAllByText(/drive\.file/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Non-Consensual Intimate Imagery/i)).toBeInTheDocument();
   });
 
-  it('filters interview cards immediately by creator name or organizer pill and renders explicit empty/error states', async () => {
+  it('filters interview cards by creator search and resets cleanly via single Semua Penyelenggara button', async () => {
     const user = userEvent.setup();
     render(<PublicInterviewCarouselSection initialCatalog={SAMPLE_CATALOG} />);
 
     expect(screen.getByText('Wawancara Pengalaman Pasien')).toBeInTheDocument();
     expect(screen.getByText('Evaluasi Fasilitas Kampus')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Amanah Healthcare/i })).not.toBeInTheDocument();
 
     const searchInput = screen.getByLabelText(/Cari nama pembuat atau judul wawancara/i);
     await user.type(searchInput, 'Amanah');
@@ -115,11 +117,7 @@ describe('HomePage layout, live mascot hero, creator directory, and OAuth compli
     expect(screen.getByText('Wawancara Pengalaman Pasien')).toBeInTheDocument();
     expect(screen.queryByText('Evaluasi Fasilitas Kampus')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Hapus kata kunci pencarian/i }));
-    expect(screen.getByText('Evaluasi Fasilitas Kampus')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /BEM Riset/i }));
-    expect(screen.queryByText('Wawancara Pengalaman Pasien')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Semua Penyelenggara' }));
     expect(screen.getByText('Evaluasi Fasilitas Kampus')).toBeInTheDocument();
   });
 

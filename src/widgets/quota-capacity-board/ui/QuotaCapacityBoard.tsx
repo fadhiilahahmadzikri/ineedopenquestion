@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   SupabaseQuotaKpiGrid,
   type AudioStorageStats,
+  type QuotaPurgeMenuAction,
   type SupabaseDatabaseQuotaStats,
 } from '@/entities/answer';
 import { DatabaseInspectorDialog } from '@/features/manage-database';
@@ -14,8 +15,8 @@ interface QuotaCapacityBoardProps {
   stats: AudioStorageStats;
   dbStats: SupabaseDatabaseQuotaStats;
   activeProvider?: StorageProviderId;
-  storageAction?: ReactNode;
-  databaseAction?: ReactNode;
+  storagePurge?: QuotaPurgeMenuAction;
+  databasePurge?: QuotaPurgeMenuAction;
   showTableBreakdown?: boolean;
   isPlatformAdmin?: boolean;
   onDataMutated?: () => void | Promise<void>;
@@ -29,8 +30,8 @@ export function QuotaCapacityBoard({
   stats,
   dbStats,
   activeProvider,
-  storageAction,
-  databaseAction,
+  storagePurge,
+  databasePurge,
   showTableBreakdown = true,
   isPlatformAdmin = true,
   onDataMutated,
@@ -53,8 +54,8 @@ export function QuotaCapacityBoard({
         stats={stats}
         dbStats={dbStats}
         activeProvider={activeProvider}
-        storageAction={storageAction}
-        databaseAction={databaseAction}
+        storagePurge={storagePurge}
+        databasePurge={databasePurge}
         showTableBreakdown={showTableBreakdown && isPlatformAdmin}
         onInspectDetail={
           isPlatformAdmin

@@ -85,7 +85,7 @@ export async function AdminInterviewDetailPage({
   const detailPath = PAGE_ROUTES.ADMIN_INTERVIEW(interview.id);
 
   return (
-    <div className="mx-auto -mt-4 flex w-full max-w-6xl flex-col gap-6 md:-mt-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <AdminBreadcrumbOverride
         items={
           isEditMode

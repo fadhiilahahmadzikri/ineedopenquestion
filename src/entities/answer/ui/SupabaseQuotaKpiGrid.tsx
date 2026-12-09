@@ -1,22 +1,19 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
-import { AlertTriangleIcon } from 'lucide-react';
-import { ARCHIVE_BRAND_LOGOS, ARCHIVE_LIMITS } from '@/shared/config';
+import {
+  AlertTriangleIcon,
+  EyeIcon,
+  MoreVerticalIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import type { StorageProviderId } from '@/shared/api';
+import { ARCHIVE_BRAND_LOGOS, ARCHIVE_LIMITS } from '@/shared/config';
 import { formatBytes } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/shared/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -25,11 +22,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Progress } from '@/shared/ui/progress';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { Spinner } from '@/shared/ui/spinner';
 import type { AudioStorageStats, SupabaseDatabaseQuotaStats } from '../model/types';
 
 export type QuotaDetailKind = 'r2' | 'supabase' | 'database';
+
+export interface QuotaPurgeMenuAction {
+  count: number;
+  pending?: boolean;
+  onTrigger: () => void;
+}
 
 interface QuotaMetricItem {
   label: string;
@@ -48,8 +59,8 @@ interface SupabaseQuotaKpiGridProps {
   stats: AudioStorageStats;
   dbStats: SupabaseDatabaseQuotaStats;
   activeProvider?: StorageProviderId;
-  storageAction?: ReactNode;
-  databaseAction?: ReactNode;
+  storagePurge?: QuotaPurgeMenuAction;
+  databasePurge?: QuotaPurgeMenuAction;
   showTableBreakdown?: boolean;
   onInspectDetail?: (kind: QuotaDetailKind) => void;
 }
@@ -62,15 +73,15 @@ function getQuotaAlertLevel(pct: number): 'critical' | 'warn' | null {
 
 function BrandMark({ src }: { src: string }) {
   return (
-    <SkeuomorphicShelter size="md">
+    <SkeuomorphicShelter size="sm">
       <Image
         src={src}
         alt=""
-        width={18}
-        height={18}
+        width={16}
+        height={16}
         unoptimized
         aria-hidden="true"
-        className="size-4.5"
+        className="size-4"
       />
     </SkeuomorphicShelter>
   );
@@ -85,12 +96,135 @@ function AtomicSubMetric({ label, value }: { label: string; value: string }) {
   );
 }
 
+interface QuotaTrayCardProps {
+  title: string;
+  subtitle: string;
+  brandSrc: string;
+  badge?: { label: string; variant: 'default' | 'secondary' } | null;
+  usedText: string;
+  pct: number;
+  progressLabel: string;
+  alert: 'critical' | 'warn' | null;
+  alertText?: string;
+  menuLabel: string;
+  onInspect: () => void;
+  purgeAction?: {
+    label: string;
+    disabled?: boolean;
+    pending?: boolean;
+    onTrigger: () => void;
+  } | null;
+}
+
+function QuotaTrayCard({
+  title,
+  subtitle,
+  brandSrc,
+  badge,
+  usedText,
+  pct,
+  progressLabel,
+  alert,
+  alertText,
+  menuLabel,
+  onInspect,
+  purgeAction,
+}: QuotaTrayCardProps) {
+  return (
+    <div className="flex h-full flex-col rounded-2xl bg-surface-tray p-1.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
+      <div className="flex flex-1 flex-col justify-between gap-3 rounded-xl bg-card p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)] sm:p-4">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <BrandMark src={brandSrc} />
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h3 className="truncate text-sm font-semibold text-foreground">{title}</h3>
+                {badge ? (
+                  <Badge variant={badge.variant} className="text-[11px]">
+                    {badge.label}
+                  </Badge>
+                ) : null}
+              </div>
+              <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+            </div>
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="-mt-0.5 -mr-1 shrink-0 max-md:size-10"
+                  aria-label={menuLabel}
+                />
+              }
+            >
+              {purgeAction?.pending ? (
+                <Spinner className="size-4" aria-hidden="true" />
+              ) : (
+                <MoreVerticalIcon className="size-4" aria-hidden="true" />
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={onInspect}>
+                <EyeIcon aria-hidden="true" />
+                Lihat detail
+              </DropdownMenuItem>
+              {purgeAction ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={purgeAction.disabled || purgeAction.pending}
+                    onClick={purgeAction.onTrigger}
+                  >
+                    {purgeAction.pending ? (
+                      <Spinner className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Trash2Icon aria-hidden="true" />
+                    )}
+                    {purgeAction.label}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <button
+          type="button"
+          aria-label={`Lihat detail kapasitas ${title}`}
+          onClick={onInspect}
+          className="group/metric flex w-full cursor-pointer flex-col gap-2 rounded-lg p-1 text-left transition-colors hover:bg-surface-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xl font-semibold tracking-tight tabular-nums text-foreground">
+              {usedText}
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">{pct}% terpakai</span>
+          </div>
+          <Progress value={pct} aria-label={progressLabel} />
+        </button>
+
+        {alert && alertText ? (
+          <Alert variant={alert === 'critical' ? 'destructive' : 'default'} className="py-2">
+            <AlertTriangleIcon aria-hidden="true" />
+            <AlertDescription className="text-xs">{alertText}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function SupabaseQuotaKpiGrid({
   stats,
   dbStats,
   activeProvider,
-  storageAction,
-  databaseAction,
+  storagePurge,
+  databasePurge,
   showTableBreakdown = true,
   onInspectDetail,
 }: SupabaseQuotaKpiGridProps) {
@@ -102,6 +236,7 @@ export function SupabaseQuotaKpiGrid({
     }
     setDetailKind(kind);
   };
+
   const r2Stats = stats.byProvider.r2;
   const supabaseStats = stats.byProvider.supabase;
 
@@ -192,170 +327,90 @@ export function SupabaseQuotaKpiGrid({
 
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-start gap-3">
-            <BrandMark src={ARCHIVE_BRAND_LOGOS.cloudflare_r2} />
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <CardTitle>Kapasitas Cloudflare R2 Storage</CardTitle>
-                {activeProvider === 'r2' ? (
-                  <Badge className="text-[11px]">Aktif</Badge>
-                ) : null}
-              </div>
-              <CardDescription>
-                Bucket R2 Audio &amp; Selfie · Batas gratis{' '}
-                {formatBytes(ARCHIVE_LIMITS.R2_FREE_STORAGE_QUOTA_BYTES)}
-              </CardDescription>
-            </div>
-          </CardHeader>
+      <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-3">
+        <QuotaTrayCard
+          title="Cloudflare R2 Storage"
+          subtitle={`Batas gratis ${formatBytes(ARCHIVE_LIMITS.R2_FREE_STORAGE_QUOTA_BYTES)}`}
+          brandSrc={ARCHIVE_BRAND_LOGOS.cloudflare_r2}
+          badge={activeProvider === 'r2' ? { label: 'Aktif', variant: 'default' } : null}
+          usedText={formatBytes(r2Stats.totalBytes)}
+          pct={r2Pct}
+          progressLabel={`Penggunaan Cloudflare R2 ${r2Pct}%`}
+          alert={r2Alert}
+          alertText={
+            r2Alert === 'critical'
+              ? `Cloudflare R2 hampir penuh (${r2Pct}%).`
+              : r2Alert
+                ? `Pemakaian mencapai ${r2Pct}% kuota gratis.`
+                : undefined
+          }
+          menuLabel="Menu kapasitas Cloudflare R2 Storage"
+          onInspect={() => handleInspect('r2')}
+        />
 
-          <CardContent className="flex flex-1 flex-col gap-3.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                {formatBytes(r2Stats.totalBytes)}
-              </span>
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {r2Pct}% terpakai
-              </span>
-            </div>
+        <QuotaTrayCard
+          title="Supabase Storage"
+          subtitle={`Batas gratis ${formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)}`}
+          brandSrc={ARCHIVE_BRAND_LOGOS.supabase}
+          badge={
+            activeProvider
+              ? {
+                  label: activeProvider === 'supabase' ? 'Aktif' : 'Legacy',
+                  variant: activeProvider === 'supabase' ? 'default' : 'secondary',
+                }
+              : null
+          }
+          usedText={formatBytes(supabaseStats.totalBytes)}
+          pct={storagePct}
+          progressLabel={`Penggunaan Supabase Storage ${storagePct}%`}
+          alert={storageAlert}
+          alertText={
+            storageAlert === 'critical'
+              ? `Supabase Storage hampir penuh (${storagePct}%). Segera bersihkan file terarsip.`
+              : storageAlert
+                ? `Pemakaian mencapai ${storagePct}%. Backup dan bersihkan file lama.`
+                : undefined
+          }
+          menuLabel="Menu kapasitas Supabase Storage"
+          onInspect={() => handleInspect('supabase')}
+          purgeAction={
+            storagePurge && storagePurge.count > 0
+              ? {
+                  label: `Bersihkan ${storagePurge.count} File Terarsip`,
+                  pending: storagePurge.pending,
+                  onTrigger: storagePurge.onTrigger,
+                }
+              : null
+          }
+        />
 
-            <Progress value={r2Pct} aria-label={`Penggunaan Cloudflare R2 ${r2Pct}%`} />
-
-            {r2Alert ? (
-              <Alert variant={r2Alert === 'critical' ? 'destructive' : 'default'}>
-                <AlertTriangleIcon aria-hidden="true" />
-                <AlertDescription className="text-xs">
-                  {r2Alert === 'critical'
-                    ? `Cloudflare R2 hampir memenuhi kuota gratis (${r2Pct}%).`
-                    : `Penggunaan Cloudflare R2 mencapai ${r2Pct}% dari batas gratis ${formatBytes(ARCHIVE_LIMITS.R2_FREE_STORAGE_QUOTA_BYTES)}.`}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-          </CardContent>
-
-          <CardFooter className="mt-auto justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-11 sm:min-h-8"
-              aria-label="Lihat detail kapasitas Cloudflare R2 Storage"
-              onClick={() => handleInspect('r2')}
-            >
-              Lihat detail
-            </Button>
-          </CardFooter>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-start gap-3">
-            <BrandMark src={ARCHIVE_BRAND_LOGOS.supabase} />
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <CardTitle>Kapasitas Supabase Storage</CardTitle>
-                {activeProvider ? (
-                  <Badge
-                    variant={activeProvider === 'supabase' ? 'default' : 'secondary'}
-                    className="text-[11px]"
-                  >
-                    {activeProvider === 'supabase' ? 'Aktif' : 'Legacy'}
-                  </Badge>
-                ) : null}
-              </div>
-              <CardDescription>
-                Bucket <code>interview-audio</code> · Batas gratis{' '}
-                {formatBytes(ARCHIVE_LIMITS.FREE_STORAGE_QUOTA_BYTES)}
-              </CardDescription>
-            </div>
-          </CardHeader>
-
-          <CardContent className="flex flex-1 flex-col gap-3.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                {formatBytes(supabaseStats.totalBytes)}
-              </span>
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {storagePct}% terpakai
-              </span>
-            </div>
-
-            <Progress value={storagePct} aria-label={`Penggunaan Supabase Storage ${storagePct}%`} />
-
-            {storageAlert ? (
-              <Alert variant={storageAlert === 'critical' ? 'destructive' : 'default'}>
-                <AlertTriangleIcon aria-hidden="true" />
-                <AlertDescription className="text-xs">
-                  {storageAlert === 'critical'
-                    ? `Supabase Storage hampir penuh (${storagePct}%). Segera backup dan bersihkan file terarsip.`
-                    : `Penggunaan Supabase Storage mencapai ${storagePct}%. Pertimbangkan untuk backup dan mengosongkan file lama.`}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-          </CardContent>
-
-          <CardFooter className="mt-auto flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-11 sm:min-h-8"
-              aria-label="Lihat detail kapasitas Supabase Storage"
-              onClick={() => handleInspect('supabase')}
-            >
-              Lihat detail
-            </Button>
-            {storageAction}
-          </CardFooter>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-start gap-3">
-            <BrandMark src={ARCHIVE_BRAND_LOGOS.supabase} />
-            <div className="min-w-0 flex-1 space-y-1">
-              <CardTitle>Kapasitas Database PostgreSQL</CardTitle>
-              <CardDescription>
-                Batas gratis {formatBytes(dbStats.quotaBytes)} (PostgreSQL)
-              </CardDescription>
-            </div>
-          </CardHeader>
-
-          <CardContent className="flex flex-1 flex-col gap-3.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                {formatBytes(dbStats.databaseBytes)}
-              </span>
-              <span className="text-xs tabular-nums text-muted-foreground">{dbPct}% terpakai</span>
-            </div>
-
-            <Progress value={dbPct} aria-label={`Penggunaan Database PostgreSQL ${dbPct}%`} />
-
-            {dbAlert ? (
-              <Alert variant={dbAlert === 'critical' ? 'destructive' : 'default'}>
-                <AlertTriangleIcon aria-hidden="true" />
-                <AlertDescription className="text-xs">
-                  {dbAlert === 'critical'
-                    ? `Database PostgreSQL hampir penuh (${dbPct}%). Segera purge sesi ter-backup.`
-                    : `Database PostgreSQL mencapai ${dbPct}% dari batas gratis.`}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-          </CardContent>
-
-          <CardFooter className="mt-auto flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-11 sm:min-h-8"
-              aria-label="Lihat detail kapasitas Database PostgreSQL"
-              onClick={() => handleInspect('database')}
-            >
-              Lihat detail
-            </Button>
-            {databaseAction}
-          </CardFooter>
-        </Card>
+        <QuotaTrayCard
+          title="Database PostgreSQL"
+          subtitle={`Batas gratis ${formatBytes(dbStats.quotaBytes)}`}
+          brandSrc={ARCHIVE_BRAND_LOGOS.supabase}
+          usedText={formatBytes(dbStats.databaseBytes)}
+          pct={dbPct}
+          progressLabel={`Penggunaan Database PostgreSQL ${dbPct}%`}
+          alert={dbAlert}
+          alertText={
+            dbAlert === 'critical'
+              ? `Database PostgreSQL hampir penuh (${dbPct}%). Segera purge sesi ter-backup.`
+              : dbAlert
+                ? `Pemakaian mencapai ${dbPct}% dari batas gratis.`
+                : undefined
+          }
+          menuLabel="Menu kapasitas Database PostgreSQL"
+          onInspect={() => handleInspect('database')}
+          purgeAction={
+            databasePurge
+              ? {
+                  label: `Purge Sesi Ter-backup (${databasePurge.count})`,
+                  disabled: databasePurge.count === 0,
+                  onTrigger: databasePurge.onTrigger,
+                }
+              : null
+          }
+        />
       </div>
 
       <Dialog

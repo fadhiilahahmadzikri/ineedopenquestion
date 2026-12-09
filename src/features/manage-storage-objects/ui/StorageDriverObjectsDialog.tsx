@@ -314,11 +314,12 @@ export function StorageDriverObjectsDialog({
                 variant="ghost"
                 size="icon"
                 className="max-md:size-11 md:size-8"
-                disabled={loading || !provider}
+                loading={loading}
+                disabled={!provider}
                 aria-label="Muat ulang daftar file"
                 onClick={() => provider && void reloadObjects(provider)}
               >
-                <RefreshCwIcon className={loading ? 'size-4 animate-spin' : 'size-4'} />
+                <RefreshCwIcon className="size-4" aria-hidden="true" />
               </Button>
             </div>
           </div>

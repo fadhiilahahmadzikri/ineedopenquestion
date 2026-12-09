@@ -135,7 +135,13 @@ export function SocialLinkFormDialog({
   const urlError = validation.getError('url');
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (submitting) return;
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent flush className="max-h-[88vh] sm:max-w-lg">
         <form onSubmit={handleSubmit} noValidate>
           <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
@@ -164,12 +170,13 @@ export function SocialLinkFormDialog({
                       <button
                         key={tpl.key}
                         type="button"
+                        disabled={submitting}
                         onClick={() => applyTemplate(tpl)}
                         className={cn(
-                          'inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
+                          'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium ring-1 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                           active
-                            ? 'border-primary bg-primary/10 text-foreground'
-                            : 'border-border/70 bg-card text-muted-foreground hover:border-border hover:text-foreground',
+                            ? 'bg-card text-foreground ring-primary/65 shadow-[var(--shadow-clerk-card)]'
+                            : 'bg-surface-tray text-muted-foreground ring-border/75 hover:bg-muted/60 hover:text-foreground',
                         )}
                       >
                         <SocialPlatformLogo

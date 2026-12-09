@@ -28,16 +28,16 @@ export function AdminArchiveClient({
         stats,
         dbStats,
         activeProvider,
-        storageAction,
-        databaseAction,
+        storagePurge,
+        databasePurge,
         onRefresh,
       }) => (
         <QuotaCapacityBoard
           stats={stats}
           dbStats={dbStats}
           activeProvider={activeProvider}
-          storageAction={storageAction}
-          databaseAction={databaseAction}
+          storagePurge={storagePurge}
+          databasePurge={databasePurge}
           isPlatformAdmin={isPlatformAdmin}
           onDataMutated={onRefresh}
         />

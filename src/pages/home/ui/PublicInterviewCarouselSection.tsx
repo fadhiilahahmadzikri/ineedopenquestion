@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRightIcon,
-  CameraIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -43,7 +42,6 @@ export function PublicInterviewCarouselSection({
   initialError = null,
 }: PublicInterviewCarouselSectionProps) {
   const [query, setQuery] = useState('');
-  const [selectedOrganizer, setSelectedOrganizer] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<PublicInterviewCatalogResult>(initialCatalog);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
@@ -53,7 +51,6 @@ export function PublicInterviewCarouselSection({
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const hasInteractedRef = useRef(false);
-
   const trimmedQuery = query.trim();
 
   useEffect(() => {
@@ -68,7 +65,6 @@ export function PublicInterviewCarouselSection({
       try {
         const params = new URLSearchParams();
         if (trimmedQuery) params.set('q', trimmedQuery);
-        if (selectedOrganizer) params.set('organizer', selectedOrganizer);
         const queryString = params.toString();
         const url = queryString
           ? `${API_ROUTES.PUBLIC_INTERVIEWS}?${queryString}`
@@ -92,25 +88,18 @@ export function PublicInterviewCarouselSection({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmedQuery, selectedOrganizer, retryCounter]);
+  }, [trimmedQuery, retryCounter]);
 
   const visibleItems = useMemo(() => {
     const q = trimmedQuery.toLowerCase();
-    return catalog.items.filter((item) => {
-      if (
-        selectedOrganizer &&
-        item.organizerName.toLowerCase() !== selectedOrganizer.toLowerCase()
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      return (
+    if (!q) return catalog.items;
+    return catalog.items.filter(
+      (item) =>
         item.organizerName.toLowerCase().includes(q) ||
         item.title.toLowerCase().includes(q) ||
-        item.slug.toLowerCase().includes(q)
-      );
-    });
-  }, [catalog.items, selectedOrganizer, trimmedQuery]);
+        item.slug.toLowerCase().includes(q),
+    );
+  }, [catalog.items, trimmedQuery]);
 
   const updateScrollButtons = () => {
     const el = trackRef.current;
@@ -135,13 +124,10 @@ export function PublicInterviewCarouselSection({
     }
   };
 
-  const resetFilters = () => {
+  const resetSearch = () => {
     hasInteractedRef.current = true;
     setQuery('');
-    setSelectedOrganizer(null);
   };
-
-  const organizers = catalog.organizers;
 
   return (
     <RailSection id="discover" className="pt-4 pb-6 md:pt-6 md:pb-8">
@@ -186,8 +172,8 @@ export function PublicInterviewCarouselSection({
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="relative w-full lg:max-w-md">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-md">
               <label htmlFor="public-creator-search" className="sr-only">
                 Cari nama pembuat atau judul wawancara
               </label>
@@ -209,10 +195,7 @@ export function PublicInterviewCarouselSection({
               {query ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    hasInteractedRef.current = true;
-                    setQuery('');
-                  }}
+                  onClick={resetSearch}
                   aria-label="Hapus kata kunci pencarian"
                   className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
@@ -221,70 +204,23 @@ export function PublicInterviewCarouselSection({
               ) : null}
             </div>
 
-            {organizers.length > 0 ? (
-              <div
-                role="group"
-                aria-label="Filter berdasarkan penyelenggara"
-                className="flex items-center gap-2 overflow-x-auto pb-1"
+            <div className="flex items-center gap-2">
+              {loading ? <Spinner className="size-4 text-muted-foreground" /> : null}
+              <button
+                type="button"
+                aria-pressed={!trimmedQuery}
+                disabled={loading}
+                onClick={resetSearch}
+                className={cn(
+                  'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+                  !trimmedQuery
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-surface-tray text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
               >
-                <button
-                  type="button"
-                  aria-pressed={selectedOrganizer === null}
-                  onClick={() => {
-                    hasInteractedRef.current = true;
-                    setSelectedOrganizer(null);
-                  }}
-                  className={cn(
-                    'inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    selectedOrganizer === null
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-surface-tray text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  Semua Penyelenggara
-                </button>
-                {organizers.map((org) => {
-                  const active =
-                    selectedOrganizer !== null &&
-                    selectedOrganizer.toLowerCase() === org.name.toLowerCase();
-                  return (
-                    <button
-                      key={org.name}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        hasInteractedRef.current = true;
-                        setSelectedOrganizer(active ? null : org.name);
-                      }}
-                      className={cn(
-                        'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        active
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-surface-tray text-muted-foreground hover:bg-muted hover:text-foreground',
-                      )}
-                    >
-                      <span>{org.name}</span>
-                      <span className={active ? 'text-primary-foreground/80' : 'text-muted-foreground/75'}>
-                        ({org.interviewCount})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span role="status" aria-live="polite" className="inline-flex items-center gap-2">
-              {loading ? <Spinner className="size-3.5" /> : null}
-              {loading
-                ? 'Memuat daftar wawancara…'
-                : selectedOrganizer
-                  ? `Menampilkan ${visibleItems.length} wawancara dari ${selectedOrganizer}`
-                  : trimmedQuery
-                    ? `Ditemukan ${visibleItems.length} wawancara untuk "${trimmedQuery}"`
-                    : `Menampilkan ${visibleItems.length} wawancara aktif`}
-            </span>
+                Semua Penyelenggara
+              </button>
+            </div>
           </div>
         </div>
 
@@ -296,10 +232,15 @@ export function PublicInterviewCarouselSection({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={loading}
                 className="min-h-11 rounded-xl"
                 onClick={() => setRetryCounter((n) => n + 1)}
               >
-                <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
+                {loading ? (
+                  <Spinner className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
+                )}
                 Coba Lagi
               </Button>
             </Alert>
@@ -311,23 +252,23 @@ export function PublicInterviewCarouselSection({
                     <SearchIcon className="size-5" aria-hidden="true" />
                   </EmptyMedia>
                   <EmptyTitle>
-                    {trimmedQuery || selectedOrganizer
+                    {trimmedQuery
                       ? 'Wawancara tidak ditemukan'
                       : 'Belum ada wawancara publik tersedia'}
                   </EmptyTitle>
                   <EmptyDescription>
-                    {trimmedQuery || selectedOrganizer
-                      ? 'Coba ubah nama pembuat atau kata kunci lain, atau tampilkan semua wawancara.'
-                      : 'Penyelenggara belum menerbitkan wawancara ke katalog publik.'}
+                    {trimmedQuery
+                      ? 'Coba ubah nama pembuat atau kata kunci lain, atau klik Semua Penyelenggara.'
+                      : 'Penyelenggara belum membuka wawancara ke katalog publik.'}
                   </EmptyDescription>
                 </EmptyHeader>
-                {trimmedQuery || selectedOrganizer ? (
+                {trimmedQuery ? (
                   <EmptyContent>
                     <Button
                       type="button"
                       variant="outline"
                       className="min-h-11 rounded-xl"
-                      onClick={resetFilters}
+                      onClick={resetSearch}
                     >
                       Tampilkan Semua
                     </Button>
@@ -370,7 +311,7 @@ export function PublicInterviewCarouselSection({
                           </h3>
                           <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                             {item.description?.trim() ||
-                              'Sesi wawancara suara terpandu langsung dari browser.'}
+                              'Sesi wawancara suara langsung dari browser Anda.'}
                           </p>
                         </div>
                       </div>
@@ -385,12 +326,6 @@ export function PublicInterviewCarouselSection({
                             <ClockIcon className="size-3" aria-hidden="true" />~
                             {item.estimatedMinutes} mnt
                           </Badge>
-                          {item.selfieMode !== 'disabled' ? (
-                            <Badge variant="squircleAmber">
-                              <CameraIcon className="size-3" aria-hidden="true" />
-                              {item.selfieMode === 'required' ? 'Selfie wajib' : 'Selfie opsional'}
-                            </Badge>
-                          ) : null}
                         </div>
 
                         <Link

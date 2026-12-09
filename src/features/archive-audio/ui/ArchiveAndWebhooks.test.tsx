@@ -84,9 +84,9 @@ describe('Archive and Webhooks refined UI', () => {
     );
 
     expect(screen.getByText('Driver Penyimpanan Aktif')).toBeInTheDocument();
-    expect(screen.getByText('Kapasitas Cloudflare R2 Storage')).toBeInTheDocument();
-    expect(screen.getByText('Kapasitas Supabase Storage')).toBeInTheDocument();
-    expect(screen.getByText('Kapasitas Database PostgreSQL')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Cloudflare R2 Storage' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Supabase Storage' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Database PostgreSQL' })).toBeInTheDocument();
     expect(container.querySelectorAll('img[src="/brands/supabase.svg"]')).toHaveLength(3);
     expect(container.querySelectorAll('img[src="/brands/cloudflare-r2.svg"]')).toHaveLength(2);
 
@@ -98,8 +98,15 @@ describe('Archive and Webhooks refined UI', () => {
     expect(
       screen.queryByRole('button', { name: /Gabungkan ZIP Bagian/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Bersihkan 1 File Terarsip/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Purge Sesi Ter-backup \(2\)/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Bersihkan 1 File Terarsip/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Menu kapasitas Supabase Storage' }));
+    expect(await screen.findByRole('menuitem', { name: /Bersihkan 1 File Terarsip/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Menu kapasitas Database PostgreSQL' }));
+    expect(await screen.findByRole('menuitem', { name: /Purge Sesi Ter-backup \(2\)/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Menu utilitas penyimpanan dan arsip' }));
     expect(await screen.findByText(/Backup & Arsipkan Rekaman \(2\)/i)).toBeInTheDocument();

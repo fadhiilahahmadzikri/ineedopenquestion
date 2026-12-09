@@ -14,6 +14,7 @@ import {
   SocialPlatformLogo,
   type SocialLinkRecord,
 } from '@/entities/social-link';
+import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
@@ -28,11 +29,14 @@ import { Spinner } from '@/shared/ui/spinner';
 import { Switch } from '@/shared/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
+export type SocialRowActionKind = 'toggle' | 'up' | 'down' | 'delete';
+
 interface SocialLinkRowProps {
   item: SocialLinkRecord;
   isFirst: boolean;
   isLast: boolean;
-  busy: boolean;
+  busyKind: SocialRowActionKind | null;
+  globalBusy: boolean;
   onToggleEnabled: (enabled: boolean) => void;
   onMove: (direction: 'up' | 'down') => void;
   onEdit: () => void;
@@ -43,13 +47,15 @@ export function SocialLinkRow({
   item,
   isFirst,
   isLast,
-  busy,
+  busyKind,
+  globalBusy,
   onToggleEnabled,
   onMove,
   onEdit,
   onDelete,
 }: SocialLinkRowProps) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const rowBusy = busyKind !== null || globalBusy;
 
   return (
     <GroupedListItem className="flex flex-wrap items-center justify-between gap-3">
@@ -66,40 +72,37 @@ export function SocialLinkRow({
               <span className="text-xs text-muted-foreground">· {item.subtitle}</span>
             ) : null}
           </div>
-          <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{item.url}</p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.url}</p>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
+        <ActionIconButton
+          label={`Naikkan urutan ${item.title}`}
+          variant="outline"
           className="max-md:size-10"
-          disabled={busy || isFirst}
-          aria-label={`Naikkan urutan ${item.title}`}
+          disabled={rowBusy || isFirst}
+          loading={busyKind === 'up'}
           onClick={() => onMove('up')}
-        >
-          <ArrowUpIcon className="size-4" aria-hidden="true" />
-        </Button>
+          icon={<ArrowUpIcon className="size-4" aria-hidden="true" />}
+        />
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
+        <ActionIconButton
+          label={`Turunkan urutan ${item.title}`}
+          variant="outline"
           className="max-md:size-10"
-          disabled={busy || isLast}
-          aria-label={`Turunkan urutan ${item.title}`}
+          disabled={rowBusy || isLast}
+          loading={busyKind === 'down'}
           onClick={() => onMove('down')}
-        >
-          <ArrowDownIcon className="size-4" aria-hidden="true" />
-        </Button>
+          icon={<ArrowDownIcon className="size-4" aria-hidden="true" />}
+        />
 
         <Tooltip>
-          <TooltipTrigger render={<span className="inline-flex items-center px-1" />}>
+          <TooltipTrigger render={<span className="inline-flex items-center gap-1.5 px-1" />}>
+            {busyKind === 'toggle' ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
             <Switch
               checked={item.isEnabled}
-              disabled={busy}
+              disabled={rowBusy}
               aria-label={`Aktifkan atau matikan ${item.title}`}
               onCheckedChange={onToggleEnabled}
             />
@@ -114,22 +117,22 @@ export function SocialLinkRow({
             render={
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon-sm"
                 className="max-md:size-10"
-                disabled={busy}
+                disabled={rowBusy}
                 aria-label={`Menu tautan ${item.title}`}
               />
             }
           >
-            {busy ? (
-              <Spinner className="size-4" />
+            {busyKind === 'delete' ? (
+              <Spinner className="size-4" aria-hidden="true" />
             ) : (
               <MoreVerticalIcon className="size-4" aria-hidden="true" />
             )}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onClick={onEdit}>
+            <DropdownMenuItem disabled={rowBusy} onClick={onEdit}>
               <PencilIcon aria-hidden="true" />
               Ubah tautan
             </DropdownMenuItem>
@@ -142,7 +145,11 @@ export function SocialLinkRow({
               }
             />
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => setConfirmDeleteOpen(true)}>
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={rowBusy}
+              onClick={() => setConfirmDeleteOpen(true)}
+            >
               <Trash2Icon aria-hidden="true" />
               Hapus permanen
             </DropdownMenuItem>
@@ -152,12 +159,16 @@ export function SocialLinkRow({
 
       <ConfirmActionDialog
         open={confirmDeleteOpen}
-        onOpenChange={setConfirmDeleteOpen}
+        onOpenChange={(nextOpen) => {
+          if (busyKind === 'delete') return;
+          setConfirmDeleteOpen(nextOpen);
+        }}
         title={`Hapus tautan "${item.title}"?`}
         description="Tautan ini akan dihapus permanen dan tidak lagi tampil di halaman selesai wawancara."
         confirmLabel="Hapus Permanen"
+        pendingLabel="Menghapus..."
         variant="destructive"
-        pending={busy}
+        pending={busyKind === 'delete'}
         onConfirm={async () => {
           onDelete();
           setConfirmDeleteOpen(false);

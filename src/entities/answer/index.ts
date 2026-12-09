@@ -12,4 +12,8 @@ export type {
   UnarchivedAudioCandidate,
 } from './model/types';
 export { AnswerSummary } from './ui/AnswerSummary';
-export { SupabaseQuotaKpiGrid, type QuotaDetailKind } from './ui/SupabaseQuotaKpiGrid';
+export {
+  SupabaseQuotaKpiGrid,
+  type QuotaDetailKind,
+  type QuotaPurgeMenuAction,
+} from './ui/SupabaseQuotaKpiGrid';

@@ -49,13 +49,15 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
 
   it('creates via quick template + URL auto-detection, toggles switch, and requires confirm before delete', async () => {
     const user = userEvent.setup();
-    render(
+    const { container } = render(
       <TooltipProvider>
         <AdminSocialsConsole initialItems={[INITIAL_ITEM]} />
       </TooltipProvider>,
     );
 
     expect(screen.getByText('Instagram Resmi')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="grouped-section"]')).not.toBeNull();
+    expect(container.querySelector('.font-mono')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Tambah Sosmed' }));
     await user.click(await screen.findByRole('button', { name: 'GitHub' }));
@@ -81,6 +83,53 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     await user.click(screen.getByRole('button', { name: 'Hapus Permanen' }));
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith(INITIAL_ITEM.id);
+    });
+  });
+
+  it('disables row controls and displays a spinner while move request is pending', async () => {
+    const user = userEvent.setup();
+    const resolvers: Array<(val: SocialLinkRecord) => void> = [];
+    updateSpy.mockImplementation(
+      () =>
+        new Promise<SocialLinkRecord>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+
+    const secondItem: SocialLinkRecord = {
+      ...INITIAL_ITEM,
+      id: '00000000-0000-4000-8000-000000000002',
+      title: 'GitHub Komunitas',
+      url: 'https://github.com/amanah',
+      platformKey: 'github',
+      sortOrder: 1,
+    };
+    listSpy.mockResolvedValue([secondItem, INITIAL_ITEM]);
+
+    const { container } = render(
+      <TooltipProvider>
+        <AdminSocialsConsole initialItems={[INITIAL_ITEM, secondItem]} />
+      </TooltipProvider>,
+    );
+
+    const moveDownBtn = screen.getByRole('button', { name: 'Turunkan urutan Instagram Resmi' });
+    await user.click(moveDownBtn);
+
+    expect(moveDownBtn).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Naikkan urutan GitHub Komunitas' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' })).toBeDisabled();
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+
+    for (const resolve of resolvers) {
+      resolve(INITIAL_ITEM);
+    }
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Turunkan urutan GitHub Komunitas' }),
+      ).not.toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: 'Naikkan urutan Instagram Resmi' }),
+      ).not.toBeDisabled();
     });
   });
 });

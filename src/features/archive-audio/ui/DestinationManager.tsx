@@ -14,6 +14,7 @@ import {
   EmptyTitle,
 } from '@/shared/ui/empty';
 import { GroupedList } from '@/shared/ui/grouped-list';
+import { TableCard } from '@/shared/ui/table';
 import {
   deleteDestinationClient,
   testDestinationClient,
@@ -53,6 +54,7 @@ export function DestinationManager({
   useEffect(() => registerRefreshCallback(onRefresh), [onRefresh, registerRefreshCallback]);
 
   async function handleToggle(dest: MaskedDestination, nextEnabled: boolean) {
+    if (busyId) return;
     setBusyId(dest.id);
     try {
       await toggleDestinationClient(dest.id, nextEnabled);
@@ -70,6 +72,7 @@ export function DestinationManager({
     interviewId: string,
     isActive: boolean,
   ) {
+    if (busyId) return;
     setBusyId(destId);
     try {
       await toggleInterviewDestinationClient(interviewId, destId, isActive);
@@ -86,6 +89,7 @@ export function DestinationManager({
   }
 
   async function handleTest(dest: MaskedDestination) {
+    if (busyId) return;
     setBusyId(dest.id);
     try {
       await testDestinationClient(dest.id);
@@ -100,6 +104,7 @@ export function DestinationManager({
   }
 
   async function handleDelete(dest: MaskedDestination) {
+    if (busyId) return;
     setBusyId(dest.id);
     try {
       await deleteDestinationClient(dest.id);
@@ -114,26 +119,28 @@ export function DestinationManager({
 
   if (destinations.length === 0) {
     return (
-      <div className="rounded-2xl border border-border/60 bg-card">
-        <Empty className="py-12">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <BellRingIcon aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>Belum ada saluran terhubung</EmptyTitle>
-            <EmptyDescription>
-              Sambungkan Discord, Bot Telegram, atau Webhook HTTP agar arsip rekaman terkirim
-              otomatis.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button type="button" variant="outline" size="sm" onClick={onOpenAddModal}>
-              <PlusIcon data-icon="inline-start" aria-hidden="true" />
-              Tambah Saluran Pertama
-            </Button>
-          </EmptyContent>
-        </Empty>
-      </div>
+      <TableCard>
+        <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
+          <Empty className="py-12">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <BellRingIcon aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>Belum ada saluran terhubung</EmptyTitle>
+              <EmptyDescription>
+                Sambungkan Discord, Bot Telegram, atau Webhook HTTP agar arsip rekaman terkirim
+                otomatis.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button type="button" variant="outline" size="sm" onClick={onOpenAddModal}>
+                <PlusIcon data-icon="inline-start" aria-hidden="true" />
+                Tambah Saluran Pertama
+              </Button>
+            </EmptyContent>
+          </Empty>
+        </div>
+      </TableCard>
     );
   }
 

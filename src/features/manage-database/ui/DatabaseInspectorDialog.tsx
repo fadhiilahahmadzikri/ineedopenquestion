@@ -336,11 +336,12 @@ export function DatabaseInspectorDialog({
                 variant="ghost"
                 size="icon"
                 className="max-md:size-11 md:size-8"
-                disabled={loadingRows || !selectedTable}
+                loading={loadingRows}
+                disabled={!selectedTable}
                 aria-label="Muat ulang isi tabel"
                 onClick={() => selectedTable && void loadRows(selectedTable, page, appliedQuery)}
               >
-                <RefreshCwIcon className={loadingRows ? 'size-4 animate-spin' : 'size-4'} />
+                <RefreshCwIcon className="size-4" aria-hidden="true" />
               </Button>
             </div>
           </div>

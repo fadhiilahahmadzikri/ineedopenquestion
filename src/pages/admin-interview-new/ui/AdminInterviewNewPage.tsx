@@ -18,7 +18,7 @@ export async function AdminInterviewNewPage() {
   const destinations = await listMaskedDestinations(authRes.value.tenantId);
 
   return (
-    <div className="mx-auto -mt-4 flex w-full max-w-6xl flex-col gap-6 md:-mt-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <div className="sticky top-0 z-30 -mx-4 bg-background px-4 md:-mx-6 md:px-6">
         <div className="flex h-14 items-center">
           <h1 className="truncate text-xl font-semibold tracking-tight">Buat Wawancara Baru</h1>

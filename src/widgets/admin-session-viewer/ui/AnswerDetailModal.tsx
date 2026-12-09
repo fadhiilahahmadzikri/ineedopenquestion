@@ -8,7 +8,6 @@ import {
   formatTranscriptSourceLabel,
   formatTranscriptStatusLabel,
 } from '@/shared/i18n';
-import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
@@ -107,14 +106,12 @@ export function AnswerDetailModal({
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={retryingTranscript}
+                  loading={retryingTranscript}
                   onClick={onRetryTranscript}
                 >
-                  <RotateCwIcon
-                    data-icon="inline-start"
-                    className={cn(retryingTranscript && 'animate-spin')}
-                    aria-hidden="true"
-                  />
+                  {!retryingTranscript ? (
+                    <RotateCwIcon data-icon="inline-start" aria-hidden="true" />
+                  ) : null}
                   Transkrip Ulang Audio
                 </Button>
               </div>

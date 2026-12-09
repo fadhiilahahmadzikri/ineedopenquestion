@@ -34,7 +34,7 @@ export function AdminSocialsConsole({
     items.length === 0 ? 0 : Math.max(...items.map((entry) => entry.sortOrder)) + 1;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-4 md:pt-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Link Sosial Media</h1>

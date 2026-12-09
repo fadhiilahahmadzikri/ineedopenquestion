@@ -60,7 +60,7 @@ export function AdminShell({
                   </header>
                   <div
                     data-slot="page-scroller"
-                    className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 py-4 md:px-6 md:py-6"
+                    className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-0 pb-4 md:px-6 md:pb-6"
                   >
                     {children}
                   </div>

@@ -2,12 +2,20 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BellRingIcon, CameraIcon, Link2Icon, ListChecksIcon, UsersIcon } from 'lucide-react';
+import {
+  BellRingIcon,
+  CameraIcon,
+  EyeIcon,
+  Link2Icon,
+  ListChecksIcon,
+  UsersIcon,
+} from 'lucide-react';
 import type { SelfieMode } from '@/entities/interview';
 import { LiveInterviewBadge } from '@/entities/session';
 import { InterviewRowActions } from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatInterviewStatusLabel } from '@/shared/i18n';
+import { ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Badge } from '@/shared/ui/badge';
 import { GroupedList, GroupedListItem } from '@/shared/ui/grouped-list';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
@@ -82,13 +90,17 @@ export function AdminInterviewsList({
         {visibleItems.map((item) => {
           const isPublished = item.status === 'published';
           return (
-            <GroupedListItem key={item.id} className="space-y-3.5 p-4 sm:p-5">
+            <GroupedListItem
+              key={item.id}
+              interactive
+              className="relative space-y-3.5 p-4 sm:p-5"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                   <Link
                     href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
                     prefetch={false}
-                    className="truncate text-sm font-semibold text-foreground hover:underline"
+                    className="truncate text-sm font-semibold text-foreground hover:underline after:absolute after:inset-0 after:z-0 focus-visible:outline-none"
                   >
                     {item.title}
                   </Link>
@@ -103,7 +115,12 @@ export function AdminInterviewsList({
                   <LiveInterviewBadge interviewId={item.id} />
                 </div>
 
-                <div className="shrink-0">
+                <div className="relative z-10 flex shrink-0 items-center gap-1">
+                  <ActionIconLink
+                    href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
+                    label="Kelola wawancara"
+                    icon={<EyeIcon className="size-4" aria-hidden="true" />}
+                  />
                   <InterviewRowActions
                     interviewId={item.id}
                     slug={item.slug}

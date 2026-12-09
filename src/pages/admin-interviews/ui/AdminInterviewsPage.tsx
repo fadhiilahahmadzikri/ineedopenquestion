@@ -51,7 +51,7 @@ export async function AdminInterviewsPage({
   if (admin.isMasterAdmin && !rawTenantId) {
     const workspacesWithStats = await listWorkspacesWithStats();
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight">Pilih Tenant: Daftar Wawancara</h1>
@@ -99,7 +99,7 @@ export async function AdminInterviewsPage({
       : PAGE_ROUTES.ADMIN_HOME;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
       {admin.isMasterAdmin ? (
         <AdminBreadcrumbOverride
           items={[
