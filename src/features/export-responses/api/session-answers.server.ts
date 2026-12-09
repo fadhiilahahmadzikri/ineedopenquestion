@@ -32,8 +32,9 @@ export interface SessionAnswersPayload {
 export async function listSessionAnswersWithAudioUseCase(
   sessionId: string,
   rawQuery?: string,
+  tenantId?: string,
 ): Promise<SessionAnswersPayload | null> {
-  const session = await findSessionWithInterviewById(sessionId);
+  const session = await findSessionWithInterviewById(sessionId, tenantId);
   if (!session) return null;
 
   const attempts = await listAllAnswersForSession(sessionId);

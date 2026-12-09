@@ -35,10 +35,20 @@ describe('usePromptAudio', () => {
     );
 
     expect(result.current.hasAudio).toBe(true);
+    expect(result.current.hasCompletedOnce).toBe(false);
     act(() => {
       endedHandler?.();
     });
+    expect(result.current.hasCompletedOnce).toBe(true);
     expect(onAutoEnded).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      result.current.toggleOrReplay();
+    });
+    act(() => {
+      endedHandler?.();
+    });
+    expect(onAutoEnded).toHaveBeenCalledTimes(2);
   });
 
   it('marks playbackBlocked smoothly when autoplay rejects and allows manual replay via speaker button', async () => {

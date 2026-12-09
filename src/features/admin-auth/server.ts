@@ -1,2 +1,11 @@
 import 'server-only';
-export { requireAdminServer, type AuthenticatedAdmin } from './api/require-admin.server';
+export {
+  requireAdminServer,
+  requireMasterAdminServer,
+  requireTenantPermissionServer,
+  resolveAdminReadTenantScope,
+  resolveIsLegacyWorkspaceOwner,
+  resolveIsPlatformAdmin,
+  type AuthenticatedAdmin,
+  type PlatformRole,
+} from './api/require-admin.server';

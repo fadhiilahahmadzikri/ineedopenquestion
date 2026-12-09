@@ -51,10 +51,13 @@ export {
   BACKGROUND_STT_TIMEOUT_MS,
   PENDING_STT_STALE_MS,
   PUBLIC_SOUND_ASSETS,
+  SOCIAL_BRAND_LOGOS,
+  SOCIAL_LINK_LIMITS,
   REVIEW_POLL_INTERVAL_MS,
   STT_RETRY_BATCH_LIMIT,
   STT_TIMEOUT_MS,
 } from './constants';
+export { CLERK_DARK_APPEARANCE } from './clerk-appearance';
 export { getClientEnv, isLiveSttEnabled, type ClientEnv } from './env.client';
 export { API_ROUTES, PAGE_ROUTES } from './routes';
 export {

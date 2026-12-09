@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ComponentType } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   ArchiveIcon,
   CheckCircle2Icon,
@@ -29,6 +29,13 @@ interface StorageUsageCardProps {
   purging: boolean;
   onPurgeAlreadyArchived: () => void;
   onOpenPurgeSessions: () => void;
+  renderQuotaGrid?: (props: {
+    stats: AudioStorageStats;
+    dbStats: SupabaseDatabaseQuotaStats;
+    activeProvider?: StorageProviderId;
+    storageAction: ReactNode;
+    databaseAction: ReactNode;
+  }) => ReactNode;
 }
 
 interface StatusKpiItem {
@@ -45,6 +52,7 @@ export function StorageUsageCard({
   purging,
   onPurgeAlreadyArchived,
   onOpenPurgeSessions,
+  renderQuotaGrid,
 }: StorageUsageCardProps) {
   const [confirmCleanupOpen, setConfirmCleanupOpen] = useState(false);
   const readyArchiveCount = stats.unarchivedCompletedCount + stats.unarchivedAbandonedCount;
@@ -80,43 +88,56 @@ export function StorageUsageCard({
     },
   ];
 
+  const storageActionNode =
+    stats.archivedStillInStorageCount > 0 ? (
+      <Button
+        type="button"
+        variant="destructive"
+        size="sm"
+        disabled={purging}
+        onClick={() => setConfirmCleanupOpen(true)}
+      >
+        {purging ? (
+          <Spinner className="size-3.5" />
+        ) : (
+          <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+        )}
+        Bersihkan {stats.archivedStillInStorageCount} File Terarsip
+      </Button>
+    ) : null;
+
+  const databaseActionNode = (
+    <Button
+      type="button"
+      variant="destructive"
+      size="sm"
+      disabled={dbStats.purgeableBackedUpSessionsCount === 0}
+      onClick={onOpenPurgeSessions}
+    >
+      <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+      Purge Sesi Ter-backup ({dbStats.purgeableBackedUpSessionsCount})
+    </Button>
+  );
+
   return (
     <div className="space-y-6">
-      <SupabaseQuotaKpiGrid
-        stats={stats}
-        dbStats={dbStats}
-        activeProvider={activeProvider}
-        storageAction={
-          stats.archivedStillInStorageCount > 0 ? (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={purging}
-              onClick={() => setConfirmCleanupOpen(true)}
-            >
-              {purging ? (
-                <Spinner className="size-3.5" />
-              ) : (
-                <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-              )}
-              Bersihkan {stats.archivedStillInStorageCount} File Terarsip
-            </Button>
-          ) : null
-        }
-        databaseAction={
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={dbStats.purgeableBackedUpSessionsCount === 0}
-            onClick={onOpenPurgeSessions}
-          >
-            <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-            Purge Sesi Ter-backup ({dbStats.purgeableBackedUpSessionsCount})
-          </Button>
-        }
-      />
+      {renderQuotaGrid ? (
+        renderQuotaGrid({
+          stats,
+          dbStats,
+          activeProvider,
+          storageAction: storageActionNode,
+          databaseAction: databaseActionNode,
+        })
+      ) : (
+        <SupabaseQuotaKpiGrid
+          stats={stats}
+          dbStats={dbStats}
+          activeProvider={activeProvider}
+          storageAction={storageActionNode}
+          databaseAction={databaseActionNode}
+        />
+      )}
 
       <GroupedSection
         title="Status File & Sesi"

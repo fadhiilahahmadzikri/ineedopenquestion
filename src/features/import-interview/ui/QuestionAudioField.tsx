@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import {
   CaptionsIcon,
-  DownloadIcon,
   EyeIcon,
+  InfoIcon,
   SparklesIcon,
   SquareIcon,
   Volume2Icon,
@@ -16,20 +16,13 @@ import { parseSrtCues } from '@/shared/lib/stt';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
-import { Button } from '@/shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/ui/dialog';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
+import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
-import { Textarea } from '@/shared/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { generateQuestionAudioSrtClient } from '../api/interview.client';
 import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
+import { QuestionSrtDialog } from './QuestionSrtDialog';
 
 interface QuestionAudioFieldProps {
   interviewId?: string;
@@ -71,11 +64,16 @@ export function QuestionAudioField({
   const [levels, setLevels] = useState<number[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [srtDialogOpen, setSrtDialogOpen] = useState(false);
+  const [driveTipOpen, setDriveTipOpen] = useState(false);
+  const driveTipTimerRef = useRef<number | null>(null);
 
   const srtCues = useMemo(() => (srtValue ? parseSrtCues(srtValue) : []), [srtValue]);
 
   useEffect(() => {
     return () => {
+      if (driveTipTimerRef.current !== null) {
+        window.clearTimeout(driveTipTimerRef.current);
+      }
       spectrumRef.current?.stop();
       if (audioRef.current) {
         audioRef.current.pause();
@@ -83,6 +81,24 @@ export function QuestionAudioField({
       }
     };
   }, []);
+
+  function triggerDriveTip() {
+    setDriveTipOpen(true);
+    if (driveTipTimerRef.current !== null) {
+      window.clearTimeout(driveTipTimerRef.current);
+    }
+    driveTipTimerRef.current = window.setTimeout(() => {
+      setDriveTipOpen(false);
+      driveTipTimerRef.current = null;
+    }, 5500);
+  }
+
+  function handleUrlPaste(e: ClipboardEvent<HTMLInputElement>) {
+    const pasted = e.clipboardData?.getData('text') ?? '';
+    if (pasted.trim()) {
+      triggerDriveTip();
+    }
+  }
 
   function stopPreview() {
     spectrumRef.current?.stop();
@@ -199,8 +215,8 @@ export function QuestionAudioField({
           : '';
       setStatusMessage(
         res.savedToDb
-          ? `SRT AI siap${sourceNote} (${res.cueCount} baris waktu) dan tersimpan.${seamNote}`
-          : `SRT AI siap${sourceNote} (${res.cueCount} baris waktu). Simpan perubahan wawancara untuk menetapkannya.${seamNote}`,
+          ? `SRT AI siap${sourceNote} dan tersimpan.${seamNote}`
+          : `SRT AI siap${sourceNote}. Simpan perubahan wawancara untuk menetapkannya.${seamNote}`,
       );
     } catch (err) {
       setStatusIsError(true);
@@ -215,10 +231,37 @@ export function QuestionAudioField({
   }
 
   const trimmed = value.trim();
+  const plainTranscript = useMemo(
+    () =>
+      srtCues
+        .map((cue) => cue.text.trim())
+        .filter(Boolean)
+        .join('\n'),
+    [srtCues],
+  );
 
   return (
     <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor={`q-audio-${questionId}`}>{label}</FieldLabel>
+      <div className="flex items-center gap-1.5">
+        <FieldLabel htmlFor={`q-audio-${questionId}`}>{label}</FieldLabel>
+        <Tooltip open={driveTipOpen} onOpenChange={setDriveTipOpen}>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label="Info akses audio Google Drive"
+                className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            }
+          >
+            <InfoIcon className="size-3.5" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-xs leading-snug">
+            Jika memakai Google Drive, setel akses berbagi ke &ldquo;Siapa saja yang memiliki
+            link&rdquo;.
+          </TooltipContent>
+        </Tooltip>
+      </div>
       <div className="flex items-center gap-2">
         <Input
           id={`q-audio-${questionId}`}
@@ -226,6 +269,7 @@ export function QuestionAudioField({
           placeholder="https://drive.google.com/file/d/.../view"
           value={value}
           aria-invalid={Boolean(error) || undefined}
+          onPaste={handleUrlPaste}
           onChange={(e) => {
             if (testingState !== 'idle') stopPreview();
             setStatusIsError(false);
@@ -297,48 +341,11 @@ export function QuestionAudioField({
           <AudioWaveform levels={levels} className="h-9" />
         </div>
       ) : null}
-      <FieldDescription>
-        Jika memakai Google Drive, setel akses berbagi ke &ldquo;Siapa saja yang memiliki link&rdquo;.
-      </FieldDescription>
       <FieldError errors={error ? [{ message: error }] : undefined} />
       {statusMessage ? (
         <p className={statusIsError ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'}>
           {statusMessage}
         </p>
-      ) : trimmed && srtCues.length > 0 ? (
-        <p className="text-xs text-muted-foreground">
-          Teks SRT aktif ({srtCues.length} baris waktu).
-        </p>
-      ) : null}
-
-      {trimmed && cacheKeyValue.trim() ? (
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <DownloadIcon className="size-3.5" aria-hidden="true" />
-            Ekspor IR (0 kuota):
-          </span>
-          {(
-            [
-              { fmt: 'srt', label: 'SRT 2x42', preset: 'standard_subtitle' },
-              { fmt: 'vtt', label: 'VTT', preset: 'standard_subtitle' },
-              { fmt: 'txt', label: 'TXT', preset: 'standard_subtitle' },
-              { fmt: 'json', label: 'IR JSON', preset: 'standard_subtitle' },
-            ] as const
-          ).map((item) => (
-            <a
-              key={item.fmt}
-              href={API_ROUTES.ADMIN_GROQ_CACHE_EXPORT(
-                cacheKeyValue.trim(),
-                item.fmt,
-                item.preset,
-              )}
-              download
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
       ) : null}
 
       {trimmed ? (
@@ -352,40 +359,18 @@ export function QuestionAudioField({
       ) : null}
 
       {trimmed ? (
-        <Dialog open={srtDialogOpen} onOpenChange={setSrtDialogOpen}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Teks SRT Audio ({srtCues.length} baris)</DialogTitle>
-              <DialogDescription>
-                Teks subtitle yang mengatur sinkronisasi mulut dan bubble maskot saat audio diputar.
-              </DialogDescription>
-            </DialogHeader>
-            <Textarea
-              rows={8}
-              value={srtValue}
-              readOnly={!onSrtChange}
-              placeholder="Belum ada teks SRT. Klik Buat SRT AI untuk menghasilkan otomatis dari audio."
-              onChange={(e) => onSrtChange?.(e.target.value)}
-              className="font-mono text-xs"
-              aria-label="Konten teks SRT audio"
-            />
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={generatingSrt}
-                onClick={() => void handleGenerateSrt()}
-              >
-                {generatingSrt ? <Spinner className="size-3.5" /> : <SparklesIcon className="size-3.5" />}
-                {srtCues.length > 0 ? 'Buat Ulang SRT AI' : 'Buat SRT AI'}
-              </Button>
-              <Button type="button" size="sm" onClick={() => setSrtDialogOpen(false)}>
-                Tutup
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <QuestionSrtDialog
+          open={srtDialogOpen}
+          onOpenChange={setSrtDialogOpen}
+          questionId={questionId}
+          srtValue={srtValue}
+          plainTranscript={plainTranscript}
+          cacheKeyValue={cacheKeyValue}
+          hasCues={srtCues.length > 0}
+          generatingSrt={generatingSrt}
+          onGenerateSrt={() => void handleGenerateSrt()}
+          onSrtChange={onSrtChange}
+        />
       ) : null}
     </Field>
   );

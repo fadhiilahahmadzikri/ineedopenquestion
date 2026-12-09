@@ -2,12 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { BellRingIcon, CameraIcon, Link2Icon, ListChecksIcon, UsersIcon } from 'lucide-react';
+import type { SelfieMode } from '@/entities/interview';
 import { LiveInterviewBadge } from '@/entities/session';
 import { InterviewRowActions } from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatInterviewStatusLabel } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { GroupedList, GroupedListItem } from '@/shared/ui/grouped-list';
+import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import {
   Pagination,
   PaginationContent,
@@ -21,6 +24,8 @@ import {
 
 export interface AdminInterviewListRowItem {
   id: string;
+  tenantId?: string;
+  tenantName?: string;
   slug: string;
   title: string;
   status: 'draft' | 'published' | 'archived';
@@ -29,11 +34,32 @@ export interface AdminInterviewListRowItem {
   sessionCount: number;
   completedCount: number;
   activeWebhookCount: number;
+  selfieMode: SelfieMode;
+  selfieAspectRatio: string;
+}
+
+function formatSelfieKpiSummary(mode: SelfieMode, aspectRatio: string): {
+  label: string;
+  tone: 'neutral' | 'success' | 'warning';
+} {
+  if (mode === 'required') {
+    return { label: `Wajib · ${aspectRatio}`, tone: 'warning' };
+  }
+  if (mode === 'optional') {
+    return { label: `Opsional · ${aspectRatio}`, tone: 'success' };
+  }
+  return { label: 'Tidak aktif', tone: 'neutral' };
 }
 
 const INTERVIEWS_PAGE_SIZE = 10;
 
-export function AdminInterviewsList({ interviews }: { interviews: AdminInterviewListRowItem[] }) {
+export function AdminInterviewsList({
+  interviews,
+  showTenantBadge = false,
+}: {
+  interviews: AdminInterviewListRowItem[];
+  showTenantBadge?: boolean;
+}) {
   const [page, setPage] = useState(1);
 
   const totalCount = interviews.length;
@@ -55,43 +81,82 @@ export function AdminInterviewsList({ interviews }: { interviews: AdminInterview
         {visibleItems.map((item) => {
           const isPublished = item.status === 'published';
           return (
-            <GroupedListItem
-              key={item.id}
-              interactive
-              className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2.5">
+            <GroupedListItem key={item.id} className="space-y-3.5 p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                   <Link
                     href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
                     prefetch={false}
-                    className="truncate text-sm font-medium text-foreground hover:underline"
+                    className="truncate text-sm font-semibold text-foreground hover:underline"
                   >
                     {item.title}
                   </Link>
                   <Badge variant={isPublished ? 'squircleEmerald' : 'squircleNeutral'}>
                     {formatInterviewStatusLabel(item.status)}
                   </Badge>
+                  {showTenantBadge && item.tenantName ? (
+                    <Badge variant="outline" className="font-normal">
+                      {item.tenantName}
+                    </Badge>
+                  ) : null}
                   <LiveInterviewBadge interviewId={item.id} />
                 </div>
-                <p className="truncate text-xs text-muted-foreground">
-                  <span className="font-mono">/i/{item.slug}</span>
-                  {' · '}
-                  {item.questionCount} pertanyaan ({item.estimatedMinutes} mnt)
-                  {' · '}
-                  {item.sessionCount} sesi ({item.completedCount} selesai)
-                  {item.activeWebhookCount > 0 ? ` · ${item.activeWebhookCount} webhook` : ''}
-                </p>
+
+                <div className="shrink-0">
+                  <InterviewRowActions
+                    interviewId={item.id}
+                    slug={item.slug}
+                    title={item.title}
+                    status={item.status}
+                    sessionCount={item.sessionCount}
+                  />
+                </div>
               </div>
 
-              <div className="flex shrink-0 items-center justify-end">
-                <InterviewRowActions
-                  interviewId={item.id}
-                  slug={item.slug}
-                  title={item.title}
-                  status={item.status}
-                  sessionCount={item.sessionCount}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                <KpiStatTile
+                  className="bg-muted/20"
+                  icon={<Link2Icon className="size-4" aria-hidden="true" />}
+                  label="Tautan Narasumber"
+                  value={
+                    <span className="font-mono text-xs sm:text-sm">/i/{item.slug}</span>
+                  }
                 />
+                <KpiStatTile
+                  className="bg-muted/20"
+                  icon={<ListChecksIcon className="size-4" aria-hidden="true" />}
+                  label="Pertanyaan & Estimasi"
+                  value={`${item.questionCount} pertanyaan (${item.estimatedMinutes} mnt)`}
+                />
+                <KpiStatTile
+                  className="bg-muted/20"
+                  icon={<UsersIcon className="size-4" aria-hidden="true" />}
+                  tone={item.completedCount > 0 ? 'success' : 'neutral'}
+                  label="Sesi Jawaban"
+                  value={`${item.sessionCount} sesi (${item.completedCount} selesai)`}
+                />
+                <KpiStatTile
+                  className="bg-muted/20"
+                  icon={<BellRingIcon className="size-4" aria-hidden="true" />}
+                  tone={item.activeWebhookCount > 0 ? 'warning' : 'neutral'}
+                  label="Webhook Aktif"
+                  value={`${item.activeWebhookCount} saluran`}
+                />
+                {(() => {
+                  const selfieInfo = formatSelfieKpiSummary(
+                    item.selfieMode,
+                    item.selfieAspectRatio,
+                  );
+                  return (
+                    <KpiStatTile
+                      className="bg-muted/20"
+                      icon={<CameraIcon className="size-4" aria-hidden="true" />}
+                      tone={selfieInfo.tone}
+                      label="Kamera Selfie"
+                      value={selfieInfo.label}
+                    />
+                  );
+                })()}
               </div>
             </GroupedListItem>
           );

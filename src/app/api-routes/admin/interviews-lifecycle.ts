@@ -2,6 +2,7 @@ import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { updateInterviewStatus } from '@/entities/interview/server';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   replaceInterviewDestinationsUseCase,
   toggleInterviewDestinationLinkUseCase,
@@ -13,7 +14,7 @@ import {
   parseJsonBody,
   parseUuidParam,
   problemResponse,
-  requireAdminRoute,
+  requireTenantPermissionRoute,
 } from '../_lib/handler';
 
 const updateStatusSchema = z.strictObject({
@@ -34,7 +35,11 @@ export async function adminUpdateInterviewStatusHandler(
   context: { params: Promise<{ interviewId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.INTERVIEWS_MANAGE,
+    { checkOrigin: true },
+  );
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { interviewId } = await context.params;
@@ -49,7 +54,8 @@ export async function adminUpdateInterviewStatusHandler(
   const parsed = await parseJsonBody(request, updateStatusSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const res = await updateInterviewStatus(id, parsed.value.status);
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const res = await updateInterviewStatus(tenantScope, id, parsed.value.status);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value);
@@ -60,7 +66,11 @@ export async function adminDeleteInterviewHandler(
   context: { params: Promise<{ interviewId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.INTERVIEWS_MANAGE,
+    { checkOrigin: true },
+  );
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { interviewId } = await context.params;
@@ -72,7 +82,8 @@ export async function adminDeleteInterviewHandler(
     );
   }
 
-  const res = await deleteInterviewAndPurgeUseCase(id);
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const res = await deleteInterviewAndPurgeUseCase(tenantScope, id);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return new NextResponse(null, { status: 204 });
@@ -83,7 +94,11 @@ export async function adminReplaceInterviewDestinationsHandler(
   context: { params: Promise<{ interviewId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.WEBHOOKS_MANAGE,
+    { checkOrigin: true },
+  );
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { interviewId } = await context.params;
@@ -98,7 +113,11 @@ export async function adminReplaceInterviewDestinationsHandler(
   const parsed = await parseJsonBody(request, replaceDestinationsSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const res = await replaceInterviewDestinationsUseCase(id, parsed.value.destinationIds);
+  const res = await replaceInterviewDestinationsUseCase(
+    admin.value.tenantId,
+    id,
+    parsed.value.destinationIds,
+  );
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json({ destinationIds: res.value });
@@ -109,7 +128,11 @@ export async function adminToggleInterviewDestinationHandler(
   context: { params: Promise<{ interviewId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.WEBHOOKS_MANAGE,
+    { checkOrigin: true },
+  );
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { interviewId } = await context.params;
@@ -125,6 +148,7 @@ export async function adminToggleInterviewDestinationHandler(
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
   const res = await toggleInterviewDestinationLinkUseCase(
+    admin.value.tenantId,
     id,
     parsed.value.destinationId,
     parsed.value.isActive,

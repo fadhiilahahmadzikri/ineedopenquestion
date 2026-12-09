@@ -18,9 +18,13 @@ function buildLiveProtectionFilter(protectedSessionIds: string[]) {
     : sql``;
 }
 
-function buildPurgeSafetyPredicate(protectedSessionIds: string[]) {
+function buildPurgeSafetyPredicate(protectedSessionIds: string[], tenantId?: string) {
+  const tenantFilter = tenantId
+    ? sql`and exists (select 1 from public.interviews i where i.id = s.interview_id and i.tenant_id = ${tenantId})`
+    : sql``;
   return sql`
     1 = 1
+    ${tenantFilter}
     ${buildLiveProtectionFilter(protectedSessionIds)}
     and not exists (
       select 1 from public.answers a_pending
@@ -58,9 +62,10 @@ function buildPurgeSafetyPredicate(protectedSessionIds: string[]) {
  */
 export async function getSupabaseDatabaseQuotaStats(
   protectedSessionIds: string[] = [],
+  tenantId?: string,
 ): Promise<SupabaseDatabaseQuotaStats> {
   const db = getDb();
-  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds);
+  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds, tenantId);
 
   const [sizeRows, publicTotalRows, tableRows, purgeableCountRows] = await Promise.all([
     db.execute(sql`select pg_database_size(current_database())::bigint as db_bytes`),
@@ -144,6 +149,7 @@ export async function getSupabaseDatabaseQuotaStats(
  * receipt/archive timestamp, or the session has 0 answers and no active respondent online.
  */
 export async function listPurgeableBackedUpSessions(input?: {
+  tenantId?: string;
   interviewIds?: string[];
   olderThanDays?: number;
   protectedSessionIds?: string[];
@@ -152,7 +158,7 @@ export async function listPurgeableBackedUpSessions(input?: {
   const db = getDb();
   const limit = Math.min(Math.max(input?.limit ?? 500, 1), 1000);
   const protectedSessionIds = input?.protectedSessionIds ?? [];
-  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds);
+  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds, input?.tenantId);
 
   const interviewFilter =
     input?.interviewIds && input.interviewIds.length > 0
@@ -234,13 +240,14 @@ export async function listPurgeableBackedUpSessions(input?: {
 export async function deleteBackedUpSessionsTx(
   sessionIds: string[],
   protectedSessionIds: string[] = [],
+  tenantId?: string,
 ): Promise<{ deletedSessions: number; deletedAnswers: number }> {
   if (sessionIds.length === 0) {
     return { deletedSessions: 0, deletedAnswers: 0 };
   }
 
   const db = getDb();
-  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds);
+  const safePredicate = buildPurgeSafetyPredicate(protectedSessionIds, tenantId);
 
   return db.transaction(async (tx) => {
     const verifiedRows = await tx.execute(sql`

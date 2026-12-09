@@ -140,6 +140,7 @@ export interface GenerateQuestionAudioSrtOutput {
 
 export async function generateQuestionAudioSrtUseCase(
   input: GenerateQuestionAudioSrtInput,
+  tenantId?: string,
 ): Promise<Result<GenerateQuestionAudioSrtOutput, AppError>> {
   const resolved = await resolveExternalAudioUpstreamUrl(input.promptAudioUrl);
   if (!resolved.ok) return resolved;
@@ -166,6 +167,7 @@ export async function generateQuestionAudioSrtUseCase(
   let savedToDb = false;
   if (input.interviewId && input.questionId) {
     const saveRes = await saveQuestionAudioSrt(
+      tenantId,
       input.interviewId,
       input.questionId,
       srtResult.value.srt,

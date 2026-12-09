@@ -204,7 +204,7 @@ function ActiveRetroGhostBubble({
     return () => ro.disconnect();
   }, []);
 
-  const gridW = boxSize ? Math.max(36, Math.round(boxSize.width / PIXEL_UNIT_CSS)) : 96;
+  const gridW = boxSize ? Math.max(32, Math.round(boxSize.width / PIXEL_UNIT_CSS)) : 72;
   const gridH = boxSize ? Math.max(18, Math.round(boxSize.height / PIXEL_UNIT_CSS)) : 28;
 
   useEffect(() => {
@@ -246,28 +246,25 @@ function ActiveRetroGhostBubble({
   const tailMask =
     bubble.tailSide === 'right' ? RETRO_TAIL_MASKS.right : RETRO_TAIL_MASKS.left;
   const tipOffsetInTailPx = ((tailMask.tipX + 0.5) / TAIL_W) * TAIL_CSS_W;
-  const widthCapClass = isContained
-    ? 'max-w-[300px]'
-    : 'max-w-[min(320px,calc(100vw-32px))]';
+  // Fluid HUG sizing: keep short prompts compact while expanding up to 96% width (2% side margin)
+  // without locking measureRef to word-1 dimensions during kinetic playback.
+  const widthCapClass = isContained ? 'max-w-[96%]' : 'max-w-[96vw]';
 
   return (
     <div className="retro-bubble-pop" style={{ transformOrigin: `${tipOriginX.toFixed(1)}% 100%` }}>
       <div className="retro-bubble-float relative flex flex-col items-start">
-        <div
-          className="relative flex items-center justify-center transition-[width,height] duration-200 ease-out"
-          style={boxSize ? { width: `${boxSize.width}px`, height: `${boxSize.height}px` } : undefined}
-        >
+        <div className="relative flex items-center justify-center">
           <canvas
             ref={bodyCanvasRef}
             width={gridW}
             height={gridH}
             aria-hidden="true"
-            className="absolute inset-0 h-full w-full"
+            className="pointer-events-none absolute inset-0 h-full w-full"
             style={{ imageRendering: 'pixelated' }}
           />
           <div
             ref={measureRef}
-            className={cn('relative z-10 w-fit min-w-[96px]', widthCapClass)}
+            className={cn('relative z-10 w-fit min-w-[72px]', widthCapClass)}
           >
             {bubble.variant === 'subtitle' ? (
               <SubtitleBubbleText key={`${bubble.id}:${bubble.text}`} bubble={bubble} />

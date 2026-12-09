@@ -1,10 +1,11 @@
 import 'server-only';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { decryptArchiveSecret, encryptArchiveSecret } from '@/shared/lib/crypto';
 import {
   archiveDestinations,
   getDb,
   interviewArchiveDestinations,
+  interviews,
 } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
@@ -38,11 +39,12 @@ function mapMasked(row: typeof archiveDestinations.$inferSelect): MaskedDestinat
   };
 }
 
-export async function listMaskedDestinations(): Promise<MaskedDestination[]> {
+export async function listMaskedDestinations(tenantId: string): Promise<MaskedDestination[]> {
   const db = getDb();
   const rows = await db
     .select()
     .from(archiveDestinations)
+    .where(eq(archiveDestinations.tenantId, tenantId))
     .orderBy(asc(archiveDestinations.createdAt));
 
   return rows.map(mapMasked);
@@ -63,13 +65,18 @@ function parseDestinationConfig(
 
 export async function listDecryptedDestinationsByIds(
   ids: string[],
+  tenantId?: string,
 ): Promise<DecryptedDestination[]> {
   if (ids.length === 0) return [];
   const db = getDb();
+  const conds = [inArray(archiveDestinations.id, ids)];
+  if (tenantId) {
+    conds.push(eq(archiveDestinations.tenantId, tenantId));
+  }
   const rows = await db
     .select()
     .from(archiveDestinations)
-    .where(inArray(archiveDestinations.id, ids));
+    .where(and(...conds));
 
   return rows.map((row) => ({
     id: row.id,
@@ -124,6 +131,7 @@ async function prepareDestinationPayload(input: CreateDestinationInput): Promise
 }
 
 export async function createDestinationUseCase(
+  tenantId: string,
   adminUserId: string,
   input: CreateDestinationInput,
 ): Promise<Result<MaskedDestination, AppError>> {
@@ -135,12 +143,14 @@ export async function createDestinationUseCase(
   const [created] = await db
     .insert(archiveDestinations)
     .values({
+      tenantId,
       name: input.name,
       platform: input.platform,
       encryptedConfig,
       maskedTarget: prepared.value.maskedTarget,
       isEnabled: true,
-      createdBy: adminUserId,
+      createdBy: null,
+      createdByClerkUserId: adminUserId,
     })
     .returning();
 
@@ -151,6 +161,7 @@ export async function createDestinationUseCase(
 }
 
 export async function upsertGoogleDriveDestinationUseCase(input: {
+  tenantId: string;
   adminUserId: string;
   name: string;
   folderName: string;
@@ -171,7 +182,10 @@ export async function upsertGoogleDriveDestinationUseCase(input: {
   const db = getDb();
 
   if (input.reconnectDestinationId) {
-    const existingRows = await listDecryptedDestinationsByIds([input.reconnectDestinationId]);
+    const existingRows = await listDecryptedDestinationsByIds(
+      [input.reconnectDestinationId],
+      input.tenantId,
+    );
     const prev = existingRows[0];
     if (!prev || prev.config.platform !== 'google_drive') {
       return err(
@@ -193,7 +207,12 @@ export async function upsertGoogleDriveDestinationUseCase(input: {
         isEnabled: true,
         updatedAt: new Date(),
       })
-      .where(eq(archiveDestinations.id, input.reconnectDestinationId))
+      .where(
+        and(
+          eq(archiveDestinations.tenantId, input.tenantId),
+          eq(archiveDestinations.id, input.reconnectDestinationId),
+        ),
+      )
       .returning();
 
     if (!updated) {
@@ -205,12 +224,14 @@ export async function upsertGoogleDriveDestinationUseCase(input: {
   const [created] = await db
     .insert(archiveDestinations)
     .values({
+      tenantId: input.tenantId,
       name: input.name,
       platform: 'google_drive',
       encryptedConfig,
       maskedTarget,
       isEnabled: true,
-      createdBy: input.adminUserId,
+      createdBy: null,
+      createdByClerkUserId: input.adminUserId,
     })
     .returning();
 
@@ -221,6 +242,7 @@ export async function upsertGoogleDriveDestinationUseCase(input: {
 }
 
 export async function updateDestinationEnabledUseCase(
+  tenantId: string,
   destinationId: string,
   isEnabled: boolean,
 ): Promise<Result<MaskedDestination, AppError>> {
@@ -228,7 +250,7 @@ export async function updateDestinationEnabledUseCase(
   const [updated] = await db
     .update(archiveDestinations)
     .set({ isEnabled, updatedAt: new Date() })
-    .where(eq(archiveDestinations.id, destinationId))
+    .where(and(eq(archiveDestinations.tenantId, tenantId), eq(archiveDestinations.id, destinationId)))
     .returning();
 
   if (!updated) {
@@ -238,12 +260,13 @@ export async function updateDestinationEnabledUseCase(
 }
 
 export async function deleteDestinationUseCase(
+  tenantId: string,
   destinationId: string,
 ): Promise<Result<void, AppError>> {
   const db = getDb();
   const deleted = await db
     .delete(archiveDestinations)
-    .where(eq(archiveDestinations.id, destinationId))
+    .where(and(eq(archiveDestinations.tenantId, tenantId), eq(archiveDestinations.id, destinationId)))
     .returning({ id: archiveDestinations.id });
 
   if (deleted.length === 0) {
@@ -253,11 +276,12 @@ export async function deleteDestinationUseCase(
 }
 
 export async function testDestinationConnectionUseCase(
+  tenantId: string,
   destinationId: string,
 ): Promise<Result<void, AppError>> {
   let items: DecryptedDestination[];
   try {
-    items = await listDecryptedDestinationsByIds([destinationId]);
+    items = await listDecryptedDestinationsByIds([destinationId], tenantId);
   } catch (error) {
     return err(
       appError(
@@ -293,9 +317,25 @@ export interface InterviewDestinationLink {
   isActive: boolean;
 }
 
-export async function listAllInterviewDestinationLinks(): Promise<InterviewDestinationLink[]> {
+export async function listAllInterviewDestinationLinks(
+  tenantId?: string,
+): Promise<InterviewDestinationLink[]> {
   const db = getDb();
-  const rows = await db.select().from(interviewArchiveDestinations);
+  const rows = tenantId
+    ? await db
+        .select({
+          interviewId: interviewArchiveDestinations.interviewId,
+          destinationId: interviewArchiveDestinations.destinationId,
+          isActive: interviewArchiveDestinations.isActive,
+        })
+        .from(interviewArchiveDestinations)
+        .innerJoin(
+          archiveDestinations,
+          eq(interviewArchiveDestinations.destinationId, archiveDestinations.id),
+        )
+        .where(eq(archiveDestinations.tenantId, tenantId))
+    : await db.select().from(interviewArchiveDestinations);
+
   return rows.map((r) => ({
     interviewId: r.interviewId,
     destinationId: r.destinationId,
@@ -304,11 +344,36 @@ export async function listAllInterviewDestinationLinks(): Promise<InterviewDesti
 }
 
 export async function replaceInterviewDestinationsUseCase(
+  tenantId: string,
   interviewId: string,
   destinationIds: string[],
 ): Promise<Result<string[], AppError>> {
   const db = getDb();
-  const uniqueIds = [...new Set(destinationIds)];
+  const requestedIds = [...new Set(destinationIds)];
+
+  const [ownedInterview] = await db
+    .select({ id: interviews.id })
+    .from(interviews)
+    .where(and(eq(interviews.id, interviewId), eq(interviews.tenantId, tenantId)))
+    .limit(1);
+
+  if (!ownedInterview) {
+    return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
+  }
+
+  const ownedDestRows =
+    requestedIds.length > 0
+      ? await db
+          .select({ id: archiveDestinations.id })
+          .from(archiveDestinations)
+          .where(
+            and(
+              eq(archiveDestinations.tenantId, tenantId),
+              inArray(archiveDestinations.id, requestedIds),
+            ),
+          )
+      : [];
+  const uniqueIds = ownedDestRows.map((d) => d.id);
 
   await db.transaction(async (tx) => {
     await tx
@@ -330,11 +395,32 @@ export async function replaceInterviewDestinationsUseCase(
 }
 
 export async function toggleInterviewDestinationLinkUseCase(
+  tenantId: string,
   interviewId: string,
   destinationId: string,
   isActive: boolean,
 ): Promise<Result<InterviewDestinationLink, AppError>> {
   const db = getDb();
+  const [[ownedInterview], [ownedDest]] = await Promise.all([
+    db
+      .select({ id: interviews.id })
+      .from(interviews)
+      .where(and(eq(interviews.id, interviewId), eq(interviews.tenantId, tenantId)))
+      .limit(1),
+    db
+      .select({ id: archiveDestinations.id })
+      .from(archiveDestinations)
+      .where(and(eq(archiveDestinations.id, destinationId), eq(archiveDestinations.tenantId, tenantId)))
+      .limit(1),
+  ]);
+
+  if (!ownedInterview) {
+    return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
+  }
+  if (!ownedDest) {
+    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Saluran tujuan tidak ditemukan.', 404));
+  }
+
   const now = new Date();
   await db
     .insert(interviewArchiveDestinations)

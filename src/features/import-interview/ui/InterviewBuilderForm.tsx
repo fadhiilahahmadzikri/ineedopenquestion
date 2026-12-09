@@ -2,12 +2,11 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { BellRingIcon, FileSlidersIcon, SaveIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, FileSlidersIcon, SaveIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { InterviewDefinition } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
-import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { useZodValidationPipeline } from '@/shared/model';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -21,10 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
-import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
-import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
-import { Switch } from '@/shared/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { publishInterviewClient } from '../api/interview.client';
 import {
@@ -38,17 +34,13 @@ import {
 } from '../model/builder';
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
+import {
+  InterviewDestinationsSection,
+  type SelectableWebhookDestination,
+} from './InterviewDestinationsSection';
 import { InterviewGeneralInfoCard } from './InterviewGeneralInfoCard';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 import { QuestionListEditor } from './QuestionListEditor';
-
-export interface SelectableWebhookDestination {
-  id: string;
-  name: string;
-  platform: 'discord_webhook' | 'telegram_bot' | 'generic_webhook' | 'google_drive';
-  maskedTarget: string;
-  isEnabled: boolean;
-}
 
 interface InterviewBuilderFormProps {
   interviewId?: string;
@@ -127,6 +119,13 @@ export function InterviewBuilderForm({
         slug: trimmed || slugifyTitle(prev.title),
       };
     });
+  }
+
+  function switchSection(next: BuilderSectionTab) {
+    setActiveSection(next);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   function toggleLinkedDestination(id: string, checked: boolean) {
@@ -208,7 +207,7 @@ export function InterviewBuilderForm({
               }
             }}
           >
-            <div className="bg-background/95 pb-2 backdrop-blur-sm lg:sticky lg:top-[152px] lg:z-10">
+            <div className="-mx-1 bg-background px-1 py-2 lg:sticky lg:top-28 lg:z-10">
               <TabsList variant="default" className="flex w-full flex-wrap justify-start gap-1">
                 <TabsTrigger value="general" className="flex-initial">
                   Informasi Umum
@@ -225,7 +224,7 @@ export function InterviewBuilderForm({
               </TabsList>
             </div>
 
-            <TabsContent value="general" className="pt-2">
+            <TabsContent value="general" className="space-y-4 pt-2">
               <InterviewGeneralInfoCard
                 draft={draft}
                 autoMinutes={autoMinutes}
@@ -239,9 +238,19 @@ export function InterviewBuilderForm({
                 getError={validation.getError}
                 onTouchField={validation.touch}
               />
+              <div className="flex items-center justify-end border-t border-border/60 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => switchSection('questions')}
+                >
+                  Lanjut ke Daftar Pertanyaan
+                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              </div>
             </TabsContent>
 
-            <TabsContent value="questions" className="pt-2">
+            <TabsContent value="questions" className="space-y-4 pt-2">
               <QuestionListEditor
                 interviewId={interviewId}
                 locale={draft.locale}
@@ -252,9 +261,27 @@ export function InterviewBuilderForm({
                 onTouchField={validation.touch}
                 onQuestionRemoved={(idx) => validation.clearPathPrefix(`questions.${idx}`)}
               />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => switchSection('general')}
+                >
+                  <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+                  Kembali ke Informasi Umum
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => switchSection('advanced')}
+                >
+                  Lanjut ke Pengaturan Lanjutan
+                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              </div>
             </TabsContent>
 
-            <TabsContent value="advanced" className="pt-2">
+            <TabsContent value="advanced" className="space-y-4 pt-2">
               <InterviewAdvancedSettingsCard
                 interviewId={interviewId}
                 draft={draft}
@@ -262,69 +289,52 @@ export function InterviewBuilderForm({
                 getError={validation.getError}
                 onTouchField={validation.touch}
               />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => switchSection('questions')}
+                >
+                  <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+                  Kembali ke Daftar Pertanyaan
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => switchSection('destinations')}
+                >
+                  Lanjut ke Tujuan Pengiriman Audio
+                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              </div>
             </TabsContent>
 
-            <TabsContent value="destinations" className="pt-2">
-              <GroupedSection
-                title="Tujuan Pengiriman Audio"
-                description="Pilih Discord Webhook atau Bot Telegram untuk menerima arsip rekaman dari wawancara ini."
-              >
-                {availableDestinations.length === 0 ? (
-                  <GroupedList>
-                    <GroupedListItem>
-                      <p className="text-sm text-muted-foreground">
-                        Belum ada webhook atau Bot Telegram yang ditambahkan. Anda bisa
-                        menambahkannya nanti di menu Integrasi Webhook.
-                      </p>
-                    </GroupedListItem>
-                  </GroupedList>
-                ) : (
-                  <GroupedList>
-                    {availableDestinations.map((dest) => (
-                      <GroupedListItem
-                        key={dest.id}
-                        interactive
-                        className="flex items-center justify-between gap-4"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <SkeuomorphicShelter
-                            size="sm"
-                            tone={linkedDestIds.includes(dest.id) ? 'success' : 'neutral'}
-                          >
-                            <BellRingIcon className="size-4" aria-hidden="true" />
-                          </SkeuomorphicShelter>
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-medium text-foreground">
-                                {dest.name}
-                              </span>
-                              <Badge variant="squircleNeutral">
-                                {formatArchivePlatformLabel(dest.platform)}
-                              </Badge>
-                              {!dest.isEnabled ? (
-                                <Badge variant="squircleAmber">Nonaktif</Badge>
-                              ) : null}
-                            </div>
-                            <p className="truncate font-mono text-xs text-muted-foreground">
-                              {dest.maskedTarget}
-                            </p>
-                          </div>
-                        </div>
-                        <Switch
-                          checked={linkedDestIds.includes(dest.id)}
-                          aria-label={`Hubungkan ke ${dest.name}`}
-                          onCheckedChange={(checked) => toggleLinkedDestination(dest.id, checked)}
-                        />
-                      </GroupedListItem>
-                    ))}
-                  </GroupedList>
-                )}
-              </GroupedSection>
+            <TabsContent value="destinations" className="space-y-4 pt-2">
+              <InterviewDestinationsSection
+                availableDestinations={availableDestinations}
+                linkedDestinationIds={linkedDestIds}
+                onToggleDestination={toggleLinkedDestination}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => switchSection('advanced')}
+                >
+                  <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+                  Kembali ke Pengaturan Lanjutan
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  {isEditingExisting
+                    ? 'Semua bagian selesai ditinjau. Klik Simpan di panel kanan.'
+                    : 'Semua bagian siap. Klik Terbitkan di panel kanan.'}
+                </span>
+              </div>
             </TabsContent>
           </Tabs>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-[152px]">
+        <aside className="space-y-4 lg:sticky lg:top-[120px]">
           <Card size="sm" className="border-border/70">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">Impor &amp; Patch JSON</CardTitle>

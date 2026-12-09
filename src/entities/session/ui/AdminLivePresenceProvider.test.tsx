@@ -20,8 +20,16 @@ import { useInterviewPresence } from '../model/use-interview-presence';
 import { summarizePresenceState } from './AdminLivePresenceProvider';
 import { LiveSessionStatusBadge } from './LiveSessionStatusBadge';
 
-function RespondentHarness({ presenceKey, interviewId }: { presenceKey: string; interviewId: string }) {
-  useInterviewPresence({ presenceKey, interviewId });
+function RespondentHarness({
+  tenantId,
+  presenceKey,
+  interviewId,
+}: {
+  tenantId: string;
+  presenceKey: string;
+  interviewId: string;
+}) {
+  useInterviewPresence({ tenantId, presenceKey, interviewId });
   return <div>running</div>;
 }
 
@@ -50,10 +58,14 @@ describe('WebSocket session presence helpers', () => {
     });
 
     const { unmount } = render(
-      <RespondentHarness presenceKey="deadbeef0011223344556677" interviewId="i-1" />,
+      <RespondentHarness
+        tenantId="org_123"
+        presenceKey="deadbeef0011223344556677"
+        interviewId="i-1"
+      />,
     );
 
-    expect(channelFactorySpy).toHaveBeenCalledWith('presence:open-question-interviews', {
+    expect(channelFactorySpy).toHaveBeenCalledWith('presence:tenant:org_123', {
       config: { presence: { key: 'deadbeef0011223344556677', enabled: false } },
     });
 

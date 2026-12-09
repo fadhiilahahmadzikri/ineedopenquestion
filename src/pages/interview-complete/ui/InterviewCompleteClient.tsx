@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import { ExternalLinkIcon, RotateCcwIcon, SquareIcon, Volume2Icon } from 'lucide-react';
+import { SocialPlatformLogo, type SocialLinkRecord } from '@/entities/social-link';
 import { usePromptAudio } from '@/features/play-question-audio';
 import { PUBLIC_SOUND_ASSETS } from '@/shared/config';
-import { getHtmlLang } from '@/shared/i18n';
+import { getHtmlLang, useT } from '@/shared/i18n';
 import {
   deriveCueWordsWithTimings,
   findActiveSrtCue,
@@ -28,8 +29,7 @@ interface InterviewCompleteClientProps {
   closingWords?: TimedSrtWord[];
   actionLabel?: string;
   actionUrl?: string;
-  homeHref: string;
-  homeLabel: string;
+  socialLinks?: SocialLinkRecord[];
 }
 
 function isSafeHttpOrRelativeUrl(raw: string | undefined): string | null {
@@ -57,9 +57,9 @@ export function InterviewCompleteClient({
   closingWords,
   actionLabel,
   actionUrl,
-  homeHref,
-  homeLabel,
+  socialLinks = [],
 }: InterviewCompleteClientProps) {
+  const t = useT(locale);
   const mascotTriggeredRef = useRef(false);
   const [chimeDone, setChimeDone] = useState(false);
 
@@ -242,7 +242,9 @@ export function InterviewCompleteClient({
           </CardContent>
         ) : null}
 
-        <CardFooter className="flex flex-col gap-2 pt-2">
+        <CardFooter className="flex flex-col gap-4 pt-2">
+          <p className="text-xs leading-relaxed text-muted-foreground">{t.doneLeavePageHint}</p>
+
           {customCtaLabel && safeActionUrl ? (
             safeActionUrl.startsWith('/') ? (
               <Link href={safeActionUrl} className={cn(buttonVariants(), 'h-11 w-full rounded-xl')}>
@@ -261,17 +263,49 @@ export function InterviewCompleteClient({
             )
           ) : null}
 
-          <Link
-            href={homeHref}
-            className={cn(
-              buttonVariants({
-                variant: customCtaLabel && safeActionUrl ? 'ghost' : 'secondary',
-              }),
-              'h-11 w-full rounded-xl',
-            )}
-          >
-            {homeLabel}
-          </Link>
+          {socialLinks.length > 0 ? (
+            <div className="w-full space-y-2.5 border-t border-border/60 pt-4 text-left">
+              <p className="text-center text-xs font-medium text-muted-foreground">
+                {t.doneSocialLinksHeading}
+              </p>
+              <div className="flex flex-col gap-2">
+                {socialLinks.map((social) => {
+                  const safeUrl = isSafeHttpOrRelativeUrl(social.url);
+                  if (!safeUrl) return null;
+                  return (
+                    <a
+                      key={social.id}
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex min-h-13 items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 transition-colors hover:border-border hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <SocialPlatformLogo
+                          platformKey={social.platformKey}
+                          className="size-9 rounded-lg"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {social.title}
+                          </p>
+                          {social.subtitle ? (
+                            <p className="truncate text-xs text-muted-foreground">
+                              {social.subtitle}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                      <ExternalLinkIcon
+                        className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+                        aria-hidden="true"
+                      />
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </CardFooter>
       </Card>
     </div>

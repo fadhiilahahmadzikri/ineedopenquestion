@@ -107,7 +107,7 @@ export function PostBackupCleanupDialog({
               <HardDriveIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
               <div className="space-y-1">
                 <p className="font-medium text-foreground">
-                  Kosongkan Audio Storage Saja (Disarankan untuk kuota 1 GB)
+                  Kosongkan Audio Storage Saja
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Menghapus file rekaman di bucket <code>interview-audio</code> yang sudah ter-backup.
@@ -134,7 +134,7 @@ export function PostBackupCleanupDialog({
               <div className="space-y-2">
                 <div className="space-y-1">
                   <p className="font-medium text-foreground">
-                    Purge Penuh Sesi &amp; Jawaban Ter-backup (Bebaskan kuota DB 500 MB)
+                    Purge Penuh Sesi &amp; Jawaban Ter-backup
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Menghapus permanen sesi tidak aktif (selesai, belum selesai, atau kosong) beserta
@@ -155,7 +155,7 @@ export function PostBackupCleanupDialog({
                   />
                   <span>
                     Saya paham transkrip &amp; sesi yang sudah ter-backup ke arsip akan dihapus
-                    permanen dari database Supabase.
+                    permanen dari database.
                   </span>
                 </Label>
 

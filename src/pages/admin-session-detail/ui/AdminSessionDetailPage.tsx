@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import {
   CalendarClockIcon,
   CheckCircle2Icon,
@@ -8,19 +7,14 @@ import {
   UserIcon,
 } from 'lucide-react';
 import { LiveSessionStatusBadge } from '@/entities/session';
+import { requireAdminServer } from '@/features/admin-auth/server';
 import { SessionActionsMenu } from '@/features/export-responses';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
 import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/shared/ui/breadcrumb';
+import { ERROR_CODES } from '@/shared/lib/errors';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import { SessionAnswersBrowser } from '@/widgets/admin-session-viewer';
+import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { SessionSelfieModalTrigger } from './SessionSelfieModalTrigger';
 
 export async function AdminSessionDetailPage({
@@ -30,11 +24,21 @@ export async function AdminSessionDetailPage({
   params: Promise<{ sessionId: string }>;
   searchParams?: Promise<{ q?: string }>;
 }) {
+  const authRes = await requireAdminServer();
+  if (!authRes.ok) {
+    redirect(
+      authRes.error.code === ERROR_CODES.UNAUTHORIZED
+        ? PAGE_ROUTES.SIGN_IN
+        : PAGE_ROUTES.ADMIN_WORKSPACE,
+    );
+  }
+  const tenantScope = authRes.value.isMasterAdmin ? undefined : authRes.value.tenantId;
+
   const { sessionId } = await params;
   const sp = (await searchParams) ?? {};
   const initialQuery = sp.q?.trim() ?? '';
 
-  const payload = await listSessionAnswersWithAudioUseCase(sessionId, initialQuery);
+  const payload = await listSessionAnswersWithAudioUseCase(sessionId, initialQuery, tenantScope);
   if (!payload) notFound();
 
   const { session, totalCount, items } = payload;
@@ -58,30 +62,18 @@ export async function AdminSessionDetailPage({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link href={PAGE_ROUTES.ADMIN_SESSIONS} />}>
-                Jawaban Masuk
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink
-                render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(session.interviewId)} />}
-                className="max-w-xs truncate"
-              >
-                {session.definition.title}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>Detail Jawaban</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
+      <AdminBreadcrumbOverride
+        items={[
+          { label: 'Jawaban Masuk', href: PAGE_ROUTES.ADMIN_SESSIONS },
+          {
+            label: session.definition.title,
+            href: PAGE_ROUTES.ADMIN_INTERVIEW(session.interviewId),
+          },
+          { label: 'Detail Jawaban' },
+        ]}
+      />
 
+      <div className="flex flex-col gap-2">
         <div className="min-w-0 space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">{session.definition.title}</h1>
           <p className="text-sm text-muted-foreground">

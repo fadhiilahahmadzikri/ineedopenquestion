@@ -10,10 +10,13 @@ import {
   type StorageObjectRef,
 } from '@/shared/api/server';
 
-async function collectInterviewStorageItems(interviewId: string): Promise<StorageObjectRef[]> {
+async function collectInterviewStorageItems(
+  interviewId: string,
+  tenantId?: string,
+): Promise<StorageObjectRef[]> {
   const [audioRefs, selfieRefs] = await Promise.all([
-    listAudioPathsForInterview(interviewId),
-    listSelfiesForInterview(interviewId),
+    listAudioPathsForInterview(interviewId, tenantId),
+    listSelfiesForInterview(interviewId, tenantId),
   ]);
 
   const byKey = new Map<string, StorageObjectRef>();
@@ -51,14 +54,15 @@ async function collectInterviewStorageItems(interviewId: string): Promise<Storag
 }
 
 export async function deleteInterviewAndPurgeUseCase(
+  tenantId: string | undefined,
   interviewId: string,
 ): Promise<Result<{ deletedAudioCount: number }, AppError>> {
-  const existing = await getInterviewByIdForAdmin(interviewId);
+  const existing = await getInterviewByIdForAdmin(tenantId, interviewId);
   if (!existing) {
     return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
   }
 
-  const items = await collectInterviewStorageItems(interviewId);
+  const items = await collectInterviewStorageItems(interviewId, existing.tenantId);
   if (items.length > 0) {
     const rmRes = await removeObjectsAcrossProviders(items);
     if (rmRes.failed.length > 0) {
@@ -66,7 +70,7 @@ export async function deleteInterviewAndPurgeUseCase(
     }
   }
 
-  const deleted = await deleteInterviewGraphTx(interviewId);
+  const deleted = await deleteInterviewGraphTx(tenantId, interviewId);
   if (!deleted) {
     return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
   }

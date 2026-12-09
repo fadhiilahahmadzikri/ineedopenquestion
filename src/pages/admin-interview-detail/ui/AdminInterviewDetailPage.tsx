@@ -1,10 +1,10 @@
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { BellRingIcon, CheckCircle2Icon, Link2Icon, UsersIcon } from 'lucide-react';
 import { getInterviewByIdForAdmin } from '@/entities/interview/server';
 import type { SessionStatus } from '@/entities/session';
 import { LiveInterviewBadge } from '@/entities/session';
 import { listSessionsForAdmin } from '@/entities/session/server';
+import { requireAdminServer } from '@/features/admin-auth/server';
 import {
   listAllInterviewDestinationLinks,
   listMaskedDestinations,
@@ -14,17 +14,11 @@ import { serializeAdminSessionList } from '@/features/export-responses/server';
 import { InterviewActionsMenu, InterviewBuilderForm } from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
 import { formatInterviewStatusLabel } from '@/shared/i18n';
+import { ERROR_CODES } from '@/shared/lib/errors';
 import { Badge } from '@/shared/ui/badge';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/shared/ui/breadcrumb';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import { AdminSessionsView } from '@/widgets/admin-sessions-table';
+import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 
 const VALID_STATUSES = new Set<SessionStatus>(['in_progress', 'completed', 'abandoned']);
 const DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,6 +37,17 @@ export async function AdminInterviewDetailPage({
     mode?: string;
   }>;
 }) {
+  const authRes = await requireAdminServer();
+  if (!authRes.ok) {
+    redirect(
+      authRes.error.code === ERROR_CODES.UNAUTHORIZED
+        ? PAGE_ROUTES.SIGN_IN
+        : PAGE_ROUTES.ADMIN_WORKSPACE,
+    );
+  }
+  const admin = authRes.value;
+  const tenantScope = admin.isMasterAdmin ? undefined : admin.tenantId;
+
   const { interviewId } = await params;
   const sp = (await searchParams) ?? {};
   const isEditMode = sp.mode === 'edit';
@@ -55,11 +60,19 @@ export async function AdminInterviewDetailPage({
   const dateTo = sp.dateTo && DATE_PARAM_RE.test(sp.dateTo) ? sp.dateTo : undefined;
 
   const [interview, sessionsResult, allSessionsCount, destinations, links] = await Promise.all([
-    getInterviewByIdForAdmin(interviewId),
-    listSessionsForAdmin({ interviewId, status, query, dateFrom, dateTo, page }),
-    listSessionsForAdmin({ interviewId, pageSize: 1 }),
-    listMaskedDestinations(),
-    listAllInterviewDestinationLinks(),
+    getInterviewByIdForAdmin(tenantScope, interviewId),
+    listSessionsForAdmin({
+      tenantId: tenantScope,
+      interviewId,
+      status,
+      query,
+      dateFrom,
+      dateTo,
+      page,
+    }),
+    listSessionsForAdmin({ tenantId: tenantScope, interviewId, pageSize: 1 }),
+    listMaskedDestinations(admin.tenantId),
+    listAllInterviewDestinationLinks(admin.tenantId),
   ]);
 
   if (!interview) notFound();
@@ -73,44 +86,28 @@ export async function AdminInterviewDetailPage({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div className="sticky top-14 z-15 -mx-6 border-b border-border/60 bg-background/95 px-6 py-3 backdrop-blur-sm">
-        <div className="flex flex-col gap-2">
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbLink render={<Link href={PAGE_ROUTES.ADMIN_HOME} prefetch={false} />}>
-                  Wawancara
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              {isEditMode ? (
-                <>
-                  <BreadcrumbItem>
-                    <BreadcrumbLink
-                      render={<Link href={detailPath} prefetch={false} />}
-                      className="max-w-xs truncate"
-                    >
-                      {interview.title}
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem>
-                    <BreadcrumbPage>Ubah Pertanyaan &amp; Webhook</BreadcrumbPage>
-                  </BreadcrumbItem>
-                </>
-              ) : (
-                <BreadcrumbItem>
-                  <BreadcrumbPage className="max-w-xs truncate">{interview.title}</BreadcrumbPage>
-                </BreadcrumbItem>
-              )}
-            </BreadcrumbList>
-          </Breadcrumb>
+      <AdminBreadcrumbOverride
+        items={
+          isEditMode
+            ? [
+                { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
+                { label: interview.title, href: detailPath },
+                { label: 'Ubah Pertanyaan & Webhook' },
+              ]
+            : [
+                { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
+                { label: interview.title },
+              ]
+        }
+      />
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <h1 className="truncate text-xl font-semibold tracking-tight">{interview.title}</h1>
-              <LiveInterviewBadge interviewId={interview.id} />
-            </div>
+      <div className="sticky top-14 z-15 -mx-6 border-b border-border/60 bg-background px-6">
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 py-2.5 lg:h-14 lg:flex-nowrap lg:py-0">
+          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
+            {interview.title}
+          </h1>
+          <div className="shrink-0">
+            <LiveInterviewBadge interviewId={interview.id} />
           </div>
         </div>
       </div>

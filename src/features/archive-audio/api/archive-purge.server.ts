@@ -27,7 +27,7 @@ import type { PurgeBackedUpSessionsInput } from './contracts';
 
 export interface PurgeBackedUpSessionsDeps {
   removeObjects: (items: StorageObjectRef[]) => Promise<void>;
-  resolveProtectedSessions?: () => Promise<Result<string[], AppError>>;
+  resolveProtectedSessions?: (tenantId?: string) => Promise<Result<string[], AppError>>;
 }
 
 export interface PurgeBackedUpSessionsResult {
@@ -49,7 +49,7 @@ async function defaultRemoveStorageObjects(items: StorageObjectRef[]): Promise<v
 
 const DEFAULT_PURGE_DEPS: PurgeBackedUpSessionsDeps = {
   removeObjects: defaultRemoveStorageObjects,
-  resolveProtectedSessions: resolveProtectedLiveSessionIds,
+  resolveProtectedSessions: (tenantId) => resolveProtectedLiveSessionIds(undefined, tenantId),
 };
 
 /**
@@ -59,15 +59,19 @@ const DEFAULT_PURGE_DEPS: PurgeBackedUpSessionsDeps = {
 export async function purgeBackedUpSessionsUseCase(
   input: PurgeBackedUpSessionsInput,
   deps: PurgeBackedUpSessionsDeps = DEFAULT_PURGE_DEPS,
+  tenantId?: string,
 ): Promise<Result<PurgeBackedUpSessionsResult, AppError>> {
-  const resolveProtected = deps.resolveProtectedSessions ?? resolveProtectedLiveSessionIds;
-  const protectedRes = await resolveProtected();
+  const resolveProtected =
+    deps.resolveProtectedSessions ??
+    ((tid?: string) => resolveProtectedLiveSessionIds(undefined, tid));
+  const protectedRes = await resolveProtected(tenantId);
   if (!protectedRes.ok) {
     return protectedRes;
   }
 
   const protectedSessionIds = protectedRes.value;
   const candidates = await listPurgeableBackedUpSessions({
+    tenantId,
     interviewIds: input.interviewIds,
     olderThanDays: input.olderThanDays,
     protectedSessionIds,
@@ -76,8 +80,8 @@ export async function purgeBackedUpSessionsUseCase(
 
   if (candidates.length === 0) {
     const [stats, dbStats] = await Promise.all([
-      getAudioStorageStats(undefined, protectedSessionIds),
-      getSupabaseDatabaseQuotaStats(protectedSessionIds),
+      getAudioStorageStats(undefined, protectedSessionIds, tenantId),
+      getSupabaseDatabaseQuotaStats(protectedSessionIds, tenantId),
     ]);
     return ok({
       deletedSessions: 0,
@@ -110,6 +114,7 @@ export async function purgeBackedUpSessionsUseCase(
   const { deletedSessions, deletedAnswers } = await deleteBackedUpSessionsTx(
     candidates.map((c) => c.sessionId),
     protectedSessionIds,
+    tenantId,
   );
 
   serverLogger.info('Purged backed-up sessions from database and storage', {
@@ -120,8 +125,8 @@ export async function purgeBackedUpSessionsUseCase(
   });
 
   const [stats, dbStats] = await Promise.all([
-    getAudioStorageStats(undefined, protectedSessionIds),
-    getSupabaseDatabaseQuotaStats(protectedSessionIds),
+    getAudioStorageStats(undefined, protectedSessionIds, tenantId),
+    getSupabaseDatabaseQuotaStats(protectedSessionIds, tenantId),
   ]);
 
   return ok({
@@ -136,7 +141,7 @@ export async function purgeBackedUpSessionsUseCase(
 
 export interface PurgeStorageDeps {
   removeObjects: (items: StorageObjectRef[]) => Promise<void>;
-  resolveProtectedSessions?: () => Promise<Result<string[], AppError>>;
+  resolveProtectedSessions?: (tenantId?: string) => Promise<Result<string[], AppError>>;
   listOrphans?: (options: { excludeSessionIds: Set<string> }) => Promise<StorageObjectRef[]>;
 }
 
@@ -170,17 +175,21 @@ async function defaultFindAllOrphanMedia(options: {
 export async function purgeAlreadyArchivedStorageUseCase(
   deps: PurgeStorageDeps = {
     removeObjects: defaultRemoveStorageObjects,
-    resolveProtectedSessions: resolveProtectedLiveSessionIds,
+    resolveProtectedSessions: (tenantId) => resolveProtectedLiveSessionIds(undefined, tenantId),
   },
+  tenantId?: string,
 ): Promise<Result<PurgeArchivedStorageResult, AppError>> {
-  const resolveProtected = deps.resolveProtectedSessions ?? resolveProtectedLiveSessionIds;
-  const protectedRes = await resolveProtected();
+  const resolveProtected =
+    deps.resolveProtectedSessions ??
+    ((tid?: string) => resolveProtectedLiveSessionIds(undefined, tid));
+  const protectedRes = await resolveProtected(tenantId);
   if (!protectedRes.ok) {
     return protectedRes;
   }
 
   const protectedSessionIds = protectedRes.value;
   const candidates = await listPurgeableArchivedAudio({
+    tenantId,
     limit: 500,
     protectedSessionIds,
   });
@@ -203,10 +212,13 @@ export async function purgeAlreadyArchivedStorageUseCase(
     });
   }
 
-  const findOrphans = deps.listOrphans ?? defaultFindAllOrphanMedia;
-  const orphanItems = await findOrphans({
-    excludeSessionIds: new Set(protectedSessionIds),
-  });
+  // Only global platform / Master Admin purges may sweep bucket-wide unreferenced orphans.
+  const orphanItems =
+    !tenantId || deps.listOrphans
+      ? await (deps.listOrphans ?? defaultFindAllOrphanMedia)({
+          excludeSessionIds: new Set(protectedSessionIds),
+        })
+      : [];
   if (orphanItems.length > 0) {
     await deps.removeObjects(orphanItems);
   }
@@ -215,6 +227,6 @@ export async function purgeAlreadyArchivedStorageUseCase(
     deletedCount: candidates.length + orphanItems.length,
     deletedOrphanCount: orphanItems.length,
     protectedActiveSessionsCount: protectedSessionIds.length,
-    stats: await getAudioStorageStats(undefined, protectedSessionIds),
+    stats: await getAudioStorageStats(undefined, protectedSessionIds, tenantId),
   });
 }

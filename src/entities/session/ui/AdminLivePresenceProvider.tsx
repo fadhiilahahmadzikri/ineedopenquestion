@@ -58,13 +58,22 @@ export function summarizePresenceState(state: Record<string, PresenceMeta[]>): {
   return { liveKeys, liveCountByInterviewId };
 }
 
-export function AdminLivePresenceProvider({ children }: { children: ReactNode }) {
+export function AdminLivePresenceProvider({
+  tenantId,
+  tenantIds,
+  children,
+}: {
+  tenantId: string;
+  tenantIds?: string[];
+  children: ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
   useEffect(() => {
     pathnameRef.current = pathname;
   }, [pathname]);
+
   const queryClient = useQueryClient();
   const [liveKeys, setLiveKeys] = useState<Set<string>>(() => new Set());
   const [liveCountByInterviewId, setLiveCountByInterviewId] = useState<Record<string, number>>(
@@ -74,6 +83,11 @@ export function AdminLivePresenceProvider({ children }: { children: ReactNode })
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dbListenersRef = useRef<Set<() => void>>(new Set());
 
+  const subscribedTenantKey = useMemo(() => {
+    const raw = tenantIds && tenantIds.length > 0 ? tenantIds : tenantId ? [tenantId] : [];
+    return [...new Set(raw.filter(Boolean))].sort().join(',');
+  }, [tenantId, tenantIds]);
+
   const subscribeDbChanges = useCallback((cb: () => void) => {
     dbListenersRef.current.add(cb);
     return () => {
@@ -82,26 +96,28 @@ export function AdminLivePresenceProvider({ children }: { children: ReactNode })
   }, []);
 
   useEffect(() => {
+    const targetTenants = subscribedTenantKey ? subscribedTenantKey.split(',') : [];
+    if (targetTenants.length === 0) return;
+
     const supabase = createSupabaseBrowserClient();
+    const channelStates = new Map<string, Record<string, PresenceMeta[]>>();
+    const connectedMap = new Map<string, boolean>();
 
-    const presenceChannel = supabase.channel(REALTIME_CHANNELS.INTERVIEW_PRESENCE, {
-      config: { presence: { enabled: true } },
-    });
-
-    const syncFromChannel = () => {
-      const state = presenceChannel.presenceState<PresenceMeta>();
-      const summary = summarizePresenceState(state);
+    const recomputeAggregatedState = () => {
+      const merged: Record<string, PresenceMeta[]> = {};
+      for (const state of channelStates.values()) {
+        for (const [key, metas] of Object.entries(state)) {
+          if (!merged[key]) {
+            merged[key] = metas;
+          } else {
+            merged[key] = [...merged[key]!, ...metas];
+          }
+        }
+      }
+      const summary = summarizePresenceState(merged);
       setLiveKeys(summary.liveKeys);
       setLiveCountByInterviewId(summary.liveCountByInterviewId);
     };
-
-    presenceChannel
-      .on('presence', { event: 'sync' }, syncFromChannel)
-      .on('presence', { event: 'join' }, syncFromChannel)
-      .on('presence', { event: 'leave' }, syncFromChannel)
-      .subscribe((status) => {
-        setConnected(status === 'SUBSCRIBED');
-      });
 
     const scheduleRefresh = () => {
       if (refreshTimerRef.current !== null) return;
@@ -123,29 +139,55 @@ export function AdminLivePresenceProvider({ children }: { children: ReactNode })
       }, 250);
     };
 
-    const dbChannel = supabase
-      .channel(REALTIME_CHANNELS.ADMIN_DB_CHANGES)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'interview_sessions' },
-        scheduleRefresh,
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'answers' },
-        scheduleRefresh,
-      )
-      .subscribe();
+    const channels = targetTenants.map((tid) => {
+      const channelName = REALTIME_CHANNELS.interviewPresenceForTenant(tid);
+      const ch = supabase.channel(channelName, {
+        config: { presence: { enabled: true } },
+      });
+
+      const syncFromChannel = (triggerRefresh: boolean) => {
+        channelStates.set(tid, ch.presenceState<PresenceMeta>());
+        recomputeAggregatedState();
+        if (triggerRefresh) {
+          scheduleRefresh();
+        }
+      };
+
+      ch.on('presence', { event: 'sync' }, () => syncFromChannel(false))
+        .on('presence', { event: 'join' }, () => syncFromChannel(true))
+        .on('presence', { event: 'leave' }, () => syncFromChannel(true))
+        .subscribe((status) => {
+          connectedMap.set(tid, status === 'SUBSCRIBED');
+          setConnected([...connectedMap.values()].some(Boolean));
+        });
+
+      return ch;
+    });
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        scheduleRefresh();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        scheduleRefresh();
+      }
+    }, 25_000);
 
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      clearInterval(intervalId);
       if (refreshTimerRef.current !== null) {
         clearTimeout(refreshTimerRef.current);
         refreshTimerRef.current = null;
       }
-      void supabase.removeChannel(presenceChannel).catch(() => {});
-      void supabase.removeChannel(dbChannel).catch(() => {});
+      for (const ch of channels) {
+        void supabase.removeChannel(ch).catch(() => {});
+      }
     };
-  }, [queryClient, router]);
+  }, [queryClient, router, subscribedTenantKey]);
 
   const value = useMemo<AdminLivePresenceContextValue>(
     () => ({ liveKeys, liveCountByInterviewId, connected, subscribeDbChanges }),

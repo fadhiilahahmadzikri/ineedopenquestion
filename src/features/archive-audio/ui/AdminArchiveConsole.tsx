@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   ActivityIcon,
@@ -10,8 +10,9 @@ import {
   MoreVerticalIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import type { AudioStorageStats, SupabaseDatabaseQuotaStats } from '@/entities/answer';
 import { useAdminLivePresence } from '@/entities/session';
-import { ApiHttpError } from '@/shared/api';
+import { ApiHttpError, type StorageProviderId } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { Button } from '@/shared/ui/button';
 import {
@@ -37,14 +38,27 @@ import { PurgeBackedUpSessionsDialog } from './PurgeBackedUpSessionsDialog';
 import { StorageDriverConfigCard } from './StorageDriverConfigCard';
 import { StorageUsageCard } from './StorageUsageCard';
 
+export interface ArchiveQuotaSlotProps {
+  stats: AudioStorageStats;
+  dbStats: SupabaseDatabaseQuotaStats;
+  activeProvider?: StorageProviderId;
+  storageAction: ReactNode;
+  databaseAction: ReactNode;
+  onRefresh: () => Promise<void>;
+}
+
 export function AdminArchiveConsole({
   initialOverview,
   initialStorageConfig,
   initialStorageError = null,
+  isPlatformAdmin = false,
+  renderQuotaSection,
 }: {
   initialOverview: ArchiveOverviewData;
   initialStorageConfig: AdminStorageConfigDto | null;
   initialStorageError?: string | null;
+  isPlatformAdmin?: boolean;
+  renderQuotaSection?: (ctx: ArchiveQuotaSlotProps) => ReactNode;
 }) {
   const { subscribeDbChanges } = useAdminLivePresence();
   const [overview, setOverview] = useState<ArchiveOverviewData>(initialOverview);
@@ -61,14 +75,16 @@ export function AdminArchiveConsole({
     try {
       const [next, nextStorage] = await Promise.all([
         fetchArchiveOverviewClient(),
-        fetchStorageConfigClient().catch((err) => {
-          setStorageError(
-            err instanceof ApiHttpError
-              ? err.message
-              : 'Gagal memuat konfigurasi penyedia penyimpanan.',
-          );
-          return null;
-        }),
+        isPlatformAdmin
+          ? fetchStorageConfigClient().catch((err) => {
+              setStorageError(
+                err instanceof ApiHttpError
+                  ? err.message
+                  : 'Gagal memuat konfigurasi penyedia penyimpanan.',
+              );
+              return null;
+            })
+          : Promise.resolve(null),
       ]);
       setOverview(next);
       if (nextStorage) {
@@ -80,7 +96,7 @@ export function AdminArchiveConsole({
         error instanceof ApiHttpError ? error.message : 'Gagal memuat ulang ringkasan arsip.',
       );
     }
-  }, []);
+  }, [isPlatformAdmin]);
 
   useEffect(
     () => subscribeDbChanges(() => void refreshOverview()),
@@ -115,7 +131,9 @@ export function AdminArchiveConsole({
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Penyimpanan &amp; Arsip Audio</h1>
           <p className="text-sm text-muted-foreground">
-            Atur driver penyimpanan aktif (R2 / Supabase), pantau kuota, dan kelola arsip.
+            {isPlatformAdmin
+              ? 'Agregat kapasitas seluruh tenant, driver penyimpanan aktif (R2 / Supabase), dan arsip.'
+              : 'Pantau kapasitas media workspace Anda, jalankan backup webhook, dan kelola arsip.'}
           </p>
         </div>
 
@@ -164,22 +182,26 @@ export function AdminArchiveConsole({
               <BellRingIcon aria-hidden="true" />
               {hasEnabledDestination ? 'Saluran Webhook' : 'Hubungkan Saluran Webhook'}
             </DropdownMenuItem>
-            <DropdownMenuItem render={<Link href={PAGE_ROUTES.ADMIN_SYSTEM} />}>
-              <ActivityIcon aria-hidden="true" />
-              Pemantauan Sistem &amp; Keepalive
-            </DropdownMenuItem>
+            {isPlatformAdmin ? (
+              <DropdownMenuItem render={<Link href={PAGE_ROUTES.ADMIN_SYSTEM} />}>
+                <ActivityIcon aria-hidden="true" />
+                Pemantauan Sistem &amp; Keepalive
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
-      <StorageDriverConfigCard
-        config={storageConfig}
-        loadError={storageError}
-        onUpdated={(next) => {
-          setStorageConfig(next);
-          setStorageError(null);
-        }}
-      />
+      {isPlatformAdmin ? (
+        <StorageDriverConfigCard
+          config={storageConfig}
+          loadError={storageError}
+          onUpdated={(next) => {
+            setStorageConfig(next);
+            setStorageError(null);
+          }}
+        />
+      ) : null}
 
       <StorageUsageCard
         stats={overview.stats}
@@ -188,6 +210,11 @@ export function AdminArchiveConsole({
         purging={purging}
         onPurgeAlreadyArchived={() => void handlePurgeArchived()}
         onOpenPurgeSessions={() => setPurgeSessionsModalOpen(true)}
+        renderQuotaGrid={
+          renderQuotaSection
+            ? (gridProps) => renderQuotaSection({ ...gridProps, onRefresh: refreshOverview })
+            : undefined
+        }
       />
 
       {overview.batches.length > 0 ? <ArchiveBatchHistory batches={overview.batches} /> : null}

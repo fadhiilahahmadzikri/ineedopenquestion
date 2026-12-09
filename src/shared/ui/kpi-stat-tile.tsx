@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/shared/lib/utils';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 
 type ShelterTone = 'neutral' | 'success' | 'warning' | 'danger';
@@ -8,14 +9,26 @@ interface KpiStatTileProps {
   value: ReactNode;
   icon: ReactNode;
   tone?: ShelterTone;
+  className?: string;
 }
 
 /**
  * Shared compact KPI summary tile matching the admin detail header paradigm.
  */
-export function KpiStatTile({ label, value, icon, tone = 'neutral' }: KpiStatTileProps) {
+export function KpiStatTile({
+  label,
+  value,
+  icon,
+  tone = 'neutral',
+  className,
+}: KpiStatTileProps) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3">
+    <div
+      className={cn(
+        'flex min-w-0 items-center gap-3 rounded-xl border border-border/60 bg-card p-3',
+        className,
+      )}
+    >
       <SkeuomorphicShelter size="md" tone={tone}>
         {icon}
       </SkeuomorphicShelter>

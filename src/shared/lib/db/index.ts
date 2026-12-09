@@ -29,8 +29,10 @@ export {
   sessionEvents,
   sessionEventsRelations,
   sessionStatusEnum,
+  socialLinks,
   storageProviderEnum,
   storageSettings,
   transcriptSourceEnum,
   transcriptStatusEnum,
+  workspaces,
 } from './schema';

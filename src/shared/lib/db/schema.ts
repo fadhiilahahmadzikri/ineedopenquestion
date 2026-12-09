@@ -50,18 +50,52 @@ export const archiveBatchStatusEnum = pgEnum('archive_batch_status', [
 ]);
 export const storageProviderEnum = pgEnum('storage_provider', ['r2', 'supabase']);
 
+export const workspaceStatusEnum = pgEnum('workspace_status', ['active', 'suspended']);
+
+export const workspaces = pgTable(
+  'workspaces',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    slug: text('slug'),
+    ownerClerkUserId: text('owner_clerk_user_id').notNull(),
+    isLegacyClaimable: boolean('is_legacy_claimable').notNull().default(false),
+    status: text('status').$type<'active' | 'suspended'>().notNull().default('active'),
+    suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+    suspendedReason: text('suspended_reason'),
+    suspendedByClerkUserId: text('suspended_by_clerk_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('workspaces_status_created_idx').on(table.status, table.createdAt),
+    check(
+      'workspaces_name_nonempty_chk',
+      sql`char_length(trim(${table.name})) between 1 and 120`,
+    ),
+    check('workspaces_status_chk', sql`${table.status} in ('active', 'suspended')`),
+  ],
+);
+
 export const interviews = pgTable(
   'interviews',
   {
     id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
     slug: text('slug').notNull().unique(),
     title: text('title').notNull(),
     status: interviewStatusEnum('status').notNull().default('draft'),
     definition: jsonb('definition').$type<Record<string, unknown>>().notNull(),
+    createdByClerkUserId: text('created_by_clerk_user_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [check('interviews_slug_format_chk', sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`)],
+  (table) => [
+    index('interviews_tenant_updated_idx').on(table.tenantId, table.updatedAt),
+    check('interviews_slug_format_chk', sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+  ],
 );
 
 export const interviewSessions = pgTable(
@@ -111,22 +145,35 @@ export const interviewSessions = pgTable(
   ],
 );
 
-export const archiveDestinations = pgTable('archive_destinations', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  name: text('name').notNull(),
-  platform: archivePlatformEnum('platform').notNull(),
-  encryptedConfig: text('encrypted_config').notNull(),
-  maskedTarget: text('masked_target').notNull(),
-  isEnabled: boolean('is_enabled').notNull().default(true),
-  createdBy: uuid('created_by'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const archiveDestinations = pgTable(
+  'archive_destinations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    platform: archivePlatformEnum('platform').notNull(),
+    encryptedConfig: text('encrypted_config').notNull(),
+    maskedTarget: text('masked_target').notNull(),
+    isEnabled: boolean('is_enabled').notNull().default(true),
+    createdBy: uuid('created_by'),
+    createdByClerkUserId: text('created_by_clerk_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('archive_destinations_tenant_created_idx').on(table.tenantId, table.createdAt),
+  ],
+);
 
 export const archiveBatches = pgTable(
   'archive_batches',
   {
     id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
     interviewId: uuid('interview_id').references(() => interviews.id, { onDelete: 'set null' }),
     destinationIds: uuid('destination_ids').array().notNull(),
     status: archiveBatchStatusEnum('status').notNull().default('sending'),
@@ -136,10 +183,12 @@ export const archiveBatches = pgTable(
     deletedFromStorage: boolean('deleted_from_storage').notNull().default(false),
     errorMessage: text('error_message'),
     createdBy: uuid('created_by'),
+    createdByClerkUserId: text('created_by_clerk_user_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp('completed_at', { withTimezone: true }),
   },
   (table) => [
+    index('archive_batches_tenant_created_idx').on(table.tenantId, table.createdAt),
     check('archive_batches_file_count_nonneg_chk', sql`${table.fileCount} >= 0`),
     check('archive_batches_bytes_nonneg_chk', sql`${table.totalAudioBytes} >= 0`),
     check('archive_batches_parts_nonneg_chk', sql`${table.zipPartCount} >= 0`),
@@ -242,9 +291,40 @@ export const storageSettings = pgTable(
     id: smallint('id').primaryKey().default(1),
     activeProvider: storageProviderEnum('active_provider').notNull().default('r2'),
     updatedBy: uuid('updated_by'),
+    updatedByClerkUserId: text('updated_by_clerk_user_id'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check('storage_settings_id_singleton_chk', sql`${table.id} = 1`)],
+);
+
+export const socialLinks = pgTable(
+  'social_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    subtitle: text('subtitle'),
+    url: text('url').notNull(),
+    platformKey: text('platform_key').notNull().default('website'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isEnabled: boolean('is_enabled').notNull().default(true),
+    createdBy: uuid('created_by'),
+    createdByClerkUserId: text('created_by_clerk_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('social_links_sort_idx').on(table.sortOrder, table.createdAt),
+    index('social_links_tenant_sort_idx').on(table.tenantId, table.sortOrder, table.createdAt),
+    check('social_links_url_http_chk', sql`${table.url} ~* '^https?://'`),
+    check(
+      'social_links_title_nonempty_chk',
+      sql`char_length(trim(${table.title})) between 1 and 80`,
+    ),
+    check('social_links_sort_order_nonneg_chk', sql`${table.sortOrder} >= 0`),
+  ],
 );
 
 export const dbBackupRuns = pgTable(

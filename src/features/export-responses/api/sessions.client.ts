@@ -11,6 +11,8 @@ import type {
 const adminSessionItemSchema = z.object({
   id: z.string(),
   presenceKey: z.string(),
+  tenantId: z.string().optional(),
+  tenantName: z.string().optional(),
   interviewId: z.string(),
   interviewTitle: z.string(),
   interviewSlug: z.string(),
@@ -108,6 +110,7 @@ const exportSessionsPageResponseSchema: z.ZodType<ExportSessionsPagePayload> = z
 });
 
 export interface ExportQueryParams {
+  tenantId?: string;
   interviewId?: string;
   sessionId?: string;
   status?: string;
@@ -121,6 +124,7 @@ export function fetchExportSessionsPageClient(
   signal?: AbortSignal,
 ): Promise<ExportSessionsPagePayload> {
   const qs = new URLSearchParams();
+  if (params.tenantId) qs.set('tenantId', params.tenantId);
   if (params.interviewId) qs.set('interviewId', params.interviewId);
   if (params.sessionId) qs.set('sessionId', params.sessionId);
   if (params.status) qs.set('status', params.status);
@@ -138,6 +142,7 @@ export function fetchAdminSessionsClient(
   signal?: AbortSignal,
 ): Promise<AdminSessionListResponse> {
   const qs = new URLSearchParams();
+  if (params.tenantId) qs.set('tenantId', params.tenantId);
   if (params.query?.trim()) qs.set('q', params.query.trim());
   if (params.status) qs.set('status', params.status);
   if (params.interviewId) qs.set('interviewId', params.interviewId);

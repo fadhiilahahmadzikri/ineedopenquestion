@@ -4,12 +4,17 @@ export const PAGE_ROUTES = {
   INTERVIEW_RUN: (slug: string) => `/i/${encodeURIComponent(slug)}/run`,
   INTERVIEW_DONE: (slug: string) => `/i/${encodeURIComponent(slug)}/done`,
   ADMIN_HOME: '/admin',
+  ADMIN_WORKSPACE: '/admin/workspace',
+  ADMIN_TENANTS: '/admin/tenants',
   ADMIN_INTERVIEW_NEW: '/admin/interviews/new',
   ADMIN_SESSIONS: '/admin/sessions',
+  ADMIN_SOCIALS: '/admin/socials',
   ADMIN_WEBHOOKS: '/admin/webhooks',
   ADMIN_ARCHIVE: '/admin/archive',
   ADMIN_SYSTEM: '/admin/system',
   ADMIN_LOGIN: '/admin/login',
+  SIGN_IN: '/sign-in',
+  SIGN_UP: '/sign-up',
   PRIVACY: '/privacy',
   TERMS: '/terms',
   ADMIN_INTERVIEW: (interviewId: string) => `/admin/interviews/${encodeURIComponent(interviewId)}`,
@@ -46,6 +51,23 @@ export const API_ROUTES = {
   ADMIN_SESSION_SELFIE: (sessionId: string, download?: boolean) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}/selfie${download ? '?download=1' : ''}`,
   ADMIN_STORAGE_CONFIG: '/api/admin/storage/config',
+  ADMIN_STORAGE_OBJECTS: (provider: string) =>
+    `/api/admin/storage/objects?provider=${encodeURIComponent(provider)}`,
+  ADMIN_STORAGE_OBJECT_CONTENT: (
+    provider: string,
+    kind: 'audio' | 'image',
+    key: string,
+    download?: boolean,
+  ) =>
+    `/api/admin/storage/objects/content?provider=${encodeURIComponent(provider)}&kind=${encodeURIComponent(kind)}&key=${encodeURIComponent(key)}${download ? '&download=1' : ''}`,
+  ADMIN_STORAGE_OBJECTS_UPLOAD_URL: '/api/admin/storage/objects/upload-url',
+  ADMIN_STORAGE_OBJECTS_UPDATE: '/api/admin/storage/objects/update',
+  ADMIN_STORAGE_OBJECTS_PURGE: '/api/admin/storage/objects/purge',
+  ADMIN_DATABASE_TABLES: '/api/admin/database/tables',
+  ADMIN_DATABASE_TABLE_ROWS: (table: string) =>
+    `/api/admin/database/tables/${encodeURIComponent(table)}/rows`,
+  ADMIN_DATABASE_TABLE_DELETE: (table: string) =>
+    `/api/admin/database/tables/${encodeURIComponent(table)}/delete`,
   ADMIN_ANSWER_TRANSCRIBE: (sessionId: string, answerId: string) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/transcribe`,
   ADMIN_INTERVIEWS_PUBLISH: '/api/admin/interviews/publish',
@@ -70,6 +92,10 @@ export const API_ROUTES = {
   ADMIN_ARCHIVE_GDRIVE_AUTH: '/api/admin/archive/google-drive/auth',
   ADMIN_ARCHIVE_GDRIVE_CALLBACK: '/api/admin/archive/google-drive/callback',
   ADMIN_SYSTEM_STATUS: '/api/admin/system/status',
+  ADMIN_TENANTS: '/api/admin/tenants',
+  ADMIN_TENANT_STATUS: (tenantId: string) => `/api/admin/tenants/${encodeURIComponent(tenantId)}`,
+  ADMIN_SOCIALS: '/api/admin/socials',
+  ADMIN_SOCIAL: (socialId: string) => `/api/admin/socials/${encodeURIComponent(socialId)}`,
   ADMIN_SYSTEM_KEEPALIVE_PING: '/api/admin/system/keepalive/ping',
   ADMIN_SYSTEM_BACKUP_TRIGGER: '/api/admin/system/backup/trigger',
   BACKUP_REPORT: '/api/backup/report',

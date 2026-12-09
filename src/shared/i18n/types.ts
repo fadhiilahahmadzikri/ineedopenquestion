@@ -142,5 +142,7 @@ export interface TranslationDictionary {
   branchChangeConfirm: string;
   doneDefaultTitle: string;
   doneDefaultMessage: string;
+  doneLeavePageHint: string;
+  doneSocialLinksHeading: string;
   errors: Record<string, string>;
 }

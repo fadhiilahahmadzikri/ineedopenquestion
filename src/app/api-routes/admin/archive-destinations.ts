@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   createDestinationSchema,
   createDestinationUseCase,
@@ -14,18 +15,24 @@ import {
   parseJsonBody,
   parseUuidParam,
   problemResponse,
-  requireAdminRoute,
+  requireTenantPermissionRoute,
 } from '../_lib/handler';
 
 export async function adminArchiveCreateDestinationHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.WEBHOOKS_MANAGE, {
+    checkOrigin: true,
+  });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const parsed = await parseJsonBody(request, createDestinationSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const res = await createDestinationUseCase(admin.value.userId, parsed.value);
+  const res = await createDestinationUseCase(
+    admin.value.tenantId,
+    admin.value.userId,
+    parsed.value,
+  );
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value, { status: 201 });
@@ -36,7 +43,9 @@ export async function adminArchiveUpdateDestinationHandler(
   context: { params: Promise<{ destinationId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.WEBHOOKS_MANAGE, {
+    checkOrigin: true,
+  });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { destinationId } = await context.params;
@@ -51,7 +60,11 @@ export async function adminArchiveUpdateDestinationHandler(
   const parsed = await parseJsonBody(request, updateDestinationSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const res = await updateDestinationEnabledUseCase(id, parsed.value.isEnabled);
+  const res = await updateDestinationEnabledUseCase(
+    admin.value.tenantId,
+    id,
+    parsed.value.isEnabled,
+  );
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value);
@@ -62,7 +75,9 @@ export async function adminArchiveDeleteDestinationHandler(
   context: { params: Promise<{ destinationId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.WEBHOOKS_MANAGE, {
+    checkOrigin: true,
+  });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { destinationId } = await context.params;
@@ -74,7 +89,7 @@ export async function adminArchiveDeleteDestinationHandler(
     );
   }
 
-  const res = await deleteDestinationUseCase(id);
+  const res = await deleteDestinationUseCase(admin.value.tenantId, id);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return new NextResponse(null, { status: 204 });
@@ -85,7 +100,9 @@ export async function adminArchiveTestDestinationHandler(
   context: { params: Promise<{ destinationId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.WEBHOOKS_MANAGE, {
+    checkOrigin: true,
+  });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { destinationId } = await context.params;
@@ -97,7 +114,7 @@ export async function adminArchiveTestDestinationHandler(
     );
   }
 
-  const res = await testDestinationConnectionUseCase(id);
+  const res = await testDestinationConnectionUseCase(admin.value.tenantId, id);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json({ ok: true });

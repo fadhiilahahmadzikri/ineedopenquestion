@@ -1,12 +1,17 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   beginGoogleDriveOAuthUseCase,
   completeGoogleDriveOAuthUseCase,
   GDRIVE_OAUTH_STATE_COOKIE,
 } from '@/features/archive-audio/server';
 import { PAGE_ROUTES } from '@/shared/config';
-import { getRequestId, problemResponse, requireAdminRoute } from '../_lib/handler';
+import {
+  getRequestId,
+  problemResponse,
+  requireTenantPermissionRoute,
+} from '../_lib/handler';
 
 function redirectToWebhooks(request: NextRequest, params: Record<string, string>) {
   const url = new URL(PAGE_ROUTES.ADMIN_WEBHOOKS, request.nextUrl.origin);
@@ -18,12 +23,13 @@ function redirectToWebhooks(request: NextRequest, params: Record<string, string>
 
 export async function adminGoogleDriveAuthHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request);
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.WEBHOOKS_MANAGE);
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const search = request.nextUrl.searchParams;
   const started = await beginGoogleDriveOAuthUseCase({
     requestOrigin: request.nextUrl.origin,
+    tenantId: admin.value.tenantId,
     adminUserId: admin.value.userId,
     name: search.get('name') ?? undefined,
     folderName: search.get('folderName') ?? undefined,
@@ -49,9 +55,14 @@ export async function adminGoogleDriveAuthHandler(request: NextRequest) {
 }
 
 export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
-  const admin = await requireAdminRoute(request);
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.WEBHOOKS_MANAGE);
   if (!admin.ok) {
-    return NextResponse.redirect(new URL(PAGE_ROUTES.ADMIN_LOGIN, request.nextUrl.origin));
+    return NextResponse.redirect(
+      new URL(
+        admin.error.code === 'unauthorized' ? PAGE_ROUTES.SIGN_IN : PAGE_ROUTES.ADMIN_WORKSPACE,
+        request.nextUrl.origin,
+      ),
+    );
   }
 
   const search = request.nextUrl.searchParams;
@@ -70,6 +81,7 @@ export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
   const cookieValue = request.cookies.get(GDRIVE_OAUTH_STATE_COOKIE)?.value;
 
   const completed = await completeGoogleDriveOAuthUseCase({
+    tenantId: admin.value.tenantId,
     adminUserId: admin.value.userId,
     code,
     stateParam,

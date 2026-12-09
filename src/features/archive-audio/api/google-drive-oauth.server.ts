@@ -11,6 +11,7 @@ export const GDRIVE_OAUTH_STATE_COOKIE = 'oq_gdrive_oauth_state';
 
 interface OAuthStatePayload {
   nonce: string;
+  tenantId: string;
   adminUserId: string;
   name: string;
   folderName: string;
@@ -39,7 +40,7 @@ function verifySignedState(token: string | undefined, pepper: string): OAuthStat
 
   try {
     const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as OAuthStatePayload;
-    if (!parsed.nonce || !parsed.adminUserId || Date.now() > parsed.exp) return null;
+    if (!parsed.nonce || !parsed.tenantId || !parsed.adminUserId || Date.now() > parsed.exp) return null;
     return parsed;
   } catch {
     return null;
@@ -48,6 +49,7 @@ function verifySignedState(token: string | undefined, pepper: string): OAuthStat
 
 export async function beginGoogleDriveOAuthUseCase(input: {
   requestOrigin: string;
+  tenantId: string;
   adminUserId: string;
   name?: string;
   folderName?: string;
@@ -68,7 +70,10 @@ export async function beginGoogleDriveOAuthUseCase(input: {
   let resolvedFolder = input.folderName?.trim() || 'open-question-backup';
 
   if (input.reconnectDestinationId) {
-    const existing = await listDecryptedDestinationsByIds([input.reconnectDestinationId]);
+    const existing = await listDecryptedDestinationsByIds(
+      [input.reconnectDestinationId],
+      input.tenantId,
+    );
     const target = existing[0];
     if (!target || target.config.platform !== 'google_drive') {
       return err(
@@ -83,6 +88,7 @@ export async function beginGoogleDriveOAuthUseCase(input: {
   const nonce = randomBytes(16).toString('base64url');
   const payload: OAuthStatePayload = {
     nonce,
+    tenantId: input.tenantId,
     adminUserId: input.adminUserId,
     name: resolvedName.slice(0, 80),
     folderName: resolvedFolder.slice(0, 80),
@@ -108,6 +114,7 @@ export async function beginGoogleDriveOAuthUseCase(input: {
 }
 
 export async function completeGoogleDriveOAuthUseCase(input: {
+  tenantId: string;
   adminUserId: string;
   code: string;
   stateParam: string;
@@ -122,6 +129,7 @@ export async function completeGoogleDriveOAuthUseCase(input: {
   if (
     !state ||
     state.nonce !== input.stateParam ||
+    state.tenantId !== input.tenantId ||
     state.adminUserId !== input.adminUserId
   ) {
     return err(
@@ -181,6 +189,7 @@ export async function completeGoogleDriveOAuthUseCase(input: {
   }
 
   const saved = await upsertGoogleDriveDestinationUseCase({
+    tenantId: input.tenantId,
     adminUserId: input.adminUserId,
     name: state.name,
     folderName: state.folderName,

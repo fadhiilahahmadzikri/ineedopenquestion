@@ -92,14 +92,16 @@ export async function setActiveStorageProvider(
     .values({
       id: 1,
       activeProvider: provider,
-      updatedBy: adminUserId,
+      updatedBy: null,
+      updatedByClerkUserId: adminUserId,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: storageSettings.id,
       set: {
         activeProvider: provider,
-        updatedBy: adminUserId,
+        updatedBy: null,
+        updatedByClerkUserId: adminUserId,
         updatedAt: now,
       },
     })

@@ -7,14 +7,22 @@ import {
   interviewArchiveDestinations,
   interviews,
   interviewSessions,
+  workspaces,
 } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { estimateInterviewMinutes } from '../model/progress';
-import { interviewSchema, type InterviewDefinition } from '../model/schema';
+import {
+  interviewSchema,
+  formatSelfieAspectLabel,
+  resolveSelfieConfig,
+  type InterviewDefinition,
+  type SelfieMode,
+} from '../model/schema';
 
 export interface PublishedInterviewRecord {
   interviewId: string;
+  tenantId: string;
   slug: string;
   title: string;
   definition: InterviewDefinition;
@@ -22,6 +30,8 @@ export interface PublishedInterviewRecord {
 
 export interface AdminInterviewSummary {
   id: string;
+  tenantId: string;
+  tenantName: string;
   slug: string;
   title: string;
   description: string | null;
@@ -31,6 +41,8 @@ export interface AdminInterviewSummary {
   sessionCount: number;
   completedCount: number;
   activeWebhookCount: number;
+  selfieMode: SelfieMode;
+  selfieAspectRatio: string;
   updatedAt: string;
 }
 
@@ -41,36 +53,63 @@ export async function getPublishedInterviewBySlug(
   const [row] = await db
     .select({
       interviewId: interviews.id,
+      tenantId: interviews.tenantId,
       slug: interviews.slug,
       title: interviews.title,
       definition: interviews.definition,
     })
     .from(interviews)
-    .where(and(eq(interviews.slug, slug), eq(interviews.status, 'published')))
+    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
+    .where(
+      and(
+        eq(interviews.slug, slug),
+        eq(interviews.status, 'published'),
+        eq(workspaces.status, 'active'),
+      ),
+    )
     .limit(1);
 
   if (!row) return null;
 
   return {
     interviewId: row.interviewId,
+    tenantId: row.tenantId,
     slug: row.slug,
     title: row.title,
     definition: interviewSchema.parse(row.definition),
   };
 }
 
-export async function getInterviewByIdForAdmin(interviewId: string): Promise<{
+export async function getInterviewByIdForAdmin(
+  tenantId: string | undefined,
+  interviewId: string,
+): Promise<{
   id: string;
+  tenantId: string;
+  tenantName: string;
   slug: string;
   title: string;
   status: 'draft' | 'published' | 'archived';
   definition: InterviewDefinition | null;
 } | null> {
   const db = getDb();
+  const conds = [eq(interviews.id, interviewId)];
+  if (tenantId) {
+    conds.push(eq(interviews.tenantId, tenantId));
+  }
   const [row] = await db
-    .select()
+    .select({
+      id: interviews.id,
+      tenantId: interviews.tenantId,
+      tenantName: workspaces.name,
+      slug: interviews.slug,
+      title: interviews.title,
+      status: interviews.status,
+      definition: interviews.definition,
+    })
     .from(interviews)
-    .where(eq(interviews.id, interviewId))
+    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
+    .where(and(...conds))
     .limit(1);
 
   if (!row) return null;
@@ -78,6 +117,8 @@ export async function getInterviewByIdForAdmin(interviewId: string): Promise<{
   const parsed = interviewSchema.safeParse(row.definition);
   return {
     id: row.id,
+    tenantId: row.tenantId,
+    tenantName: row.tenantName,
     slug: row.slug,
     title: row.title,
     status: row.status,
@@ -91,10 +132,14 @@ export interface ListInterviewsFilter {
 }
 
 export async function listInterviewsForAdmin(
+  tenantId: string | undefined,
   filters: ListInterviewsFilter = {},
 ): Promise<AdminInterviewSummary[]> {
   const db = getDb();
   const conditions = [];
+  if (tenantId) {
+    conditions.push(eq(interviews.tenantId, tenantId));
+  }
   if (filters.status) {
     conditions.push(eq(interviews.status, filters.status));
   }
@@ -104,11 +149,20 @@ export async function listInterviewsForAdmin(
     conditions.push(or(ilike(interviews.title, pattern), ilike(interviews.slug, pattern)));
   }
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const destConditions = [
+    eq(interviewArchiveDestinations.isActive, true),
+    eq(archiveDestinations.isEnabled, true),
+  ];
+  if (tenantId) {
+    destConditions.push(eq(archiveDestinations.tenantId, tenantId));
+  }
 
   const [rows, webhookCounts] = await Promise.all([
     db
       .select({
         id: interviews.id,
+        tenantId: interviews.tenantId,
+        tenantName: workspaces.name,
         slug: interviews.slug,
         title: interviews.title,
         status: interviews.status,
@@ -118,9 +172,10 @@ export async function listInterviewsForAdmin(
         completedCount: sql<number>`count(${interviewSessions.id}) filter (where ${interviewSessions.status} = 'completed')::int`,
       })
       .from(interviews)
+      .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
       .leftJoin(interviewSessions, eq(interviewSessions.interviewId, interviews.id))
       .where(whereClause)
-      .groupBy(interviews.id)
+      .groupBy(interviews.id, workspaces.id)
       .orderBy(desc(interviews.updatedAt)),
     db
       .select({
@@ -132,12 +187,7 @@ export async function listInterviewsForAdmin(
         archiveDestinations,
         eq(interviewArchiveDestinations.destinationId, archiveDestinations.id),
       )
-      .where(
-        and(
-          eq(interviewArchiveDestinations.isActive, true),
-          eq(archiveDestinations.isEnabled, true),
-        ),
-      )
+      .where(and(...destConditions))
       .groupBy(interviewArchiveDestinations.interviewId),
   ]);
 
@@ -146,8 +196,11 @@ export async function listInterviewsForAdmin(
   return rows.map((r) => {
     const parsedDef = r.definition ? interviewSchema.safeParse(r.definition) : null;
     const def = parsedDef?.success ? parsedDef.data : null;
+    const selfie = def ? resolveSelfieConfig(def) : null;
     return {
       id: r.id,
+      tenantId: r.tenantId,
+      tenantName: r.tenantName,
       slug: r.slug,
       title: r.title,
       description: def?.description ?? null,
@@ -159,20 +212,26 @@ export async function listInterviewsForAdmin(
       sessionCount: r.sessionCount,
       completedCount: r.completedCount,
       activeWebhookCount: webhookCountMap.get(r.id) ?? 0,
+      selfieMode: selfie?.mode ?? 'disabled',
+      selfieAspectRatio: def ? formatSelfieAspectLabel(def) : '1:1',
       updatedAt: r.updatedAt.toISOString(),
     };
   });
 }
 
 export async function updateInterviewStatus(
+  tenantId: string | undefined,
   interviewId: string,
   status: 'published' | 'archived',
 ): Promise<Result<{ id: string; status: 'published' | 'archived' }, AppError>> {
   const db = getDb();
+  const conds = [eq(interviews.id, interviewId)];
+  if (tenantId) conds.push(eq(interviews.tenantId, tenantId));
+
   const [updated] = await db
     .update(interviews)
     .set({ status, updatedAt: new Date() })
-    .where(eq(interviews.id, interviewId))
+    .where(and(...conds))
     .returning({ id: interviews.id, status: interviews.status });
 
   if (!updated) {
@@ -181,26 +240,43 @@ export async function updateInterviewStatus(
   return ok({ id: updated.id, status });
 }
 
-export async function deleteInterviewGraphTx(interviewId: string): Promise<boolean> {
+export async function deleteInterviewGraphTx(
+  tenantId: string | undefined,
+  interviewId: string,
+): Promise<boolean> {
   const db = getDb();
   return db.transaction(async (tx) => {
+    const conds = [eq(interviews.id, interviewId)];
+    if (tenantId) conds.push(eq(interviews.tenantId, tenantId));
+
     const deleted = await tx
       .delete(interviews)
-      .where(eq(interviews.id, interviewId))
-      .returning({ id: interviews.id });
+      .where(and(...conds))
+      .returning({ id: interviews.id, tenantId: interviews.tenantId });
 
-    if (deleted.length === 0) {
+    const deletedRow = deleted[0];
+    if (!deletedRow) {
       return false;
     }
 
-    await tx.delete(archiveBatches).where(eq(archiveBatches.interviewId, interviewId));
+    await tx
+      .delete(archiveBatches)
+      .where(
+        and(
+          eq(archiveBatches.tenantId, deletedRow.tenantId),
+          eq(archiveBatches.interviewId, interviewId),
+        ),
+      );
     return true;
   });
 }
 
 export async function saveInterviewDefinition(
+  tenantId: string,
+  actorUserId: string,
   def: InterviewDefinition,
   targetInterviewId?: string,
+  options?: { allowCrossTenantUpdate?: boolean },
 ): Promise<Result<{ interviewId: string; slug: string }, AppError>> {
   const db = getDb();
   const definitionJson = def as unknown as Record<string, unknown>;
@@ -211,7 +287,11 @@ export async function saveInterviewDefinition(
           await tx
             .select()
             .from(interviews)
-            .where(eq(interviews.id, targetInterviewId))
+            .where(
+              options?.allowCrossTenantUpdate
+                ? eq(interviews.id, targetInterviewId)
+                : and(eq(interviews.tenantId, tenantId), eq(interviews.id, targetInterviewId)),
+            )
             .limit(1)
         )[0]
       : (
@@ -224,6 +304,16 @@ export async function saveInterviewDefinition(
 
     if (targetInterviewId && !existing) {
       return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
+    }
+
+    if (!targetInterviewId && existing && existing.tenantId !== tenantId && !options?.allowCrossTenantUpdate) {
+      return err(
+        appError(
+          ERROR_CODES.VALIDATION_ERROR,
+          `Alamat tautan "/i/${def.slug}" sudah dipakai workspace lain.`,
+          409,
+        ),
+      );
     }
 
     if (existing && existing.slug !== def.slug) {
@@ -248,10 +338,12 @@ export async function saveInterviewDefinition(
       const [created] = await tx
         .insert(interviews)
         .values({
+          tenantId,
           slug: def.slug,
           title: def.title,
           status: 'published',
           definition: definitionJson,
+          createdByClerkUserId: actorUserId,
         })
         .returning({ id: interviews.id, slug: interviews.slug });
 
@@ -278,18 +370,21 @@ export async function saveInterviewDefinition(
 }
 
 export async function saveQuestionAudioSrt(
+  tenantId: string | undefined,
   interviewId: string,
   questionId: string,
   srt: string,
   cacheKey?: string,
 ): Promise<Result<{ saved: boolean }, AppError>> {
   const db = getDb();
+  const conds = [eq(interviews.id, interviewId)];
+  if (tenantId) conds.push(eq(interviews.tenantId, tenantId));
 
   return db.transaction(async (tx) => {
     const [existing] = await tx
       .select({ id: interviews.id, definition: interviews.definition })
       .from(interviews)
-      .where(eq(interviews.id, interviewId))
+      .where(and(...conds))
       .limit(1);
 
     if (!existing) {

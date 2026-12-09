@@ -99,4 +99,56 @@ describe('RetroGhostBubble kinetic audio-synced subtitles', () => {
     expect(finalBx + hugWidth * 0.44).toBeCloseTo(200, 1);
     expect(finalBy + hugHeight).toBeCloseTo(crownY + 2.5, 1);
   });
+
+  it('uses fluid 96vw HUG sizing without width locking and fits full sentences on one subtitle page', () => {
+    const sentence =
+      'Kalau boleh tahu, apa pekerjaan atau kegiatan sehari-hari Bapak atau Ibu saat ini?';
+    const words = sentence.split(' ').map((text, idx) => ({
+      text,
+      startSec: idx * 0.25,
+      endSec: (idx + 1) * 0.25,
+    }));
+
+    const { container } = render(
+      <RetroGhostBubble
+        bubbleWrapRef={createRef<HTMLDivElement>()}
+        positioning="viewport"
+        bubble={{
+          id: 'b-long-sentence',
+          variant: 'subtitle',
+          text: sentence,
+          tailSide: 'center',
+          words,
+          cueStartSec: 0,
+          cueEndSec: 4,
+          currentTimeSec: 3.5,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Kalau')).toBeInTheDocument();
+    expect(screen.getByText('sehari-hari')).toBeInTheDocument();
+    expect(screen.getByText('ini?')).toBeInTheDocument();
+
+    const measureEl = container.querySelector('.max-w-\\[96vw\\]');
+    expect(measureEl).not.toBeNull();
+    expect(measureEl).toHaveClass('w-fit', 'min-w-[72px]');
+    expect(measureEl?.parentElement).not.toHaveAttribute('style');
+
+    const mobileClamped = computeBubbleTransform({
+      posX: 180,
+      crownScreenY: 160,
+      clampedZ: 0,
+      depthScale: 1,
+      tailSide: 'center',
+      tipRatioX: 0.44,
+      vw: 360,
+      vh: 720,
+      bubbleWidth: 345,
+      bubbleHeight: 52,
+    });
+    const clampedMatch = mobileClamped.transform.match(/translate3d\(([-\d.]+)px,/);
+    expect(clampedMatch).not.toBeNull();
+    expect(Number(clampedMatch![1])).toBeGreaterThanOrEqual(7);
+  });
 });

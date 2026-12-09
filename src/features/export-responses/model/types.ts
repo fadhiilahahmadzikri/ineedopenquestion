@@ -16,6 +16,8 @@ export interface SessionAnswersResponse {
 export interface AdminSessionListItemDto {
   id: string;
   presenceKey: string;
+  tenantId?: string;
+  tenantName?: string;
   interviewId: string;
   interviewTitle: string;
   interviewSlug: string;
@@ -38,6 +40,7 @@ export interface AdminSessionListResponse {
 }
 
 export interface AdminSessionsQueryParams {
+  tenantId?: string;
   interviewId?: string;
   status?: string;
   query?: string;

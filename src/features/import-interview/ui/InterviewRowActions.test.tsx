@@ -30,7 +30,7 @@ describe('InterviewRowActions', () => {
     vi.clearAllMocks();
   });
 
-  it('renders icon-only tooltip actions and allows hard delete even when sessions exist', async () => {
+  it('wraps row actions inside a MoreVert context menu and allows hard delete even when sessions exist', async () => {
     const user = userEvent.setup();
     render(
       <TooltipProvider>
@@ -46,16 +46,19 @@ describe('InterviewRowActions', () => {
       </TooltipProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Salin tautan narasumber' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Buka halaman narasumber' })).toHaveAttribute(
-      'href',
-      '/i/survei-pasien',
-    );
-    const deleteBtn = screen.getByRole('button', { name: 'Hapus permanen' });
-    expect(deleteBtn).toBeEnabled();
+    const trigger = screen.getByRole('button', { name: 'Menu aksi Survei Pasien' });
+    expect(screen.queryByText('Salin tautan narasumber')).not.toBeInTheDocument();
 
-    await user.click(deleteBtn);
-    expect(screen.getByText(/5 sesi jawaban/i)).toBeInTheDocument();
+    await user.click(trigger);
+
+    expect(await screen.findByText('Salin tautan narasumber')).toBeInTheDocument();
+    expect(screen.getByText('Buka halaman narasumber')).toBeInTheDocument();
+    expect(screen.getByText('Sembunyikan wawancara')).toBeInTheDocument();
+
+    const deleteItem = screen.getByText('Hapus permanen');
+    await user.click(deleteItem);
+
+    expect(await screen.findByText(/5 sesi jawaban/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Hapus Permanen' }));
     await waitFor(() => {

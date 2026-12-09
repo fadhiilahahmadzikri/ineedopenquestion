@@ -378,46 +378,64 @@ describe('InterviewStage background transcription and saved-answer flow', () => 
     expect(onCancelEdit).not.toHaveBeenCalled();
   });
 
-  it('hides center heading when audio and SRT exist, shows SRT cue during playback, and replays from drawer', async () => {
+  it('hides bottom action controls while prompt audio is playing, then reveals them and allows drawer replay after audio finishes', async () => {
     const user = userEvent.setup();
     const onReplay = vi.fn();
 
-    render(
-      <InterviewStage
-        sessionId="11111111-1111-4111-8111-111111111111"
-        definition={DEFINITION}
-        targetQuestion={{
-          id: 'q1',
-          type: 'open',
-          prompt: 'Bagaimana pelayanan kami?',
-          helper: 'Sebutkan pengalaman singkat.',
-          promptAudioUrl: 'https://drive.google.com/file/d/abc123/view',
-          promptAudioSrt: '1\n00:00:00,000 --> 00:00:02,500\nHalo, bagaimana pelayanan kami?',
-          next: 'end',
-        }}
-        activeForFlow={[]}
-        existingAnswer={null}
-        isEditing={false}
-        outboxPendingCount={0}
-        outboxFailedCount={0}
-        outboxFirstFailedCode={null}
-        hasPromptAudio
-        isPromptAudioPlaying
-        promptAudioTimeSec={2.4}
-        onReplayPromptAudio={onReplay}
-        onStopPromptAudio={vi.fn()}
-        onRetryOutbox={vi.fn()}
-        onCommitAnswer={vi.fn()}
-        onCancelEdit={vi.fn()}
-      />,
+    const baseProps = {
+      sessionId: '11111111-1111-4111-8111-111111111111',
+      definition: DEFINITION,
+      targetQuestion: {
+        id: 'q1',
+        type: 'open' as const,
+        prompt: 'Bagaimana pelayanan kami?',
+        helper: 'Sebutkan pengalaman singkat.',
+        promptAudioUrl: 'https://drive.google.com/file/d/abc123/view',
+        promptAudioSrt: '1\n00:00:00,000 --> 00:00:02,500\nHalo, bagaimana pelayanan kami?',
+        next: 'end',
+      },
+      activeForFlow: [],
+      existingAnswer: null,
+      isEditing: false,
+      outboxPendingCount: 0,
+      outboxFailedCount: 0,
+      outboxFirstFailedCode: null,
+      hasPromptAudio: true,
+      promptAudioTimeSec: 2.4,
+      onReplayPromptAudio: onReplay,
+      onStopPromptAudio: vi.fn(),
+      onRetryOutbox: vi.fn(),
+      onCommitAnswer: vi.fn(),
+      onCancelEdit: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <InterviewStage {...baseProps} isPromptAudioPlaying hasPromptAudioFinished={false} />,
     );
+
+    const sprite = screen.getByRole('img', { name: 'Maskot pendamping pertanyaan' });
+    expect(sprite).toHaveStyle({
+      '--ghost-mobile': '204px',
+      '--ghost-desktop': '236px',
+    });
 
     const heading = screen.getByRole('heading', { name: 'Bagaimana pelayanan kami?' });
     expect(heading).toHaveClass('sr-only');
     expect(screen.getByText('Halo,')).toBeInTheDocument();
     expect(screen.getByText('kami?')).toBeInTheDocument();
 
+    expect(screen.queryByRole('button', { name: 'Lihat Teks Pertanyaan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ketuk untuk menjawab' })).not.toBeInTheDocument();
+
+    rerender(
+      <InterviewStage {...baseProps} isPromptAudioPlaying={false} hasPromptAudioFinished />,
+    );
+
     const viewTextBtn = screen.getByRole('button', { name: 'Lihat Teks Pertanyaan' });
+    expect(viewTextBtn).toHaveClass('min-h-11', 'hover:bg-transparent');
+    expect(viewTextBtn).not.toHaveClass('border-border');
+    expect(screen.getByRole('button', { name: 'Ketuk untuk menjawab' })).toBeInTheDocument();
+
     await user.click(viewTextBtn);
 
     expect(await screen.findByText('Teks Pertanyaan')).toBeInTheDocument();

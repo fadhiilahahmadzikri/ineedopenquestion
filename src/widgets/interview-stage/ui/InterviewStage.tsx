@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { FileTextIcon } from 'lucide-react';
+import { FileTextIcon, RotateCcwIcon, Volume2Icon } from 'lucide-react';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import type { ActiveAnswer, InterviewDefinition, Question } from '@/entities/interview';
 import { QuestionCard } from '@/entities/question';
@@ -43,6 +43,9 @@ interface InterviewStageProps {
   outboxFirstFailedCode: string | null;
   hasPromptAudio?: boolean;
   isPromptAudioPlaying?: boolean;
+  isPromptAudioBlocked?: boolean;
+  promptAudioLoadFailed?: boolean;
+  hasPromptAudioFinished?: boolean;
   promptAudioTimeSec?: number;
   promptAudioWords?: readonly TimedSrtWord[];
   onReplayPromptAudio?: () => void;
@@ -66,6 +69,9 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       outboxFirstFailedCode,
       hasPromptAudio = false,
       isPromptAudioPlaying = false,
+      isPromptAudioBlocked = false,
+      promptAudioLoadFailed = false,
+      hasPromptAudioFinished = false,
       promptAudioTimeSec = 0,
       promptAudioWords,
       onReplayPromptAudio,
@@ -79,11 +85,17 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     const t = useT(definition.locale);
     const ghostStripRef = useRef<HTMLDivElement | null>(null);
     const [textDrawerOpen, setTextDrawerOpen] = useState(false);
+    const [bypassedQuestionId, setBypassedQuestionId] = useState<string | null>(null);
 
     const srtCues = useMemo(
       () => (targetQuestion.promptAudioSrt ? parseSrtCues(targetQuestion.promptAudioSrt) : []),
       [targetQuestion.promptAudioSrt],
     );
+    const audioBypassed = bypassedQuestionId === targetQuestion.id;
+    const controlsUnlocked =
+      !hasPromptAudio ||
+      audioBypassed ||
+      (!isPromptAudioPlaying && (hasPromptAudioFinished || Boolean(existingAnswer)));
     const hideCenterPrompt = hasPromptAudio && srtCues.length > 0;
     const activeSrtBubble = useMemo(() => {
       if (!hideCenterPrompt || !isPromptAudioPlaying) return null;
@@ -168,7 +180,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           <div
             ref={ghostStripRef}
             data-slot="question-ghost-strip"
-            className="relative h-44 w-full max-w-md shrink-0 sm:h-52"
+            className="relative h-48 w-full max-w-md shrink-0 sm:h-56"
             aria-hidden="true"
           />
 
@@ -182,7 +194,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             voiceReactive={isPromptAudioPlaying}
             voiceLevel={0}
             elevatedOverlay={false}
-            size={{ mobile: 168, desktop: 196 }}
+            size={{ mobile: 204, desktop: 236 }}
             ariaLabel="Maskot pendamping pertanyaan"
           />
 
@@ -196,25 +208,55 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           >
             <QuestionCard
               question={targetQuestion}
-              visuallyHidden={hideCenterPrompt}
-              skipLabel={t.skipQuestion}
+              visuallyHidden={hideCenterPrompt || !controlsUnlocked}
+              skipLabel={controlsUnlocked ? t.skipQuestion : undefined}
               onSkip={ctrl.handleSkipOptional}
-              disabled={ctrl.isDrawerOpen}
+              disabled={ctrl.isDrawerOpen || !controlsUnlocked}
             />
-            {hideCenterPrompt ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                className="min-h-11 gap-2"
-                disabled={ctrl.isDrawerOpen}
-                onClick={() => setTextDrawerOpen(true)}
-              >
-                <FileTextIcon className="size-4" />
-                {t.viewQuestionText}
-              </Button>
-            ) : null}
           </div>
+
+          {hasPromptAudio && !controlsUnlocked && !isPromptAudioPlaying && !ctrl.isDrawerOpen ? (
+            <div className="flex flex-col items-center gap-2 text-center">
+              {promptAudioLoadFailed ? (
+                <>
+                  <p className="max-w-xs text-xs text-amber-300/90">{t.audioLoadErrorHint}</p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {onReplayPromptAudio ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 gap-2 border-white/20 bg-white/5 text-white hover:bg-white/10"
+                        onClick={onReplayPromptAudio}
+                      >
+                        <RotateCcwIcon className="size-4" aria-hidden="true" />
+                        {t.retryAudio}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-11 text-white/80 hover:bg-white/10 hover:text-white"
+                      onClick={() => setBypassedQuestionId(targetQuestion.id)}
+                    >
+                      {t.answerWithoutAudio}
+                    </Button>
+                  </div>
+                </>
+              ) : isPromptAudioBlocked && onReplayPromptAudio ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  className="min-h-12 gap-2 rounded-full bg-white px-5 text-slate-950 hover:bg-white/90"
+                  onClick={onReplayPromptAudio}
+                >
+                  <Volume2Icon className="size-4" aria-hidden="true" />
+                  {t.playQuestionAudio}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
 
           {hasSavedPreview && existingAnswer ? (
             <SavedAnswerPreviewCard
@@ -283,7 +325,21 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             </Alert>
           ) : null}
 
-          {targetQuestion.type === 'binary' ? (
+          {hideCenterPrompt && controlsUnlocked ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="default"
+              className="min-h-11 gap-2 px-4 text-sm font-medium text-foreground/80 hover:bg-transparent hover:text-foreground"
+              disabled={ctrl.isDrawerOpen}
+              onClick={() => setTextDrawerOpen(true)}
+            >
+              <FileTextIcon className="size-4" aria-hidden="true" />
+              {t.viewQuestionText}
+            </Button>
+          ) : null}
+
+          {!controlsUnlocked ? null : targetQuestion.type === 'binary' ? (
             <Button
               type="button"
               size="lg"

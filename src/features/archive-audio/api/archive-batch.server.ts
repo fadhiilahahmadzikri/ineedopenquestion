@@ -59,12 +59,13 @@ import type { ArchiveTransport } from './transports/transport.interface';
 export interface ArchiveBatchDeps {
   downloadAudio: (path: string, provider: StorageProviderId) => Promise<Uint8Array | null>;
   downloadSelfie?: (path: string, provider: StorageProviderId) => Promise<Uint8Array | null>;
-  listSelfieSources?: (sessionIds: string[]) => Promise<SessionSelfieSource[]>;
+  listSelfieSources?: (sessionIds: string[], tenantId?: string) => Promise<SessionSelfieSource[]>;
   removeObjects: (items: StorageObjectRef[]) => Promise<void>;
   createTransport: (config: ArchiveDestinationConfig) => ArchiveTransport;
   loadSessionsForExport?: (
     sessionIds: string[],
     includeHistory: boolean,
+    tenantId?: string,
   ) => Promise<ExportSessionRecord[]>;
 }
 
@@ -87,9 +88,10 @@ async function downloadObjectFromDriver(
 async function defaultLoadSessionsForExport(
   sessionIds: string[],
   includeHistory: boolean,
+  tenantId?: string,
 ): Promise<ExportSessionRecord[]> {
   const [sessionRows, answersBySession] = await Promise.all([
-    listExportableSessionsByIds(sessionIds),
+    listExportableSessionsByIds(sessionIds, tenantId),
     listAnswersForSessionIds(sessionIds, includeHistory),
   ]);
   return hydrateExportSessions(sessionRows, answersBySession);
@@ -146,13 +148,18 @@ export function groupSessionEvents(
   }));
 }
 
-export async function listArchiveBatches(limit = 30): Promise<ArchiveBatchSummary[]> {
+export async function listArchiveBatches(
+  tenantId?: string,
+  limit = 30,
+): Promise<ArchiveBatchSummary[]> {
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(archiveBatches)
-    .orderBy(desc(archiveBatches.createdAt))
-    .limit(limit);
+  const base = db.select().from(archiveBatches);
+  const rows = tenantId
+    ? await base
+        .where(eq(archiveBatches.tenantId, tenantId))
+        .orderBy(desc(archiveBatches.createdAt))
+        .limit(limit)
+    : await base.orderBy(desc(archiveBatches.createdAt)).limit(limit);
 
   return rows.map((row) => ({
     id: row.id,
@@ -169,7 +176,10 @@ export async function listArchiveBatches(limit = 30): Promise<ArchiveBatchSummar
   }));
 }
 
-export async function getArchiveOverviewUseCase(): Promise<{
+export async function getArchiveOverviewUseCase(
+  readTenantId: string | undefined,
+  destinationsTenantId: string,
+): Promise<{
   stats: AudioStorageStats;
   dbStats: SupabaseDatabaseQuotaStats;
   destinations: MaskedDestination[];
@@ -178,14 +188,14 @@ export async function getArchiveOverviewUseCase(): Promise<{
   interviewLinks: InterviewDestinationLink[];
   pendingCounts: Record<string, { files: number; bytes: number }>;
 }> {
-  const protectedIdsPromise = listLiveProtectedSessionIdsBestEffort();
+  const protectedIdsPromise = listLiveProtectedSessionIdsBestEffort(undefined, readTenantId);
   const [stats, dbStats, destinations, batches, interviews, interviewLinks] = await Promise.all([
-    protectedIdsPromise.then((ids) => getAudioStorageStats(undefined, ids)),
-    protectedIdsPromise.then((ids) => getSupabaseDatabaseQuotaStats(ids)),
-    listMaskedDestinations(),
-    listArchiveBatches(),
-    listInterviewsForAdmin(),
-    listAllInterviewDestinationLinks(),
+    protectedIdsPromise.then((ids) => getAudioStorageStats(undefined, ids, readTenantId)),
+    protectedIdsPromise.then((ids) => getSupabaseDatabaseQuotaStats(ids, readTenantId)),
+    listMaskedDestinations(destinationsTenantId),
+    listArchiveBatches(readTenantId),
+    listInterviewsForAdmin(readTenantId),
+    listAllInterviewDestinationLinks(destinationsTenantId),
   ]);
 
   const linkedByDest = new Map<string, string[]>();
@@ -201,6 +211,7 @@ export async function getArchiveOverviewUseCase(): Promise<{
       id: dest.id,
       linkedInterviewIds: linkedByDest.get(dest.id) ?? [],
     })),
+    readTenantId,
   );
 
   return { stats, dbStats, destinations, batches, interviews, interviewLinks, pendingCounts };
@@ -214,17 +225,21 @@ function resolveTargetInterviewIds(input: RunArchiveBatchInput): string[] | unde
 }
 
 async function resolveRemainingCounts(options: {
+  tenantId: string;
   backupTargetDestinationId?: string;
   targetInterviewIds?: string[];
   input: RunArchiveBatchInput;
 }): Promise<{ remainingFiles: number; remainingBytes: number }> {
   if (options.backupTargetDestinationId) {
-    const counts = await countPendingBackupForDestinations([
-      {
-        id: options.backupTargetDestinationId,
-        linkedInterviewIds: options.targetInterviewIds ?? [],
-      },
-    ]);
+    const counts = await countPendingBackupForDestinations(
+      [
+        {
+          id: options.backupTargetDestinationId,
+          linkedInterviewIds: options.targetInterviewIds ?? [],
+        },
+      ],
+      options.tenantId,
+    );
     const entry = counts[options.backupTargetDestinationId];
     return {
       remainingFiles: entry?.files ?? 0,
@@ -233,7 +248,7 @@ async function resolveRemainingCounts(options: {
   }
 
   return countRemainingForInput(
-    await getAudioStorageStats(options.targetInterviewIds),
+    await getAudioStorageStats(options.targetInterviewIds, [], options.tenantId),
     options.input,
   );
 }
@@ -256,6 +271,7 @@ function countRemainingForInput(
 }
 
 export async function runAudioArchiveBatchUseCase(
+  tenantId: string,
   adminUserId: string,
   input: RunArchiveBatchInput,
   deps: ArchiveBatchDeps = DEFAULT_ARCHIVE_DEPS,
@@ -272,7 +288,7 @@ export async function runAudioArchiveBatchUseCase(
 
   let destRows: DecryptedDestination[];
   try {
-    destRows = await listDecryptedDestinationsByIds(input.destinationIds);
+    destRows = await listDecryptedDestinationsByIds(input.destinationIds, tenantId);
   } catch (error) {
     return err(
       appError(
@@ -296,6 +312,7 @@ export async function runAudioArchiveBatchUseCase(
       : undefined;
 
   const rawCandidates = await listUnarchivedAudioCandidates({
+    tenantId,
     interviewIds: targetInterviewIds,
     backupTargetDestinationId,
     includeAbandoned: input.includeAbandoned,
@@ -306,6 +323,7 @@ export async function runAudioArchiveBatchUseCase(
 
   if (rawCandidates.length === 0) {
     const remaining = await resolveRemainingCounts({
+      tenantId,
       backupTargetDestinationId,
       targetInterviewIds,
       input,
@@ -335,12 +353,14 @@ export async function runAudioArchiveBatchUseCase(
   const [batchRow] = await db
     .insert(archiveBatches)
     .values({
+      tenantId,
       interviewId: targetInterviewIds?.length === 1 ? targetInterviewIds[0] : null,
       destinationIds: enabledDestinations.map((d) => d.id),
       status: 'sending',
       fileCount: selected.length,
       totalAudioBytes: totalRawBytes,
-      createdBy: adminUserId,
+      createdBy: null,
+      createdByClerkUserId: adminUserId,
     })
     .returning();
 
@@ -362,8 +382,8 @@ export async function runAudioArchiveBatchUseCase(
     const downloadSelfie = deps.downloadSelfie ?? DEFAULT_ARCHIVE_DEPS.downloadSelfie!;
     const batchSessionIds = [...new Set(downloaded.map((d) => d.candidate.sessionId))];
     const [batchSessions, selfieSources] = await Promise.all([
-      loadSessions(batchSessionIds, input.includeSuperseded),
-      listSelfies(batchSessionIds),
+      loadSessions(batchSessionIds, input.includeSuperseded, tenantId),
+      listSelfies(batchSessionIds, tenantId),
     ]);
     const sessionsById = new Map(batchSessions.map((s) => [s.sessionId, s]));
     const selfiesBySessionId = await downloadSessionSelfiesConcurrently(
@@ -435,6 +455,7 @@ export async function runAudioArchiveBatchUseCase(
       .where(eq(archiveBatches.id, batchRow.id));
 
     const remaining = await resolveRemainingCounts({
+      tenantId,
       backupTargetDestinationId,
       targetInterviewIds,
       input,

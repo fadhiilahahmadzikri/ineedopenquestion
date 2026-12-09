@@ -1,19 +1,25 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   deleteSessionAndAudioUseCase,
   listSessionAnswersWithAudioUseCase,
   streamAdminAnswerAudioUseCase,
 } from '@/features/export-responses/server';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
-import { getRequestId, parseUuidParam, problemResponse, requireAdminRoute } from '../_lib/handler';
+import {
+  getRequestId,
+  parseUuidParam,
+  problemResponse,
+  requireTenantPermissionRoute,
+} from '../_lib/handler';
 
 export async function adminGetSessionAnswersHandler(
   request: NextRequest,
   context: { params: Promise<{ sessionId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request);
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.RESPONSES_READ);
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { sessionId } = await context.params;
@@ -26,7 +32,8 @@ export async function adminGetSessionAnswersHandler(
   }
 
   const query = request.nextUrl.searchParams.get('q') ?? undefined;
-  const payload = await listSessionAnswersWithAudioUseCase(id, query);
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const payload = await listSessionAnswersWithAudioUseCase(id, query, tenantScope);
   if (!payload) {
     return problemResponse(
       appError(ERROR_CODES.SESSION_NOT_FOUND, 'Sesi wawancara tidak ditemukan.', 404),
@@ -45,7 +52,7 @@ export async function adminStreamAnswerAudioHandler(
   context: { params: Promise<{ sessionId: string; answerId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request);
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.RESPONSES_READ);
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { sessionId, answerId } = await context.params;
@@ -59,9 +66,11 @@ export async function adminStreamAnswerAudioHandler(
   }
 
   const download = request.nextUrl.searchParams.get('download') === '1';
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
   const res = await streamAdminAnswerAudioUseCase({
     sessionId: validSessionId,
     answerId: validAnswerId,
+    tenantId: tenantScope,
     rangeHeader: request.headers.get('range'),
     download,
   });
@@ -77,10 +86,29 @@ export async function adminDeleteSessionHandler(
   context: { params: Promise<{ sessionId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.RESPONSES_MANAGE,
+    { checkOrigin: true },
+  );
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { sessionId } = await context.params;
-  await deleteSessionAndAudioUseCase(sessionId);
+  const id = parseUuidParam(sessionId);
+  if (!id) {
+    return problemResponse(
+      appError(ERROR_CODES.VALIDATION_ERROR, 'ID sesi tidak valid.', 400),
+      requestId,
+    );
+  }
+
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const deleted = await deleteSessionAndAudioUseCase(id, tenantScope);
+  if (!deleted) {
+    return problemResponse(
+      appError(ERROR_CODES.SESSION_NOT_FOUND, 'Sesi wawancara tidak ditemukan.', 404),
+      requestId,
+    );
+  }
   return new NextResponse(null, { status: 204 });
 }

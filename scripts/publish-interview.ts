@@ -39,7 +39,20 @@ async function main() {
       const definitionJson = def as unknown as Record<string, unknown>;
 
       if (!existing) {
+        const tenantId = process.env.LEGACY_WORKSPACE_ID?.trim() || 'ws_legacy_default';
+        await tx
+          .insert(schema.workspaces)
+          .values({
+            id: tenantId,
+            name: 'Workspace Utama',
+            slug: 'legacy-default',
+            ownerClerkUserId: 'system_legacy',
+            isLegacyClaimable: tenantId === 'ws_legacy_default',
+          })
+          .onConflictDoNothing({ target: schema.workspaces.id });
+
         await tx.insert(schema.interviews).values({
+          tenantId,
           slug: def.slug,
           title: def.title,
           status: 'published',

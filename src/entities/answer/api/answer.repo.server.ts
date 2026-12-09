@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { Polarity } from '@/entities/interview/@x/answer';
-import { answers, getDb, interviewSessions } from '@/shared/lib/db';
+import { answers, getDb, interviews, interviewSessions } from '@/shared/lib/db';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { StorageProviderId } from '@/shared/api';
@@ -99,6 +99,7 @@ export async function listAnswersForSessionIds(
 export async function findAnswerAudioRecord(
   sessionId: string,
   answerId: string,
+  tenantId?: string,
 ): Promise<{
   id: string;
   questionId: string;
@@ -108,33 +109,63 @@ export async function findAnswerAudioRecord(
   audioSizeBytes: number | null;
 } | null> {
   const db = getDb();
-  const [row] = await db
-    .select({
-      id: answers.id,
-      questionId: answers.questionId,
-      audioPath: answers.audioPath,
-      audioStorageProvider: answers.audioStorageProvider,
-      audioMime: answers.audioMime,
-      audioSizeBytes: answers.audioSizeBytes,
-    })
-    .from(answers)
-    .where(and(eq(answers.id, answerId), eq(answers.sessionId, sessionId)))
-    .limit(1);
+  const baseSelect = {
+    id: answers.id,
+    questionId: answers.questionId,
+    audioPath: answers.audioPath,
+    audioStorageProvider: answers.audioStorageProvider,
+    audioMime: answers.audioMime,
+    audioSizeBytes: answers.audioSizeBytes,
+  };
+  const [row] = tenantId
+    ? await db
+        .select(baseSelect)
+        .from(answers)
+        .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+        .where(
+          and(
+            eq(answers.id, answerId),
+            eq(answers.sessionId, sessionId),
+            eq(interviews.tenantId, tenantId),
+          ),
+        )
+        .limit(1)
+    : await db
+        .select(baseSelect)
+        .from(answers)
+        .where(and(eq(answers.id, answerId), eq(answers.sessionId, sessionId)))
+        .limit(1);
 
   return row ?? null;
 }
 
 export async function listAudioPathsForSession(
   sessionId: string,
+  tenantId?: string,
 ): Promise<Array<{ provider: StorageProviderId; key: string }>> {
   const db = getDb();
-  const rows = await db
-    .select({
-      audioPath: answers.audioPath,
-      audioStorageProvider: answers.audioStorageProvider,
-    })
-    .from(answers)
-    .where(and(eq(answers.sessionId, sessionId), isNotNull(answers.audioPath)));
+  const baseSelect = {
+    audioPath: answers.audioPath,
+    audioStorageProvider: answers.audioStorageProvider,
+  };
+  const rows = tenantId
+    ? await db
+        .select(baseSelect)
+        .from(answers)
+        .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+        .where(
+          and(
+            eq(answers.sessionId, sessionId),
+            eq(interviews.tenantId, tenantId),
+            isNotNull(answers.audioPath),
+          ),
+        )
+    : await db
+        .select(baseSelect)
+        .from(answers)
+        .where(and(eq(answers.sessionId, sessionId), isNotNull(answers.audioPath)));
 
   return rows
     .filter((r): r is { audioPath: string; audioStorageProvider: StorageProviderId } =>
@@ -145,8 +176,11 @@ export async function listAudioPathsForSession(
 
 export async function listAudioPathsForInterview(
   interviewId: string,
+  tenantId?: string,
 ): Promise<Array<{ provider: StorageProviderId; key: string }>> {
   const db = getDb();
+  const conds = [eq(interviewSessions.interviewId, interviewId), isNotNull(answers.audioPath)];
+  if (tenantId) conds.push(eq(interviews.tenantId, tenantId));
   const rows = await db
     .select({
       audioPath: answers.audioPath,
@@ -154,7 +188,8 @@ export async function listAudioPathsForInterview(
     })
     .from(answers)
     .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-    .where(and(eq(interviewSessions.interviewId, interviewId), isNotNull(answers.audioPath)));
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+    .where(and(...conds));
 
   const unique = new Map<string, { provider: StorageProviderId; key: string }>();
   for (const row of rows) {
@@ -292,4 +327,108 @@ export async function commitAnswerTx(
 
     return ok({ deduplicated: false, transcriptStatus: input.transcriptStatus });
   });
+}
+
+export interface ProviderAnswerAudioRef {
+  answerId: string;
+  audioPath: string;
+  audioMime: string | null;
+  audioArchivedAt: Date | null;
+  sessionId: string;
+  sessionStatus: 'in_progress' | 'completed' | 'abandoned';
+  interviewId: string;
+  interviewTitle: string;
+}
+
+export async function listProviderAnswerAudioRefs(
+  provider: StorageProviderId,
+): Promise<ProviderAnswerAudioRef[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      answerId: answers.id,
+      audioPath: answers.audioPath,
+      audioMime: answers.audioMime,
+      audioArchivedAt: answers.audioArchivedAt,
+      sessionId: interviewSessions.id,
+      sessionStatus: interviewSessions.status,
+      interviewId: interviews.id,
+      interviewTitle: interviews.title,
+    })
+    .from(answers)
+    .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+    .where(and(eq(answers.audioStorageProvider, provider), isNotNull(answers.audioPath)));
+
+  return rows.filter(
+    (r): r is ProviderAnswerAudioRef => Boolean(r.audioPath),
+  );
+}
+
+export async function renameAnswerAudioPathForProvider(
+  provider: StorageProviderId,
+  oldPath: string,
+  newPath: string,
+): Promise<number> {
+  const db = getDb();
+  const updated = await db
+    .update(answers)
+    .set({ audioPath: newPath })
+    .where(and(eq(answers.audioStorageProvider, provider), eq(answers.audioPath, oldPath)))
+    .returning({ id: answers.id });
+  return updated.length;
+}
+
+export async function syncAnswerAudioMetadataByPath(
+  provider: StorageProviderId,
+  audioPath: string,
+  meta: { mime: string | null; sizeBytes: number | null },
+): Promise<number> {
+  const db = getDb();
+  const updated = await db
+    .update(answers)
+    .set({
+      ...(meta.mime ? { audioMime: meta.mime } : {}),
+      ...(meta.sizeBytes !== null ? { audioSizeBytes: meta.sizeBytes } : {}),
+    })
+    .where(and(eq(answers.audioStorageProvider, provider), eq(answers.audioPath, audioPath)))
+    .returning({ id: answers.id });
+  return updated.length;
+}
+
+export async function clearAnswerAudioReferencesByPaths(
+  provider: StorageProviderId,
+  paths: string[],
+): Promise<number> {
+  if (paths.length === 0) return 0;
+  const db = getDb();
+  const updated = await db
+    .update(answers)
+    .set({
+      audioPath: null,
+      audioStorageProvider: null,
+    })
+    .where(and(eq(answers.audioStorageProvider, provider), inArray(answers.audioPath, paths)))
+    .returning({ id: answers.id });
+  return updated.length;
+}
+
+export async function listAudioPathsForAnswerIds(
+  answerIds: string[],
+): Promise<Array<{ provider: StorageProviderId; key: string }>> {
+  if (answerIds.length === 0) return [];
+  const db = getDb();
+  const rows = await db
+    .select({
+      audioPath: answers.audioPath,
+      audioStorageProvider: answers.audioStorageProvider,
+    })
+    .from(answers)
+    .where(and(inArray(answers.id, answerIds), isNotNull(answers.audioPath)));
+
+  return rows
+    .filter((r): r is { audioPath: string; audioStorageProvider: StorageProviderId } =>
+      Boolean(r.audioPath && r.audioStorageProvider),
+    )
+    .map((r) => ({ provider: r.audioStorageProvider, key: r.audioPath }));
 }

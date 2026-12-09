@@ -7,9 +7,10 @@ import { getStorageDriverById } from '@/shared/api/server';
 
 export async function streamSessionSelfieFromStorage(input: {
   sessionId: string;
+  tenantId?: string;
   download?: boolean;
 }): Promise<Result<Response, AppError>> {
-  const row = await findSessionSelfieRecord(input.sessionId);
+  const row = await findSessionSelfieRecord(input.sessionId, input.tenantId);
   if (!row || !row.selfiePath) {
     return err(appError(ERROR_CODES.SELFIE_NOT_FOUND, 'Foto selfie tidak ditemukan.', 404));
   }

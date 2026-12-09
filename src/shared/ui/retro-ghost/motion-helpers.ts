@@ -225,10 +225,11 @@ export function computeBubbleTransform(params: {
   // Offset slightly below the 1px tip border (row 48 of 50) so the tip visually kisses the crown.
   const anchorY = crownScreenY + 2.5 * bubbleScale;
 
+  const edgeMarginX = isContained ? 12 : Math.max(4, Math.floor(vw * 0.02));
   const scaledLeftOverhang = bubbleW * tipRatioX * bubbleScale;
   const scaledRightOverhang = bubbleW * (1 - tipRatioX) * bubbleScale;
-  const minAnchorX = 12 + scaledLeftOverhang;
-  const maxAnchorX = vw - 12 - scaledRightOverhang;
+  const minAnchorX = edgeMarginX + scaledLeftOverhang;
+  const maxAnchorX = vw - edgeMarginX - scaledRightOverhang;
   const clampedAnchorX = clamp(anchorX, minAnchorX, Math.max(minAnchorX, maxAnchorX));
 
   const scaledH = bubbleH * bubbleScale;

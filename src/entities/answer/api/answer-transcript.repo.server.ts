@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
-import { answers, getDb, interviewSessions } from '@/shared/lib/db';
+import { answers, getDb, interviews, interviewSessions } from '@/shared/lib/db';
 import type { StorageProviderId } from '@/shared/api';
 import type { TranscriptStatus } from '../model/types';
 
@@ -21,26 +21,42 @@ export interface AnswerTranscriptionJobRow {
 export async function findAnswerForTranscription(
   sessionId: string,
   answerId: string,
+  tenantId?: string,
 ): Promise<AnswerTranscriptionJobRow | null> {
   const db = getDb();
-  const [row] = await db
-    .select({
-      answerId: answers.id,
-      sessionId: answers.sessionId,
-      interviewId: interviewSessions.interviewId,
-      locale: interviewSessions.locale,
-      questionId: answers.questionId,
-      transcriptStatus: answers.transcriptStatus,
-      audioPath: answers.audioPath,
-      audioStorageProvider: answers.audioStorageProvider,
-      audioMime: answers.audioMime,
-      audioArchivedAt: answers.audioArchivedAt,
-      supersededAt: answers.supersededAt,
-    })
-    .from(answers)
-    .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-    .where(and(eq(answers.id, answerId), eq(answers.sessionId, sessionId)))
-    .limit(1);
+  const baseSelect = {
+    answerId: answers.id,
+    sessionId: answers.sessionId,
+    interviewId: interviewSessions.interviewId,
+    locale: interviewSessions.locale,
+    questionId: answers.questionId,
+    transcriptStatus: answers.transcriptStatus,
+    audioPath: answers.audioPath,
+    audioStorageProvider: answers.audioStorageProvider,
+    audioMime: answers.audioMime,
+    audioArchivedAt: answers.audioArchivedAt,
+    supersededAt: answers.supersededAt,
+  };
+  const [row] = tenantId
+    ? await db
+        .select(baseSelect)
+        .from(answers)
+        .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+        .where(
+          and(
+            eq(answers.id, answerId),
+            eq(answers.sessionId, sessionId),
+            eq(interviews.tenantId, tenantId),
+          ),
+        )
+        .limit(1)
+    : await db
+        .select(baseSelect)
+        .from(answers)
+        .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+        .where(and(eq(answers.id, answerId), eq(answers.sessionId, sessionId)))
+        .limit(1);
 
   return row ?? null;
 }

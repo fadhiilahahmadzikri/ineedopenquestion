@@ -5,20 +5,21 @@ import { createSupabaseBrowserClient } from '@/shared/api';
 import { REALTIME_CHANNELS } from '@/shared/config';
 
 /**
- * Tracks a respondent's live WebSocket presence in Supabase Realtime while on `/i/[slug]/run`.
+ * Tracks a respondent's live WebSocket presence in tenant-isolated Supabase Realtime while on `/i/[slug]/run`.
  * Uses `presence.enabled: false` so respondents publish presence without receiving peer state.
  */
 export function useInterviewPresence(input: {
+  tenantId: string;
   presenceKey: string;
   interviewId: string;
 }): void {
-  const { presenceKey, interviewId } = input;
+  const { tenantId, presenceKey, interviewId } = input;
 
   useEffect(() => {
-    if (!presenceKey || !interviewId) return;
+    if (!tenantId || !presenceKey || !interviewId) return;
 
     const supabase = createSupabaseBrowserClient();
-    const channel = supabase.channel(REALTIME_CHANNELS.INTERVIEW_PRESENCE, {
+    const channel = supabase.channel(REALTIME_CHANNELS.interviewPresenceForTenant(tenantId), {
       config: {
         presence: {
           key: presenceKey,
@@ -48,5 +49,5 @@ export function useInterviewPresence(input: {
       window.removeEventListener('pagehide', cleanup);
       cleanup();
     };
-  }, [interviewId, presenceKey]);
+  }, [interviewId, presenceKey, tenantId]);
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
@@ -91,11 +91,31 @@ describe('QuestionAudioField', () => {
       cacheKey: '0123456789abcdef0123456789abcdef',
     });
     expect(
-      await screen.findByText('SRT AI siap via whisper-large-v3 (1 baris waktu) dan tersimpan.'),
+      await screen.findByText('SRT AI siap via whisper-large-v3 dan tersimpan.'),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole('link', { name: 'SRT 2x42' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'VTT' })).toBeInTheDocument();
+    expect(screen.queryByText(/Teks SRT aktif/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'SRT 2x42' })).not.toBeInTheDocument();
+
+    const urlInput = screen.getByLabelText(/Audio Suara Pertanyaan/i);
+    fireEvent.paste(urlInput, {
+      clipboardData: {
+        getData: () => 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view',
+      },
+    });
+    expect(
+      await screen.findByText(/setel akses berbagi ke “Siapa saja yang memiliki link”/i),
+    ).toBeInTheDocument();
+
+    await user.click(srtBtn);
+    expect(await screen.findByRole('heading', { name: 'Teks SRT Audio' })).toBeInTheDocument();
+    expect(screen.queryByText(/\(\d+ baris\)/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Unduh format teks SRT' }));
+    expect(await screen.findByRole('menuitem', { name: 'SRT Standar (2x42)' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'WebVTT (.vtt)' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tutup' }));
 
     await user.click(previewBtn);
     expect(await screen.findByText('Pratinjau Maskot Pertanyaan')).toBeInTheDocument();

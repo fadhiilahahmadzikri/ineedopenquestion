@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { CalendarIcon, SearchIcon, XIcon } from 'lucide-react';
-import { DayPicker, type DateRange } from 'react-day-picker';
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, XIcon } from 'lucide-react';
+import { DayPicker, type ChevronProps, type DateRange } from 'react-day-picker';
+import type { WorkspaceBasicInfo } from '@/entities/workspace';
 import { useDebouncedValue } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
@@ -24,17 +25,21 @@ export interface InterviewOption {
 }
 
 interface AdminSessionsFilterBarProps {
+  tenants?: WorkspaceBasicInfo[];
   interviews?: InterviewOption[];
+  initialTenantId?: string;
   initialQuery?: string;
   initialStatus?: string;
   initialInterviewId?: string;
   initialDateFrom?: string;
   initialDateTo?: string;
+  tenantId?: string;
   query?: string;
   status?: string;
   interviewId?: string;
   dateFrom?: string;
   dateTo?: string;
+  onTenantChange?: (next: string) => void;
   onQueryChange?: (next: string) => void;
   onStatusChange?: (next: string) => void;
   onInterviewChange?: (next: string) => void;
@@ -85,17 +90,21 @@ function buildPresetRange(daysBack: number): { dateFrom: string; dateTo: string 
 }
 
 export function AdminSessionsFilterBar({
+  tenants,
   interviews,
+  initialTenantId = '',
   initialQuery = '',
   initialStatus = '',
   initialInterviewId = '',
   initialDateFrom = '',
   initialDateTo = '',
+  tenantId,
   query,
   status,
   interviewId,
   dateFrom,
   dateTo,
+  onTenantChange,
   onQueryChange,
   onStatusChange,
   onInterviewChange,
@@ -109,9 +118,11 @@ export function AdminSessionsFilterBar({
 
   const [uncontrolledQuery, setUncontrolledQuery] = useState(initialQuery);
   const [datePopoverOpen, setDatePopoverOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const queryValue = isControlled ? (query ?? '') : uncontrolledQuery;
   const debouncedUncontrolled = useDebouncedValue(uncontrolledQuery, 250);
 
+  const tenantValue = (isControlled ? tenantId : initialTenantId) || ALL_VALUE;
   const statusValue = (isControlled ? status : initialStatus) || ALL_VALUE;
   const interviewValue = (isControlled ? interviewId : initialInterviewId) || ALL_VALUE;
   const activeDateFrom = (isControlled ? dateFrom : initialDateFrom) ?? '';
@@ -175,11 +186,20 @@ export function AdminSessionsFilterBar({
     return `Sampai ${formatYmdShort(activeDateTo)}`;
   }, [activeDateFrom, activeDateTo]);
 
+  const hasTenantFilter = Boolean(tenants && tenants.length > 0 && tenantValue !== ALL_VALUE && tenantValue !== 'all');
   const hasInterviewFilter = Boolean(interviews && interviews.length > 0 && interviewValue !== ALL_VALUE);
   const hasDateFilter = Boolean(activeDateFrom || activeDateTo);
   const hasFilters = Boolean(
-    queryValue.trim() || statusValue !== ALL_VALUE || hasInterviewFilter || hasDateFilter,
+    hasTenantFilter ||
+      queryValue.trim() ||
+      statusValue !== ALL_VALUE ||
+      hasInterviewFilter ||
+      hasDateFilter,
   );
+  const selectedTenantName =
+    !tenantValue || tenantValue === ALL_VALUE || tenantValue === 'all'
+      ? 'Semua Tenant'
+      : (tenants?.find((t) => t.id === tenantValue)?.name ?? 'Semua Tenant');
   const selectedInterviewTitle =
     interviewValue === ALL_VALUE
       ? 'Semua Wawancara'
@@ -208,6 +228,32 @@ export function AdminSessionsFilterBar({
           aria-label="Cari jawaban narasumber"
         />
       </div>
+
+      {tenants && tenants.length > 0 ? (
+        <Select
+          value={tenantValue === 'all' ? ALL_VALUE : tenantValue}
+          onValueChange={(value) => {
+            const normalized = !value || value === ALL_VALUE ? 'all' : value;
+            if (isControlled && onTenantChange) {
+              onTenantChange(normalized);
+            } else {
+              navigateWithParams({ tenantId: normalized === 'all' ? null : normalized });
+            }
+          }}
+        >
+          <SelectTrigger className="w-full sm:w-48" aria-label="Filter tenant">
+            <SelectValue>{selectedTenantName}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_VALUE}>Semua Tenant</SelectItem>
+            {tenants.map((t) => (
+              <SelectItem key={t.id} value={t.id}>
+                {t.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
 
       {interviews && interviews.length > 0 ? (
         <Select
@@ -276,57 +322,96 @@ export function AdminSessionsFilterBar({
           <span className="truncate">{dateButtonLabel}</span>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-3">
-          <div className="flex flex-wrap items-center gap-1.5 pb-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => {
-                applyDateRange(buildPresetRange(0));
-                setDatePopoverOpen(false);
-              }}
-            >
-              Hari Ini
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => {
-                applyDateRange(buildPresetRange(6));
-                setDatePopoverOpen(false);
-              }}
-            >
-              7 Hari Terakhir
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => {
-                applyDateRange(buildPresetRange(29));
-                setDatePopoverOpen(false);
-              }}
-            >
-              30 Hari Terakhir
-            </Button>
-            {hasDateFilter ? (
+          <div className="flex items-center justify-between gap-2 pb-2">
+            <div className="flex flex-wrap items-center gap-1">
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
+                size="icon-xs"
+                aria-label="Bulan sebelumnya"
+                onClick={() =>
+                  setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
+                }
+                className="text-foreground"
+              >
+                <ChevronLeftIcon className="size-3.5 text-foreground" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
                 size="xs"
                 onClick={() => {
-                  applyDateRange({ dateFrom: '', dateTo: '' });
+                  const preset = buildPresetRange(0);
+                  const d = parseYmdLocal(preset.dateFrom);
+                  if (d) setCalendarMonth(d);
+                  applyDateRange(preset);
                   setDatePopoverOpen(false);
                 }}
               >
-                Reset Tanggal
+                Hari Ini
               </Button>
-            ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  const preset = buildPresetRange(6);
+                  const d = parseYmdLocal(preset.dateTo);
+                  if (d) setCalendarMonth(d);
+                  applyDateRange(preset);
+                  setDatePopoverOpen(false);
+                }}
+              >
+                7 Hari Terakhir
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  const preset = buildPresetRange(29);
+                  const d = parseYmdLocal(preset.dateTo);
+                  if (d) setCalendarMonth(d);
+                  applyDateRange(preset);
+                  setDatePopoverOpen(false);
+                }}
+              >
+                30 Hari Terakhir
+              </Button>
+              {hasDateFilter ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => {
+                    applyDateRange({ dateFrom: '', dateTo: '' });
+                    setDatePopoverOpen(false);
+                  }}
+                >
+                  Reset
+                </Button>
+              ) : null}
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              aria-label="Bulan berikutnya"
+              onClick={() =>
+                setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
+              }
+              className="shrink-0 text-foreground"
+            >
+              <ChevronRightIcon className="size-3.5 text-foreground" aria-hidden="true" />
+            </Button>
           </div>
 
           <DayPicker
             mode="range"
+            hideNavigation
+            month={calendarMonth}
+            onMonthChange={setCalendarMonth}
             selected={selectedRange}
             onSelect={(range) => {
               if (!range?.from) {
@@ -337,22 +422,27 @@ export function AdminSessionsFilterBar({
               const toYmd = range.to ? toWibYmd(range.to) : fromYmd;
               applyDateRange({ dateFrom: fromYmd, dateTo: toYmd });
             }}
+            components={{
+              Chevron: ({ orientation }: ChevronProps) =>
+                orientation === 'left' ? (
+                  <ChevronLeftIcon className="size-4 text-foreground" aria-hidden="true" />
+                ) : (
+                  <ChevronRightIcon className="size-4 text-foreground" aria-hidden="true" />
+                ),
+            }}
             classNames={{
               root: 'text-xs select-none',
               months: 'flex flex-col gap-2',
-              month_caption: 'flex items-center justify-between px-1 pb-2 text-xs font-semibold',
-              nav: 'flex items-center gap-1',
-              button_previous:
-                'inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-border/60 hover:bg-accent',
-              button_next:
-                'inline-flex size-7 cursor-pointer items-center justify-center rounded-md border border-border/60 hover:bg-accent',
+              month_caption:
+                'flex items-center justify-center border-t border-border/50 pt-2 pb-1.5 text-xs font-semibold text-foreground',
+              chevron: 'size-4 fill-current text-foreground',
               month_grid: 'w-full border-collapse',
               weekdays: 'grid grid-cols-7 text-center text-[11px] text-muted-foreground',
               weekday: 'py-1 font-medium',
               week: 'grid grid-cols-7',
               day: 'p-0.5 text-center',
               day_button:
-                'inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-xs hover:bg-accent',
+                'inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-xs text-foreground hover:bg-accent',
               selected: 'bg-primary text-primary-foreground rounded-md',
               range_start: 'bg-primary text-primary-foreground rounded-l-md',
               range_end: 'bg-primary text-primary-foreground rounded-r-md',

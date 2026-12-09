@@ -21,6 +21,7 @@ import { LiveSessionStatusBadge } from '@/entities/session';
 import { PAGE_ROUTES } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { ActionIconLink } from '@/shared/ui/action-icon-button';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
   Empty,
@@ -46,6 +47,8 @@ import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 export interface AdminSessionRowItem {
   id: string;
   presenceKey?: string;
+  tenantId?: string;
+  tenantName?: string;
   interviewTitle: string;
   status: string;
   respondentName: string | null;
@@ -64,6 +67,7 @@ interface AdminSessionsTableProps {
   queryParams?: Record<string, string | undefined>;
   hasActiveFilters?: boolean;
   showInterviewColumn?: boolean;
+  showTenantColumn?: boolean;
   embedded?: boolean;
   emptyMessage?: string;
   onPageChange?: (nextPage: number) => void;
@@ -126,6 +130,7 @@ export function AdminSessionsTable({
   queryParams,
   hasActiveFilters = false,
   showInterviewColumn = true,
+  showTenantColumn = false,
   embedded = false,
   emptyMessage = 'Belum ada jawaban wawancara yang masuk.',
   onPageChange,
@@ -175,6 +180,19 @@ export function AdminSessionsTable({
             },
           },
         ),
+        ...(showTenantColumn
+          ? [
+              columnHelper.accessor((row) => row.tenantName ?? '-', {
+                id: 'tenant',
+                header: 'Tenant',
+                cell: (info) => (
+                  <Badge variant="outline" className="max-w-36 truncate font-normal">
+                    {info.getValue()}
+                  </Badge>
+                ),
+              }),
+            ]
+          : []),
         ...(showInterviewColumn
           ? [
               columnHelper.accessor('interviewTitle', {
@@ -239,7 +257,7 @@ export function AdminSessionsTable({
           ),
         }),
       ]),
-    [showInterviewColumn],
+    [showInterviewColumn, showTenantColumn],
   );
 
   const table = useTable({

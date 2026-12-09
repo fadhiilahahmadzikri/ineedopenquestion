@@ -5,8 +5,11 @@ import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 
 export async function publishInterviewUseCase(
+  tenantId: string,
+  actorUserId: string,
   rawJson: unknown,
   targetInterviewId?: string,
+  options?: { allowCrossTenantUpdate?: boolean },
 ): Promise<Result<{ interviewId: string; slug: string }, AppError>> {
   const validated = validateInterview(rawJson);
   if (!validated.ok) {
@@ -15,7 +18,13 @@ export async function publishInterviewUseCase(
     );
   }
 
-  const saved = await saveInterviewDefinition(validated.value.definition, targetInterviewId);
+  const saved = await saveInterviewDefinition(
+    tenantId,
+    actorUserId,
+    validated.value.definition,
+    targetInterviewId,
+    options,
+  );
   if (!saved.ok) {
     return saved;
   }

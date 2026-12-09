@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { readSessionCookieForId, type SessionWithInterview } from '@/entities/session/server';
-import { requireAdminServer, type AuthenticatedAdmin } from '@/features/admin-auth/server';
+import {
+  requireAdminServer,
+  requireMasterAdminServer,
+  requireTenantPermissionServer,
+  type AuthenticatedAdmin,
+} from '@/features/admin-auth/server';
+import type { TenantPermission } from '@/entities/workspace';
 import { HTTP_HEADERS } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { rateLimiter, type RateLimitRule } from '@/shared/lib/rate-limit';
@@ -119,6 +125,29 @@ export async function requireAdminRoute(
     if (!originRes.ok) return originRes;
   }
   return requireAdminServer();
+}
+
+export async function requireTenantPermissionRoute(
+  request: NextRequest,
+  permission: TenantPermission,
+  options?: { checkOrigin?: boolean },
+): Promise<Result<AuthenticatedAdmin, AppError>> {
+  if (options?.checkOrigin) {
+    const originRes = checkMutationOrigin(request);
+    if (!originRes.ok) return originRes;
+  }
+  return requireTenantPermissionServer(permission);
+}
+
+export async function requireMasterAdminRoute(
+  request: NextRequest,
+  options?: { checkOrigin?: boolean },
+): Promise<Result<AuthenticatedAdmin, AppError>> {
+  if (options?.checkOrigin) {
+    const originRes = checkMutationOrigin(request);
+    if (!originRes.ok) return originRes;
+  }
+  return requireMasterAdminServer();
 }
 
 const routeUuidSchema = z.uuid();

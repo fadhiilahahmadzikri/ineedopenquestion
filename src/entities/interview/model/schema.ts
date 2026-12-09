@@ -352,3 +352,14 @@ export function resolveSelfieConfig(definition: InterviewDefinition): ResolvedSe
     ratioValue,
   };
 }
+
+export function formatSelfieAspectLabel(definition: InterviewDefinition): string {
+  const raw = definition.settings.selfie;
+  if (!raw) return '1:1';
+  if (raw.aspectRatio === 'custom') {
+    const w = raw.customAspectWidth && raw.customAspectWidth > 0 ? raw.customAspectWidth : 1;
+    const h = raw.customAspectHeight && raw.customAspectHeight > 0 ? raw.customAspectHeight : 1;
+    return `${w}:${h}`;
+  }
+  return raw.aspectRatio;
+}

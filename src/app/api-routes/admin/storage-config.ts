@@ -9,12 +9,12 @@ import {
   getRequestId,
   parseJsonBody,
   problemResponse,
-  requireAdminRoute,
+  requireMasterAdminRoute,
 } from '../_lib/handler';
 
 export async function adminStorageConfigGetHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request);
+  const admin = await requireMasterAdminRoute(request);
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const res = await getAdminStorageConfigUseCase();
@@ -24,7 +24,7 @@ export async function adminStorageConfigGetHandler(request: NextRequest) {
 
 export async function adminStorageConfigPatchHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireMasterAdminRoute(request, { checkOrigin: true });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const parsed = await parseJsonBody(request, updateStorageConfigSchema);

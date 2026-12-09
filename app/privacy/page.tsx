@@ -76,9 +76,9 @@ export default function PrivacyPolicyPage() {
             retry failed uploads if network connectivity drops during an interview.
           </li>
           <li>
-            <strong>Administrator Account Data:</strong> Authenticated administrator email addresses
-            and authentication session cookies managed via Supabase Auth for accessing protected{' '}
-            <code>/admin/*</code> routes.
+            <strong>Administrator Account Data:</strong> Authenticated organizer email addresses,
+            organization memberships, and authentication session cookies managed via Clerk for
+            accessing protected <code>/admin/*</code> routes.
           </li>
           <li>
             <strong>Technical Security Telemetry:</strong> Transient request IP hashes (for abuse
@@ -191,12 +191,14 @@ export default function PrivacyPolicyPage() {
           6. Infrastructure Subprocessors &amp; Third-Party Transfers
         </h2>
         <p>
-          We rely on reputable infrastructure providers bound by industry security standards:
-          <strong>Vercel</strong> (application hosting and serverless API execution) and{' '}
-          <strong>Supabase</strong> (PostgreSQL database, authentication, and private object storage
-          for recorded audio). When an administrator explicitly activates an external backup
-          destination, archive files are transmitted directly to the configured endpoint (Google
-          Drive API, Discord Webhook, Telegram Bot API, or custom HTTPS endpoint).
+          We rely on reputable infrastructure providers bound by industry security standards:{' '}
+          <strong>Vercel</strong> (application hosting and serverless API execution),{' '}
+          <strong>Clerk</strong> (multi-tenant authentication and organization RBAC),{' '}
+          <strong>Cloudflare R2</strong> (private object storage for audio and selfie media), and{' '}
+          <strong>Supabase</strong> (PostgreSQL database and legacy/alternative object storage).
+          When an administrator explicitly activates an external backup destination, archive files are
+          transmitted directly to the configured endpoint (Google Drive API, Discord Webhook,
+          Telegram Bot API, or custom HTTPS endpoint).
         </p>
       </section>
 
@@ -222,8 +224,9 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>In-App Purge Controls:</strong> Authenticated administrators can clear backed-up
-            audio objects from Supabase Storage while keeping transcripts, or permanently purge
-            completed/backed-up sessions and answers from PostgreSQL via the Admin Storage console.
+            media objects from configured object storage (Cloudflare R2 or Supabase Storage) while
+            keeping transcripts, or permanently purge completed/backed-up sessions and answers from
+            PostgreSQL via the Admin Storage console.
           </li>
           <li>
             <strong>Revoking Google Access:</strong> You may revoke{' '}

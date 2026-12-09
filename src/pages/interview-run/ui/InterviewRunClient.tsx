@@ -7,6 +7,7 @@ import type { ActiveAnswerRecord } from '@/entities/answer';
 import {
   computeProgress,
   deriveFlow,
+  formatSelfieAspectLabel,
   resolveSelfieConfig,
   type ActiveAnswer,
   type InterviewDefinition,
@@ -31,6 +32,7 @@ import { InterviewStage, type InterviewStageHandle } from '@/widgets/interview-s
 import { FinalConfirmationStep } from './FinalConfirmationStep';
 
 interface InterviewRunClientProps {
+  tenantId: string;
   sessionId: string;
   interviewId: string;
   presenceKey: string;
@@ -45,6 +47,7 @@ interface InterviewRunClientProps {
 type PostReviewStage = 'review' | 'selfie' | 'final_confirm';
 
 export function InterviewRunClient({
+  tenantId,
   sessionId,
   interviewId,
   presenceKey,
@@ -73,7 +76,7 @@ export function InterviewRunClient({
   const outbox = useOutboxStatus(sessionId);
   const selfieOutbox = useSelfieOutboxStatus(sessionId);
   const effectiveHasSelfie = hasSelfie || selfieOutbox.hasPending || selfieOutbox.hasFailed;
-  useInterviewPresence({ presenceKey, interviewId });
+  useInterviewPresence({ tenantId, presenceKey, interviewId });
 
   const questionById = useMemo(
     () => new Map(definition.questions.map((q) => [q.id, q] as const)),
@@ -306,10 +309,7 @@ export function InterviewRunClient({
       );
     }
 
-    const aspectRatioLabel =
-      definition.settings.selfie?.aspectRatio === 'custom'
-        ? `${definition.settings.selfie.customAspectWidth ?? 1}:${definition.settings.selfie.customAspectHeight ?? 1}`
-        : selfieConfig.aspectRatio;
+    const aspectRatioLabel = formatSelfieAspectLabel(definition);
 
     return (
       <div className="flex flex-1 flex-col gap-4">
@@ -449,6 +449,9 @@ export function InterviewRunClient({
         outboxFirstFailedCode={outbox.firstFailedCode}
         hasPromptAudio={promptAudio.hasAudio}
         isPromptAudioPlaying={promptAudio.isPlaying}
+        isPromptAudioBlocked={promptAudio.playbackBlocked}
+        promptAudioLoadFailed={promptAudio.loadFailed}
+        hasPromptAudioFinished={promptAudio.hasCompletedOnce}
         promptAudioTimeSec={promptAudio.currentTimeSec}
         promptAudioWords={questionAudioWordsMap[targetQuestion.id]}
         onReplayPromptAudio={promptAudio.replayAudio}

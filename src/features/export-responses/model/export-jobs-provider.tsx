@@ -47,6 +47,7 @@ export interface ExportJobState {
 export interface StartExportJobInput {
   format: ExportFormat;
   title: string;
+  tenantId?: string;
   interviewId?: string;
   sessionId?: string;
   status?: string;
@@ -171,6 +172,7 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
           while (hasNext) {
             const pagePayload = await fetchExportSessionsPageClient(
               {
+                tenantId: input.tenantId,
                 interviewId: input.interviewId,
                 sessionId: input.sessionId,
                 status: input.status,

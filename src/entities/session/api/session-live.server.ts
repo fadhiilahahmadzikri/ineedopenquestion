@@ -2,7 +2,10 @@ import 'server-only';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { fetchLiveInterviewPresenceKeys } from '@/shared/lib/supabase-server';
-import { listInProgressSessionPresenceMap } from './session.repo.server';
+import {
+  listInProgressSessionPresenceMap,
+  listInProgressTenantIds,
+} from './session.repo.server';
 
 function collectActiveSessionIds(
   inProgressMap: Map<string, string>,
@@ -23,15 +26,21 @@ function collectActiveSessionIds(
  * Returns `err(503)` when live verification fails while unfinished sessions exist.
  */
 export async function resolveProtectedLiveSessionIds(
-  fetchKeys: () => Promise<Set<string>> = fetchLiveInterviewPresenceKeys,
+  fetchKeys?: () => Promise<Set<string>>,
+  tenantId?: string,
 ): Promise<Result<string[], AppError>> {
-  const inProgressMap = await listInProgressSessionPresenceMap();
+  const inProgressMap = await listInProgressSessionPresenceMap(tenantId);
   if (inProgressMap.size === 0) {
     return ok([]);
   }
 
   try {
-    return ok(collectActiveSessionIds(inProgressMap, await fetchKeys()));
+    const resolvedKeys = fetchKeys
+      ? await fetchKeys()
+      : await fetchLiveInterviewPresenceKeys(
+          tenantId ? [tenantId] : await listInProgressTenantIds(),
+        );
+    return ok(collectActiveSessionIds(inProgressMap, resolvedKeys));
   } catch (error) {
     return err(
       appError(
@@ -50,15 +59,21 @@ export async function resolveProtectedLiveSessionIds(
  * sessions as protected when WebSocket verification is temporarily unavailable.
  */
 export async function listLiveProtectedSessionIdsBestEffort(
-  fetchKeys: () => Promise<Set<string>> = fetchLiveInterviewPresenceKeys,
+  fetchKeys?: () => Promise<Set<string>>,
+  tenantId?: string,
 ): Promise<string[]> {
-  const inProgressMap = await listInProgressSessionPresenceMap();
+  const inProgressMap = await listInProgressSessionPresenceMap(tenantId);
   if (inProgressMap.size === 0) {
     return [];
   }
 
   try {
-    return collectActiveSessionIds(inProgressMap, await fetchKeys());
+    const resolvedKeys = fetchKeys
+      ? await fetchKeys()
+      : await fetchLiveInterviewPresenceKeys(
+          tenantId ? [tenantId] : await listInProgressTenantIds(),
+        );
+    return collectActiveSessionIds(inProgressMap, resolvedKeys);
   } catch {
     return [...inProgressMap.keys()];
   }

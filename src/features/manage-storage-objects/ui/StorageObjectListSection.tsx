@@ -1,0 +1,269 @@
+'use client';
+
+import {
+  DownloadIcon,
+  FileAudioIcon,
+  ImageIcon,
+  PencilIcon,
+  PlayIcon,
+  Trash2Icon,
+  XIcon,
+} from 'lucide-react';
+import { formatBytes } from '@/shared/lib/utils';
+import { Alert, AlertDescription } from '@/shared/ui/alert';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { Checkbox } from '@/shared/ui/checkbox';
+import { Spinner } from '@/shared/ui/spinner';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/ui/table';
+import type { DriverObjectItem, DriverObjectsListResponse } from '../api/contracts';
+
+export function buildStorageObjectId(item: Pick<DriverObjectItem, 'kind' | 'key'>): string {
+  return `${item.kind}:${item.key}`;
+}
+
+interface StorageObjectListSectionProps {
+  providerLabel: string;
+  loading: boolean;
+  loadError: string | null;
+  data: DriverObjectsListResponse | null;
+  allItemsCount: number;
+  filteredItems: DriverObjectItem[];
+  selectedSet: ReadonlySet<string>;
+  allFilteredSelected: boolean;
+  previewItem: DriverObjectItem | null;
+  onRetry: () => void;
+  onClosePreview: () => void;
+  onToggleAll: (checked: boolean) => void;
+  onToggleItem: (item: DriverObjectItem, checked: boolean) => void;
+  onPreview: (item: DriverObjectItem) => void;
+  onEdit: (item: DriverObjectItem) => void;
+  onDelete: (item: DriverObjectItem) => void;
+}
+
+export function StorageObjectListSection({
+  providerLabel,
+  loading,
+  loadError,
+  data,
+  allItemsCount,
+  filteredItems,
+  selectedSet,
+  allFilteredSelected,
+  previewItem,
+  onRetry,
+  onClosePreview,
+  onToggleAll,
+  onToggleItem,
+  onPreview,
+  onEdit,
+  onDelete,
+}: StorageObjectListSectionProps) {
+  return (
+    <>
+      {previewItem ? (
+        <div className="flex flex-col gap-2 border-b border-border/60 bg-muted/20 px-5 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate font-mono text-xs font-medium text-foreground">
+              Pratinjau: {previewItem.key}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Tutup pratinjau"
+              onClick={onClosePreview}
+            >
+              <XIcon className="size-3.5" />
+            </Button>
+          </div>
+          {previewItem.kind === 'audio' ? (
+            <audio controls autoPlay src={previewItem.previewUrl} className="w-full" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={previewItem.previewUrl}
+              alt={previewItem.key}
+              width={360}
+              height={240}
+              className="max-h-56 w-auto self-start rounded-lg border border-border/60 object-contain"
+            />
+          )}
+        </div>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+        {data?.bucketErrors.audio ? (
+          <Alert variant="destructive" className="mb-3">
+            <AlertDescription className="text-xs">
+              Bucket Audio: {data.bucketErrors.audio}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {data?.bucketErrors.image ? (
+          <Alert variant="destructive" className="mb-3">
+            <AlertDescription className="text-xs">
+              Bucket Gambar: {data.bucketErrors.image}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+            <Spinner />
+            Memuat daftar objek dari {providerLabel}...
+          </div>
+        ) : loadError ? (
+          <Alert variant="destructive">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span>{loadError}</span>
+              <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+                Coba Lagi
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : filteredItems.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+            <p className="text-sm font-medium text-foreground">
+              {allItemsCount === 0
+                ? `Belum ada file tersimpan di ${providerLabel}.`
+                : 'Tidak ada file yang cocok dengan filter saat ini.'}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {allItemsCount === 0
+                ? 'Unggah file audio atau gambar melalui tombol Unggah File di atas.'
+                : 'Ubah filter jenis media atau kata kunci pencarian.'}
+            </p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10">
+                  <Checkbox
+                    checked={allFilteredSelected}
+                    onCheckedChange={(checked) => onToggleAll(Boolean(checked))}
+                    aria-label="Pilih semua file yang tampil"
+                  />
+                </TableHead>
+                <TableHead>File &amp; Status DB</TableHead>
+                <TableHead>Jenis</TableHead>
+                <TableHead>Ukuran</TableHead>
+                <TableHead>Diubah</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredItems.map((item) => {
+                const id = buildStorageObjectId(item);
+                const checked = selectedSet.has(id);
+                return (
+                  <TableRow key={id} data-state={checked ? 'selected' : undefined}>
+                    <TableCell>
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={(next) => onToggleItem(item, Boolean(next))}
+                        aria-label={`Pilih ${item.key}`}
+                      />
+                    </TableCell>
+                    <TableCell className="max-w-[260px] whitespace-normal">
+                      <div className="space-y-1">
+                        <p className="truncate font-mono text-xs text-foreground" title={item.key}>
+                          {item.key}
+                        </p>
+                        {item.dbRef ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="secondary" className="text-[11px]">
+                              {item.dbRef.entity === 'answer' ? 'Jawaban' : 'Selfie'} ·{' '}
+                              {item.dbRef.interviewTitle}
+                            </Badge>
+                            {item.dbRef.archivedAt ? (
+                              <Badge variant="outline" className="text-[11px]">
+                                Sudah Diarsipkan
+                              </Badge>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <Badge variant="outline" className="text-[11px]">
+                            File Yatim / Manual
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        {item.kind === 'audio' ? (
+                          <FileAudioIcon className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <ImageIcon className="size-3.5" aria-hidden="true" />
+                        )}
+                        {item.kind === 'audio' ? 'Audio' : 'Gambar'}
+                      </span>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">
+                      {formatBytes(item.sizeBytes)}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {new Date(item.lastModifiedAt).toLocaleString('id-ID')}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="max-md:size-10 md:size-8"
+                          aria-label={`Pratinjau ${item.key}`}
+                          onClick={() => onPreview(item)}
+                        >
+                          <PlayIcon className="size-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          render={<a href={item.downloadUrl} download />}
+                          nativeButton={false}
+                          variant="ghost"
+                          size="icon-sm"
+                          className="max-md:size-10 md:size-8"
+                          aria-label={`Unduh ${item.key}`}
+                        >
+                          <DownloadIcon className="size-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="max-md:size-10 md:size-8"
+                          aria-label={`Edit ${item.key}`}
+                          onClick={() => onEdit(item)}
+                        >
+                          <PencilIcon className="size-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-destructive hover:text-destructive max-md:size-10 md:size-8"
+                          aria-label={`Hapus ${item.key}`}
+                          onClick={() => onDelete(item)}
+                        >
+                          <Trash2Icon className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+    </>
+  );
+}

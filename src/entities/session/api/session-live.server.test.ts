@@ -8,6 +8,7 @@ const listInProgressSpy = vi.fn().mockImplementation(async () => inProgressMapMo
 
 vi.mock('./session.repo.server', () => ({
   listInProgressSessionPresenceMap: (...args: unknown[]) => listInProgressSpy(...args),
+  listInProgressTenantIds: vi.fn().mockResolvedValue([]),
 }));
 
 import {

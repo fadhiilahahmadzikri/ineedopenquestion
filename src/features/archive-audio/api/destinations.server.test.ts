@@ -28,8 +28,9 @@ vi.mock('@/shared/lib/crypto', () => ({
 }));
 
 vi.mock('@/shared/lib/db', () => ({
-  archiveDestinations: { id: 'id', createdAt: 'created_at' },
+  archiveDestinations: { id: 'id', tenantId: 'tenant_id', createdAt: 'created_at' },
   interviewArchiveDestinations: {},
+  interviews: { id: 'id', tenantId: 'tenant_id' },
   getDb: () => ({
     select: () => ({
       from: () => ({
@@ -65,6 +66,7 @@ describe('archive destination secret decryption portability', () => {
     ).rejects.toThrow(/bot keren.*telegram_bot.*SESSION_TOKEN_PEPPER/i);
 
     const testRes = await testDestinationConnectionUseCase(
+      'tenant-1',
       '00000000-0000-4000-8000-0000000000d9',
     );
     expect(testRes.ok).toBe(false);

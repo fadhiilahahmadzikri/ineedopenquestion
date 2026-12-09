@@ -69,109 +69,114 @@ export function QuestionEditorDialog({
         <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
           <div className="flex items-center gap-3.5">
             <SkeuomorphicShelter size="lg">{idx + 1}</SkeuomorphicShelter>
-            <div className="min-w-0 flex-1 space-y-1">
+            <div className="min-w-0 flex-1 space-y-0.5">
               <DialogTitle className="text-base">Ubah Pertanyaan</DialogTitle>
-              <DialogDescription>
-                Atur teks, suara maskot, cabang pertanyaan, dan batas jawaban tanpa menggeser daftar.
-              </DialogDescription>
+              <DialogDescription>Atur detail pertanyaan ini.</DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="squircleNeutral" className="font-mono">
-              {q.id}
-            </Badge>
-            <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
-              {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
-            </Badge>
-            {q.promptAudioUrl.trim() ? <Badge variant="squircleAmber">Audio aktif</Badge> : null}
+          <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted-foreground">Pertanyaan &amp; Audio</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="squircleNeutral" className="font-mono">
+                  {q.id}
+                </Badge>
+                <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
+                  {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
+                </Badge>
+              </div>
+            </div>
+
+            <Field data-invalid={Boolean(promptError)}>
+              <FieldLabel htmlFor={`q-prompt-${q.id}`}>Teks Pertanyaan</FieldLabel>
+              <Textarea
+                id={`q-prompt-${q.id}`}
+                rows={3}
+                placeholder="Tulis pertanyaan atau pernyataan yang akan ditampilkan..."
+                value={q.prompt}
+                aria-invalid={Boolean(promptError) || undefined}
+                onChange={(e) => onPatch({ prompt: e.target.value })}
+                onBlur={() => onTouchField?.(`questions.${idx}.prompt`)}
+              />
+              <FieldError errors={promptError ? [{ message: promptError }] : undefined} />
+            </Field>
+
+            <QuestionAudioField
+              interviewId={interviewId}
+              locale={locale}
+              questionId={q.id}
+              questionPrompt={q.prompt}
+              value={q.promptAudioUrl}
+              srtValue={q.promptAudioSrt ?? ''}
+              cacheKeyValue={q.promptAudioCacheKey ?? ''}
+              error={audioError}
+              onChange={(nextUrl) =>
+                onPatch({
+                  promptAudioUrl: nextUrl,
+                  ...(nextUrl.trim() !== q.promptAudioUrl.trim()
+                    ? { promptAudioSrt: '', promptAudioCacheKey: '' }
+                    : {}),
+                })
+              }
+              onSrtGenerated={(next) =>
+                onPatch({
+                  promptAudioSrt: next.srt,
+                  ...(next.cacheKey ? { promptAudioCacheKey: next.cacheKey } : {}),
+                })
+              }
+              onSrtChange={(nextSrt) => onPatch({ promptAudioSrt: nextSrt })}
+              onBlur={() => onTouchField?.(`questions.${idx}.promptAudioUrl`)}
+            />
           </div>
 
-          <Field data-invalid={Boolean(promptError)}>
-            <FieldLabel htmlFor={`q-prompt-${q.id}`}>Teks Pertanyaan</FieldLabel>
-            <Textarea
-              id={`q-prompt-${q.id}`}
-              rows={3}
-              placeholder="Tulis pertanyaan atau pernyataan yang akan ditampilkan..."
-              value={q.prompt}
-              aria-invalid={Boolean(promptError) || undefined}
-              onChange={(e) => onPatch({ prompt: e.target.value })}
-              onBlur={() => onTouchField?.(`questions.${idx}.prompt`)}
-            />
-            <FieldError errors={promptError ? [{ message: promptError }] : undefined} />
-          </Field>
-
-          <QuestionAudioField
-            interviewId={interviewId}
-            locale={locale}
-            questionId={q.id}
-            questionPrompt={q.prompt}
-            value={q.promptAudioUrl}
-            srtValue={q.promptAudioSrt ?? ''}
-            cacheKeyValue={q.promptAudioCacheKey ?? ''}
-            error={audioError}
-            onChange={(nextUrl) =>
-              onPatch({
-                promptAudioUrl: nextUrl,
-                ...(nextUrl.trim() !== q.promptAudioUrl.trim()
-                  ? { promptAudioSrt: '', promptAudioCacheKey: '' }
-                  : {}),
-              })
-            }
-            onSrtGenerated={(next) =>
-              onPatch({
-                promptAudioSrt: next.srt,
-                ...(next.cacheKey ? { promptAudioCacheKey: next.cacheKey } : {}),
-              })
-            }
-            onSrtChange={(nextSrt) => onPatch({ promptAudioSrt: nextSrt })}
-            onBlur={() => onTouchField?.(`questions.${idx}.promptAudioUrl`)}
-          />
-
-          {q.type === 'open' ? (
-            <Field data-invalid={Boolean(nextError)} className="sm:w-80">
-              <FieldLabel>Setelah terjawab, lanjut ke</FieldLabel>
-              <Select
-                value={q.next}
-                onValueChange={(value) => {
-                  if (value) {
-                    onPatch({ next: value });
-                    onTouchField?.(`questions.${idx}.next`);
-                  }
-                }}
-              >
-                <SelectTrigger className="w-full" aria-invalid={Boolean(nextError) || undefined}>
-                  <SelectValue>{targetLabel(q.next)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {questions
-                    .filter((other) => other.id !== q.id)
-                    .map((other) => (
-                      <SelectItem key={other.id} value={other.id}>
-                        {targetLabel(other.id)}
-                      </SelectItem>
-                    ))}
-                  <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
-                </SelectContent>
-              </Select>
-              <FieldError errors={nextError ? [{ message: nextError }] : undefined} />
-            </Field>
-          ) : (
-            <DecisionBranchEditor
-              question={q}
-              questionIndex={idx}
-              allQuestions={questions}
-              targetLabel={targetLabel}
-              onPatch={onPatch}
-              getError={getError}
-              onTouchField={onTouchField}
-            />
-          )}
+          <div className="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-4">
+            <p className="text-xs font-medium text-muted-foreground">Alur Pertanyaan</p>
+            {q.type === 'open' ? (
+              <Field data-invalid={Boolean(nextError)} className="w-full">
+                <FieldLabel>Setelah terjawab, lanjut ke</FieldLabel>
+                <Select
+                  value={q.next}
+                  onValueChange={(value) => {
+                    if (value) {
+                      onPatch({ next: value });
+                      onTouchField?.(`questions.${idx}.next`);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="w-full" aria-invalid={Boolean(nextError) || undefined}>
+                    <SelectValue>{targetLabel(q.next)}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {questions
+                      .filter((other) => other.id !== q.id)
+                      .map((other) => (
+                        <SelectItem key={other.id} value={other.id}>
+                          {targetLabel(other.id)}
+                        </SelectItem>
+                      ))}
+                    <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FieldError errors={nextError ? [{ message: nextError }] : undefined} />
+              </Field>
+            ) : (
+              <DecisionBranchEditor
+                question={q}
+                questionIndex={idx}
+                allQuestions={questions}
+                targetLabel={targetLabel}
+                onPatch={onPatch}
+                getError={getError}
+                onTouchField={onTouchField}
+              />
+            )}
+          </div>
 
           <div className="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-4">
-            <p className="text-xs font-medium text-muted-foreground">Pengaturan Tambahan Pertanyaan</p>
+            <p className="text-xs font-medium text-muted-foreground">Pengaturan Tambahan</p>
             <Field data-invalid={Boolean(helperError)}>
               <FieldLabel htmlFor={`q-helper-${q.id}`}>Petunjuk singkat (opsional)</FieldLabel>
               <Input
@@ -186,36 +191,39 @@ export function QuestionEditorDialog({
             </Field>
 
             {q.type === 'open' ? (
-              <div className="flex flex-wrap items-start gap-4">
-                <label className="flex cursor-pointer items-center gap-2 pt-2 text-xs">
+              <div className="space-y-3 pt-1">
+                <label className="flex cursor-pointer items-center gap-2 text-xs">
                   <Checkbox
                     checked={q.optional}
                     onCheckedChange={(c) => onPatch({ optional: c === true })}
                   />
                   <span>Pertanyaan boleh dilewati narasumber</span>
                 </label>
-                <Field data-invalid={Boolean(maxSecondsError)} className="w-fit">
-                  <FieldLabel
-                    htmlFor={`q-max-sec-${q.id}`}
-                    className="text-xs text-muted-foreground"
-                  >
-                    Batas waktu rekam (detik):
-                  </FieldLabel>
-                  <Input
-                    id={`q-max-sec-${q.id}`}
-                    type="number"
-                    min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
-                    max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
-                    className="w-24"
-                    aria-invalid={Boolean(maxSecondsError) || undefined}
-                    value={formatNumberInput(q.maxAnswerSeconds)}
-                    onChange={(e) =>
-                      onPatch({
-                        maxAnswerSeconds: parseNumberInput(e.target.value),
-                      })
-                    }
-                    onBlur={() => onTouchField?.(`questions.${idx}.maxAnswerSeconds`)}
-                  />
+
+                <Field data-invalid={Boolean(maxSecondsError)}>
+                  <div className="flex items-center justify-between gap-3">
+                    <FieldLabel
+                      htmlFor={`q-max-sec-${q.id}`}
+                      className="text-xs font-normal text-foreground"
+                    >
+                      Batas waktu rekam (detik)
+                    </FieldLabel>
+                    <Input
+                      id={`q-max-sec-${q.id}`}
+                      type="number"
+                      min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
+                      max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
+                      className="w-24 shrink-0 text-right tabular-nums"
+                      aria-invalid={Boolean(maxSecondsError) || undefined}
+                      value={formatNumberInput(q.maxAnswerSeconds)}
+                      onChange={(e) =>
+                        onPatch({
+                          maxAnswerSeconds: parseNumberInput(e.target.value),
+                        })
+                      }
+                      onBlur={() => onTouchField?.(`questions.${idx}.maxAnswerSeconds`)}
+                    />
+                  </div>
                   <FieldError
                     errors={maxSecondsError ? [{ message: maxSecondsError }] : undefined}
                   />

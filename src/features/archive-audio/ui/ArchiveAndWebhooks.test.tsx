@@ -47,6 +47,7 @@ describe('Archive and Webhooks refined UI', () => {
     const { container } = render(
       <TooltipProvider>
         <AdminArchiveConsole
+          isPlatformAdmin
           initialStorageConfig={SAMPLE_STORAGE_CONFIG}
           initialOverview={{
             stats: {
@@ -85,7 +86,7 @@ describe('Archive and Webhooks refined UI', () => {
     expect(screen.getByText('Driver Penyimpanan Aktif')).toBeInTheDocument();
     expect(screen.getByText('Kapasitas Cloudflare R2 Storage')).toBeInTheDocument();
     expect(screen.getByText('Kapasitas Supabase Storage')).toBeInTheDocument();
-    expect(screen.getByText('Kapasitas Supabase Postgres Database')).toBeInTheDocument();
+    expect(screen.getByText('Kapasitas Database PostgreSQL')).toBeInTheDocument();
     expect(container.querySelectorAll('img[src="/brands/supabase.svg"]')).toHaveLength(3);
     expect(container.querySelectorAll('img[src="/brands/cloudflare-r2.svg"]')).toHaveLength(2);
 

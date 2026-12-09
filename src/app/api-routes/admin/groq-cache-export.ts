@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { HTTP_HEADERS } from '@/shared/config';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { exportCachedTranscriptService } from '@/shared/lib/stt/index.server';
-import { getRequestId, problemResponse, requireAdminRoute } from '../_lib/handler';
+import { getRequestId, problemResponse, requireMasterAdminRoute } from '../_lib/handler';
 
 const querySchema = z.object({
   format: z.enum(['srt', 'vtt', 'txt', 'json']).default('srt'),
@@ -16,7 +16,7 @@ export async function getAdminGroqCacheExportHandler(
   context: { params: Promise<{ cacheKey: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request);
+  const admin = await requireMasterAdminRoute(request);
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { cacheKey } = await context.params;

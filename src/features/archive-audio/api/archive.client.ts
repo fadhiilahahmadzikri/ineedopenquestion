@@ -83,6 +83,8 @@ const overviewResponseSchema = z.object({
   interviews: z.array(
     z.object({
       id: z.string(),
+      tenantId: z.string().optional(),
+      tenantName: z.string().optional(),
       slug: z.string(),
       title: z.string(),
       description: z.string().nullable(),
@@ -182,8 +184,12 @@ export async function updateStorageConfigClient(
   });
 }
 
-export async function fetchArchiveOverviewClient(): Promise<ArchiveOverviewData> {
-  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_OVERVIEW, overviewResponseSchema, {
+export async function fetchArchiveOverviewClient(tenantId?: string): Promise<ArchiveOverviewData> {
+  const url =
+    tenantId && tenantId.trim()
+      ? `${API_ROUTES.ADMIN_ARCHIVE_OVERVIEW}?tenantId=${encodeURIComponent(tenantId.trim())}`
+      : API_ROUTES.ADMIN_ARCHIVE_OVERVIEW;
+  return fetchJson(url, overviewResponseSchema, {
     method: 'GET',
   });
 }

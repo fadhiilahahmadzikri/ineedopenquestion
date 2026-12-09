@@ -14,7 +14,7 @@ const SESSION_STEPS = [
     step: '02',
     title: 'Consent notice and browser voice recording',
     description:
-      'Respondents read the consent notice, opt in before recording starts, and submit spoken answers or quick choices. No camera images or video files are recorded.',
+      'Respondents read the consent notice, opt in before recording starts, and submit spoken answers or quick choices. No continuous webcam video is recorded; an end-of-session still selfie photo is captured only when enabled by the interview organizer.',
   },
   {
     step: '03',
@@ -253,7 +253,7 @@ export function HomePage() {
             Terms of Service
           </Link>
           <Link
-            href={PAGE_ROUTES.ADMIN_LOGIN}
+            href={PAGE_ROUTES.SIGN_IN}
             className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
           >
             Organizer Sign In

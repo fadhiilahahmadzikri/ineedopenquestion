@@ -18,6 +18,7 @@ export interface ConfirmActionDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: React.ReactNode;
+  children?: React.ReactNode;
   confirmLabel?: string;
   pendingLabel?: string;
   cancelLabel?: string;
@@ -36,6 +37,7 @@ export function ConfirmActionDialog({
   onOpenChange,
   title,
   description,
+  children,
   confirmLabel = 'Ya, Lanjutkan',
   pendingLabel,
   cancelLabel = 'Batal',
@@ -52,13 +54,14 @@ export function ConfirmActionDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <AlertDialogContent size="sm">
+      <AlertDialogContent size={children ? 'default' : 'sm'}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? (
             <AlertDialogDescription>{description}</AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction

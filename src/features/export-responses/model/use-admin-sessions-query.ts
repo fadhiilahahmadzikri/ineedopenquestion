@@ -6,6 +6,7 @@ import type { AdminSessionListResponse, AdminSessionsQueryParams } from '../mode
 
 function normalizeParams(params: AdminSessionsQueryParams) {
   return {
+    tenantId: params.tenantId?.trim() ?? '',
     interviewId: params.interviewId?.trim() ?? '',
     status: params.status?.trim() ?? '',
     query: params.query?.trim() ?? '',
@@ -23,6 +24,7 @@ export function useAdminSessionsQuery(
   const current = normalizeParams(params);
   const initial = normalizeParams(initialParams);
   const matchesInitial =
+    current.tenantId === initial.tenantId &&
     current.interviewId === initial.interviewId &&
     current.status === initial.status &&
     current.query === initial.query &&

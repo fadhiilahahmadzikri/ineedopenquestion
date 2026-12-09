@@ -32,6 +32,7 @@ function makeSession(mode: 'optional' | 'required' | 'disabled' = 'required'): S
   return {
     id: SESSION_ID,
     presenceKey: 'p-key',
+    tenantId: 'org_test_1',
     interviewId: INTERVIEW_ID,
     interviewSlug: 'demo',
     status: 'in_progress',

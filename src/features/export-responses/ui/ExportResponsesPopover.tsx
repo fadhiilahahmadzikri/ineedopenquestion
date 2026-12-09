@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { useExportJobs } from '../model/export-jobs-provider';
 
 interface ExportResponsesPopoverProps {
+  tenantId?: string;
   interviewId?: string;
   interviewSlug?: string;
   status?: string;
@@ -26,6 +27,7 @@ const EXPORT_FORMAT_ITEMS: ReadonlyArray<{
 ];
 
 export function ExportResponsesPopover({
+  tenantId,
   interviewId,
   interviewSlug,
   status,
@@ -47,6 +49,7 @@ export function ExportResponsesPopover({
     startExportJob({
       format,
       title,
+      tenantId,
       interviewId,
       status,
       query,

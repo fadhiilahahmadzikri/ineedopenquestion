@@ -1,18 +1,28 @@
 import 'server-only';
 import { after, NextResponse, type NextRequest } from 'next/server';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   queueAnswerTranscriptionRetryUseCase,
   transcribeSavedAnswerUseCase,
 } from '@/features/submit-answer/server';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
-import { getRequestId, parseUuidParam, problemResponse, requireAdminRoute } from '../_lib/handler';
+import {
+  getRequestId,
+  parseUuidParam,
+  problemResponse,
+  requireTenantPermissionRoute,
+} from '../_lib/handler';
 
 export async function adminRetryAnswerTranscribeHandler(
   request: NextRequest,
   context: { params: Promise<{ sessionId: string; answerId: string }> },
 ) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.RESPONSES_MANAGE,
+    { checkOrigin: true },
+  );
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const { sessionId, answerId } = await context.params;
@@ -25,7 +35,12 @@ export async function adminRetryAnswerTranscribeHandler(
     );
   }
 
-  const queued = await queueAnswerTranscriptionRetryUseCase(validSessionId, validAnswerId);
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const queued = await queueAnswerTranscriptionRetryUseCase(
+    validSessionId,
+    validAnswerId,
+    tenantScope,
+  );
   if (!queued.ok) return problemResponse(queued.error, requestId);
 
   after(async () => {

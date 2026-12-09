@@ -156,6 +156,8 @@ describe('AdminSessionsView', () => {
     expect(container.querySelectorAll('[data-slot="skeuomorphic-shelter"]')).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: 'Filter tanggal sesi' }));
+    expect(await screen.findByRole('button', { name: 'Bulan sebelumnya' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bulan berikutnya' })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Hari Ini' }));
 
     await waitFor(() => {

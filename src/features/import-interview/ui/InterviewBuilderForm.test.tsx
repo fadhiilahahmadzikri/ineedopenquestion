@@ -39,6 +39,23 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(screen.getByRole('tab', { name: 'Pengaturan Lanjutan' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Tujuan Pengiriman Audio' })).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: /Lanjut ke Daftar Pertanyaan/i }));
+    expect(screen.getByRole('tab', { name: /Daftar Pertanyaan/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: /Lanjut ke Pengaturan Lanjutan/i }));
+    expect(screen.getByRole('tab', { name: 'Pengaturan Lanjutan' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: /Kembali ke Daftar Pertanyaan/i }));
+    await user.click(screen.getByRole('button', { name: /Kembali ke Informasi Umum/i }));
+    expect(screen.getByRole('tab', { name: 'Informasi Umum' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
     await user.click(screen.getByRole('button', { name: 'Impor & Patch JSON' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tutup' }));

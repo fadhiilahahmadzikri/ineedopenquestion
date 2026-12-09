@@ -15,10 +15,11 @@ import { findAnswerAudioRecord } from './answer.repo.server';
 export async function streamAnswerAudioFromStorage(input: {
   sessionId: string;
   answerId: string;
+  tenantId?: string;
   rangeHeader: string | null;
   download?: boolean;
 }): Promise<Result<Response, AppError>> {
-  const row = await findAnswerAudioRecord(input.sessionId, input.answerId);
+  const row = await findAnswerAudioRecord(input.sessionId, input.answerId, input.tenantId);
   if (!row || !row.audioPath) {
     return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Rekaman audio tidak ditemukan.', 404));
   }

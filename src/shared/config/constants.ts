@@ -3,7 +3,7 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export const APP_PUBLIC_INFO = {
   APP_NAME: 'open-question' as const,
-  CANONICAL_ORIGIN: 'https://ineedopenquestion.vercel.app' as const,
+  CANONICAL_ORIGIN: 'https://openquestion.my.id' as const,
   GITHUB_REPO_URL: 'https://github.com/fadhiilahahmadzikri/ineedopenquestion' as const,
   SUPPORT_EMAIL: 'maganghealthcare666@gmail.com' as const,
   LEGAL_EFFECTIVE_DATE: '2026-12-07' as const,
@@ -82,6 +82,7 @@ export const SPECTRUM_ANALYSER_CONFIG = {
 
 export const REALTIME_CHANNELS = {
   INTERVIEW_PRESENCE: 'presence:open-question-interviews',
+  interviewPresenceForTenant: (tenantId: string) => `presence:tenant:${tenantId}`,
   ADMIN_DB_CHANGES: 'db:open-question-admin',
   PRESENCE_SNAPSHOT_TIMEOUT_MS: 4_000,
 } as const;
@@ -192,9 +193,9 @@ export const QUESTION_SRT_CONFIG = {
   GROQ_API_URL: 'https://api.groq.com/openai/v1/audio/transcriptions' as const,
   MODEL: 'whisper-large-v3' as const,
   TIMEOUT_MS: 45_000,
-  MAX_CUE_CHARS: 44,
-  MAX_CUE_WORDS: 7,
-  BUBBLE_PAGE_CHARS: 56,
+  MAX_CUE_CHARS: 96,
+  MAX_CUE_WORDS: 14,
+  BUBBLE_PAGE_CHARS: 120,
   BUBBLE_PAGE_INTERVAL_MS: 2600,
 } as const;
 
@@ -230,8 +231,8 @@ export const GROQ_PIPELINE_CONFIG = {
   RENDER_PRESETS: {
     mascot_bubble: {
       maxLines: 3,
-      maxCharsPerLine: 28,
-      maxCharsPerCue: 56,
+      maxCharsPerLine: 56,
+      maxCharsPerCue: 120,
       minDurMs: 700,
       maxDurMs: 7_000,
       maxCps: 24,
@@ -267,4 +268,26 @@ export const RATE_LIMIT_WINDOWS = {
   TRANSCRIBE_LIVE_PER_MIN: { limit: 120, windowMs: 60_000 },
   COMMIT_PER_MIN: { limit: 40, windowMs: 60_000 },
   EVENTS_PER_MIN: { limit: 60, windowMs: 60_000 },
+} as const;
+
+export const SOCIAL_BRAND_LOGOS = {
+  instagram: '/brands/social/instagram.svg',
+  x: '/brands/social/x.svg',
+  facebook: '/brands/social/facebook.svg',
+  youtube: '/brands/social/youtube.svg',
+  tiktok: '/brands/social/tiktok.svg',
+  linkedin: '/brands/social/linkedin.svg',
+  telegram: '/brands/telegram.svg',
+  discord: '/brands/discord.svg',
+  github: '/brands/social/github.svg',
+  whatsapp: '/brands/social/whatsapp.svg',
+  threads: '/brands/social/threads.svg',
+} as const;
+
+export const SOCIAL_LINK_LIMITS = {
+  TITLE_MIN: 1,
+  TITLE_MAX: 80,
+  SUBTITLE_MAX: 100,
+  URL_MAX: 1000,
+  SORT_ORDER_MAX: 9999,
 } as const;

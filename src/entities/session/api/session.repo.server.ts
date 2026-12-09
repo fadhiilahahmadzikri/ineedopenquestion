@@ -12,6 +12,7 @@ import {
   interviews,
   interviewSessions,
   sessionEvents,
+  workspaces,
 } from '@/shared/lib/db';
 import type { StorageProviderId } from '@/shared/api';
 import type { SessionStatus } from '../model/types';
@@ -19,6 +20,8 @@ import type { SessionStatus } from '../model/types';
 export interface SessionWithInterview {
   id: string;
   presenceKey: string;
+  tenantId: string;
+  tenantName?: string;
   interviewId: string;
   interviewSlug: string;
   status: SessionStatus;
@@ -43,6 +46,8 @@ export interface SessionWithInterview {
 export interface AdminSessionListItem {
   id: string;
   presenceKey: string;
+  tenantId: string;
+  tenantName: string;
   interviewId: string;
   interviewTitle: string;
   interviewSlug: string;
@@ -97,11 +102,17 @@ export async function createSessionRecord(input: {
 
 export async function findSessionWithInterviewById(
   sessionId: string,
+  tenantId?: string,
 ): Promise<SessionWithInterview | null> {
   const db = getDb();
+  const conds = [eq(interviewSessions.id, sessionId)];
+  if (tenantId) conds.push(eq(interviews.tenantId, tenantId));
+
   const rows = await db
     .select({
       id: interviewSessions.id,
+      tenantId: interviews.tenantId,
+      tenantName: workspaces.name,
       interviewId: interviews.id,
       interviewSlug: interviews.slug,
       status: interviewSessions.status,
@@ -124,7 +135,8 @@ export async function findSessionWithInterviewById(
     })
     .from(interviewSessions)
     .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-    .where(eq(interviewSessions.id, sessionId))
+    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
+    .where(and(...conds))
     .limit(1);
 
   const row = rows[0];
@@ -190,6 +202,7 @@ export interface ExportableSessionPageResult {
 }
 
 function buildAdminSessionWhereClause(filters: {
+  tenantId?: string;
   interviewId?: string;
   sessionId?: string;
   status?: SessionStatus;
@@ -198,6 +211,9 @@ function buildAdminSessionWhereClause(filters: {
   dateTo?: string;
 }) {
   const conditions = [];
+  if (filters.tenantId) {
+    conditions.push(eq(interviews.tenantId, filters.tenantId));
+  }
   if (filters.interviewId) {
     conditions.push(eq(interviews.id, filters.interviewId));
   }
@@ -233,6 +249,7 @@ function buildAdminSessionWhereClause(filters: {
 }
 
 export async function listSessionsForAdmin(filters: {
+  tenantId?: string;
   interviewId?: string;
   status?: SessionStatus;
   query?: string;
@@ -267,6 +284,8 @@ export async function listSessionsForAdmin(filters: {
   const baseQuery = db
     .select({
       id: interviewSessions.id,
+      tenantId: interviews.tenantId,
+      tenantName: workspaces.name,
       interviewId: interviews.id,
       interviewTitle: interviews.title,
       interviewSlug: interviews.slug,
@@ -290,9 +309,10 @@ export async function listSessionsForAdmin(filters: {
     })
     .from(interviewSessions)
     .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
     .leftJoin(answers, eq(answers.sessionId, interviewSessions.id))
     .where(whereClause)
-    .groupBy(interviewSessions.id, interviews.id)
+    .groupBy(interviewSessions.id, interviews.id, workspaces.id)
     .orderBy(desc(interviewSessions.startedAt));
 
   const items =
@@ -316,14 +336,35 @@ export async function listSessionsForAdmin(filters: {
  * Returns `sessionId -> opaque presenceKey` for currently unfinished sessions (`in_progress`)
  * so server purge checks can match against live WebSocket presence keys.
  */
-export async function listInProgressSessionPresenceMap(): Promise<Map<string, string>> {
+export async function listInProgressSessionPresenceMap(
+  tenantId?: string,
+): Promise<Map<string, string>> {
   const db = getDb();
-  const rows = await db
-    .select({ id: interviewSessions.id })
-    .from(interviewSessions)
-    .where(eq(interviewSessions.status, 'in_progress'));
+  const rows = tenantId
+    ? await db
+        .select({ id: interviewSessions.id })
+        .from(interviewSessions)
+        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+        .where(
+          and(eq(interviewSessions.status, 'in_progress'), eq(interviews.tenantId, tenantId)),
+        )
+    : await db
+        .select({ id: interviewSessions.id })
+        .from(interviewSessions)
+        .where(eq(interviewSessions.status, 'in_progress'));
 
   return new Map(rows.map((r) => [r.id, computeSessionPresenceKey(r.id)]));
+}
+
+export async function listInProgressTenantIds(): Promise<string[]> {
+  const db = getDb();
+  const rows = await db
+    .selectDistinct({ tenantId: interviews.tenantId })
+    .from(interviewSessions)
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+    .where(eq(interviewSessions.status, 'in_progress'));
+
+  return rows.map((r) => r.tenantId);
 }
 
 function parseDefinitionCached(
@@ -339,6 +380,7 @@ function parseDefinitionCached(
 }
 
 export async function listExportableSessionsPage(filters: {
+  tenantId?: string;
   interviewId?: string;
   sessionId?: string;
   status?: SessionStatus;
@@ -401,9 +443,13 @@ export async function listExportableSessionsPage(filters: {
 
 export async function listExportableSessionsByIds(
   sessionIds: string[],
+  tenantId?: string,
 ): Promise<ExportableSessionRow[]> {
   if (sessionIds.length === 0) return [];
   const db = getDb();
+  const conds = [inArray(interviewSessions.id, sessionIds)];
+  if (tenantId) conds.push(eq(interviews.tenantId, tenantId));
+
   const rows = await db
     .select({
       sessionId: interviewSessions.id,
@@ -421,7 +467,7 @@ export async function listExportableSessionsByIds(
     })
     .from(interviewSessions)
     .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-    .where(inArray(interviewSessions.id, sessionIds))
+    .where(and(...conds))
     .orderBy(desc(interviewSessions.startedAt));
 
   const definitionCache = new Map<string, InterviewDefinition>();
@@ -431,9 +477,22 @@ export async function listExportableSessionsByIds(
   }));
 }
 
-export async function deleteSessionRow(sessionId: string): Promise<void> {
+export async function deleteSessionRow(sessionId: string, tenantId?: string): Promise<boolean> {
   const db = getDb();
-  await db.delete(interviewSessions).where(eq(interviewSessions.id, sessionId));
+  const conds = [eq(interviewSessions.id, sessionId)];
+  if (tenantId) {
+    conds.push(
+      inArray(
+        interviewSessions.interviewId,
+        db.select({ id: interviews.id }).from(interviews).where(eq(interviews.tenantId, tenantId)),
+      ),
+    );
+  }
+  const deleted = await db
+    .delete(interviewSessions)
+    .where(and(...conds))
+    .returning({ id: interviewSessions.id });
+  return deleted.length > 0;
 }
 
 export async function findExpiredSessionsForRetention(): Promise<

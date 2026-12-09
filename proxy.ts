@@ -1,10 +1,51 @@
-import type { NextRequest } from 'next/server';
-import { refreshAdminSession } from '@/shared/lib/supabase-server';
+import { NextResponse } from 'next/server';
+import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 
-export async function proxy(request: NextRequest) {
-  return refreshAdminSession(request);
-}
+const isAdminRoute = createRouteMatcher(['/admin(.*)', '/api/admin(.*)']);
+const isWorkspaceRoute = createRouteMatcher(['/admin/workspace(.*)']);
+const isLegacyLoginRoute = createRouteMatcher(['/admin/login(.*)']);
+
+export default clerkMiddleware(async (auth, req) => {
+  if (isLegacyLoginRoute(req)) {
+    return NextResponse.redirect(new URL('/sign-in', req.url));
+  }
+
+  if (!isAdminRoute(req)) {
+    return NextResponse.next();
+  }
+
+  const { userId, orgId } = await auth();
+  if (!userId) {
+    if (req.nextUrl.pathname.startsWith('/api/admin')) {
+      return NextResponse.json(
+        { error: { code: 'unauthorized', message: 'Silakan masuk terlebih dahulu.' } },
+        { status: 401 },
+      );
+    }
+    return (await auth()).redirectToSignIn({ returnBackUrl: req.url });
+  }
+
+  if (!orgId && !isWorkspaceRoute(req)) {
+    if (req.nextUrl.pathname.startsWith('/api/admin')) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'forbidden',
+            message: 'Pilih atau buat workspace organisasi terlebih dahulu.',
+          },
+        },
+        { status: 403 },
+      );
+    }
+    return NextResponse.redirect(new URL('/admin/workspace', req.url));
+  }
+
+  return NextResponse.next();
+});
 
 export const config = {
-  matcher: ['/admin/:path*'],
+  matcher: [
+    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
+    '/(api|trpc)(.*)',
+  ],
 };

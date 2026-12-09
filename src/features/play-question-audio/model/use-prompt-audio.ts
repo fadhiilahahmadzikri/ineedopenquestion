@@ -18,17 +18,27 @@ export function usePromptAudio({
 }: UsePromptAudioOptions) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const autoEndedFiredRef = useRef(false);
   const onAutoEndedRef = useRef(onAutoEnded);
+  const trackKey = `${questionId}:${src ?? ''}`;
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
+  const [failedTrackKey, setFailedTrackKey] = useState<string | null>(null);
+  const [completedTrackKey, setCompletedTrackKey] = useState<string | null>(null);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
+
+  const hasCompletedOnce = Boolean(src) && completedTrackKey === trackKey;
+  const loadFailed = Boolean(src) && failedTrackKey === trackKey;
 
   useEffect(() => {
     onAutoEndedRef.current = onAutoEnded;
   });
 
   const playElementFromStart = useCallback((el: HTMLAudioElement) => {
+    setFailedTrackKey(null);
+    setPlaybackBlocked(false);
+    if (el.error && typeof el.load === 'function') {
+      el.load();
+    }
     el.currentTime = 0;
     setCurrentTimeSec(0);
     const graph = attachAudioElementAnalyser(el);
@@ -55,11 +65,11 @@ export function usePromptAudio({
   }, []);
 
   useEffect(() => {
-    autoEndedFiredRef.current = false;
-
     if (!src) {
       return undefined;
     }
+
+    const activeTrackKey = `${questionId}:${src}`;
 
     const el = new Audio(src);
     el.preload = 'auto';
@@ -117,17 +127,16 @@ export function usePromptAudio({
       ambientAudioSource.clear(analyserRef.current);
       setIsPlaying(false);
       setCurrentTimeSec(0);
-      if (!autoEndedFiredRef.current) {
-        autoEndedFiredRef.current = true;
-        onAutoEndedRef.current();
-      }
+      setCompletedTrackKey(activeTrackKey);
+      onAutoEndedRef.current();
     };
     const handleError = () => {
       stopTimeTicker();
       ambientAudioSource.clear(analyserRef.current);
       setIsPlaying(false);
       setCurrentTimeSec(0);
-      setPlaybackBlocked(true);
+      setPlaybackBlocked(false);
+      setFailedTrackKey(activeTrackKey);
     };
 
     el.addEventListener('play', handlePlay);
@@ -187,6 +196,8 @@ export function usePromptAudio({
     hasAudio: Boolean(src),
     isPlaying,
     playbackBlocked,
+    loadFailed,
+    hasCompletedOnce,
     currentTimeSec,
     toggleOrReplay,
     replayAudio,

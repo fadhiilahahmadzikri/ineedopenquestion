@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   purgeAlreadyArchivedStorageUseCase,
   purgeBackedUpSessionsSchema,
@@ -11,18 +12,24 @@ import {
   getRequestId,
   parseJsonBody,
   problemResponse,
-  requireAdminRoute,
+  requireTenantPermissionRoute,
 } from '../_lib/handler';
 
 export async function adminArchiveRunBatchHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.RESPONSES_MANAGE, {
+    checkOrigin: true,
+  });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const parsed = await parseJsonBody(request, runArchiveBatchSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const res = await runAudioArchiveBatchUseCase(admin.value.userId, parsed.value);
+  const res = await runAudioArchiveBatchUseCase(
+    admin.value.tenantId,
+    admin.value.userId,
+    parsed.value,
+  );
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value);
@@ -30,10 +37,13 @@ export async function adminArchiveRunBatchHandler(request: NextRequest) {
 
 export async function adminArchivePurgeHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.RESPONSES_MANAGE, {
+    checkOrigin: true,
+  });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
-  const res = await purgeAlreadyArchivedStorageUseCase();
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const res = await purgeAlreadyArchivedStorageUseCase(undefined, tenantScope);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value);
@@ -41,13 +51,16 @@ export async function adminArchivePurgeHandler(request: NextRequest) {
 
 export async function adminArchivePurgeSessionsHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.RESPONSES_MANAGE, {
+    checkOrigin: true,
+  });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const parsed = await parseJsonBody(request, purgeBackedUpSessionsSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const res = await purgeBackedUpSessionsUseCase(parsed.value);
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const res = await purgeBackedUpSessionsUseCase(parsed.value, undefined, tenantScope);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value);

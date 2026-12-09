@@ -6,11 +6,16 @@ import {
   pingKeepaliveNowUseCase,
   triggerDbBackupUseCase,
 } from '@/features/system-monitor/server';
-import { getRequestId, parseJsonBody, problemResponse, requireAdminRoute } from '../_lib/handler';
+import {
+  getRequestId,
+  parseJsonBody,
+  problemResponse,
+  requireMasterAdminRoute,
+} from '../_lib/handler';
 
 export async function adminSystemStatusHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request);
+  const admin = await requireMasterAdminRoute(request);
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const overview = await getSystemMonitorOverviewUseCase();
@@ -19,7 +24,7 @@ export async function adminSystemStatusHandler(request: NextRequest) {
 
 export async function adminSystemKeepalivePingHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireMasterAdminRoute(request, { checkOrigin: true });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const pinged = await pingKeepaliveNowUseCase();
@@ -34,7 +39,7 @@ const triggerBackupBodySchema = z.object({
 
 export async function adminSystemBackupTriggerHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireMasterAdminRoute(request, { checkOrigin: true });
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const bodyRes = await parseJsonBody(request, triggerBackupBodySchema);

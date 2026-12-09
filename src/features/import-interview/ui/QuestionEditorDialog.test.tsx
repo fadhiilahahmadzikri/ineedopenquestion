@@ -1,0 +1,44 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/shared/ui/tooltip';
+import type { BuilderQuestion } from '../model/builder';
+import { QuestionEditorDialog } from './QuestionEditorDialog';
+
+const SAMPLE_QUESTION: BuilderQuestion = {
+  id: 'p1',
+  type: 'open',
+  prompt: 'Apa saran Anda?',
+  helper: '',
+  promptAudioUrl: '',
+  optional: false,
+  maxAnswerSeconds: 90,
+  next: 'end',
+};
+
+describe('QuestionEditorDialog minimalist sections and record layout', () => {
+  it('renders concise subtitle, wrapped sections, fluid select, and side-by-side record timeout row below optional checkbox', () => {
+    render(
+      <TooltipProvider>
+        <QuestionEditorDialog
+          open
+          onOpenChange={vi.fn()}
+          question={SAMPLE_QUESTION}
+          index={0}
+          questions={[SAMPLE_QUESTION]}
+          targetLabel={() => 'Selesai (Halaman Terima Kasih)'}
+          onPatch={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Ubah Pertanyaan' })).toBeInTheDocument();
+    expect(screen.getByText('Atur detail pertanyaan ini.')).toBeInTheDocument();
+    expect(screen.getByText('Pertanyaan & Audio')).toBeInTheDocument();
+    expect(screen.getByText('Alur Pertanyaan')).toBeInTheDocument();
+    expect(screen.getByText('Pengaturan Tambahan')).toBeInTheDocument();
+
+    const maxSecInput = screen.getByLabelText('Batas waktu rekam (detik)');
+    expect(maxSecInput).toHaveValue(90);
+    expect(maxSecInput.parentElement).toHaveClass('flex', 'items-center', 'justify-between');
+  });
+});

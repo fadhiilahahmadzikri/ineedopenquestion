@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import type { WorkspaceBasicInfo } from '@/entities/workspace';
 import {
   useAdminSessionsQuery,
   type AdminSessionListResponse,
@@ -15,9 +16,11 @@ interface AdminSessionsViewProps {
   initialData: AdminSessionListResponse;
   initialParams: AdminSessionsQueryParams;
   basePath: string;
+  tenants?: WorkspaceBasicInfo[];
   interviews?: InterviewOption[];
   lockedInterviewId?: string;
   showInterviewColumn?: boolean;
+  showTenantColumn?: boolean;
   embedded?: boolean;
   headerActions?: ReactNode;
   emptyMessage?: string;
@@ -27,13 +30,16 @@ export function AdminSessionsView({
   initialData,
   initialParams,
   basePath,
+  tenants,
   interviews,
   lockedInterviewId,
   showInterviewColumn = true,
+  showTenantColumn = false,
   embedded = false,
   headerActions,
   emptyMessage,
 }: AdminSessionsViewProps) {
+  const [tenantId, setTenantId] = useState(initialParams.tenantId ?? 'all');
   const [queryText, setQueryText] = useState(initialParams.query ?? '');
   const [status, setStatus] = useState(initialParams.status ?? '');
   const [interviewId, setInterviewId] = useState(
@@ -45,8 +51,10 @@ export function AdminSessionsView({
 
   const debouncedQuery = useDebouncedValue(queryText, 250);
   const effectiveInterviewId = lockedInterviewId ?? interviewId;
+  const effectiveTenantId = tenants && tenants.length > 0 ? tenantId : initialParams.tenantId;
 
   const currentParams: AdminSessionsQueryParams = {
+    tenantId: effectiveTenantId,
     query: debouncedQuery,
     status,
     interviewId: effectiveInterviewId,
@@ -61,6 +69,9 @@ export function AdminSessionsView({
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     const updates: Record<string, string> = {
+      ...(tenants && tenants.length > 0
+        ? { tenantId: tenantId && tenantId !== 'all' ? tenantId : '' }
+        : {}),
       q: debouncedQuery.trim(),
       status,
       ...(lockedInterviewId ? {} : { interviewId }),
@@ -81,14 +92,20 @@ export function AdminSessionsView({
     if (changed) {
       window.history.replaceState(null, '', url.toString());
     }
-  }, [debouncedQuery, status, interviewId, dateFrom, dateTo, lockedInterviewId, page]);
+  }, [debouncedQuery, status, interviewId, dateFrom, dateTo, lockedInterviewId, page, tenantId, tenants]);
 
   const activeData = data ?? initialData;
   const hasActiveFilters = Boolean(
-    debouncedQuery.trim() || status || (!lockedInterviewId && interviewId) || dateFrom || dateTo,
+    (tenants && tenants.length > 0 && tenantId && tenantId !== 'all') ||
+      debouncedQuery.trim() ||
+      status ||
+      (!lockedInterviewId && interviewId) ||
+      dateFrom ||
+      dateTo,
   );
 
   function handleReset() {
+    if (tenants && tenants.length > 0) setTenantId('all');
     setQueryText('');
     setStatus('');
     if (!lockedInterviewId) setInterviewId('');
@@ -99,12 +116,19 @@ export function AdminSessionsView({
 
   const filterBar = (
     <AdminSessionsFilterBar
+      tenants={tenants}
       interviews={lockedInterviewId ? undefined : interviews}
+      tenantId={tenantId}
       query={queryText}
       status={status}
       interviewId={lockedInterviewId ? undefined : interviewId}
       dateFrom={dateFrom}
       dateTo={dateTo}
+      onTenantChange={(next) => {
+        setTenantId(next);
+        setInterviewId('');
+        setPage(1);
+      }}
       onQueryChange={(next) => {
         setQueryText(next);
         setPage(1);
@@ -136,6 +160,7 @@ export function AdminSessionsView({
       basePath={basePath}
       hasActiveFilters={hasActiveFilters}
       showInterviewColumn={showInterviewColumn}
+      showTenantColumn={showTenantColumn}
       embedded={embedded}
       emptyMessage={emptyMessage}
       onPageChange={setPage}

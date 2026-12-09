@@ -23,11 +23,13 @@ function makeInterviews(count: number): AdminInterviewListRowItem[] {
     sessionCount: idx,
     completedCount: idx,
     activeWebhookCount: 0,
+    selfieMode: idx === 0 ? 'required' : idx === 1 ? 'optional' : 'disabled',
+    selfieAspectRatio: idx === 1 ? '16:9' : '1:1',
   }));
 }
 
 describe('AdminInterviewsList pagination and pastel status badge', () => {
-  it('renders borderless status badges and paginates interview items in footer', async () => {
+  it('renders per-record KPI stat tiles including selfie status, borderless status badges, and paginates interview items in footer', async () => {
     const user = userEvent.setup();
 
     render(
@@ -35,6 +37,13 @@ describe('AdminInterviewsList pagination and pastel status badge', () => {
         <AdminInterviewsList interviews={makeInterviews(12)} />
       </TooltipProvider>,
     );
+
+    expect(screen.getByText('/i/survei-1')).toBeInTheDocument();
+    expect(screen.getAllByText('5 pertanyaan (3 mnt)')).toHaveLength(10);
+    expect(screen.getByText('0 sesi (0 selesai)')).toBeInTheDocument();
+    expect(screen.getByText('Wajib · 1:1')).toBeInTheDocument();
+    expect(screen.getByText('Opsional · 16:9')).toBeInTheDocument();
+    expect(screen.getAllByText('Tidak aktif')).toHaveLength(8);
 
     expect(screen.getByText('Menampilkan 1-10 dari 12 wawancara')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navigasi halaman' })).toBeInTheDocument();

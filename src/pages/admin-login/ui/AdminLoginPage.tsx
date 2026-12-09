@@ -1,9 +1,6 @@
-import { AdminLoginForm } from '@/features/admin-auth';
+import { redirect } from 'next/navigation';
+import { PAGE_ROUTES } from '@/shared/config';
 
 export function AdminLoginPage() {
-  return (
-    <div className="flex min-h-dvh items-center justify-center px-4 py-8">
-      <AdminLoginForm />
-    </div>
-  );
+  redirect(PAGE_ROUTES.SIGN_IN);
 }

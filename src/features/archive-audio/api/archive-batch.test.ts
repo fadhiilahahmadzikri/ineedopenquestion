@@ -133,7 +133,7 @@ vi.mock('./destinations.server', () => ({
 }));
 
 vi.mock('@/shared/lib/db', () => ({
-  archiveBatches: { id: 'id' },
+  archiveBatches: { id: 'id', tenantId: 'tenant_id', createdAt: 'created_at' },
   getDb: () => ({
     insert: () => ({
       values: () => ({
@@ -149,6 +149,11 @@ vi.mock('@/shared/lib/db', () => ({
     }),
     select: () => ({
       from: () => ({
+        where: () => ({
+          orderBy: () => ({
+            limit: async () => [],
+          }),
+        }),
         orderBy: () => ({
           limit: async () => [],
         }),
@@ -243,6 +248,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     let sendCount = 0;
 
     const res = await runAudioArchiveBatchUseCase(
+      'org_test_1',
       '00000000-0000-4000-8000-0000000000u1',
       {
         destinationIds: [
@@ -290,6 +296,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     const sentZipFileNames: string[][] = [];
 
     const res = await runAudioArchiveBatchUseCase(
+      'org_test_1',
       '00000000-0000-4000-8000-0000000000u1',
       {
         destinationIds: [
@@ -370,6 +377,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     const downloadAudio = vi.fn().mockResolvedValue(new Uint8Array([9, 8, 7]));
 
     const res = await runAudioArchiveBatchUseCase(
+      'org_test_1',
       '00000000-0000-4000-8000-0000000000u1',
       {
         destinationIds: ['00000000-0000-4000-8000-0000000000d1'],
@@ -421,6 +429,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     });
 
     const res = await runAudioArchiveBatchUseCase(
+      'org_test_1',
       '00000000-0000-4000-8000-0000000000u1',
       {
         interviewIds: [interviewA, interviewB],
@@ -491,6 +500,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     expect(deletePurgeableSessionsTxSpy).toHaveBeenCalledWith(
       ['00000000-0000-4000-8000-0000000000s9'],
       [protectedId],
+      undefined,
     );
     expect(res.ok).toBe(true);
     if (res.ok) {
@@ -610,6 +620,7 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
 
     const deliveredSelfies: Uint8Array[] = [];
     const res = await runAudioArchiveBatchUseCase(
+      'org_test_1',
       '00000000-0000-4000-8000-0000000000u1',
       {
         destinationIds: ['00000000-0000-4000-8000-0000000000d2'],

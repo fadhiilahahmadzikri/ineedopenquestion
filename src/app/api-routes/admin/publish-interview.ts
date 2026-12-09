@@ -1,13 +1,14 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import { replaceInterviewDestinationsUseCase } from '@/features/archive-audio/server';
 import { publishInterviewUseCase } from '@/features/import-interview/server';
 import {
   getRequestId,
   parseJsonBody,
   problemResponse,
-  requireAdminRoute,
+  requireTenantPermissionRoute,
 } from '../_lib/handler';
 
 const publishBodySchema = z.strictObject({
@@ -18,17 +19,31 @@ const publishBodySchema = z.strictObject({
 
 export async function adminPublishInterviewHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.INTERVIEWS_MANAGE,
+    { checkOrigin: true },
+  );
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const parsed = await parseJsonBody(request, publishBodySchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
-  const res = await publishInterviewUseCase(parsed.value.definition, parsed.value.interviewId);
+  const res = await publishInterviewUseCase(
+    admin.value.tenantId,
+    admin.value.userId,
+    parsed.value.definition,
+    parsed.value.interviewId,
+    { allowCrossTenantUpdate: admin.value.isMasterAdmin },
+  );
   if (!res.ok) return problemResponse(res.error, requestId);
 
   if (parsed.value.destinationIds !== undefined) {
-    await replaceInterviewDestinationsUseCase(res.value.interviewId, parsed.value.destinationIds);
+    await replaceInterviewDestinationsUseCase(
+      admin.value.tenantId,
+      res.value.interviewId,
+      parsed.value.destinationIds,
+    );
   }
 
   return NextResponse.json(res.value);

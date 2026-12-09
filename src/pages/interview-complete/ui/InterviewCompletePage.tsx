@@ -1,9 +1,9 @@
 import { getPublishedInterviewBySlug } from '@/entities/interview/server';
+import { listActiveSocialLinks } from '@/entities/social-link/server';
 import {
   resolveQuestionAudioMap,
   resolveQuestionAudioWordsMap,
 } from '@/features/play-question-audio/server';
-import { PAGE_ROUTES } from '@/shared/config';
 import { getDictionary } from '@/shared/i18n';
 import { InterviewCompleteClient } from './InterviewCompleteClient';
 
@@ -14,6 +14,7 @@ export async function InterviewCompletePage({
 }) {
   const { slug } = await params;
   const published = await getPublishedInterviewBySlug(slug);
+  const socialLinks = published ? await listActiveSocialLinks(published.tenantId) : [];
   const locale = published?.definition.locale ?? 'id-ID';
   const t = getDictionary(locale);
   const endNode = published?.definition.questions.find((q) => q.type === 'end');
@@ -40,8 +41,7 @@ export async function InterviewCompletePage({
       closingWords={closingWords}
       actionLabel={endNode?.type === 'end' ? endNode.actionLabel : undefined}
       actionUrl={endNode?.type === 'end' ? endNode.actionUrl : undefined}
-      homeHref={PAGE_ROUTES.INTERVIEW_LANDING(slug)}
-      homeLabel={t.appName}
+      socialLinks={socialLinks}
     />
   );
 }

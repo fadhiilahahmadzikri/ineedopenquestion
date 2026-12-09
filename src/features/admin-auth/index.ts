@@ -1,1 +1,1 @@
-export { AdminLoginForm } from './ui/AdminLoginForm';
+export type { PlatformRole } from './model/roles';

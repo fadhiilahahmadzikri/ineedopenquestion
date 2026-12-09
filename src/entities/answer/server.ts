@@ -22,13 +22,19 @@ export {
 } from './api/answer-transcript.repo.server';
 export { streamAnswerAudioFromStorage } from './api/answer-audio-stream.server';
 export {
+  clearAnswerAudioReferencesByPaths,
   commitAnswerTx,
   findAnswerAudioRecord,
   listActiveAnswers,
   listAllAnswersForSession,
   listAnswersForSessionIds,
   listAllReferencedAudioPaths,
+  listAudioPathsForAnswerIds,
   listAudioPathsForInterview,
   listAudioPathsForSession,
+  listProviderAnswerAudioRefs,
+  renameAnswerAudioPathForProvider,
+  syncAnswerAudioMetadataByPath,
   type CommitAnswerInput,
+  type ProviderAnswerAudioRef,
 } from './api/answer.repo.server';

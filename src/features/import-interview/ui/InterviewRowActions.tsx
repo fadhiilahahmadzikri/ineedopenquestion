@@ -1,15 +1,26 @@
 'use client';
 
+import Link from 'next/link';
 import {
   CheckIcon,
   CopyIcon,
   ExternalLinkIcon,
+  EyeIcon,
+  EyeOffIcon,
+  MoreVerticalIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { PAGE_ROUTES } from '@/shared/config';
-import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
-import { Switch } from '@/shared/ui/switch';
+import { Button } from '@/shared/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
   DeleteInterviewDialog,
@@ -60,65 +71,94 @@ export function InterviewRowActions({
     redirectAfterDelete,
   });
 
+  const displayName = title?.trim() || slug;
+
   return (
-    <div className="flex items-center gap-1">
-      <Tooltip>
-        <TooltipTrigger render={<span className="inline-flex items-center px-1.5" />}>
-          <Switch
-            checked={isPublished}
-            onCheckedChange={(checked) => requestTogglePublish(checked)}
-            disabled={busy}
-            aria-label={isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
-          />
-        </TooltipTrigger>
-        <TooltipContent>
-          {isPublished ? 'Sedang aktif · Klik untuk sembunyikan' : 'Disembunyikan · Klik untuk aktifkan'}
-        </TooltipContent>
-      </Tooltip>
-
-      {showCopyLink && (
-        <ActionIconButton
-          label={copied ? 'Tautan tersalin' : 'Salin tautan narasumber'}
-          onClick={() => void handleCopyLink()}
-          icon={
-            copied ? (
-              <CheckIcon className="size-4 text-emerald-500" aria-hidden="true" />
+    <>
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={busy}
+                    className="max-md:size-11 md:size-9"
+                    aria-label={`Menu aksi ${displayName}`}
+                  />
+                }
+              />
+            }
+          >
+            {busy ? (
+              <Spinner className="size-4" aria-hidden="true" />
             ) : (
-              <CopyIcon className="size-4" aria-hidden="true" />
-            )
-          }
-        />
-      )}
+              <MoreVerticalIcon className="size-4" aria-hidden="true" />
+            )}
+          </TooltipTrigger>
+          <TooltipContent>Aksi wawancara</TooltipContent>
+        </Tooltip>
 
-      {showOpenLink && isPublished && (
-        <ActionIconLink
-          href={relativeUrl}
-          external
-          label="Buka halaman narasumber"
-          icon={<ExternalLinkIcon className="size-4" aria-hidden="true" />}
-        />
-      )}
+        <DropdownMenuContent align="end" className="w-60">
+          {showManageLink ? (
+            <DropdownMenuItem
+              render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW(interviewId)} prefetch={false} />}
+              nativeButton={false}
+            >
+              <SlidersHorizontalIcon aria-hidden="true" />
+              Kelola wawancara
+            </DropdownMenuItem>
+          ) : null}
 
-      {showManageLink && (
-        <ActionIconLink
-          href={PAGE_ROUTES.ADMIN_INTERVIEW(interviewId)}
-          label="Kelola wawancara"
-          icon={<SlidersHorizontalIcon className="size-4" aria-hidden="true" />}
-        />
-      )}
+          <DropdownMenuItem
+            disabled={busy}
+            onClick={() => requestTogglePublish(!isPublished)}
+          >
+            {isPublished ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
+            {isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
+          </DropdownMenuItem>
 
-      <ActionIconButton
-        label="Hapus permanen"
-        disabled={busy}
-        onClick={() => setConfirmOpen(true)}
-        className="text-muted-foreground hover:text-destructive"
-        icon={<Trash2Icon className="size-4" aria-hidden="true" />}
-      />
+          {showCopyLink ? (
+            <DropdownMenuItem onClick={() => void handleCopyLink()}>
+              {copied ? (
+                <CheckIcon className="text-emerald-500" aria-hidden="true" />
+              ) : (
+                <CopyIcon aria-hidden="true" />
+              )}
+              {copied ? 'Tautan tersalin' : 'Salin tautan narasumber'}
+            </DropdownMenuItem>
+          ) : null}
+
+          {showOpenLink ? (
+            <DropdownMenuItem
+              disabled={!isPublished}
+              onClick={() => window.open(relativeUrl, '_blank', 'noopener,noreferrer')}
+            >
+              <ExternalLinkIcon aria-hidden="true" />
+              Buka halaman narasumber
+            </DropdownMenuItem>
+          ) : null}
+
+          <DropdownMenuSeparator />
+
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={busy}
+            onClick={() => setConfirmOpen(true)}
+          >
+            <Trash2Icon aria-hidden="true" />
+            Hapus permanen
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       <ToggleInterviewStatusDialog
         pendingToggle={pendingToggle}
         onCancel={() => setPendingToggle(null)}
-        displayName={title?.trim() || slug}
+        displayName={displayName}
         busy={busy}
         onConfirm={(next) => void handleTogglePublish(next)}
       />
@@ -126,11 +166,11 @@ export function InterviewRowActions({
       <DeleteInterviewDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        displayName={title?.trim() || slug}
+        displayName={displayName}
         sessionCount={sessionCount}
         busy={busy}
         onConfirm={() => void handleDelete()}
       />
-    </div>
+    </>
   );
 }

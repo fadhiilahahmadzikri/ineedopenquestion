@@ -178,6 +178,8 @@ describe('serializeAdminSessionList', () => {
         {
           id: SESSION_ID,
           presenceKey: 'aabbccddeeff001122334455',
+          tenantId: 'org_test_1',
+          tenantName: 'Workspace Klinik',
           interviewId: '22222222-2222-4222-8222-222222222222',
           interviewTitle: 'Survei Klinik',
           interviewSlug: 'survei-klinik',

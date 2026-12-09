@@ -298,8 +298,9 @@ export async function transcribeSavedAnswerUseCase(
 export async function queueAnswerTranscriptionRetryUseCase(
   sessionId: string,
   answerId: string,
+  tenantId?: string,
 ): Promise<Result<{ queued: true }, AppError>> {
-  const row = await findAnswerForTranscription(sessionId, answerId);
+  const row = await findAnswerForTranscription(sessionId, answerId, tenantId);
   if (!row) {
     return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Jawaban tidak ditemukan.', 404));
   }

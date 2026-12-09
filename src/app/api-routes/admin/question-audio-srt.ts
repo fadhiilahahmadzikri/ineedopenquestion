@@ -2,13 +2,14 @@ import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { INTERVIEW_FIELD_LIMITS, INTERVIEW_QID_REGEX } from '@/entities/interview';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import { generateQuestionAudioSrtUseCase } from '@/features/play-question-audio/server';
 import { HTTP_HEADERS } from '@/shared/config';
 import {
   getRequestId,
   parseJsonBody,
   problemResponse,
-  requireAdminRoute,
+  requireTenantPermissionRoute,
 } from '../_lib/handler';
 
 const generateSrtRequestSchema = z.object({
@@ -25,13 +26,18 @@ const generateSrtRequestSchema = z.object({
 
 export async function postAdminQuestionAudioSrtHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request, { checkOrigin: true });
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.INTERVIEWS_MANAGE,
+    { checkOrigin: true },
+  );
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const bodyRes = await parseJsonBody(request, generateSrtRequestSchema);
   if (!bodyRes.ok) return problemResponse(bodyRes.error, requestId);
 
-  const res = await generateQuestionAudioSrtUseCase(bodyRes.value);
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const res = await generateQuestionAudioSrtUseCase(bodyRes.value, tenantScope);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value, {

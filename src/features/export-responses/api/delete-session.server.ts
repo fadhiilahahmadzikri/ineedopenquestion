@@ -7,6 +7,7 @@ import {
   deleteSessionRow,
   findExpiredSessionsForRetention,
   findSessionSelfieRecord,
+  findSessionWithInterviewById,
   listAllReferencedSelfiePaths,
 } from '@/entities/session/server';
 import { AUDIO_ORPHAN_MIN_AGE_HOURS } from '@/shared/config';
@@ -17,10 +18,16 @@ import {
   type StorageObjectRef,
 } from '@/shared/api/server';
 
-export async function deleteSessionAndAudioUseCase(sessionId: string): Promise<void> {
+export async function deleteSessionAndAudioUseCase(
+  sessionId: string,
+  tenantId?: string,
+): Promise<boolean> {
+  const existing = await findSessionWithInterviewById(sessionId, tenantId);
+  if (!existing) return false;
+
   const [audioRefs, selfieRow] = await Promise.all([
-    listAudioPathsForSession(sessionId),
-    findSessionSelfieRecord(sessionId),
+    listAudioPathsForSession(sessionId, existing.tenantId),
+    findSessionSelfieRecord(sessionId, existing.tenantId),
   ]);
 
   const items: StorageObjectRef[] = audioRefs.map((ref) => ({
@@ -44,7 +51,7 @@ export async function deleteSessionAndAudioUseCase(sessionId: string): Promise<v
     }
   }
 
-  await deleteSessionRow(sessionId);
+  return deleteSessionRow(sessionId, existing.tenantId);
 }
 
 export async function runRetentionCleanupUseCase(): Promise<{

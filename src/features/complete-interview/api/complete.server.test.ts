@@ -26,6 +26,7 @@ function makeSession(
   return {
     id: '11111111-1111-4111-8111-111111111111',
     presenceKey: 'p-key',
+    tenantId: 'org_test_1',
     interviewId: '22222222-2222-4222-8222-222222222222',
     interviewSlug: 'demo',
     status: 'in_progress',

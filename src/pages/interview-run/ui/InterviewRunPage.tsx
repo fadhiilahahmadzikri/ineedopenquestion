@@ -33,6 +33,7 @@ export async function InterviewRunPage({
   return (
     <div lang={getHtmlLang(session.definition.locale)} className="flex flex-1 flex-col">
       <InterviewRunClient
+        tenantId={session.tenantId}
         sessionId={session.id}
         interviewId={session.interviewId}
         presenceKey={session.presenceKey}

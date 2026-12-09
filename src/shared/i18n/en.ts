@@ -147,6 +147,8 @@ export const enDictionary: TranslationDictionary = {
   branchChangeConfirm: 'Continue and change',
   doneDefaultTitle: 'Thank you!',
   doneDefaultMessage: 'Your answers have been saved safely.',
+  doneLeavePageHint: 'You can close or leave this page now.',
+  doneSocialLinksHeading: 'Connect With Us',
   errors: {
     interview_not_found: 'Interview not found or not published.',
     consent_required: 'Consent is required before starting.',

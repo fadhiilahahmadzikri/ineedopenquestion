@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   ActivityIcon,
@@ -14,7 +14,11 @@ import {
   XCircleIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { SupabaseQuotaKpiGrid } from '@/entities/answer';
+import {
+  SupabaseQuotaKpiGrid,
+  type AudioStorageStats,
+  type SupabaseDatabaseQuotaStats,
+} from '@/entities/answer';
 import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS, PAGE_ROUTES } from '@/shared/config';
@@ -51,10 +55,18 @@ const BACKUP_FILTER_LABELS: Record<BackupStatusFilter, string> = {
   drill_failed: 'Restore Drill Gagal',
 };
 
+export interface SystemMonitorQuotaSlotProps {
+  storage: AudioStorageStats;
+  database: SupabaseDatabaseQuotaStats;
+  onRefresh: () => Promise<void>;
+}
+
 export function SystemMonitorConsole({
   initialOverview,
+  renderQuotaSection,
 }: {
   initialOverview: SystemMonitorOverview;
+  renderQuotaSection?: (ctx: SystemMonitorQuotaSlotProps) => ReactNode;
 }) {
   const { subscribeDbChanges } = useAdminLivePresence();
   const [overview, setOverview] = useState<SystemMonitorOverview>(initialOverview);
@@ -225,8 +237,8 @@ export function SystemMonitorConsole({
       </GroupedSection>
 
       <GroupedSection
-        title="Ringkasan Kuota Supabase"
-        description="Pemakaian langsung bucket Storage (1 GB) dan PostgreSQL Database (500 MB)."
+        title="Ringkasan Kuota Penyimpanan & Database"
+        description="Pemakaian bucket object storage Cloudflare R2, Supabase Storage, dan database PostgreSQL."
         action={
           <Button
             render={<Link href={PAGE_ROUTES.ADMIN_ARCHIVE} />}
@@ -238,7 +250,15 @@ export function SystemMonitorConsole({
           </Button>
         }
       >
-        <SupabaseQuotaKpiGrid stats={overview.storage} dbStats={overview.database} />
+        {renderQuotaSection ? (
+          renderQuotaSection({
+            storage: overview.storage,
+            database: overview.database,
+            onRefresh: refreshOverview,
+          })
+        ) : (
+          <SupabaseQuotaKpiGrid stats={overview.storage} dbStats={overview.database} />
+        )}
       </GroupedSection>
 
       <GroqQuotaMonitorSection budget={overview.groqBudget} />

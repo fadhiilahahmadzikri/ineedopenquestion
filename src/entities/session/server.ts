@@ -26,11 +26,16 @@ export {
   type SessionWithInterview,
 } from './api/session.repo.server';
 export {
+  clearSessionSelfieReferencesByPaths,
   findSessionSelfieRecord,
   listAllReferencedSelfiePaths,
+  listProviderSessionSelfieRefs,
   listSelfieSourcesForSessionIds,
   listSelfiesForInterview,
+  renameSessionSelfiePathForProvider,
+  syncSessionSelfieMetadataByPath,
   updateSessionSelfieTx,
+  type ProviderSessionSelfieRef,
   type SessionSelfieRecord,
   type SessionSelfieSource,
 } from './api/session-selfie.repo.server';

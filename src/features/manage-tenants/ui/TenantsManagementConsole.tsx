@@ -1,0 +1,335 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  BanIcon,
+  CheckCircle2Icon,
+  ClipboardListIcon,
+  MessageSquareTextIcon,
+  SearchIcon,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import type { WorkspaceSummary } from '@/entities/workspace';
+import { ApiHttpError } from '@/shared/api';
+import { PAGE_ROUTES } from '@/shared/config';
+import { formatBytes } from '@/shared/lib/utils';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { Input } from '@/shared/ui/input';
+import { Spinner } from '@/shared/ui/spinner';
+import {
+  fetchTenantsOverviewClient,
+  updateTenantStatusClient,
+} from '../api/tenants.client';
+
+export function TenantsManagementConsole({
+  initialTenants,
+}: {
+  initialTenants: WorkspaceSummary[];
+}) {
+  const [tenants, setTenants] = useState<WorkspaceSummary[]>(initialTenants);
+  const [query, setQuery] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [suspendTarget, setSuspendTarget] = useState<WorkspaceSummary | null>(null);
+  const [suspendReason, setSuspendReason] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return tenants;
+    return tenants.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.id.toLowerCase().includes(q) ||
+        (t.slug?.toLowerCase().includes(q) ?? false) ||
+        t.ownerClerkUserId.toLowerCase().includes(q),
+    );
+  }, [query, tenants]);
+
+  const totals = useMemo(() => {
+    let activeCount = 0;
+    let suspendedCount = 0;
+    let totalInterviews = 0;
+    let totalSessions = 0;
+    let totalMediaBytes = 0;
+    for (const item of tenants) {
+      if (item.status === 'suspended') suspendedCount += 1;
+      else activeCount += 1;
+      totalInterviews += item.interviewCount;
+      totalSessions += item.sessionCount;
+      totalMediaBytes += item.mediaBytes;
+    }
+    return { activeCount, suspendedCount, totalInterviews, totalSessions, totalMediaBytes };
+  }, [tenants]);
+
+  async function refreshList() {
+    const next = await fetchTenantsOverviewClient();
+    setTenants(next);
+  }
+
+  async function handleSuspendConfirm() {
+    if (!suspendTarget) return;
+    setBusyId(suspendTarget.id);
+    try {
+      await updateTenantStatusClient({
+        tenantId: suspendTarget.id,
+        status: 'suspended',
+        reason: suspendReason,
+      });
+      await refreshList();
+      toast.success(`Tenant "${suspendTarget.name}" berhasil diblokir.`);
+      setSuspendTarget(null);
+      setSuspendReason('');
+    } catch (error) {
+      toast.error(error instanceof ApiHttpError ? error.message : 'Gagal memblokir tenant.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleReactivate(target: WorkspaceSummary) {
+    setBusyId(target.id);
+    try {
+      await updateTenantStatusClient({
+        tenantId: target.id,
+        status: 'active',
+      });
+      await refreshList();
+      toast.success(`Tenant "${target.name}" diaktifkan kembali.`);
+    } catch (error) {
+      toast.error(error instanceof ApiHttpError ? error.message : 'Gagal mengaktifkan tenant.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">Kelola Tenant Organisasi</h1>
+        <p className="text-sm text-muted-foreground">
+          Pantau seluruh workspace B2B, lihat aktivitas wawancara serta jawaban narasumber, atau
+          blokir sementara akses tenant.
+        </p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card size="sm">
+          <CardHeader className="pb-1">
+            <CardDescription>Total Tenant</CardDescription>
+            <CardTitle className="font-mono text-2xl">{tenants.length}</CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">
+            {totals.activeCount} aktif · {totals.suspendedCount} diblokir
+          </CardContent>
+        </Card>
+        <Card size="sm">
+          <CardHeader className="pb-1">
+            <CardDescription>Total Wawancara</CardDescription>
+            <CardTitle className="font-mono text-2xl">{totals.totalInterviews}</CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">Lintas seluruh organisasi</CardContent>
+        </Card>
+        <Card size="sm">
+          <CardHeader className="pb-1">
+            <CardDescription>Total Sesi Responden</CardDescription>
+            <CardTitle className="font-mono text-2xl">{totals.totalSessions}</CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">Agregat semua tenant</CardContent>
+        </Card>
+        <Card size="sm">
+          <CardHeader className="pb-1">
+            <CardDescription>Media Tersimpan</CardDescription>
+            <CardTitle className="font-mono text-2xl">
+              {formatBytes(totals.totalMediaBytes)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">Audio &amp; foto selfie</CardContent>
+        </Card>
+      </div>
+
+      <div className="relative max-w-md">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Cari nama, slug, atau ID tenant..."
+          className="pl-9"
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            Tidak ada workspace tenant yang cocok dengan pencarian Anda.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {filtered.map((item) => {
+            const isSuspended = item.status === 'suspended';
+            const isBusy = busyId === item.id;
+
+            return (
+              <Card key={item.id} size="sm">
+                <CardContent className="flex flex-col justify-between gap-4 py-4 md:flex-row md:items-center">
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-foreground">{item.name}</span>
+                      <Badge variant={isSuspended ? 'destructive' : 'secondary'}>
+                        {isSuspended ? 'Diblokir' : 'Aktif'}
+                      </Badge>
+                      {item.isLegacyClaimable ? (
+                        <Badge variant="outline">Menunggu Klaim Lex Guardier</Badge>
+                      ) : null}
+                    </div>
+                    <p className="truncate font-mono text-xs text-muted-foreground">
+                      {item.id}
+                      {item.slug ? ` · /${item.slug}` : ''}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.interviewCount} wawancara · {item.sessionCount} sesi (
+                      {item.completedSessionCount} selesai) · {item.webhookCount} webhook ·{' '}
+                      {formatBytes(item.mediaBytes)}
+                    </p>
+                    {isSuspended && item.suspendedReason ? (
+                      <p className="text-xs text-destructive">
+                        Alasan blokir: {item.suspendedReason}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      render={
+                        <Link
+                          href={`${PAGE_ROUTES.ADMIN_HOME}?tenantId=${encodeURIComponent(item.id)}`}
+                        />
+                      }
+                      nativeButton={false}
+                    >
+                      <ClipboardListIcon data-icon="inline-start" />
+                      Wawancara
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      render={
+                        <Link
+                          href={`${PAGE_ROUTES.ADMIN_SESSIONS}?tenantId=${encodeURIComponent(item.id)}`}
+                        />
+                      }
+                      nativeButton={false}
+                    >
+                      <MessageSquareTextIcon data-icon="inline-start" />
+                      Jawaban
+                    </Button>
+                    {isSuspended ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => void handleReactivate(item)}
+                      >
+                        {isBusy ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : (
+                          <CheckCircle2Icon data-icon="inline-start" />
+                        )}
+                        Aktifkan Kembali
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setSuspendTarget(item);
+                          setSuspendReason('');
+                        }}
+                      >
+                        <BanIcon data-icon="inline-start" />
+                        Blokir Tenant
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog
+        open={Boolean(suspendTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSuspendTarget(null);
+            setSuspendReason('');
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Blokir Workspace &ldquo;{suspendTarget?.name}&rdquo;?</DialogTitle>
+            <DialogDescription>
+              Admin tenant tidak dapat mengakses dashboard maupun menerima jawaban responden baru
+              selama workspace berstatus diblokir. Data lama tidak dihapus.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <label htmlFor="suspend-reason" className="text-xs font-medium text-foreground">
+              Alasan pemblokiran (opsional)
+            </label>
+            <Input
+              id="suspend-reason"
+              value={suspendReason}
+              maxLength={300}
+              onChange={(e) => setSuspendReason(e.target.value)}
+              placeholder="Mis. Pelanggaran kebijakan atau langganan nonaktif"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSuspendTarget(null);
+                setSuspendReason('');
+              }}
+            >
+              Batal
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={!suspendTarget || busyId === suspendTarget.id}
+              onClick={() => void handleSuspendConfirm()}
+            >
+              {suspendTarget && busyId === suspendTarget.id ? (
+                <Spinner data-icon="inline-start" />
+              ) : null}
+              Blokir Sekarang
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

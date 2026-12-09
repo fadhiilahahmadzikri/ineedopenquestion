@@ -29,7 +29,7 @@ describe('HomePage layout and OAuth compliance', () => {
     );
     expect(within(footer).getByRole('link', { name: /Organizer Sign In/i })).toHaveAttribute(
       'href',
-      PAGE_ROUTES.ADMIN_LOGIN,
+      PAGE_ROUTES.SIGN_IN,
     );
     expect(within(footer).getByRole('link', { name: APP_PUBLIC_INFO.SUPPORT_EMAIL })).toHaveAttribute(
       'href',

@@ -4,6 +4,8 @@
       "id": "media-browser-access",
       "allowed": {
         "origins": [
+          "https://openquestion.my.id",
+          "https://www.openquestion.my.id",
           "https://ineedopenquestion.vercel.app",
           "https://ineedopenquestion-nemesis-projects-8e9e31e9.vercel.app"
         ],

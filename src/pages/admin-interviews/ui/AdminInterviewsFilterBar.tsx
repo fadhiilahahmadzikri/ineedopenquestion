@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SearchIcon, XIcon } from 'lucide-react';
+import type { WorkspaceBasicInfo } from '@/entities/workspace';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Input } from '@/shared/ui/input';
 import {
@@ -14,9 +15,13 @@ import {
 } from '@/shared/ui/select';
 
 interface AdminInterviewsFilterBarProps {
+  tenants?: WorkspaceBasicInfo[];
+  initialTenantId?: string;
   initialQuery?: string;
   initialStatus?: string;
 }
+
+const ALL_TENANTS = 'all';
 
 const STATUS_ITEMS: Record<string, string> = {
   all: 'Semua status',
@@ -25,6 +30,8 @@ const STATUS_ITEMS: Record<string, string> = {
 };
 
 export function AdminInterviewsFilterBar({
+  tenants,
+  initialTenantId = '',
   initialQuery = '',
   initialStatus = '',
 }: AdminInterviewsFilterBarProps) {
@@ -61,8 +68,15 @@ export function AdminInterviewsFilterBar({
     pushParams({ q: queryText.trim() || null });
   }
 
-  const hasFilters = Boolean(queryText.trim() || initialStatus);
+  const tenantValue = initialTenantId || ALL_TENANTS;
+  const hasFilters = Boolean(
+    queryText.trim() || initialStatus || (tenants && tenants.length > 0 && tenantValue !== ALL_TENANTS),
+  );
   const selectValue = initialStatus || 'all';
+  const selectedTenantName =
+    tenantValue === ALL_TENANTS
+      ? 'Semua Tenant'
+      : (tenants?.find((t) => t.id === tenantValue)?.name ?? 'Semua Tenant');
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2.5">
@@ -80,6 +94,27 @@ export function AdminInterviewsFilterBar({
           aria-label="Cari wawancara"
         />
       </div>
+
+      {tenants && tenants.length > 0 ? (
+        <Select
+          value={tenantValue}
+          onValueChange={(next) =>
+            pushParams({ tenantId: next && next !== ALL_TENANTS ? next : null })
+          }
+        >
+          <SelectTrigger className="w-48" aria-label="Filter tenant">
+            <SelectValue>{selectedTenantName}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_TENANTS}>Semua Tenant</SelectItem>
+            {tenants.map((t) => (
+              <SelectItem key={t.id} value={t.id}>
+                {t.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
 
       <Select
         value={selectValue}
@@ -100,7 +135,7 @@ export function AdminInterviewsFilterBar({
           label="Reset pencarian & filter"
           onClick={() => {
             setQueryText('');
-            pushParams({ q: null, status: null });
+            pushParams({ q: null, status: null, tenantId: null });
           }}
           icon={<XIcon className="size-4" aria-hidden="true" />}
         />

@@ -9,6 +9,7 @@ import {
 import { EXPORT_CONFIG } from '@/shared/config';
 
 export async function buildExportSessionsPage(options: {
+  tenantId?: string;
   interviewId?: string;
   sessionId?: string;
   status?: SessionStatus;
@@ -18,6 +19,7 @@ export async function buildExportSessionsPage(options: {
   includeHistory?: boolean;
 }): Promise<ExportSessionsPagePayload> {
   const pageResult = await listExportableSessionsPage({
+    tenantId: options.tenantId,
     interviewId: options.interviewId,
     sessionId: options.sessionId,
     status: options.status,

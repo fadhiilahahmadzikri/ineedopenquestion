@@ -5,6 +5,11 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   SUPABASE_SECRET_KEY: z.string().min(1),
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  CLERK_SECRET_KEY: z.string().min(1).optional(),
+  PLATFORM_ADMIN_USER_IDS: z.string().optional(),
+  PLATFORM_ADMIN_EMAILS: z.string().optional(),
+  LEGACY_WORKSPACE_OWNER_EMAILS: z.string().optional(),
   DATABASE_URL: z.string().min(1),
   DATABASE_DIRECT_URL: z.string().min(1).optional(),
   APP_ORIGIN: z.url(),
@@ -58,6 +63,11 @@ export function getServerEnv(): ServerEnv {
   if (cachedServerEnv) return cachedServerEnv;
   cachedServerEnv = serverEnvSchema.parse({
     ...process.env,
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || undefined,
+    CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY || undefined,
+    PLATFORM_ADMIN_USER_IDS: process.env.PLATFORM_ADMIN_USER_IDS || undefined,
+    PLATFORM_ADMIN_EMAILS: process.env.PLATFORM_ADMIN_EMAILS || undefined,
+    LEGACY_WORKSPACE_OWNER_EMAILS: process.env.LEGACY_WORKSPACE_OWNER_EMAILS || undefined,
     STT_API_KEY: process.env.STT_API_KEY || undefined,
     GROQ_API_KEY: process.env.GROQ_API_KEY || undefined,
     CLAUDE_ORGANIZATION_UUID: process.env.CLAUDE_ORGANIZATION_UUID || undefined,

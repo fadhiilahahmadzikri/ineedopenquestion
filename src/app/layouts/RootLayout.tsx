@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
+import { ClerkProvider } from '@clerk/nextjs';
 import type { ReactNode } from 'react';
-import { APP_PUBLIC_INFO } from '@/shared/config';
+import { APP_PUBLIC_INFO, CLERK_DARK_APPEARANCE, PAGE_ROUTES } from '@/shared/config';
 import { fontVariables } from '../fonts';
 import { Providers } from './Providers';
 import '../styles/globals.css';
@@ -50,10 +51,19 @@ export const viewport: Viewport = {
 
 export function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${fontVariables} dark`} suppressHydrationWarning>
-      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
-        <Providers>{children}</Providers>
-      </body>
-    </html>
+    <ClerkProvider
+      appearance={CLERK_DARK_APPEARANCE}
+      signInUrl={PAGE_ROUTES.SIGN_IN}
+      signUpUrl={PAGE_ROUTES.SIGN_UP}
+      signInFallbackRedirectUrl={PAGE_ROUTES.ADMIN_HOME}
+      signUpFallbackRedirectUrl={PAGE_ROUTES.ADMIN_HOME}
+      afterSignOutUrl={PAGE_ROUTES.HOME}
+    >
+      <html lang="en" className={`${fontVariables} dark`} suppressHydrationWarning>
+        <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
+          <Providers>{children}</Providers>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }

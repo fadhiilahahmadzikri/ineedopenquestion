@@ -12,28 +12,27 @@ import {
 import type { StorageProviderId } from '@/shared/api';
 import type { AudioStorageStats, UnarchivedAudioCandidate } from '../model/types';
 
-function buildInterviewScopeConditions(interviewScope?: string | string[]) {
+function buildInterviewScopeConditions(interviewScope?: string | string[], tenantId?: string) {
+  const conds = [];
+  if (tenantId) {
+    conds.push(eq(interviews.tenantId, tenantId));
+  }
   if (typeof interviewScope === 'string') {
-    return [eq(interviews.id, interviewScope)];
+    conds.push(eq(interviews.id, interviewScope));
+  } else if (Array.isArray(interviewScope) && interviewScope.length > 0) {
+    conds.push(inArray(interviews.id, interviewScope));
   }
-  if (Array.isArray(interviewScope) && interviewScope.length > 0) {
-    return [inArray(interviews.id, interviewScope)];
-  }
-  return [];
+  return conds;
 }
 
 export async function getAudioStorageStats(
   interviewScope?: string | string[],
   protectedSessionIds: string[] = [],
+  tenantId?: string,
 ): Promise<AudioStorageStats> {
   const db = getDb();
-  const baseConds = [isNotNull(answers.audioPath), ...buildInterviewScopeConditions(interviewScope)];
-  const sessionScopeConds =
-    typeof interviewScope === 'string'
-      ? [eq(interviewSessions.interviewId, interviewScope)]
-      : Array.isArray(interviewScope) && interviewScope.length > 0
-        ? [inArray(interviewSessions.interviewId, interviewScope)]
-        : [];
+  const scopeConds = buildInterviewScopeConditions(interviewScope, tenantId);
+  const baseConds = [isNotNull(answers.audioPath), ...scopeConds];
   const archivedPurgeCondition =
     protectedSessionIds.length > 0
       ? sql`${answers.audioArchivedAt} is not null and ${interviewSessions.id} not in (${sqlUuidList(protectedSessionIds)})`
@@ -69,7 +68,8 @@ export async function getAudioStorageStats(
         supabaseSelfieBytes: sql<number>`coalesce(sum(${interviewSessions.selfieSizeBytes}) filter (where ${interviewSessions.selfieStorageProvider} = 'supabase'), 0)::bigint`,
       })
       .from(interviewSessions)
-      .where(and(isNotNull(interviewSessions.selfiePath), ...sessionScopeConds)),
+      .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+      .where(and(isNotNull(interviewSessions.selfiePath), ...scopeConds)),
   ]);
 
   const r2AudioBytes = Number(row?.r2AudioBytes ?? 0);
@@ -108,6 +108,7 @@ export async function getAudioStorageStats(
 }
 
 export async function listUnarchivedAudioCandidates(options: {
+  tenantId?: string;
   interviewId?: string;
   interviewIds?: string[];
   backupTargetDestinationId?: string;
@@ -144,6 +145,7 @@ export async function listUnarchivedAudioCandidates(options: {
       options.interviewIds && options.interviewIds.length > 0
         ? options.interviewIds
         : options.interviewId,
+      options.tenantId,
     ),
   ];
 
@@ -211,12 +213,21 @@ export async function listUnarchivedAudioCandidates(options: {
  */
 export async function countPendingBackupForDestinations(
   destinations: Array<{ id: string; linkedInterviewIds: string[] }>,
+  tenantId?: string,
 ): Promise<Record<string, { files: number; bytes: number }>> {
   const result: Record<string, { files: number; bytes: number }> = {};
   if (destinations.length === 0) return result;
 
   const db = getDb();
   const destIds = destinations.map((d) => d.id);
+  const totalWhere = tenantId
+    ? and(isNotNull(answers.audioPath), eq(interviews.tenantId, tenantId))
+    : isNotNull(answers.audioPath);
+  const receiptConds = [
+    inArray(answerDestinationBackups.destinationId, destIds),
+    isNotNull(answers.audioPath),
+  ];
+  if (tenantId) receiptConds.push(eq(interviews.tenantId, tenantId));
 
   const [totalsRows, receiptRows] = await Promise.all([
     db
@@ -227,7 +238,8 @@ export async function countPendingBackupForDestinations(
       })
       .from(answers)
       .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-      .where(isNotNull(answers.audioPath))
+      .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+      .where(totalWhere)
       .groupBy(interviewSessions.interviewId),
     db
       .select({
@@ -239,9 +251,8 @@ export async function countPendingBackupForDestinations(
       .from(answerDestinationBackups)
       .innerJoin(answers, eq(answerDestinationBackups.answerId, answers.id))
       .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-      .where(
-        and(inArray(answerDestinationBackups.destinationId, destIds), isNotNull(answers.audioPath)),
-      )
+      .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+      .where(and(...receiptConds))
       .groupBy(answerDestinationBackups.destinationId, interviewSessions.interviewId),
   ]);
 
@@ -282,6 +293,7 @@ export async function countPendingBackupForDestinations(
 }
 
 export async function listPurgeableArchivedAudio(options?: {
+  tenantId?: string;
   limit?: number;
   protectedSessionIds?: string[];
 }): Promise<
@@ -296,6 +308,9 @@ export async function listPurgeableArchivedAudio(options?: {
   const limit = options?.limit ?? 500;
   const protectedSessionIds = options?.protectedSessionIds ?? [];
   const conds = [isNotNull(answers.audioPath), isNotNull(answers.audioArchivedAt)];
+  if (options?.tenantId) {
+    conds.push(eq(interviews.tenantId, options.tenantId));
+  }
   if (protectedSessionIds.length > 0) {
     conds.push(notInArray(interviewSessions.id, protectedSessionIds));
   }
@@ -309,6 +324,7 @@ export async function listPurgeableArchivedAudio(options?: {
     })
     .from(answers)
     .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
     .where(and(...conds))
     .orderBy(asc(answers.createdAt))
     .limit(limit);

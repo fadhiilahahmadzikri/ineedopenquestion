@@ -1,15 +1,18 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { buildStructuredExportJson } from '@/entities/session/server';
+import { TENANT_PERMISSIONS } from '@/entities/workspace';
+import { resolveAdminReadTenantScope } from '@/features/admin-auth/server';
 import { buildExportSessionsPage } from '@/features/export-responses/server';
 import { EXPORT_CONFIG } from '@/shared/config';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
-import { buildStructuredExportJson } from '@/entities/session/server';
-import { getRequestId, problemResponse, requireAdminRoute } from '../_lib/handler';
+import { getRequestId, problemResponse, requireTenantPermissionRoute } from '../_lib/handler';
 
 const exportQuerySchema = z.object({
   interviewId: z.uuid().optional(),
   sessionId: z.uuid().optional(),
+  tenantId: z.string().trim().max(128).optional(),
   status: z.enum(['in_progress', 'completed', 'abandoned']).optional(),
   q: z.string().trim().max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -25,13 +28,14 @@ const exportQuerySchema = z.object({
 
 export async function adminExportHandler(request: NextRequest) {
   const requestId = getRequestId(request);
-  const admin = await requireAdminRoute(request);
+  const admin = await requireTenantPermissionRoute(request, TENANT_PERMISSIONS.RESPONSES_READ);
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const sp = request.nextUrl.searchParams;
   const parsed = exportQuerySchema.safeParse({
     interviewId: sp.get('interviewId') || undefined,
     sessionId: sp.get('sessionId') || undefined,
+    tenantId: sp.get('tenantId') || undefined,
     status: sp.get('status') || undefined,
     q: sp.get('q') || undefined,
     page: sp.get('page') || 1,
@@ -52,7 +56,10 @@ export async function adminExportHandler(request: NextRequest) {
     );
   }
 
+  const tenantScope = resolveAdminReadTenantScope(admin.value, parsed.data.tenantId);
+
   const payload = await buildExportSessionsPage({
+    tenantId: tenantScope,
     interviewId: parsed.data.interviewId,
     sessionId: parsed.data.sessionId,
     status: parsed.data.status,

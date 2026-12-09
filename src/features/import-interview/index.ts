@@ -1,3 +1,4 @@
 export { InterviewActionsMenu } from './ui/InterviewActionsMenu';
-export { InterviewBuilderForm, type SelectableWebhookDestination } from './ui/InterviewBuilderForm';
+export { InterviewBuilderForm } from './ui/InterviewBuilderForm';
+export type { SelectableWebhookDestination } from './ui/InterviewDestinationsSection';
 export { InterviewRowActions } from './ui/InterviewRowActions';

@@ -27,6 +27,7 @@ export {
   binaryQuestionSchema,
   branchSchema,
   endQuestionSchema,
+  formatSelfieAspectLabel,
   interviewSchema,
   openQuestionSchema,
   qidSchema,

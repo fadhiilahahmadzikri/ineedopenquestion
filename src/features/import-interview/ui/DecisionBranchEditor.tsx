@@ -78,7 +78,7 @@ export function DecisionBranchEditor({
             }
           }}
         >
-          <SelectTrigger id={`preset-${question.id}`} className="w-full sm:w-80">
+          <SelectTrigger id={`preset-${question.id}`} className="w-full">
             <SelectValue>{currentPresetLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent>
