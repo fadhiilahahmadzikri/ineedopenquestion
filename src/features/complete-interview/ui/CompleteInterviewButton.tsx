@@ -45,7 +45,7 @@ export function CompleteInterviewButton({
       }
       await completeSessionClient(sessionId);
       setConfirmOpen(false);
-      router.push(PAGE_ROUTES.INTERVIEW_DONE(slug));
+      router.replace(PAGE_ROUTES.INTERVIEW_DONE(slug));
     } catch (err) {
       setConfirmOpen(false);
       if (err instanceof ApiHttpError) {

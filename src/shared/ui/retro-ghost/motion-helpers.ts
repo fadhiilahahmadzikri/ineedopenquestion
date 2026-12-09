@@ -353,6 +353,8 @@ export function applyGhostDomTransforms(params: {
   spritePx: number;
   bobOffset: number;
   isContained?: boolean;
+  bubbleWidth?: number;
+  bubbleHeight?: number;
 }): void {
   const {
     state,
@@ -373,10 +375,13 @@ export function applyGhostDomTransforms(params: {
     spritePx,
     bobOffset,
     isContained = false,
+    bubbleWidth,
+    bubbleHeight,
   } = params;
 
   const speed = Math.hypot(state.smoothVelX, state.smoothVelY);
   const speedZ = Math.abs(state.smoothVelZ);
+  const totalMotion = speed + speedZ * 420;
   const dashStretch = clamp(speed / 2400, 0, 0.14);
   const tiltDeg = clamp(state.smoothVelX * 0.02 + step.spineBend * 3.5 + step.rightTiltDeg, -16, 16);
   const jellySquash = clamp(step.jellySquash + step.rightStretch * 0.35, -0.18, 0.18);
@@ -388,20 +393,22 @@ export function applyGhostDomTransforms(params: {
   wrapper.style.transform = `translate3d(${state.posX.toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
   wrapper.style.zIndex = elevatedOverlay ? '55' : clampedZ > 0.35 ? '25' : '20';
 
-  const slot = blurRing.slots[blurRing.head];
-  if (slot) {
-    if (slot.ctx) {
-      slot.ctx.clearRect(0, 0, GRID_SIZE, GRID_SIZE);
-      slot.ctx.drawImage(canvas, 0, 0);
+  if (totalMotion > 45 || blurRing.hadPixels) {
+    const slot = blurRing.slots[blurRing.head];
+    if (slot) {
+      if (slot.ctx) {
+        slot.ctx.clearRect(0, 0, GRID_SIZE, GRID_SIZE);
+        slot.ctx.drawImage(canvas, 0, 0);
+      }
+      slot.x = state.posX;
+      slot.y = renderY;
+      slot.rot = (tiltDeg * Math.PI) / 180;
+      slot.sx = scaleX;
+      slot.sy = scaleY;
+      slot.speed = totalMotion;
+      slot.valid = true;
+      blurRing.head = (blurRing.head + 1) % HISTORY_FRAMES;
     }
-    slot.x = state.posX;
-    slot.y = renderY;
-    slot.rot = (tiltDeg * Math.PI) / 180;
-    slot.sx = scaleX;
-    slot.sy = scaleY;
-    slot.speed = speed + speedZ * 420;
-    slot.valid = true;
-    blurRing.head = (blurRing.head + 1) % HISTORY_FRAMES;
   }
 
   renderInterpolatedMotionBlur(blurCtx, blurCanvas, blurRing, spritePx, speed, speedZ);
@@ -425,8 +432,8 @@ export function applyGhostDomTransforms(params: {
         vw,
         vh,
         isContained,
-        bubbleWidth: bubbleWrapEl.offsetWidth || undefined,
-        bubbleHeight: bubbleWrapEl.offsetHeight || undefined,
+        bubbleWidth,
+        bubbleHeight,
       });
       tipOffsetRef.current = layout.tipOffsetPx;
       bubbleWrapEl.style.opacity = layout.opacity;

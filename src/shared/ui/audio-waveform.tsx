@@ -27,10 +27,6 @@ export function AudioWaveform({ levels, className }: AudioWaveformProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
     let width = canvas.clientWidth || 260;
     let height = canvas.clientHeight || 44;
 
@@ -62,7 +58,7 @@ export function AudioWaveform({ levels, className }: AudioWaveformProps) {
       }
 
       const rendered = renderedLevelsRef.current;
-      const ease = reducedMotion ? 1 : SPECTRUM_ANALYSER_CONFIG.RENDER_EASE;
+      const ease = SPECTRUM_ANALYSER_CONFIG.RENDER_EASE;
       for (let i = 0; i < count; i++) {
         const dest = target[i] ?? 0.08;
         const cur = rendered[i] ?? 0.08;

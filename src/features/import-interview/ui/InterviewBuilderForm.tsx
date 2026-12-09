@@ -2,15 +2,13 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftIcon, ArrowRightIcon, FileSlidersIcon, SaveIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { InterviewDefinition } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useZodValidationPipeline } from '@/shared/model';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardTitle } from '@/shared/ui/card';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   Dialog,
@@ -20,7 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
-import { Spinner } from '@/shared/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import { publishInterviewClient } from '../api/interview.client';
@@ -36,6 +33,7 @@ import {
 } from '../model/builder';
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
+import { InterviewBuilderSidebarAside } from './InterviewBuilderSidebarAside';
 import {
   InterviewDestinationsSection,
   type SelectableWebhookDestination,
@@ -134,6 +132,7 @@ export function InterviewBuilderForm({
     baselineDestIds: savedBaseline.destIds,
     currentDestIds: linkedDestIds,
   });
+  const showPublishCard = !isEditingExisting || unsavedChangesCount > 0;
   const questionsWithAudioCount = draft.questions.filter((q) => q.promptAudioUrl.trim()).length;
   const questionsWithSrtCount = draft.questions.filter(
     (q) => q.promptAudioUrl.trim() && q.promptAudioSrt?.trim(),
@@ -407,88 +406,30 @@ export function InterviewBuilderForm({
                   <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
                   Kembali ke Pengaturan Lanjutan
                 </Button>
-                <span className="text-xs text-muted-foreground">
-                  {isEditingExisting
-                    ? 'Semua bagian selesai ditinjau. Klik Simpan di panel kanan.'
-                    : 'Semua bagian siap. Klik Terbitkan di panel kanan.'}
-                </span>
+                {showPublishCard ? (
+                  <span className="text-xs text-muted-foreground">
+                    {isEditingExisting
+                      ? 'Semua bagian selesai ditinjau. Klik Simpan di panel kanan.'
+                      : 'Semua bagian siap. Klik Terbitkan di panel kanan.'}
+                  </span>
+                ) : null}
               </div>
             </TabsContent>
           </Tabs>
         </div>
 
-        <aside className="relative z-10 space-y-4 lg:sticky lg:top-[72px]">
-          <Card variant="tray" size="sm">
-            <div className="px-3.5 pt-2.5 pb-2">
-              <CardTitle className="text-sm font-semibold">Impor &amp; Patch JSON</CardTitle>
-            </div>
-            <div className="space-y-2.5 rounded-xl bg-card p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Unggah skema JSON lengkap, unduh template terpisah, atau patch field per ID.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full justify-start gap-2"
-                onClick={() => setJsonModalOpen(true)}
-              >
-                <FileSlidersIcon className="size-4" aria-hidden="true" />
-                Impor &amp; Patch JSON
-              </Button>
-            </div>
-          </Card>
-
-          <Card variant="tray" size="sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pt-2.5 pb-2">
-              <CardTitle className="text-sm font-semibold">Terbitkan &amp; Simpan</CardTitle>
-              <UnsavedChangesIndicator count={unsavedChangesCount} />
-            </div>
-            <div className="space-y-3.5 rounded-xl bg-card p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="submit"
-                  form="interview-builder-form"
-                  className="min-h-10 flex-1"
-                  disabled={submitting}
-                >
-                  {submitting ? (
-                    <Spinner data-icon="inline-start" aria-hidden="true" />
-                  ) : (
-                    <SaveIcon data-icon="inline-start" aria-hidden="true" />
-                  )}
-                  {isEditingExisting ? 'Simpan' : 'Terbitkan'}
-                </Button>
-                {actionsSlot}
-              </div>
-
-              <div className="space-y-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                <div className="flex items-center justify-between gap-2">
-                  <span>Total pertanyaan</span>
-                  <Badge variant="squircleNeutral">{draft.questions.length}</Badge>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span>Dengan audio</span>
-                  <Badge variant={questionsWithAudioCount > 0 ? 'squircleAmber' : 'squircleNeutral'}>
-                    {questionsWithAudioCount} / {draft.questions.length}
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span>Teks SRT aktif</span>
-                  <Badge variant={questionsWithSrtCount > 0 ? 'squircleEmerald' : 'squircleNeutral'}>
-                    {questionsWithSrtCount} siap
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span>Webhook aktif</span>
-                  <Badge variant={linkedDestIds.length > 0 ? 'squircleEmerald' : 'squircleNeutral'}>
-                    {linkedDestIds.length} saluran
-                  </Badge>
-                </div>
-              </div>
-            </div>
-          </Card>
-        </aside>
+        <InterviewBuilderSidebarAside
+          showPublishCard={showPublishCard}
+          isEditingExisting={isEditingExisting}
+          submitting={submitting}
+          unsavedChangesCount={unsavedChangesCount}
+          questionCount={draft.questions.length}
+          questionsWithAudioCount={questionsWithAudioCount}
+          questionsWithSrtCount={questionsWithSrtCount}
+          linkedDestinationsCount={linkedDestIds.length}
+          actionsSlot={actionsSlot}
+          onOpenJsonModal={() => setJsonModalOpen(true)}
+        />
       </form>
 
       <Dialog open={jsonModalOpen} onOpenChange={setJsonModalOpen}>

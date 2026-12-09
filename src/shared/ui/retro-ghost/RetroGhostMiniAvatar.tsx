@@ -13,7 +13,7 @@ interface RetroGhostMiniAvatarProps {
 
 /**
  * Stationary miniature pixel ghost avatar rendered inside squircle shelters
- * with subtle natural eye blinks only (respects prefers-reduced-motion).
+ * with subtle natural eye blinks.
  */
 export function RetroGhostMiniAvatar({
   color = DEFAULT_GHOST_COLOR,
@@ -54,11 +54,6 @@ export function RetroGhostMiniAvatar({
     };
 
     draw(1);
-
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return undefined;
 
     let closeTimer: number | null = null;
     let openTimer: number | null = null;

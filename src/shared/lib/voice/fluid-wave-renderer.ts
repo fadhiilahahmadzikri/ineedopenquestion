@@ -53,8 +53,9 @@ function drawLiquidWave(
   t: number,
 ) {
   ctx.save();
+  const useCpuBlur = width <= 640 && 'filter' in ctx;
   const scaledBlur = blurPx * Math.min(1, height / 210);
-  if (scaledBlur > 0 && 'filter' in ctx) {
+  if (useCpuBlur && scaledBlur > 0) {
     ctx.filter = `blur(${scaledBlur.toFixed(2)}px)`;
   }
 
@@ -230,7 +231,7 @@ export class FluidWaveRenderer {
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    if ('filter' in ctx) {
+    if (width <= 640 && 'filter' in ctx) {
       const smokeBlur = Math.max(10, Math.round(26 * Math.min(1, height / 210)));
       ctx.filter = `blur(${smokeBlur}px)`;
     }

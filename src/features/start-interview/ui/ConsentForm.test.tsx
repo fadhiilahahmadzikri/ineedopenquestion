@@ -193,7 +193,8 @@ describe('ConsentForm', () => {
     expect(screen.getByRole('button', { name: 'Mulai' })).toBeInTheDocument();
   });
 
-  it('shows completion summary notice when browser already completed the interview', () => {
+  it('shows completion summary notice initially, and hides Lihat Halaman Selesai when starting a fresh session', async () => {
+    const user = userEvent.setup();
     render(<ConsentForm {...baseProps} existingSessionState="completed" />);
 
     expect(screen.getByText('Wawancara sudah diselesaikan')).toBeInTheDocument();
@@ -202,5 +203,11 @@ describe('ConsentForm', () => {
       '/i/riset-uji/done',
     );
     expect(screen.queryByRole('button', { name: 'Mulai' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Isi sesi baru dari awal' }));
+
+    expect(screen.queryByText('Wawancara sudah diselesaikan')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lihat Halaman Selesai' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mulai' })).toBeInTheDocument();
   });
 });

@@ -55,7 +55,7 @@ export function LandingSiteHeader() {
       className={cn(
         'fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow] duration-200',
         scrolled || mobileMenuOpen
-          ? 'border-b border-border/80 bg-background/90 backdrop-blur-xl shadow-[0_6px_24px_rgb(0_0_0/0.35)]'
+          ? 'border-b border-border/80 bg-background/94 backdrop-blur-md shadow-[0_6px_24px_rgb(0_0_0/0.35)]'
           : 'border-b border-border/60 bg-background/85 md:border-transparent md:bg-transparent md:backdrop-blur-none',
       )}
     >
@@ -117,18 +117,18 @@ export function LandingSiteHeader() {
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-medium md:hidden"
+            size="icon"
+            className="size-11 shrink-0 rounded-xl md:hidden"
             aria-expanded={mobileMenuOpen}
             aria-controls="landing-mobile-menu"
             aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
           >
             {mobileMenuOpen ? (
-              <XIcon className="size-4" aria-hidden="true" />
+              <XIcon className="size-5" aria-hidden="true" />
             ) : (
-              <MenuIcon className="size-4" aria-hidden="true" />
+              <MenuIcon className="size-5" aria-hidden="true" />
             )}
-            <span>Menu</span>
           </Button>
         </div>
       </div>

@@ -325,6 +325,7 @@ function ActiveRetroGhostBubble({
 
     drawDitherFrame(startMs);
     const intervalId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       drawDitherFrame(performance.now());
     }, 75);
 

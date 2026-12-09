@@ -52,7 +52,7 @@ export function OnboardingActionDock({
         </Alert>
       ) : null}
 
-      {existingSessionState === 'completed' ? (
+      {existingSessionState === 'completed' && !showFreshStart ? (
         <div className="flex flex-col gap-1.5 rounded-xl border border-border/75 bg-card/75 p-4 backdrop-blur-md">
           <div className="flex items-center gap-2 text-sm font-medium text-foreground">
             <CheckCircle2Icon className="size-4 text-primary" aria-hidden="true" />
@@ -91,7 +91,7 @@ export function OnboardingActionDock({
           </Button>
         ) : null}
 
-        {existingSessionState === 'completed' ? (
+        {existingSessionState === 'completed' && !showFreshStart ? (
           <Button
             render={<Link href={PAGE_ROUTES.INTERVIEW_DONE(slug)} />}
             nativeButton={false}

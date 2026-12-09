@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
@@ -46,6 +46,12 @@ export function ConsentForm({
   const [showFreshStart, setShowFreshStart] = useState(existingSessionState === 'none');
   const [consentOpen, setConsentOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const resetOnRestore = () => setSubmitting(false);
+    window.addEventListener('pageshow', resetOnRestore);
+    return () => window.removeEventListener('pageshow', resetOnRestore);
+  }, []);
 
   const validation = useZodValidationPipeline(consentFormPipeline, { respondentName });
   const respondentNameError = validation.getError('respondentName');

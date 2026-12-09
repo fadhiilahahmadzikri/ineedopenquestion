@@ -106,8 +106,18 @@ export async function AdminInterviewDetailPage({
           <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
             {interview.title}
           </h1>
-          <div className="shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <LiveInterviewBadge interviewId={interview.id} />
+            {isEditMode ? (
+              <InterviewActionsMenu
+                interviewId={interview.id}
+                slug={interview.slug}
+                title={interview.title}
+                status={interview.status}
+                sessionCount={allSessionsCount.totalCount}
+                isEditMode
+              />
+            ) : null}
           </div>
         </div>
       </div>
@@ -150,16 +160,6 @@ export async function AdminInterviewDetailPage({
           existingSessionCount={allSessionsCount.totalCount}
           availableDestinations={destinations}
           initialLinkedDestinationIds={linkedDestinationIds}
-          actionsSlot={
-            <InterviewActionsMenu
-              interviewId={interview.id}
-              slug={interview.slug}
-              title={interview.title}
-              status={interview.status}
-              sessionCount={allSessionsCount.totalCount}
-              isEditMode
-            />
-          }
         />
       ) : (
         <AdminSessionsView

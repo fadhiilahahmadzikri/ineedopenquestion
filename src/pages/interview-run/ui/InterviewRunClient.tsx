@@ -256,7 +256,7 @@ export function InterviewRunClient({
             if (!autoCompletingRef.current) {
               autoCompletingRef.current = true;
               void completeSessionClient(sessionId)
-                .then(() => router.push(PAGE_ROUTES.INTERVIEW_DONE(slug)))
+                .then(() => router.replace(PAGE_ROUTES.INTERVIEW_DONE(slug)))
                 .catch(() => {
                   autoCompletingRef.current = false;
                 });

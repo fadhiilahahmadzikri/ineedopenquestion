@@ -77,14 +77,17 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tutup' }));
 
-    const topSaveBtn = screen.getByRole('button', { name: 'Simpan' });
-    expect(topSaveBtn).toBeInTheDocument();
+    expect(screen.queryByText('Terbitkan & Simpan')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Simpan' })).not.toBeInTheDocument();
 
     const descInput = screen.getByLabelText(/Deskripsi Singkat/i);
     fireEvent.change(descInput, { target: { value: 'a'.repeat(350) } });
     fireEvent.blur(descInput);
     expect(descInput).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.getAllByText('1 perubahan belum disimpan').length).toBeGreaterThanOrEqual(1);
+
+    const topSaveBtn = await screen.findByRole('button', { name: 'Simpan' });
+    expect(topSaveBtn).toBeInTheDocument();
 
     const titleInput = screen.getByLabelText(/Judul Wawancara/i);
     await user.clear(titleInput);
@@ -107,7 +110,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     await user.click(confirmButton);
 
     expect(publishMock).toHaveBeenCalledTimes(1);
-    await screen.findByRole('button', { name: 'Simpan' });
     expect(screen.queryByText(/perubahan belum disimpan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Terbitkan & Simpan')).not.toBeInTheDocument();
   });
 });

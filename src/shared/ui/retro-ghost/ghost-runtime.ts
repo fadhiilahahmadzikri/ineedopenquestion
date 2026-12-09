@@ -12,6 +12,10 @@ import {
 } from './constants';
 import { createInitialGhostState, stepGhostBehavior } from './ghost-behavior-stepper';
 import { attachGhostWindowListeners } from './ghost-interaction-handlers';
+import {
+  attachGhostVisibilityObservers,
+  resolveGhostRenderBubbleMeta,
+} from './ghost-runtime-observers';
 import { renderGhostPixelFrame } from './ghost-sprite-renderer';
 import {
   BLUR_PIXEL_RATIO,
@@ -250,10 +254,27 @@ export function mountGhostCanvasRuntime(params: {
     state.bubbleTimer = variant === 'spoof' ? 1.85 : readTime;
   };
 
+  let cachedBubbleSize: { width?: number; height?: number } = {};
+  const syncBubbleSize = () => {
+    const el = bubbleWrapRef.current;
+    if (!el) return;
+    cachedBubbleSize = {
+      width: el.offsetWidth || undefined,
+      height: el.offsetHeight || undefined,
+    };
+  };
+  syncBubbleSize();
+
   const resizeObserver =
-    typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateHomeAnchor) : null;
+    typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+          updateHomeAnchor();
+          syncBubbleSize();
+        })
+      : null;
   if (anchorRef.current) resizeObserver?.observe(anchorRef.current);
   if (containerRef?.current) resizeObserver?.observe(containerRef.current);
+  if (bubbleWrapRef.current) resizeObserver?.observe(bubbleWrapRef.current);
 
   const detachWindowListeners = attachGhostWindowListeners({
     state,
@@ -405,21 +426,10 @@ export function mountGhostCanvasRuntime(params: {
       palette,
     });
 
-    const renderBubbleMeta: RetroBubbleMeta | null =
-      extBubble !== undefined
-        ? extBubble
-          ? {
-              id: extBubble.id,
-              text: extBubble.text,
-              variant: 'subtitle',
-              tailSide: 'center',
-              cueStartSec: extBubble.cueStartSec,
-              cueEndSec: extBubble.cueEndSec,
-              words: extBubble.words,
-              currentTimeSec: extBubble.currentTimeSec,
-            }
-          : null
-        : activeBubbleMetaRef.current;
+    const renderBubbleMeta = resolveGhostRenderBubbleMeta(
+      extBubble,
+      activeBubbleMetaRef.current,
+    );
 
     applyGhostDomTransforms({
       state,
@@ -440,6 +450,8 @@ export function mountGhostCanvasRuntime(params: {
       spritePx,
       bobOffset,
       isContained: space.isContained,
+      bubbleWidth: cachedBubbleSize.width,
+      bubbleHeight: cachedBubbleSize.height,
     });
 
     updateAndDrawAnimeSmoke(fxState, fxCtx, fxCanvas, dt);
@@ -458,42 +470,27 @@ export function mountGhostCanvasRuntime(params: {
     rafId = requestAnimationFrame(animate);
   };
 
-  const visibilityTarget = containerRef?.current;
-  const intersectionObserver =
-    cfgRef.current.positioning === 'container' &&
-    visibilityTarget &&
-    typeof IntersectionObserver !== 'undefined'
-      ? new IntersectionObserver(
-          (entries) => {
-            const entry = entries[0];
-            if (!entry) return;
-            isInViewport = entry.isIntersecting;
-            if (isInViewport && isPageVisible) {
-              refreshCachedSpace();
-              updateHomeAnchor();
-              startRaf();
-            } else {
-              stopRaf();
-            }
-          },
-          { threshold: 0.02 },
-        )
-      : null;
-  if (visibilityTarget) intersectionObserver?.observe(visibilityTarget);
-
-  const handleVisibilityChange = () => {
-    isPageVisible = !document.hidden;
-    if (isInViewport && isPageVisible) startRaf();
-    else stopRaf();
-  };
-  document.addEventListener('visibilitychange', handleVisibilityChange);
+  const detachVisibility = attachGhostVisibilityObservers({
+    positioning: cfgRef.current.positioning,
+    containerEl: containerRef?.current,
+    onVisibilityChange: (visible) => {
+      isInViewport = visible;
+      isPageVisible = visible;
+      if (visible) {
+        refreshCachedSpace();
+        updateHomeAnchor();
+        startRaf();
+      } else {
+        stopRaf();
+      }
+    },
+  });
 
   startRaf();
 
   return () => {
     stopRaf();
-    intersectionObserver?.disconnect();
-    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    detachVisibility();
     resizeObserver?.disconnect();
     detachWindowListeners();
   };

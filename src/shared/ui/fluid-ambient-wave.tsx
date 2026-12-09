@@ -32,11 +32,7 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
     const canvas = canvasRef.current;
     if (!wrapper || !canvas) return;
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-
-    const gpu = mode === 'contained' ? createFluidWaveGpuController(canvas) : null;
+    const gpu = createFluidWaveGpuController(canvas);
     const ctx = gpu ? null : canvas.getContext('2d');
     if (!gpu && !ctx) return;
 
@@ -53,10 +49,13 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
     const drawCurrentScene = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      activeTime += dt * (reducedMotion ? 0.45 : 1);
+      activeTime += dt;
 
       if (gpu) {
-        gpu.render(activeTime);
+        const energy = ambientAudioSource.isActive()
+          ? ambientAudioSource.sample(FLUID_AMBIENT_LOBES, activeTime).energy
+          : 0;
+        gpu.render(activeTime, energy);
         return;
       }
       if (ctx && renderer) {
@@ -70,9 +69,9 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
       const rect = canvas.getBoundingClientRect();
       width = rect.width || canvas.clientWidth || 800;
       height = rect.height || canvas.clientHeight || 260;
-      const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5);
-      const targetW = Math.max(1, Math.round(width * dpr));
-      const targetH = Math.max(1, Math.round(height * dpr));
+      const scale = gpu ? 0.72 : 0.6;
+      const targetW = Math.max(1, Math.round(width * scale));
+      const targetH = Math.max(1, Math.round(height * scale));
 
       if (gpu) {
         gpu.resize(targetW, targetH);
@@ -82,7 +81,7 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
           canvas.width = targetW;
           canvas.height = targetH;
         }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
       }
 
       lastTime = performance.now();
@@ -165,12 +164,6 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
           : 'pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[250px] sm:h-[280px]',
         className,
       )}
-      style={{
-        maskImage:
-          'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.08) 12%, rgba(0, 0, 0, 0.34) 26%, rgba(0, 0, 0, 0.72) 42%, rgba(0, 0, 0, 0.94) 56%, black 70%)',
-        WebkitMaskImage:
-          'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.08) 12%, rgba(0, 0, 0, 0.34) 26%, rgba(0, 0, 0, 0.72) 42%, rgba(0, 0, 0, 0.94) 56%, black 70%)',
-      }}
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
     </div>

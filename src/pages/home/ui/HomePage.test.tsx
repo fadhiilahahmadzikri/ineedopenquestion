@@ -114,7 +114,9 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
     expect(screen.getByText(/Non-Consensual Intimate Imagery/i)).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Buka menu navigasi' }));
+    const menuToggle = screen.getByRole('button', { name: 'Buka menu navigasi' });
+    expect(menuToggle.textContent?.trim()).toBe('');
+    await user.click(menuToggle);
     const mobileMenu = document.getElementById('landing-mobile-menu');
     expect(mobileMenu).not.toBeNull();
     expect(within(mobileMenu as HTMLElement).getByRole('link', { name: 'Sign in' })).toHaveAttribute(

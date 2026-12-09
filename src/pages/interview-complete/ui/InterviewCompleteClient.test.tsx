@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InterviewCompleteClient } from './InterviewCompleteClient';
 
 const { confettiSpy } = vi.hoisted(() => ({
@@ -15,10 +15,15 @@ vi.mock('canvas-confetti', () => ({
 describe('InterviewCompleteClient thank-you stage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
   });
 
-  it('renders header, subtitle, leave guidance, and social links without a fake Wawancara Suara button', () => {
-    render(
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('choreographs checkmark draw first, then confetti + heading morph, then social links footer & plain bottom leave guidance', () => {
+    const { container } = render(
       <InterviewCompleteClient
         locale="id-ID"
         title="Terima Kasih Telah Berpartisipasi"
@@ -40,22 +45,48 @@ describe('InterviewCompleteClient thank-you stage', () => {
       />,
     );
 
+    const shell = container.querySelector('[data-slot="complete-modal-shell"]');
+    expect(shell).toBeInTheDocument();
+    expect(screen.queryByText('Terima Kasih Telah Berpartisipasi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Semua jawaban Anda sudah tersimpan aman.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Instagram Kami/i })).not.toBeInTheDocument();
+    expect(confettiSpy).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(790);
+    });
+
+    expect(confettiSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        disableForReducedMotion: false,
+      }),
+    );
     expect(screen.getByText('Terima Kasih Telah Berpartisipasi')).toBeInTheDocument();
     expect(screen.getByText('Semua jawaban Anda sudah tersimpan aman.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Instagram Kami/i })).not.toBeInTheDocument();
     expect(
-      screen.getByText('Anda sekarang dapat menutup atau meninggalkan halaman ini.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText('Maskot penutup wawancara')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Suara Penutup/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Wawancara Suara' })).not.toBeInTheDocument();
+      screen.queryByText('Anda sekarang dapat menutup atau meninggalkan halaman ini.'),
+    ).not.toBeInTheDocument();
 
-    const igLink = screen.getByRole('link', { name: /Instagram Kami/i });
+    act(() => {
+      vi.advanceTimersByTime(360);
+    });
+
+    const leaveHint = screen.getByText('Anda sekarang dapat menutup atau meninggalkan halaman ini.');
+    expect(leaveHint).toBeInTheDocument();
+    expect(shell).not.toContainElement(leaveHint);
+
+    const footerTray = container.querySelector('[data-slot="complete-modal-footer"]');
+    expect(footerTray).toBeInTheDocument();
+    const igLink = within(footerTray as HTMLElement).getByRole('link', { name: /Instagram Kami/i });
     expect(igLink).toHaveAttribute('href', 'https://instagram.com/klinikamanah');
     expect(igLink).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.queryByLabelText('Maskot penutup wawancara')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Suara Penutup/i })).not.toBeInTheDocument();
   });
 
-  it('renders closing mascot stage, transcript box, and safe external CTA when closing audio and action are configured', () => {
-    render(
+  it('renders closing mascot stage, transcript box, and safe external CTA in Clerk tray footer after reveal', () => {
+    const { container } = render(
       <InterviewCompleteClient
         locale="id-ID"
         title="Selesai!"
@@ -67,11 +98,18 @@ describe('InterviewCompleteClient thank-you stage', () => {
       />,
     );
 
+    act(() => {
+      vi.advanceTimersByTime(1200);
+    });
+
     expect(screen.getByLabelText('Maskot penutup wawancara')).toBeInTheDocument();
     expect(screen.getByText('Transkrip Pesan Penutup')).toBeInTheDocument();
     expect(screen.getByText('Terima kasih sudah berbagi cerita.')).toBeInTheDocument();
 
-    const ctaLink = screen.getByRole('link', { name: 'Kunjungi Portal' });
+    const footerTray = container.querySelector('[data-slot="complete-modal-footer"]');
+    const ctaLink = within(footerTray as HTMLElement).getByRole('link', {
+      name: 'Kunjungi Portal',
+    });
     expect(ctaLink).toHaveAttribute('href', 'https://example.org/hasil');
     expect(ctaLink).toHaveAttribute('rel', 'noopener noreferrer');
   });

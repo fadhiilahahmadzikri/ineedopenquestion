@@ -45,9 +45,6 @@ export function FluidAmbientCover({
     let width = 136;
     let height = 136;
     const renderer = new FluidWaveRenderer(11, 18);
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
     let animationId: number | null = null;
     let lastTime = performance.now();
@@ -55,7 +52,7 @@ export function FluidAmbientCover({
     const drawFrame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      const t = (now / 1000) * (reducedMotion ? 0.55 : 1);
+      const t = now / 1000;
 
       if (pulseRef.current > 0.001) {
         pulseRef.current *= Math.pow(0.06, dt);

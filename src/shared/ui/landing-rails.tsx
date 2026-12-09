@@ -3,24 +3,14 @@ import { cn } from '@/shared/lib/utils';
 
 export function DotBackdrop() {
   return (
-    <svg
+    <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 h-full w-full text-foreground/[0.045]"
-    >
-      <defs>
-        <pattern
-          id="oq-dot-matrix"
-          x="0"
-          y="0"
-          width="12"
-          height="12"
-          patternUnits="userSpaceOnUse"
-        >
-          <circle cx="6" cy="6" r="0.75" fill="currentColor" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#oq-dot-matrix)" />
-    </svg>
+      style={{
+        backgroundImage: 'radial-gradient(circle at 6px 6px, currentColor 0.75px, transparent 0.75px)',
+        backgroundSize: '12px 12px',
+      }}
+    />
   );
 }
 
