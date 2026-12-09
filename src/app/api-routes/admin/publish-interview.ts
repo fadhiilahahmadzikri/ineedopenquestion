@@ -40,11 +40,11 @@ export async function adminPublishInterviewHandler(request: NextRequest) {
 
   if (parsed.value.destinationIds !== undefined) {
     await replaceInterviewDestinationsUseCase(
-      admin.value.tenantId,
+      res.value.tenantId,
       res.value.interviewId,
       parsed.value.destinationIds,
     );
   }
 
-  return NextResponse.json(res.value);
+  return NextResponse.json({ interviewId: res.value.interviewId, slug: res.value.slug });
 }

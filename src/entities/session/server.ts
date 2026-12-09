@@ -4,6 +4,7 @@ export {
   resolveProtectedLiveSessionIds,
 } from './api/session-live.server';
 export {
+  invalidateLiveSessionCache,
   readSessionCookieForId,
   readSessionCookieForSlug,
   setSessionCookie,

@@ -68,4 +68,34 @@ describe('InterviewRowActions', () => {
       expect(mockPush).toHaveBeenCalledWith('/admin');
     });
   });
+
+  it('disables copy link and opens Share dialog action when private interview has zero active shares', async () => {
+    const user = userEvent.setup();
+    const onOpenShareDialog = vi.fn();
+
+    render(
+      <TooltipProvider>
+        <InterviewRowActions
+          interviewId="11111111-1111-4111-8111-111111111111"
+          slug="survei-privat"
+          title="Survei Privat"
+          status="published"
+          visibility="private"
+          activeShareCount={0}
+          sessionCount={0}
+          onOpenShareDialog={onOpenShareDialog}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi Survei Privat' }));
+
+    const copyItem = await screen.findByRole('menuitem', {
+      name: /Salin tautan \(undang penerima dulu\)/i,
+    });
+    expect(copyItem).toHaveAttribute('aria-disabled', 'true');
+
+    await user.click(screen.getByRole('menuitem', { name: 'Bagikan wawancara' }));
+    expect(onOpenShareDialog).toHaveBeenCalledTimes(1);
+  });
 });

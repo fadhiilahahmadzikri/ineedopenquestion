@@ -57,12 +57,12 @@ export function JsonManualPasteDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <FileCode2Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-            Tempel Teks JSON Secara Manual
+            Tempel Kode Manual (JSON / PUML)
           </DialogTitle>
           <DialogDescription>
             {canApplyPatch
-              ? 'Tempel JSON skema lengkap atau JSON patch parsial untuk diperiksa dan diterapkan.'
-              : 'Tempel seluruh isi file JSON wawancara lalu klik periksa untuk memuat hasilnya.'}
+              ? 'Tempel skema JSON lengkap, patch parsial JSON, atau kode PlantUML (@startuml ... @enduml).'
+              : 'Tempel seluruh isi kode JSON atau PlantUML (.puml) lalu klik periksa untuk memuat.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -70,11 +70,11 @@ export function JsonManualPasteDialog({
           <Textarea
             rows={12}
             value={value}
-            aria-label="Konten teks JSON wawancara"
+            aria-label="Konten teks kode wawancara"
             aria-invalid={Boolean(validation.getError('jsonText')) || undefined}
             onChange={(e) => onChange(e.target.value)}
             onBlur={() => validation.touch('jsonText')}
-            placeholder='{"schemaVersion": 1, ...}'
+            placeholder='{"schemaVersion": 1, ...} atau @startuml ... @enduml'
             className="font-mono text-xs"
           />
           <FieldError
@@ -92,7 +92,7 @@ export function JsonManualPasteDialog({
           </Button>
           <Button type="button" disabled={!value.trim()} onClick={handleInspect}>
             {appliedOnce ? <CheckIcon className="size-4" aria-hidden="true" /> : null}
-            Periksa &amp; Muat JSON
+            Periksa &amp; Muat
           </Button>
         </DialogFooter>
       </DialogContent>

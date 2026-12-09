@@ -4,6 +4,7 @@ import { getDb, interviews, interviewSessions, sessionEvents } from '@/shared/li
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { StorageProviderId } from '@/shared/api';
+import type { SessionStatus } from '@/shared/config';
 
 export interface SessionSelfieRecord {
   id: string;
@@ -223,7 +224,7 @@ export async function listSelfieSourcesForSessionIds(
 
 export interface ProviderSessionSelfieRef {
   sessionId: string;
-  sessionStatus: 'in_progress' | 'completed' | 'abandoned';
+  sessionStatus: SessionStatus;
   selfiePath: string;
   selfieMime: string | null;
   selfieCapturedAt: Date | null;

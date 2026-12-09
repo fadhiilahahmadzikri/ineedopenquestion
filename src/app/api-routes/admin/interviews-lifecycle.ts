@@ -1,7 +1,7 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { updateInterviewStatus } from '@/entities/interview/server';
+import { getInterviewAccessTargetById, updateInterviewStatus } from '@/entities/interview/server';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   replaceInterviewDestinationsUseCase,
@@ -113,8 +113,17 @@ export async function adminReplaceInterviewDestinationsHandler(
   const parsed = await parseJsonBody(request, replaceDestinationsSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const target = await getInterviewAccessTargetById(tenantScope, id);
+  if (!target) {
+    return problemResponse(
+      appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404),
+      requestId,
+    );
+  }
+
   const res = await replaceInterviewDestinationsUseCase(
-    admin.value.tenantId,
+    target.tenantId,
     id,
     parsed.value.destinationIds,
   );
@@ -147,8 +156,17 @@ export async function adminToggleInterviewDestinationHandler(
   const parsed = await parseJsonBody(request, toggleDestinationSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const target = await getInterviewAccessTargetById(tenantScope, id);
+  if (!target) {
+    return problemResponse(
+      appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404),
+      requestId,
+    );
+  }
+
   const res = await toggleInterviewDestinationLinkUseCase(
-    admin.value.tenantId,
+    target.tenantId,
     id,
     parsed.value.destinationId,
     parsed.value.isActive,

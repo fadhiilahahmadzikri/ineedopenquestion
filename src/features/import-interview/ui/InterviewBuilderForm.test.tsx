@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/shared/ui/tooltip';
 import { buildStarterJsonTemplate } from '../model/json-template';
+import { InterviewActionsMenu } from './InterviewActionsMenu';
 import { InterviewBuilderForm } from './InterviewBuilderForm';
+import { InterviewFlowchartCoordinator } from './InterviewFlowchartCoordinator';
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
@@ -18,6 +21,8 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('../api/interview.client', () => ({
   publishInterviewClient: (...args: unknown[]) => publishMock(...(args as [])),
+  deleteInterviewClient: vi.fn(async () => {}),
+  updateInterviewStatusClient: vi.fn(async () => ({ id: 'id-1', status: 'archived' })),
 }));
 
 describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', () => {
@@ -81,7 +86,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
       'true',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Impor & Patch JSON' }));
+    await user.click(screen.getByRole('button', { name: 'Impor & Patch Massal' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tutup' }));
 
@@ -138,5 +143,62 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
 
     expect(screen.queryByText(/perubahan belum disimpan/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Terbitkan & Simpan')).not.toBeInTheDocument();
+  });
+
+  it('opens Mode Flowchart canvas modal via header MoreVert menu and exposes PNG/SVG downloads', async () => {
+    const user = userEvent.setup();
+    const initial = buildStarterJsonTemplate();
+
+    render(
+      <TooltipProvider>
+        <InterviewFlowchartCoordinator>
+          <InterviewActionsMenu
+            interviewId="00000000-0000-4000-8000-000000000111"
+            slug={initial.slug}
+            title={initial.title}
+            status="published"
+            sessionCount={0}
+            isEditMode
+          />
+          <InterviewBuilderForm
+            interviewId="00000000-0000-4000-8000-000000000111"
+            initialDefinition={initial}
+            availableDestinations={[]}
+          />
+        </InterviewFlowchartCoordinator>
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi wawancara' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Mode Flowchart/i }));
+
+    expect(await screen.findByRole('heading', { name: 'Mode Flowchart' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rapikan' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Unduh' }));
+    expect(await screen.findByRole('menuitem', { name: 'Unduh PNG' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Unduh SVG' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Kode PUML' }));
+    expect(await screen.findByRole('button', { name: 'Copy AI Prompt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Salin PUML' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Impor & Rekonsiliasi/i }));
+    const pumlInput = await screen.findByLabelText('Tempel kode PlantUML hasil edit');
+    fireEvent.change(pumlInput, {
+      target: {
+        value: `@startuml
+title ${initial.title}
+[*] --> p1
+state "Pertanyaan pembuka" as p1 <<open>>
+state "Pertanyaan tambahan dari AI" as p_ai <<open>>
+p1 --> p_ai
+p_ai --> [*]
+@enduml`,
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Terapkan Rekonsiliasi' }));
+    expect(screen.getAllByText(/perubahan belum disimpan/i).length).toBeGreaterThanOrEqual(1);
   });
 });

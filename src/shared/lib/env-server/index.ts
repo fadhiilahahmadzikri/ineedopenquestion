@@ -53,6 +53,9 @@ const serverEnvSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
   R2_BUCKET_AUDIO: z.string().trim().min(1).optional(),
   R2_BUCKET_IMAGES: z.string().trim().min(1).optional(),
+  SHARE_EMAIL_MODE: z.enum(['provider', 'noop']).default('provider'),
+  EMAIL_PROVIDER_API_KEY: z.string().trim().min(1).optional(),
+  EMAIL_FROM: z.string().trim().min(1).default('open-question <noreply@openquestion.my.id>'),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -88,6 +91,9 @@ export function getServerEnv(): ServerEnv {
     R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY || undefined,
     R2_BUCKET_AUDIO: process.env.R2_BUCKET_AUDIO || undefined,
     R2_BUCKET_IMAGES: process.env.R2_BUCKET_IMAGES || undefined,
+    SHARE_EMAIL_MODE: process.env.SHARE_EMAIL_MODE || undefined,
+    EMAIL_PROVIDER_API_KEY: process.env.EMAIL_PROVIDER_API_KEY || undefined,
+    EMAIL_FROM: process.env.EMAIL_FROM || undefined,
   });
   return cachedServerEnv;
 }

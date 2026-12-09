@@ -437,7 +437,7 @@
 }
 
 .oq-flow-animated-dots {
-  background-image: radial-gradient(circle, oklch(0.76 0.03 255 / 34%) 1.25px, transparent 1.25px);
+  background-image: radial-gradient(circle, oklch(0.76 0.03 255 / 14%) 1px, transparent 1px);
   background-size: 20px 20px;
   animation: oqFlowDotDrift 14s linear infinite;
 }
@@ -448,6 +448,19 @@
 
 .oq-workflow-flow .react-flow__pane {
   touch-action: pan-y;
+}
+
+.oq-flowchart-canvas .react-flow__pane {
+  touch-action: none;
+}
+
+.oq-flowchart-canvas .react-flow__handle {
+  cursor: crosshair;
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.oq-flowchart-canvas .react-flow__handle:hover {
+  transform: scale(1.2);
 }
 
 .oq-workflow-flow .react-flow__node {

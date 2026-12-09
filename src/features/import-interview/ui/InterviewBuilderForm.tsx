@@ -38,6 +38,8 @@ import {
   InterviewDestinationsSection,
   type SelectableWebhookDestination,
 } from './InterviewDestinationsSection';
+import { useOptionalFlowchartCoordinator } from './InterviewFlowchartCoordinator';
+import { InterviewFlowchartDialog } from './InterviewFlowchartDialog';
 import { InterviewGeneralInfoCard } from './InterviewGeneralInfoCard';
 import {
   InterviewStepperTabs,
@@ -79,9 +81,16 @@ export function InterviewBuilderForm({
 
   const [activeSection, setActiveSection] = useState<BuilderSectionTab>('general');
   const [jsonModalOpen, setJsonModalOpen] = useState(false);
+  const [localFlowchartOpen, setLocalFlowchartOpen] = useState(false);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pendingDefinition, setPendingDefinition] = useState<InterviewDefinition | null>(null);
+
+  const flowchartCoordinator = useOptionalFlowchartCoordinator();
+  const flowchartOpen = flowchartCoordinator ? flowchartCoordinator.open : localFlowchartOpen;
+  const setFlowchartOpen = flowchartCoordinator
+    ? flowchartCoordinator.setOpen
+    : setLocalFlowchartOpen;
 
   const validation = useZodValidationPipeline(interviewBuilderPipeline, draft);
   const autoMinutes = previewEstimatedMinutes(draft);
@@ -394,10 +403,10 @@ export function InterviewBuilderForm({
       <Dialog open={jsonModalOpen} onOpenChange={setJsonModalOpen}>
         <DialogContent flush className="max-h-[88vh] sm:max-w-3xl">
           <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
-            <DialogTitle className="text-base">Impor &amp; Patch JSON</DialogTitle>
+            <DialogTitle className="text-base">Impor &amp; Patch Massal</DialogTitle>
             <DialogDescription>
-              Unggah file .json penuh, unduh template split, atau ekspor/terapkan patch parsial per
-              field.
+              Unggah file .json atau .puml penuh, unduh template, atau ekspor/terapkan patch
+              massal per field.
             </DialogDescription>
           </DialogHeader>
 
@@ -457,6 +466,16 @@ export function InterviewBuilderForm({
           if (pendingDefinition) {
             await publishDefinition(pendingDefinition);
           }
+        }}
+      />
+      <InterviewFlowchartDialog
+        open={flowchartOpen}
+        onOpenChange={setFlowchartOpen}
+        draft={draft}
+        onApplyDraft={(nextDraft) => {
+          setDraft(nextDraft);
+          validation.clearPathPrefix('questions');
+          validation.clearPathPrefix('startId');
         }}
       />
     </>

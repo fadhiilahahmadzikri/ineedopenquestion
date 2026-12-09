@@ -55,11 +55,11 @@ export function InterviewBuilderSidebarAside({
     <aside className="relative z-10 space-y-4 lg:sticky lg:top-[72px]">
       <Card variant="tray" size="sm">
         <div className="px-3.5 pt-2.5 pb-2">
-          <CardTitle className="text-sm font-semibold">Impor &amp; Patch JSON</CardTitle>
+          <CardTitle className="text-sm font-semibold">Impor &amp; Patch Massal</CardTitle>
         </div>
         <div className="space-y-2.5 rounded-xl bg-card p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Unggah skema JSON lengkap, unduh template terpisah, atau patch field per ID.
+            Unggah skema JSON atau kode PlantUML (.puml), unduh template, atau patch field massal.
           </p>
           <Button
             type="button"
@@ -69,7 +69,7 @@ export function InterviewBuilderSidebarAside({
             onClick={onOpenJsonModal}
           >
             <FileSlidersIcon className="size-4" aria-hidden="true" />
-            Impor &amp; Patch JSON
+            Impor &amp; Patch Massal
           </Button>
         </div>
       </Card>

@@ -6,31 +6,53 @@ type LogLevel = 'info' | 'warn' | 'error';
 const REDACTED_KEYS = new Set([
   'transcript',
   'text',
-  'audioPath',
+  'audiopath',
   'audio_path',
-  'selfiePath',
+  'selfiepath',
   'selfie_path',
-  'signedUrl',
-  'uploadUrl',
-  'accessKeyId',
-  'secretAccessKey',
+  'signedurl',
+  'uploadurl',
+  'accesskeyid',
+  'secretaccesskey',
   'cookie',
   'token',
   'secret',
   'password',
   'authorization',
+  'authorizationheader',
+  'accesstoken',
+  'refreshtoken',
   'name',
+  'email',
+  'emailaddress',
+  'email_address',
+  'recipient',
+  'to',
+  'cc',
+  'bcc',
+  'invitationurl',
+  'invitation_url',
+  'subject',
+  'clerkinvitationid',
 ]);
 
-function scrubMeta(meta: Record<string, unknown>): Record<string, unknown> {
+function scrubValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => scrubValue(item));
+  }
+  if (value && typeof value === 'object') {
+    return scrubMeta(value as Record<string, unknown>);
+  }
+  return value;
+}
+
+export function scrubMeta(meta: Record<string, unknown>): Record<string, unknown> {
   const safe: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(meta)) {
-    if (REDACTED_KEYS.has(key)) {
+    if (REDACTED_KEYS.has(key.toLowerCase())) {
       safe[key] = '[REDACTED]';
-    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
-      safe[key] = scrubMeta(value as Record<string, unknown>);
     } else {
-      safe[key] = value;
+      safe[key] = scrubValue(value);
     }
   }
   return safe;

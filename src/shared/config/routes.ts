@@ -15,6 +15,7 @@ export const PAGE_ROUTES = {
   ADMIN_LOGIN: '/admin/login',
   SIGN_IN: '/sign-in',
   SIGN_UP: '/sign-up',
+  SHARED: '/shared',
   PRIVACY: '/privacy',
   TERMS: '/terms',
   ADMIN_INTERVIEW: (interviewId: string) => `/admin/interviews/${encodeURIComponent(interviewId)}`,
@@ -112,5 +113,13 @@ export const API_ROUTES = {
     preset: 'mascot_bubble' | 'standard_subtitle' = 'standard_subtitle',
   ) =>
     `/api/admin/groq/cache/${encodeURIComponent(cacheKey)}/export?format=${encodeURIComponent(format)}&preset=${encodeURIComponent(preset)}`,
+  ADMIN_INTERVIEW_VISIBILITY: (interviewId: string) =>
+    `/api/admin/interviews/${encodeURIComponent(interviewId)}/visibility`,
+  ADMIN_INTERVIEW_SHARES: (interviewId: string) =>
+    `/api/admin/interviews/${encodeURIComponent(interviewId)}/shares`,
+  ADMIN_INTERVIEW_SHARE_DETAIL: (interviewId: string, shareId: string) =>
+    `/api/admin/interviews/${encodeURIComponent(interviewId)}/shares/${encodeURIComponent(shareId)}`,
+  ADMIN_INTERVIEW_SHARE_RESEND: (interviewId: string, shareId: string) =>
+    `/api/admin/interviews/${encodeURIComponent(interviewId)}/shares/${encodeURIComponent(shareId)}/resend`,
   CRON_RETENTION: '/api/cron/retention',
 } as const;

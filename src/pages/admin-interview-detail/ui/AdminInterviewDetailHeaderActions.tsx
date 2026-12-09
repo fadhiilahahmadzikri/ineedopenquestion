@@ -1,0 +1,76 @@
+'use client';
+
+import { useState } from 'react';
+import { GlobeIcon, LockIcon } from 'lucide-react';
+import { InterviewActionsMenu } from '@/features/import-interview';
+import { ShareInterviewDialog } from '@/features/share-interview';
+import type { InterviewVisibility } from '@/shared/config';
+import { Button } from '@/shared/ui/button';
+
+interface AdminInterviewDetailHeaderActionsProps {
+  interviewId: string;
+  slug: string;
+  title: string;
+  status: 'draft' | 'published' | 'archived';
+  visibility: InterviewVisibility;
+  activeShareCount: number;
+  sessionCount: number;
+  isEditMode?: boolean;
+}
+
+export function AdminInterviewDetailHeaderActions({
+  interviewId,
+  slug,
+  title,
+  status,
+  visibility,
+  activeShareCount,
+  sessionCount,
+  isEditMode = false,
+}: AdminInterviewDetailHeaderActionsProps) {
+  const [shareOpen, setShareOpen] = useState(false);
+
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setShareOpen(true)}
+        >
+          {visibility === 'private' ? (
+            <LockIcon className="size-3.5 text-amber-400" aria-hidden="true" />
+          ) : (
+            <GlobeIcon className="size-3.5 text-emerald-400" aria-hidden="true" />
+          )}
+          <span>Bagikan</span>
+          {visibility === 'private' ? (
+            <span className="text-muted-foreground tabular-nums">({activeShareCount})</span>
+          ) : null}
+        </Button>
+
+        <InterviewActionsMenu
+          interviewId={interviewId}
+          slug={slug}
+          title={title}
+          status={status}
+          visibility={visibility}
+          activeShareCount={activeShareCount}
+          sessionCount={sessionCount}
+          isEditMode={isEditMode}
+          onOpenShareDialog={() => setShareOpen(true)}
+        />
+      </div>
+
+      <ShareInterviewDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        interviewId={interviewId}
+        interviewTitle={title}
+        slug={slug}
+        initialVisibility={visibility}
+      />
+    </>
+  );
+}

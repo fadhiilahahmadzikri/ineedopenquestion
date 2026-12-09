@@ -218,13 +218,18 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
   };
 }
 
+export function resolveDraftStartId(
+  draft: Pick<InterviewBuilderDraft, 'startId' | 'questions'>,
+): string {
+  const questionIds = new Set(draft.questions.map((q) => q.id));
+  return draft.startId && questionIds.has(draft.startId)
+    ? draft.startId
+    : (draft.questions[0]?.id ?? 'p1');
+}
+
 export function builderDraftToDefinition(draft: InterviewBuilderDraft): InterviewDefinition {
   const slug = slugifyTitle(draft.slug.trim() || draft.title);
-  const questionIds = new Set(draft.questions.map((q) => q.id));
-  const startId =
-    draft.startId && questionIds.has(draft.startId)
-      ? draft.startId
-      : (draft.questions[0]?.id ?? 'p1');
+  const startId = resolveDraftStartId(draft);
   const resolvedEndId =
     draft.endId && /^[a-z][a-z0-9_]*$/.test(draft.endId) ? draft.endId : END_NODE_ID;
 

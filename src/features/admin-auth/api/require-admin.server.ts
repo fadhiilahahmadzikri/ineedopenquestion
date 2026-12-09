@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { auth, clerkClient, currentUser } from '@clerk/nextjs/server';
 import type { TenantPermission, WorkspaceStatus } from '@/entities/workspace';
 import { syncWorkspaceAndClaimLegacy } from '@/entities/workspace/server';
+import { getPrimaryVerifiedClerkEmail, getVerifiedClerkEmails } from '@/shared/auth';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 
@@ -13,6 +14,7 @@ export type { PlatformRole };
 export interface AuthenticatedAdmin {
   userId: string;
   email: string | null;
+  verifiedEmails: string[];
   tenantId: string;
   tenantName: string;
   orgRole: string | null;
@@ -112,14 +114,14 @@ export const requireAdminServer = cache(
     }
 
     const user = await currentUser();
-    const email =
-      user?.primaryEmailAddress?.emailAddress ?? user?.emailAddresses?.[0]?.emailAddress ?? null;
-    const isMasterAdmin = resolveIsPlatformAdmin(
-      userId,
-      email,
-      (user?.publicMetadata as Record<string, unknown> | undefined) ?? null,
-    );
-    const isLegacyOwner = resolveIsLegacyWorkspaceOwner(email);
+    const verifiedEmails = getVerifiedClerkEmails(user);
+    const email = getPrimaryVerifiedClerkEmail(user);
+    const publicMetadata =
+      (user?.publicMetadata as Record<string, unknown> | undefined) ?? null;
+    const isMasterAdmin =
+      resolveIsPlatformAdmin(userId, email, publicMetadata) ||
+      verifiedEmails.some((verified) => resolveIsPlatformAdmin(userId, verified, null));
+    const isLegacyOwner = verifiedEmails.some((verified) => resolveIsLegacyWorkspaceOwner(verified));
     const orgName = await resolveOrganizationDisplayName(orgId, orgSlug ?? null);
 
     const workspace = await syncWorkspaceAndClaimLegacy({
@@ -154,6 +156,7 @@ export const requireAdminServer = cache(
     return ok({
       userId,
       email,
+      verifiedEmails,
       tenantId: orgId,
       tenantName: workspace.name,
       orgRole: orgRole ?? null,

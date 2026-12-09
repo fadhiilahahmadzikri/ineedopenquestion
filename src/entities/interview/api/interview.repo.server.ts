@@ -1,5 +1,6 @@
 import 'server-only';
 import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm';
+import type { InterviewVisibility } from '@/shared/config';
 import {
   archiveBatches,
   archiveDestinations,
@@ -12,10 +13,7 @@ import {
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { estimateInterviewMinutes } from '../model/progress';
-import type {
-  PublicInterviewCatalogItem,
-  PublicInterviewCatalogResult,
-} from '../model/public-catalog';
+import { listActiveShareCountMap } from './interview-access.server';
 import {
   interviewSchema,
   formatSelfieAspectLabel,
@@ -23,14 +21,6 @@ import {
   type InterviewDefinition,
   type SelfieMode,
 } from '../model/schema';
-
-export interface PublishedInterviewRecord {
-  interviewId: string;
-  tenantId: string;
-  slug: string;
-  title: string;
-  definition: InterviewDefinition;
-}
 
 export interface AdminInterviewSummary {
   id: string;
@@ -40,6 +30,8 @@ export interface AdminInterviewSummary {
   title: string;
   description: string | null;
   status: 'draft' | 'published' | 'archived';
+  visibility: InterviewVisibility;
+  activeShareCount: number;
   questionCount: number;
   estimatedMinutes: number;
   sessionCount: number;
@@ -48,130 +40,6 @@ export interface AdminInterviewSummary {
   selfieMode: SelfieMode;
   selfieAspectRatio: string;
   updatedAt: string;
-}
-
-export interface ListPublicInterviewsFilter {
-  query?: string;
-  organizer?: string;
-  limit?: number;
-}
-
-export async function listPublicPublishedInterviews(
-  filters: ListPublicInterviewsFilter = {},
-): Promise<PublicInterviewCatalogResult> {
-  const db = getDb();
-  const limit = Math.max(1, Math.min(filters.limit ?? 48, 100));
-  const baseConds = [eq(interviews.status, 'published'), eq(workspaces.status, 'active')];
-  const itemConds = [...baseConds];
-
-  const search = filters.query?.trim();
-  if (search) {
-    const pattern = `%${search}%`;
-    const searchClause = or(
-      ilike(workspaces.name, pattern),
-      ilike(interviews.title, pattern),
-      ilike(interviews.slug, pattern),
-    );
-    if (searchClause) itemConds.push(searchClause);
-  }
-
-  const organizerFilter = filters.organizer?.trim();
-  if (organizerFilter) {
-    const organizerClause = or(
-      ilike(workspaces.name, organizerFilter),
-      eq(workspaces.slug, organizerFilter),
-    );
-    if (organizerClause) itemConds.push(organizerClause);
-  }
-
-  const [rows, organizerRows] = await Promise.all([
-    db
-      .select({
-        id: interviews.id,
-        slug: interviews.slug,
-        title: interviews.title,
-        definition: interviews.definition,
-        organizerName: workspaces.name,
-        organizerSlug: workspaces.slug,
-        updatedAt: interviews.updatedAt,
-      })
-      .from(interviews)
-      .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
-      .where(and(...itemConds))
-      .orderBy(desc(interviews.updatedAt))
-      .limit(limit),
-    db
-      .select({
-        name: workspaces.name,
-        slug: workspaces.slug,
-        interviewCount: sql<number>`count(${interviews.id})::int`,
-      })
-      .from(interviews)
-      .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
-      .where(and(...baseConds))
-      .groupBy(workspaces.id)
-      .orderBy(desc(sql<number>`count(${interviews.id})`), workspaces.name),
-  ]);
-
-  const items: PublicInterviewCatalogItem[] = [];
-  for (const row of rows) {
-    const parsedDef = interviewSchema.safeParse(row.definition);
-    if (!parsedDef.success) continue;
-    const def = parsedDef.data;
-    const selfie = resolveSelfieConfig(def);
-    items.push({
-      id: row.id,
-      slug: row.slug,
-      title: row.title,
-      description: def.description ?? null,
-      organizerName: row.organizerName,
-      organizerSlug: row.organizerSlug,
-      questionCount: def.questions.filter((q) => q.type !== 'end' && !q.disabled).length,
-      estimatedMinutes: def.estimatedMinutes ?? estimateInterviewMinutes(def),
-      locale: def.locale,
-      selfieMode: selfie.mode,
-      updatedAt: row.updatedAt.toISOString(),
-    });
-  }
-
-  return {
-    items,
-    organizers: organizerRows,
-  };
-}
-
-export async function getPublishedInterviewBySlug(
-  slug: string,
-): Promise<PublishedInterviewRecord | null> {
-  const db = getDb();
-  const [row] = await db
-    .select({
-      interviewId: interviews.id,
-      tenantId: interviews.tenantId,
-      slug: interviews.slug,
-      title: interviews.title,
-      definition: interviews.definition,
-    })
-    .from(interviews)
-    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
-    .where(
-      and(
-        eq(interviews.slug, slug),
-        eq(interviews.status, 'published'),
-        eq(workspaces.status, 'active'),
-      ),
-    )
-    .limit(1);
-
-  if (!row) return null;
-
-  return {
-    interviewId: row.interviewId,
-    tenantId: row.tenantId,
-    slug: row.slug,
-    title: row.title,
-    definition: interviewSchema.parse(row.definition),
-  };
 }
 
 export async function getInterviewByIdForAdmin(
@@ -184,6 +52,8 @@ export async function getInterviewByIdForAdmin(
   slug: string;
   title: string;
   status: 'draft' | 'published' | 'archived';
+  visibility: InterviewVisibility;
+  activeShareCount: number;
   definition: InterviewDefinition | null;
 } | null> {
   const db = getDb();
@@ -191,20 +61,24 @@ export async function getInterviewByIdForAdmin(
   if (tenantId) {
     conds.push(eq(interviews.tenantId, tenantId));
   }
-  const [row] = await db
-    .select({
-      id: interviews.id,
-      tenantId: interviews.tenantId,
-      tenantName: workspaces.name,
-      slug: interviews.slug,
-      title: interviews.title,
-      status: interviews.status,
-      definition: interviews.definition,
-    })
-    .from(interviews)
-    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
-    .where(and(...conds))
-    .limit(1);
+  const [[row], shareCountMap] = await Promise.all([
+    db
+      .select({
+        id: interviews.id,
+        tenantId: interviews.tenantId,
+        tenantName: workspaces.name,
+        slug: interviews.slug,
+        title: interviews.title,
+        status: interviews.status,
+        visibility: interviews.visibility,
+        definition: interviews.definition,
+      })
+      .from(interviews)
+      .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
+      .where(and(...conds))
+      .limit(1),
+    listActiveShareCountMap(tenantId, interviewId),
+  ]);
 
   if (!row) return null;
 
@@ -216,6 +90,8 @@ export async function getInterviewByIdForAdmin(
     slug: row.slug,
     title: row.title,
     status: row.status,
+    visibility: row.visibility,
+    activeShareCount: shareCountMap.get(row.id) ?? 0,
     definition: parsed.success ? parsed.data : null,
   };
 }
@@ -251,7 +127,7 @@ export async function listInterviewsForAdmin(
     destConditions.push(eq(archiveDestinations.tenantId, tenantId));
   }
 
-  const [rows, webhookCounts] = await Promise.all([
+  const [rows, webhookCounts, shareCountMap] = await Promise.all([
     db
       .select({
         id: interviews.id,
@@ -260,6 +136,7 @@ export async function listInterviewsForAdmin(
         slug: interviews.slug,
         title: interviews.title,
         status: interviews.status,
+        visibility: interviews.visibility,
         definition: interviews.definition,
         updatedAt: interviews.updatedAt,
         sessionCount: sql<number>`count(${interviewSessions.id})::int`,
@@ -283,6 +160,7 @@ export async function listInterviewsForAdmin(
       )
       .where(and(...destConditions))
       .groupBy(interviewArchiveDestinations.interviewId),
+    listActiveShareCountMap(tenantId),
   ]);
 
   const webhookCountMap = new Map(webhookCounts.map((w) => [w.interviewId, w.activeCount]));
@@ -299,6 +177,8 @@ export async function listInterviewsForAdmin(
       title: r.title,
       description: def?.description ?? null,
       status: r.status,
+      visibility: r.visibility,
+      activeShareCount: shareCountMap.get(r.id) ?? 0,
       questionCount: def ? def.questions.filter((q) => q.type !== 'end' && !q.disabled).length : 0,
       estimatedMinutes: def
         ? (def.estimatedMinutes ?? estimateInterviewMinutes(def))
@@ -371,7 +251,7 @@ export async function saveInterviewDefinition(
   def: InterviewDefinition,
   targetInterviewId?: string,
   options?: { allowCrossTenantUpdate?: boolean },
-): Promise<Result<{ interviewId: string; slug: string }, AppError>> {
+): Promise<Result<{ interviewId: string; slug: string; tenantId: string }, AppError>> {
   const db = getDb();
   const definitionJson = def as unknown as Record<string, unknown>;
 
@@ -400,7 +280,7 @@ export async function saveInterviewDefinition(
       return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
     }
 
-    if (!targetInterviewId && existing && existing.tenantId !== tenantId && !options?.allowCrossTenantUpdate) {
+    if (!targetInterviewId && existing && existing.tenantId !== tenantId) {
       return err(
         appError(
           ERROR_CODES.VALIDATION_ERROR,
@@ -439,12 +319,12 @@ export async function saveInterviewDefinition(
           definition: definitionJson,
           createdByClerkUserId: actorUserId,
         })
-        .returning({ id: interviews.id, slug: interviews.slug });
+        .returning({ id: interviews.id, slug: interviews.slug, tenantId: interviews.tenantId });
 
       if (!created) {
         throw new Error('Failed to create interview record.');
       }
-      return ok({ interviewId: created.id, slug: created.slug });
+      return ok({ interviewId: created.id, slug: created.slug, tenantId: created.tenantId });
     }
 
     const nextStatus = existing.status === 'draft' ? 'published' : existing.status;
@@ -459,7 +339,7 @@ export async function saveInterviewDefinition(
       })
       .where(eq(interviews.id, existing.id));
 
-    return ok({ interviewId: existing.id, slug: def.slug });
+    return ok({ interviewId: existing.id, slug: def.slug, tenantId: existing.tenantId });
   });
 }
 

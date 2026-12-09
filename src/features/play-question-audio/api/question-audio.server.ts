@@ -8,8 +8,8 @@ import {
   validateQuestionAudioUrl,
   type InterviewDefinition,
 } from '@/entities/interview';
-import { getPublishedInterviewBySlug, saveQuestionAudioSrt } from '@/entities/interview/server';
-import { readSessionCookieForSlug } from '@/entities/session/server';
+import { saveQuestionAudioSrt } from '@/entities/interview/server';
+import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
 import { GROQ_PIPELINE_CONFIG, QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { getDb, groqTranscriptionCache } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
@@ -75,20 +75,15 @@ export async function streamPublicQuestionAudioUseCase(
   questionId: string,
   rangeHeader: string | null,
 ): Promise<Result<Response, AppError>> {
-  let definition: InterviewDefinition | null = null;
-  const published = await getPublishedInterviewBySlug(slug);
-  if (published) {
-    definition = published.definition;
-  } else {
-    const session = await readSessionCookieForSlug(slug);
-    if (session && !session.expired) {
-      definition = session.definition;
-    }
+  const access = await resolveRespondentInterviewAccess(slug);
+  if (access.status === 'auth_required') {
+    return err(appError(ERROR_CODES.UNAUTHORIZED, 'Silakan masuk terlebih dahulu.', 401));
   }
-
-  if (!definition) {
+  if (access.status === 'denied') {
     return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Interview not found.', 404));
   }
+
+  const definition = access.interview.definition;
 
   const question = definition.questions.find((q) => q.id === questionId);
   if (!question || !question.promptAudioUrl) {

@@ -85,7 +85,10 @@ describe('Clerk B2B Multi-Tenant RBAC and Legacy Claiming', () => {
       has: () => true,
     });
     currentUserMock.mockResolvedValue({
-      primaryEmailAddress: { emailAddress: 'lexguarddidier@gmail.com' },
+      primaryEmailAddress: {
+        emailAddress: 'lexguarddidier@gmail.com',
+        verification: { status: 'verified' },
+      },
       publicMetadata: {},
     });
 
@@ -120,7 +123,10 @@ describe('Clerk B2B Multi-Tenant RBAC and Legacy Claiming', () => {
       has: () => true,
     });
     currentUserMock.mockResolvedValue({
-      primaryEmailAddress: { emailAddress: 'zikrifadhiilahahmad@gmail.com' },
+      primaryEmailAddress: {
+        emailAddress: 'zikrifadhiilahahmad@gmail.com',
+        verification: { status: 'verified' },
+      },
       publicMetadata: {},
     });
 
@@ -155,7 +161,10 @@ describe('Clerk B2B Multi-Tenant RBAC and Legacy Claiming', () => {
       has: () => true,
     });
     currentUserMock.mockResolvedValue({
-      primaryEmailAddress: { emailAddress: 'owner@klinik.example' },
+      primaryEmailAddress: {
+        emailAddress: 'owner@klinik.example',
+        verification: { status: 'verified' },
+      },
       publicMetadata: {},
     });
 
@@ -177,7 +186,10 @@ describe('Clerk B2B Multi-Tenant RBAC and Legacy Claiming', () => {
         permission === TENANT_PERMISSIONS.RESPONSES_READ,
     });
     currentUserMock.mockResolvedValue({
-      primaryEmailAddress: { emailAddress: 'staff@klinik.example' },
+      primaryEmailAddress: {
+        emailAddress: 'staff@klinik.example',
+        verification: { status: 'verified' },
+      },
       publicMetadata: {},
     });
 
@@ -202,5 +214,42 @@ describe('Clerk B2B Multi-Tenant RBAC and Legacy Claiming', () => {
     expect(resolveAdminReadTenantScope(masterAdmin, 'all')).toBeUndefined();
     expect(resolveAdminReadTenantScope(masterAdmin, undefined)).toBeUndefined();
     expect(resolveAdminReadTenantScope(masterAdmin, 'org_B')).toBe('org_B');
+  });
+
+  it('ignores unverified Clerk emails for platform admin and legacy owner allowlists', async () => {
+    authMock.mockResolvedValue({
+      userId: 'user_unverified',
+      orgId: 'org_other',
+      orgSlug: 'other-org',
+      orgRole: 'org:admin',
+      has: () => true,
+    });
+    currentUserMock.mockResolvedValue({
+      primaryEmailAddress: {
+        emailAddress: 'zikrifadhiilahahmad@gmail.com',
+        verification: { status: 'unverified' },
+      },
+      emailAddresses: [
+        {
+          emailAddress: 'lexguarddidier@gmail.com',
+          verification: { status: 'failed' },
+        },
+      ],
+      publicMetadata: {},
+    });
+
+    const adminRes = await requireAdminServer();
+    expect(adminRes.ok).toBe(true);
+    if (adminRes.ok) {
+      expect(adminRes.value.email).toBeNull();
+      expect(adminRes.value.isMasterAdmin).toBe(false);
+    }
+
+    expect(syncWorkspaceMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orgId: 'org_other',
+        isLegacyOwner: false,
+      }),
+    );
   });
 });

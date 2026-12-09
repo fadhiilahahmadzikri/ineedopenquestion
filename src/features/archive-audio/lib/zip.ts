@@ -1,4 +1,5 @@
 import zlib from 'node:zlib';
+import type { SessionStatus } from '@/shared/config';
 
 export interface ZipEntryInput {
   name: string;
@@ -10,7 +11,7 @@ export interface ZipEntryInput {
 export interface ArchiveManifestItem {
   answerId: string;
   sessionId: string;
-  sessionStatus: 'in_progress' | 'completed' | 'abandoned';
+  sessionStatus: SessionStatus;
   interviewSlug: string;
   questionId: string;
   questionPrompt: string;

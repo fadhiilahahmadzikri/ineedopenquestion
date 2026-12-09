@@ -24,7 +24,7 @@ export function LiveSessionStatusBadge({
       ? 'squircleEmerald'
       : isLiveActive
         ? 'squircleAmber'
-        : status === 'abandoned'
+        : status === 'abandoned' || status === 'blocked'
           ? 'squircleDestructive'
           : status === 'in_progress'
             ? 'squircleSky'

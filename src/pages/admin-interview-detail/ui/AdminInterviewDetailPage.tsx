@@ -11,16 +11,20 @@ import {
 } from '@/features/archive-audio/server';
 import { ExportResponsesPopover } from '@/features/export-responses';
 import { serializeAdminSessionList } from '@/features/export-responses/server';
-import { InterviewActionsMenu, InterviewBuilderForm } from '@/features/import-interview';
-import { PAGE_ROUTES } from '@/shared/config';
-import { formatInterviewStatusLabel } from '@/shared/i18n';
+import {
+  InterviewBuilderForm,
+  InterviewFlowchartCoordinator,
+} from '@/features/import-interview';
+import { PAGE_ROUTES, SESSION_STATUSES } from '@/shared/config';
+import { formatInterviewStatusLabel, formatInterviewVisibilityLabel } from '@/shared/i18n';
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { Badge } from '@/shared/ui/badge';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import { AdminSessionsView } from '@/widgets/admin-sessions-table';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
+import { AdminInterviewDetailHeaderActions } from './AdminInterviewDetailHeaderActions';
 
-const VALID_STATUSES = new Set<SessionStatus>(['in_progress', 'completed', 'abandoned']);
+const VALID_STATUSES = new Set<SessionStatus>(SESSION_STATUSES);
 const DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function AdminInterviewDetailPage({
@@ -59,8 +63,10 @@ export async function AdminInterviewDetailPage({
   const dateFrom = sp.dateFrom && DATE_PARAM_RE.test(sp.dateFrom) ? sp.dateFrom : undefined;
   const dateTo = sp.dateTo && DATE_PARAM_RE.test(sp.dateTo) ? sp.dateTo : undefined;
 
-  const [interview, sessionsResult, allSessionsCount, destinations, links] = await Promise.all([
-    getInterviewByIdForAdmin(tenantScope, interviewId),
+  const interview = await getInterviewByIdForAdmin(tenantScope, interviewId);
+  if (!interview) notFound();
+
+  const [sessionsResult, allSessionsCount, destinations, links] = await Promise.all([
     listSessionsForAdmin({
       tenantId: tenantScope,
       interviewId,
@@ -71,11 +77,9 @@ export async function AdminInterviewDetailPage({
       page,
     }),
     listSessionsForAdmin({ tenantId: tenantScope, interviewId, pageSize: 1 }),
-    listMaskedDestinations(admin.tenantId),
-    listAllInterviewDestinationLinks(admin.tenantId),
+    listMaskedDestinations(interview.tenantId),
+    listAllInterviewDestinationLinks(interview.tenantId),
   ]);
-
-  if (!interview) notFound();
 
   const linkedDestinationIds = links
     .filter((link) => link.interviewId === interview.id && link.isActive)
@@ -84,7 +88,7 @@ export async function AdminInterviewDetailPage({
   const isPublished = interview.status === 'published';
   const detailPath = PAGE_ROUTES.ADMIN_INTERVIEW(interview.id);
 
-  return (
+  const content = (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <AdminBreadcrumbOverride
         items={
@@ -109,11 +113,13 @@ export async function AdminInterviewDetailPage({
           <div className="flex shrink-0 items-center gap-2">
             <LiveInterviewBadge interviewId={interview.id} />
             {isEditMode ? (
-              <InterviewActionsMenu
+              <AdminInterviewDetailHeaderActions
                 interviewId={interview.id}
                 slug={interview.slug}
                 title={interview.title}
                 status={interview.status}
+                visibility={interview.visibility}
+                activeShareCount={interview.activeShareCount}
                 sessionCount={allSessionsCount.totalCount}
                 isEditMode
               />
@@ -137,7 +143,18 @@ export async function AdminInterviewDetailPage({
           <KpiStatTile
             label="Tautan"
             icon={<Link2Icon className="size-4" aria-hidden="true" />}
-            value={<span className="text-xs">/i/{interview.slug}</span>}
+            value={
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs">/i/{interview.slug}</span>
+                <Badge
+                  variant={interview.visibility === 'private' ? 'squircleAmber' : 'squircleNeutral'}
+                >
+                  {interview.visibility === 'private'
+                    ? `${formatInterviewVisibilityLabel('private')} · ${interview.activeShareCount} akses`
+                    : formatInterviewVisibilityLabel('public')}
+                </Badge>
+              </div>
+            }
           />
           <KpiStatTile
             label="Sesi Masuk"
@@ -174,11 +191,13 @@ export async function AdminInterviewDetailPage({
                 interviewId={interview.id}
                 interviewSlug={interview.slug}
               />
-              <InterviewActionsMenu
+              <AdminInterviewDetailHeaderActions
                 interviewId={interview.id}
                 slug={interview.slug}
                 title={interview.title}
                 status={interview.status}
+                visibility={interview.visibility}
+                activeShareCount={interview.activeShareCount}
                 sessionCount={allSessionsCount.totalCount}
               />
             </div>
@@ -187,5 +206,11 @@ export async function AdminInterviewDetailPage({
         />
       )}
     </div>
+  );
+
+  return isEditMode ? (
+    <InterviewFlowchartCoordinator>{content}</InterviewFlowchartCoordinator>
+  ) : (
+    content
   );
 }

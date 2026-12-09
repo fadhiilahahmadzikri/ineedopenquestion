@@ -13,8 +13,9 @@ import {
 import type { SelfieMode } from '@/entities/interview';
 import { LiveInterviewBadge } from '@/entities/session';
 import { InterviewRowActions } from '@/features/import-interview';
-import { PAGE_ROUTES } from '@/shared/config';
-import { formatInterviewStatusLabel } from '@/shared/i18n';
+import { ShareInterviewDialog } from '@/features/share-interview';
+import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
+import { formatInterviewStatusLabel, formatInterviewVisibilityLabel } from '@/shared/i18n';
 import { ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Badge } from '@/shared/ui/badge';
 import { GroupedList, GroupedListItem } from '@/shared/ui/grouped-list';
@@ -38,6 +39,8 @@ export interface AdminInterviewListRowItem {
   slug: string;
   title: string;
   status: 'draft' | 'published' | 'archived';
+  visibility?: InterviewVisibility;
+  activeShareCount?: number;
   questionCount: number;
   estimatedMinutes: number;
   sessionCount: number;
@@ -70,6 +73,7 @@ export function AdminInterviewsList({
   showTenantBadge?: boolean;
 }) {
   const [page, setPage] = useState(1);
+  const [shareTarget, setShareTarget] = useState<AdminInterviewListRowItem | null>(null);
 
   const totalCount = interviews.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / INTERVIEWS_PAGE_SIZE));
@@ -107,6 +111,13 @@ export function AdminInterviewsList({
                   <Badge variant={isPublished ? 'squircleEmerald' : 'squircleNeutral'}>
                     {formatInterviewStatusLabel(item.status)}
                   </Badge>
+                  <Badge
+                    variant={item.visibility === 'private' ? 'squircleAmber' : 'squircleNeutral'}
+                  >
+                    {item.visibility === 'private'
+                      ? `${formatInterviewVisibilityLabel('private')} · ${item.activeShareCount ?? 0} akses`
+                      : formatInterviewVisibilityLabel('public')}
+                  </Badge>
                   {showTenantBadge && item.tenantName ? (
                     <Badge variant="outline" className="font-normal">
                       {item.tenantName}
@@ -126,7 +137,10 @@ export function AdminInterviewsList({
                     slug={item.slug}
                     title={item.title}
                     status={item.status}
+                    visibility={item.visibility}
+                    activeShareCount={item.activeShareCount}
                     sessionCount={item.sessionCount}
+                    onOpenShareDialog={() => setShareTarget(item)}
                   />
                 </div>
               </div>
@@ -221,6 +235,19 @@ export function AdminInterviewsList({
           </PaginationContent>
         </Pagination>
       </TableCardFooter>
+
+      {shareTarget ? (
+        <ShareInterviewDialog
+          open={Boolean(shareTarget)}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setShareTarget(null);
+          }}
+          interviewId={shareTarget.id}
+          interviewTitle={shareTarget.title}
+          slug={shareTarget.slug}
+          initialVisibility={shareTarget.visibility ?? 'public'}
+        />
+      ) : null}
     </TableCard>
   );
 }

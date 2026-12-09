@@ -1,1 +1,1 @@
-export type SessionStatus = 'in_progress' | 'completed' | 'abandoned';
+export type { SessionStatus } from '@/shared/config';

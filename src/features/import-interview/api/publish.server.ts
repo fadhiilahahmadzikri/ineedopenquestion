@@ -10,7 +10,7 @@ export async function publishInterviewUseCase(
   rawJson: unknown,
   targetInterviewId?: string,
   options?: { allowCrossTenantUpdate?: boolean },
-): Promise<Result<{ interviewId: string; slug: string }, AppError>> {
+): Promise<Result<{ interviewId: string; slug: string; tenantId: string }, AppError>> {
   const validated = validateInterview(rawJson);
   if (!validated.ok) {
     return err(
@@ -32,5 +32,6 @@ export async function publishInterviewUseCase(
   return ok({
     interviewId: saved.value.interviewId,
     slug: saved.value.slug,
+    tenantId: saved.value.tenantId,
   });
 }

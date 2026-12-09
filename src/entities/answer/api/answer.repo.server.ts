@@ -5,6 +5,7 @@ import { answers, getDb, interviews, interviewSessions } from '@/shared/lib/db';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { StorageProviderId } from '@/shared/api';
+import type { SessionStatus } from '@/shared/config';
 import type {
   ActiveAnswerRecord,
   AnswerAttemptRecord,
@@ -347,7 +348,7 @@ export interface ProviderAnswerAudioRef {
   audioMime: string | null;
   audioArchivedAt: Date | null;
   sessionId: string;
-  sessionStatus: 'in_progress' | 'completed' | 'abandoned';
+  sessionStatus: SessionStatus;
   interviewId: string;
   interviewTitle: string;
 }

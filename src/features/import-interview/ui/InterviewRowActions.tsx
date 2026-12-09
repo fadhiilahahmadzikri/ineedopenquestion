@@ -8,10 +8,11 @@ import {
   EyeIcon,
   EyeOffIcon,
   MoreVerticalIcon,
+  Share2Icon,
   SlidersHorizontalIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { PAGE_ROUTES } from '@/shared/config';
+import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -33,11 +34,14 @@ interface InterviewRowActionsProps {
   slug: string;
   title?: string;
   status: 'draft' | 'published' | 'archived';
+  visibility?: InterviewVisibility;
+  activeShareCount?: number;
   sessionCount: number;
   showCopyLink?: boolean;
   showOpenLink?: boolean;
   showManageLink?: boolean;
   redirectAfterDelete?: boolean;
+  onOpenShareDialog?: () => void;
 }
 
 export function InterviewRowActions({
@@ -45,11 +49,14 @@ export function InterviewRowActions({
   slug,
   title,
   status,
+  visibility = 'public',
+  activeShareCount = 0,
   sessionCount,
   showCopyLink = true,
   showOpenLink = true,
   showManageLink = true,
   redirectAfterDelete = false,
+  onOpenShareDialog,
 }: InterviewRowActionsProps) {
   const {
     busy,
@@ -60,6 +67,7 @@ export function InterviewRowActions({
     pendingToggle,
     setPendingToggle,
     isPublished,
+    copyLinkDisabled,
     relativeUrl,
     handleCopyLink,
     requestTogglePublish,
@@ -69,6 +77,8 @@ export function InterviewRowActions({
     interviewId,
     slug,
     status,
+    visibility,
+    activeShareCount,
     redirectAfterDelete,
   });
 
@@ -122,20 +132,39 @@ export function InterviewRowActions({
             {isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
           </DropdownMenuItem>
 
+          {onOpenShareDialog ? (
+            <DropdownMenuItem onClick={onOpenShareDialog}>
+              <Share2Icon aria-hidden="true" />
+              Bagikan wawancara
+            </DropdownMenuItem>
+          ) : null}
+
           {showCopyLink ? (
-            <DropdownMenuItem onClick={() => void handleCopyLink()}>
+            <DropdownMenuItem
+              disabled={copyLinkDisabled}
+              title={
+                copyLinkDisabled
+                  ? 'Tambahkan orang yang boleh mengakses terlebih dahulu'
+                  : undefined
+              }
+              onClick={() => void handleCopyLink()}
+            >
               {copied ? (
                 <CheckIcon className="text-emerald-500" aria-hidden="true" />
               ) : (
                 <CopyIcon aria-hidden="true" />
               )}
-              {copied ? 'Tautan tersalin' : 'Salin tautan narasumber'}
+              {copyLinkDisabled
+                ? 'Salin tautan (undang penerima dulu)'
+                : copied
+                  ? 'Tautan tersalin'
+                  : 'Salin tautan narasumber'}
             </DropdownMenuItem>
           ) : null}
 
           {showOpenLink ? (
             <DropdownMenuItem
-              disabled={!isPublished}
+              disabled={!isPublished || copyLinkDisabled}
               onClick={() => window.open(relativeUrl, '_blank', 'noopener,noreferrer')}
             >
               <ExternalLinkIcon aria-hidden="true" />

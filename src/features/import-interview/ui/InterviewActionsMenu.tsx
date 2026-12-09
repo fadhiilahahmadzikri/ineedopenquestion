@@ -8,10 +8,12 @@ import {
   EyeOffIcon,
   MessageSquareTextIcon,
   MoreVerticalIcon,
+  Share2Icon,
   SlidersHorizontalIcon,
   Trash2Icon,
+  WorkflowIcon,
 } from 'lucide-react';
-import { PAGE_ROUTES } from '@/shared/config';
+import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -21,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
+import { useOptionalFlowchartCoordinator } from './InterviewFlowchartCoordinator';
 import {
   DeleteInterviewDialog,
   ToggleInterviewStatusDialog,
@@ -32,8 +35,12 @@ interface InterviewActionsMenuProps {
   slug: string;
   title?: string;
   status: 'draft' | 'published' | 'archived';
+  visibility?: InterviewVisibility;
+  activeShareCount?: number;
   sessionCount: number;
   isEditMode?: boolean;
+  onOpenFlowchart?: () => void;
+  onOpenShareDialog?: () => void;
 }
 
 export function InterviewActionsMenu({
@@ -41,9 +48,15 @@ export function InterviewActionsMenu({
   slug,
   title,
   status,
+  visibility = 'public',
+  activeShareCount = 0,
   sessionCount,
   isEditMode = false,
+  onOpenFlowchart,
+  onOpenShareDialog,
 }: InterviewActionsMenuProps) {
+  const flowchartCoordinator = useOptionalFlowchartCoordinator();
+  const handleOpenFlowchart = onOpenFlowchart ?? flowchartCoordinator?.openFlowchart;
   const {
     busy,
     backingUp,
@@ -52,6 +65,7 @@ export function InterviewActionsMenu({
     pendingToggle,
     setPendingToggle,
     isPublished,
+    copyLinkDisabled,
     relativeUrl,
     handleCopyLink,
     requestTogglePublish,
@@ -61,6 +75,8 @@ export function InterviewActionsMenu({
     interviewId,
     slug,
     status,
+    visibility,
+    activeShareCount,
     redirectAfterDelete: true,
   });
 
@@ -91,6 +107,13 @@ export function InterviewActionsMenu({
         </Tooltip>
 
         <DropdownMenuContent align="end" className="w-60">
+          {isEditMode && handleOpenFlowchart ? (
+            <DropdownMenuItem onClick={handleOpenFlowchart}>
+              <WorkflowIcon aria-hidden="true" />
+              Mode Flowchart
+            </DropdownMenuItem>
+          ) : null}
+
           {isEditMode ? (
             <DropdownMenuItem render={<Link href={detailUrl} />} nativeButton={false}>
               <MessageSquareTextIcon aria-hidden="true" />
@@ -116,13 +139,28 @@ export function InterviewActionsMenu({
             {isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
           </DropdownMenuItem>
 
-          <DropdownMenuItem onClick={() => void handleCopyLink()}>
+          {onOpenShareDialog ? (
+            <DropdownMenuItem onClick={onOpenShareDialog}>
+              <Share2Icon aria-hidden="true" />
+              Bagikan wawancara
+            </DropdownMenuItem>
+          ) : null}
+
+          <DropdownMenuItem
+            disabled={copyLinkDisabled}
+            title={
+              copyLinkDisabled
+                ? 'Tambahkan orang yang boleh mengakses terlebih dahulu'
+                : undefined
+            }
+            onClick={() => void handleCopyLink()}
+          >
             <CopyIcon aria-hidden="true" />
-            Salin tautan narasumber
+            {copyLinkDisabled ? 'Salin tautan (undang penerima dulu)' : 'Salin tautan narasumber'}
           </DropdownMenuItem>
 
           <DropdownMenuItem
-            disabled={!isPublished}
+            disabled={!isPublished || copyLinkDisabled}
             onClick={() => window.open(relativeUrl, '_blank', 'noopener,noreferrer')}
           >
             <ExternalLinkIcon aria-hidden="true" />

@@ -70,4 +70,54 @@ describe('InterviewActionsMenu', () => {
       expect(mockPush).toHaveBeenCalledWith('/admin');
     });
   });
+
+  it('shows Mode Flowchart inside MoreVert menu in edit mode and invokes callback', async () => {
+    const user = userEvent.setup();
+    const onOpenFlowchart = vi.fn();
+
+    render(
+      <TooltipProvider>
+        <InterviewActionsMenu
+          interviewId="11111111-1111-4111-8111-111111111111"
+          slug="apa-aja"
+          title="Survei Pasien"
+          status="published"
+          sessionCount={0}
+          isEditMode
+          onOpenFlowchart={onOpenFlowchart}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi wawancara' }));
+    const flowchartItem = await screen.findByRole('menuitem', { name: /Mode Flowchart/i });
+    await user.click(flowchartItem);
+
+    expect(onOpenFlowchart).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables copy and open link items in MoreVert when private interview has zero active shares', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <InterviewActionsMenu
+          interviewId="11111111-1111-4111-8111-111111111111"
+          slug="apa-aja"
+          title="Survei Privat"
+          status="published"
+          visibility="private"
+          activeShareCount={0}
+          sessionCount={0}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi wawancara' }));
+    expect(
+      await screen.findByRole('menuitem', { name: /Salin tautan \(undang penerima dulu\)/i }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('menuitem', { name: 'Buka halaman narasumber' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
 });

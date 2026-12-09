@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { downloadSessionsBackupZip } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
-import { PAGE_ROUTES } from '@/shared/config';
+import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { deleteInterviewClient, updateInterviewStatusClient } from '../api/interview.client';
 
@@ -13,6 +13,8 @@ interface UseInterviewLifecycleOptions {
   interviewId: string;
   slug: string;
   status: 'draft' | 'published' | 'archived';
+  visibility?: InterviewVisibility;
+  activeShareCount?: number;
   redirectAfterDelete?: boolean;
 }
 
@@ -20,6 +22,8 @@ export function useInterviewLifecycleActions({
   interviewId,
   slug,
   status,
+  visibility = 'public',
+  activeShareCount = 0,
   redirectAfterDelete = false,
 }: UseInterviewLifecycleOptions) {
   const router = useRouter();
@@ -30,9 +34,14 @@ export function useInterviewLifecycleActions({
   const [pendingToggle, setPendingToggle] = useState<boolean | null>(null);
 
   const isPublished = status === 'published';
+  const copyLinkDisabled = visibility === 'private' && activeShareCount === 0;
   const relativeUrl = PAGE_ROUTES.INTERVIEW_LANDING(slug);
 
   async function handleCopyLink() {
+    if (copyLinkDisabled) {
+      toast.error('Tambahkan orang yang boleh mengakses terlebih dahulu.');
+      return;
+    }
     const fullUrl =
       typeof window !== 'undefined' ? `${window.location.origin}${relativeUrl}` : relativeUrl;
     try {
@@ -115,6 +124,7 @@ export function useInterviewLifecycleActions({
     pendingToggle,
     setPendingToggle,
     isPublished,
+    copyLinkDisabled,
     relativeUrl,
     handleCopyLink,
     requestTogglePublish: (checked: boolean) => setPendingToggle(checked),

@@ -5,7 +5,11 @@ import { listSessionsForAdmin } from '@/entities/session/server';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import { resolveAdminReadTenantScope } from '@/features/admin-auth/server';
 import { serializeAdminSessionList } from '@/features/export-responses/server';
-import { ADMIN_SESSIONS_DEFAULT_PAGE_SIZE, ADMIN_SESSIONS_MAX_PAGE_SIZE } from '@/shared/config';
+import {
+  ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
+  ADMIN_SESSIONS_MAX_PAGE_SIZE,
+  SESSION_STATUSES,
+} from '@/shared/config';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { getRequestId, problemResponse, requireTenantPermissionRoute } from '../_lib/handler';
 
@@ -13,7 +17,7 @@ const DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const querySchema = z.object({
   q: z.string().trim().max(200).optional(),
-  status: z.enum(['in_progress', 'completed', 'abandoned']).optional(),
+  status: z.enum(SESSION_STATUSES).optional(),
   interviewId: z.uuid().optional(),
   tenantId: z.string().trim().max(128).optional(),
   dateFrom: z.string().regex(DATE_PARAM_RE).optional(),

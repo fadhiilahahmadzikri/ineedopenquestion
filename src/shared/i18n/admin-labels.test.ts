@@ -5,9 +5,12 @@ import {
   formatDurationHuman,
   formatInputMethodLabel,
   formatInterviewStatusLabel,
+  formatInterviewVisibilityLabel,
   formatLocaleLabel,
+  formatOutboxStatusLabel,
   formatPolarityLabel,
   formatSessionStatusLabel,
+  formatShareStatusLabel,
   formatSupersededReasonLabel,
   formatTelegramChatTypeLabel,
   formatTranscriptSourceLabel,
@@ -19,9 +22,16 @@ describe('admin Indonesian label formatters', () => {
     expect(formatSessionStatusLabel('in_progress', { isLiveActive: true })).toBe('Sedang aktif');
     expect(formatSessionStatusLabel('completed')).toBe('Selesai');
     expect(formatSessionStatusLabel('abandoned')).toBe('Tidak dilanjutkan');
+    expect(formatSessionStatusLabel('blocked')).toBe('Diblokir');
 
     expect(formatInterviewStatusLabel('published')).toBe('Aktif (Publik)');
     expect(formatInterviewStatusLabel('archived')).toBe('Disembunyikan');
+    expect(formatInterviewVisibilityLabel('public')).toBe('Publik');
+    expect(formatInterviewVisibilityLabel('private')).toBe('Privat');
+    expect(formatShareStatusLabel('invited')).toBe('Diundang');
+    expect(formatShareStatusLabel('accepted')).toBe('Aktif');
+    expect(formatShareStatusLabel('revoked')).toBe('Dicabut');
+    expect(formatOutboxStatusLabel('sent')).toBe('Email terkirim');
 
     expect(formatInputMethodLabel('voice')).toBe('Rekaman suara');
     expect(formatInputMethodLabel('tap')).toBe('Pilihan tombol');

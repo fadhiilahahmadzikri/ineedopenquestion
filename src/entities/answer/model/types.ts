@@ -1,5 +1,6 @@
 import type { Polarity } from '@/entities/interview/@x/answer';
 import type { StorageProviderId } from '@/shared/api';
+import type { SessionStatus } from '@/shared/config';
 
 export type InputMethod = 'voice' | 'tap' | 'skip';
 export type TranscriptSource = 'web_speech' | 'server_stt' | 'none';
@@ -70,7 +71,7 @@ export interface SupabaseDatabaseQuotaStats {
 export interface UnarchivedAudioCandidate {
   answerId: string;
   sessionId: string;
-  sessionStatus: 'in_progress' | 'completed' | 'abandoned';
+  sessionStatus: SessionStatus;
   interviewId: string;
   interviewSlug: string;
   definition: Record<string, unknown>;

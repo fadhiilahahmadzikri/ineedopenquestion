@@ -6,13 +6,13 @@ import { listWorkspacesBasic, listWorkspacesWithStats } from '@/entities/workspa
 import { requireAdminServer, resolveAdminReadTenantScope } from '@/features/admin-auth/server';
 import { ExportResponsesPopover } from '@/features/export-responses';
 import { serializeAdminSessionList } from '@/features/export-responses/server';
-import { PAGE_ROUTES } from '@/shared/config';
+import { PAGE_ROUTES, SESSION_STATUSES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { AdminSessionsView } from '@/widgets/admin-sessions-table';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { MasterScopedHeader, MasterTenantBentoGrid } from '@/widgets/master-tenant-bento-grid';
 
-const VALID_STATUSES = new Set<SessionStatus>(['in_progress', 'completed', 'abandoned']);
+const VALID_STATUSES = new Set<SessionStatus>(SESSION_STATUSES);
 
 const DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
 

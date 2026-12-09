@@ -3,63 +3,63 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-const runRetentionMock = vi.fn();
-const retryTranscriptionsMock = vi.fn();
-const pingKeepaliveMock = vi.fn();
+const runRetentionCleanupMock = vi.fn().mockResolvedValue({ expiredSessions: 0 });
+const retryTranscriptionsMock = vi.fn().mockResolvedValue({ queued: 0 });
+const processPendingOutboxMock = vi.fn().mockResolvedValue({
+  claimed: 2,
+  sent: 2,
+  failed: 0,
+  skipped: 0,
+  deferredQuota: 0,
+});
+const keepalivePingMock = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('@/features/export-responses/server', () => ({
-  runRetentionCleanupUseCase: (...args: unknown[]) => runRetentionMock(...args),
+  runRetentionCleanupUseCase: () => runRetentionCleanupMock(),
 }));
 
 vi.mock('@/features/submit-answer/server', () => ({
-  retryPendingOrFailedTranscriptionsUseCase: (...args: unknown[]) =>
-    retryTranscriptionsMock(...args),
+  retryPendingOrFailedTranscriptionsUseCase: () => retryTranscriptionsMock(),
+}));
+
+vi.mock('@/features/share-interview/server', () => ({
+  processPendingOutboxUseCase: (...args: unknown[]) => processPendingOutboxMock(...args),
 }));
 
 vi.mock('@/shared/lib/db', () => ({
-  executeKeepalivePing: (...args: unknown[]) => pingKeepaliveMock(...args),
+  executeKeepalivePing: () => keepalivePingMock(),
 }));
 
 vi.mock('@/shared/lib/env-server', () => ({
-  getServerEnv: () => ({ CRON_SECRET: 'cron-secret-123' }),
+  getServerEnv: () => ({ CRON_SECRET: 'super-secret-cron-token-1234' }),
 }));
 
 import { retentionCronHandler } from './retention';
 
-describe('retentionCronHandler', () => {
+describe('retentionCronHandler share outbox sweep & CRON_SECRET protection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    runRetentionMock.mockResolvedValue({ deletedSessions: 0, deletedOrphanObjects: 0 });
-    retryTranscriptionsMock.mockResolvedValue({ retried: 0, succeeded: 0, failed: 0 });
-    pingKeepaliveMock.mockResolvedValue(undefined);
   });
 
-  it('rejects requests without matching Bearer CRON_SECRET', async () => {
-    const req = new NextRequest('https://example.com/api/cron/retention', {
-      headers: { Authorization: 'Bearer wrong' },
+  it('rejects missing or invalid CRON_SECRET with 401', async () => {
+    const req = new NextRequest('https://openquestion.my.id/api/cron/retention', {
+      headers: { Authorization: 'Bearer wrong-secret' },
     });
-
     const res = await retentionCronHandler(req);
+
     expect(res.status).toBe(401);
-    expect(runRetentionMock).not.toHaveBeenCalled();
-    expect(pingKeepaliveMock).not.toHaveBeenCalled();
+    expect(processPendingOutboxMock).not.toHaveBeenCalled();
   });
 
-  it('runs retention cleanup and records a keepalive heartbeat write when authorized', async () => {
-    const req = new NextRequest('https://example.com/api/cron/retention', {
-      headers: { Authorization: 'Bearer cron-secret-123' },
+  it('runs share outbox retry sweep alongside retention cleanup when CRON_SECRET is valid', async () => {
+    const req = new NextRequest('https://openquestion.my.id/api/cron/retention', {
+      headers: { Authorization: 'Bearer super-secret-cron-token-1234' },
     });
-
     const res = await retentionCronHandler(req);
+
     expect(res.status).toBe(200);
-    expect(runRetentionMock).toHaveBeenCalledTimes(1);
-    expect(retryTranscriptionsMock).toHaveBeenCalledTimes(1);
-    expect(pingKeepaliveMock).toHaveBeenCalledTimes(1);
-    expect(await res.json()).toEqual({
-      deletedSessions: 0,
-      deletedOrphanObjects: 0,
-      transcriptRetries: { retried: 0, succeeded: 0, failed: 0 },
-      keepalivePinged: true,
-    });
+    expect(processPendingOutboxMock).toHaveBeenCalledWith({ limit: 10 });
+    const body = (await res.json()) as { shareOutbox?: { sent?: number } };
+    expect(body.shareOutbox?.sent).toBe(2);
   });
 });

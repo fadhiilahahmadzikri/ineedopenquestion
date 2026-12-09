@@ -4,6 +4,7 @@ import { interviewSchema, type InterviewDefinition } from '@/entities/interview/
 import {
   ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
   ADMIN_SESSIONS_MAX_PAGE_SIZE,
+  type InterviewVisibility,
 } from '@/shared/config';
 import { computeSessionPresenceKey } from '@/shared/lib/crypto';
 import {
@@ -24,6 +25,9 @@ export interface SessionWithInterview {
   tenantName?: string;
   interviewId: string;
   interviewSlug: string;
+  interviewVisibility: InterviewVisibility;
+  respondentClerkUserId: string | null;
+  interviewShareId: string | null;
   status: SessionStatus;
   tokenHash: string;
   locale: string;
@@ -32,6 +36,7 @@ export interface SessionWithInterview {
   startedAt: Date;
   lastSeenAt: Date;
   completedAt: Date | null;
+  blockedAt: Date | null;
   selfiePath: string | null;
   selfieStorageProvider: StorageProviderId | null;
   selfieMime: string | null;
@@ -77,6 +82,8 @@ export async function createSessionRecord(input: {
   userAgent: string | null;
   capability: Record<string, unknown>;
   metadata: Record<string, unknown>;
+  respondentClerkUserId?: string | null;
+  interviewShareId?: string | null;
 }): Promise<{ id: string }> {
   const db = getDb();
   const [created] = await db
@@ -91,6 +98,8 @@ export async function createSessionRecord(input: {
       userAgent: input.userAgent,
       capability: input.capability,
       metadata: input.metadata,
+      respondentClerkUserId: input.respondentClerkUserId ?? null,
+      interviewShareId: input.interviewShareId ?? null,
     })
     .returning({ id: interviewSessions.id });
 
@@ -115,6 +124,9 @@ export async function findSessionWithInterviewById(
       tenantName: workspaces.name,
       interviewId: interviews.id,
       interviewSlug: interviews.slug,
+      interviewVisibility: interviews.visibility,
+      respondentClerkUserId: interviewSessions.respondentClerkUserId,
+      interviewShareId: interviewSessions.interviewShareId,
       status: interviewSessions.status,
       tokenHash: interviewSessions.tokenHash,
       locale: interviewSessions.locale,
@@ -123,6 +135,7 @@ export async function findSessionWithInterviewById(
       startedAt: interviewSessions.startedAt,
       lastSeenAt: interviewSessions.lastSeenAt,
       completedAt: interviewSessions.completedAt,
+      blockedAt: interviewSessions.blockedAt,
       selfiePath: interviewSessions.selfiePath,
       selfieStorageProvider: interviewSessions.selfieStorageProvider,
       selfieMime: interviewSessions.selfieMime,

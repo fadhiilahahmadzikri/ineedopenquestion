@@ -12,6 +12,10 @@ import { findSessionWithInterviewById, type SessionWithInterview } from './sessi
 
 const liveSessionCache = new Map<string, { session: SessionWithInterview; cachedAt: number }>();
 
+export function invalidateLiveSessionCache(sessionId: string): void {
+  liveSessionCache.delete(sessionId);
+}
+
 export function setSessionCookie(
   response: NextResponse,
   slug: string,
@@ -57,8 +61,15 @@ export async function readSessionCookieForId(
 
   if (options?.allowShortCache) {
     const cached = liveSessionCache.get(expectedSessionId);
-    if (cached && now - cached.cachedAt <= LIVE_STT_CONFIG.SESSION_CACHE_TTL_MS) {
+    if (
+      cached &&
+      now - cached.cachedAt <= LIVE_STT_CONFIG.SESSION_CACHE_TTL_MS &&
+      cached.session.interviewVisibility === 'public' &&
+      cached.session.status === 'in_progress'
+    ) {
       session = cached.session;
+    } else if (cached) {
+      liveSessionCache.delete(expectedSessionId);
     }
   }
 
@@ -68,13 +79,17 @@ export async function readSessionCookieForId(
       liveSessionCache.delete(expectedSessionId);
       return null;
     }
-    if (options?.allowShortCache && session.status === 'in_progress') {
+    if (
+      options?.allowShortCache &&
+      session.status === 'in_progress' &&
+      session.interviewVisibility === 'public'
+    ) {
       if (liveSessionCache.size >= LIVE_STT_CONFIG.SESSION_CACHE_MAX_ENTRIES) {
         const oldestKey = liveSessionCache.keys().next().value;
         if (oldestKey) liveSessionCache.delete(oldestKey);
       }
       liveSessionCache.set(expectedSessionId, { session, cachedAt: now });
-    } else if (session.status !== 'in_progress') {
+    } else {
       liveSessionCache.delete(expectedSessionId);
     }
   }

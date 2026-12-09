@@ -1,5 +1,5 @@
 import 'server-only';
-import { getPublishedInterviewBySlug } from '@/entities/interview/server';
+import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
 import { appendSessionEvents, createSessionRecord } from '@/entities/session/server';
 import { generateSessionSecret, hashSessionSecret } from '@/shared/lib/crypto';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
@@ -10,12 +10,16 @@ export async function startSessionUseCase(
   input: StartSessionRequest,
   userAgent: string | null,
 ): Promise<Result<{ sessionId: string; tokenSecret: string }, AppError>> {
-  const interview = await getPublishedInterviewBySlug(input.slug);
-  if (!interview) {
+  const access = await resolveRespondentInterviewAccess(input.slug, { acceptInvite: true });
+  if (access.status === 'auth_required') {
+    return err(appError(ERROR_CODES.UNAUTHORIZED, 'Silakan masuk terlebih dahulu.', 401));
+  }
+  if (access.status === 'denied') {
     return err(
       appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Interview not found or unpublished.', 404),
     );
   }
+  const interview = access.interview;
 
   if (input.consent.version !== interview.definition.settings.consent.version) {
     return err(
@@ -38,6 +42,9 @@ export async function startSessionUseCase(
     userAgent,
     capability: input.capability,
     metadata: input.metadata ?? {},
+    respondentClerkUserId:
+      access.status === 'private_allowed' ? access.viewer.clerkUserId : null,
+    interviewShareId: access.status === 'private_allowed' ? access.share.id : null,
   });
 
   await appendSessionEvents(created.id, [

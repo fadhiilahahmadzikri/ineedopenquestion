@@ -4,6 +4,7 @@ import {
   type StorageMediaKind,
   type StorageProviderId,
 } from '@/shared/api';
+import type { SessionStatus } from '@/shared/config';
 
 export const storageMediaKindSchema = z.enum(['audio', 'image']);
 
@@ -111,7 +112,7 @@ export interface DriverObjectDbRef {
   entity: 'answer' | 'session';
   id: string;
   sessionId: string;
-  sessionStatus: 'in_progress' | 'completed' | 'abandoned';
+  sessionStatus: SessionStatus;
   interviewId: string;
   interviewTitle: string;
   archivedAt: string | null;

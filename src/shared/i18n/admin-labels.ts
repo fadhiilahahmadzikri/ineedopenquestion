@@ -1,7 +1,34 @@
-const SESSION_STATUS_LABELS: Record<'in_progress' | 'completed' | 'abandoned', string> = {
+import type {
+  EmailOutboxStatus,
+  InterviewShareStatus,
+  InterviewVisibility,
+  SessionStatus,
+} from '@/shared/config';
+
+const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
   in_progress: 'Belum selesai',
   completed: 'Selesai',
   abandoned: 'Tidak dilanjutkan',
+  blocked: 'Diblokir',
+};
+
+const INTERVIEW_VISIBILITY_LABELS: Record<InterviewVisibility, string> = {
+  public: 'Publik',
+  private: 'Privat',
+};
+
+const INTERVIEW_SHARE_STATUS_LABELS: Record<InterviewShareStatus, string> = {
+  invited: 'Diundang',
+  accepted: 'Aktif',
+  revoked: 'Dicabut',
+};
+
+const EMAIL_OUTBOX_STATUS_LABELS: Record<EmailOutboxStatus, string> = {
+  pending: 'Menunggu kirim',
+  sending: 'Sedang mengirim',
+  sent: 'Email terkirim',
+  failed: 'Gagal mengirim',
+  skipped: 'Dilewati',
 };
 
 const INTERVIEW_STATUS_LABELS: Record<'draft' | 'published' | 'archived', string> = {
@@ -87,6 +114,25 @@ export function formatSessionStatusLabel(
 
 export function formatInterviewStatusLabel(status: string): string {
   return INTERVIEW_STATUS_LABELS[status as keyof typeof INTERVIEW_STATUS_LABELS] ?? status;
+}
+
+export function formatInterviewVisibilityLabel(visibility: string): string {
+  return (
+    INTERVIEW_VISIBILITY_LABELS[visibility as keyof typeof INTERVIEW_VISIBILITY_LABELS] ??
+    visibility
+  );
+}
+
+export function formatShareStatusLabel(status: string): string {
+  return (
+    INTERVIEW_SHARE_STATUS_LABELS[status as keyof typeof INTERVIEW_SHARE_STATUS_LABELS] ?? status
+  );
+}
+
+export function formatOutboxStatusLabel(status: string): string {
+  return (
+    EMAIL_OUTBOX_STATUS_LABELS[status as keyof typeof EMAIL_OUTBOX_STATUS_LABELS] ?? status
+  );
 }
 
 export function formatInputMethodLabel(method: string): string {

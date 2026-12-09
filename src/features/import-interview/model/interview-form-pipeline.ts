@@ -8,6 +8,8 @@ import {
 } from '@/entities/interview';
 import { createZodValidationPipeline, type ExtraValidationIssue } from '@/shared/model';
 import { builderDraftToDefinition, type InterviewBuilderDraft } from './builder';
+import { detectInterviewImportFormat } from './import-code-format';
+import { reconcilePumlToDraft } from './reconcile-puml.use-case';
 
 const audioUrlFieldSchema = z
   .string()
@@ -360,14 +362,27 @@ export const interviewBuilderPipeline = createZodValidationPipeline<
 const jsonTextSchema = z
   .string()
   .trim()
-  .min(1, 'Tempel atau pilih file JSON wawancara terlebih dahulu.');
+  .min(1, 'Tempel atau pilih file JSON maupun PlantUML (.puml) terlebih dahulu.');
 
-/** Real-time Zod validation pipeline for JSON Importer textarea. */
+/** Real-time Zod validation pipeline supporting both JSON and PlantUML manual paste inputs. */
 export const interviewJsonImportPipeline = createZodValidationPipeline<{ jsonText: string }>(
   z.object({ jsonText: jsonTextSchema }),
   ({ jsonText }) => {
     const trimmed = jsonText.trim();
     if (!trimmed) return [];
+
+    if (detectInterviewImportFormat(trimmed) === 'puml') {
+      const pumlRes = reconcilePumlToDraft({ rawText: trimmed });
+      if (!pumlRes.isReady) {
+        return [
+          {
+            path: 'jsonText',
+            message: pumlRes.errors[0] ?? 'Format PlantUML (.puml) belum valid.',
+          },
+        ];
+      }
+      return [];
+    }
 
     let raw: unknown;
     try {

@@ -1,9 +1,12 @@
-import { getPublishedInterviewBySlug } from '@/entities/interview/server';
+import { redirect } from 'next/navigation';
+import { InterviewUnavailableState } from '@/entities/interview-share';
+import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
 import { listActiveSocialLinks } from '@/entities/social-link/server';
 import {
   resolveQuestionAudioMap,
   resolveQuestionAudioWordsMap,
 } from '@/features/play-question-audio/server';
+import { PAGE_ROUTES } from '@/shared/config';
 import { getDictionary } from '@/shared/i18n';
 import { InterviewCompleteClient } from './InterviewCompleteClient';
 
@@ -13,19 +16,29 @@ export async function InterviewCompletePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const published = await getPublishedInterviewBySlug(slug);
-  const socialLinks = published ? await listActiveSocialLinks(published.tenantId) : [];
-  const locale = published?.definition.locale ?? 'id-ID';
+  const access = await resolveRespondentInterviewAccess(slug);
+  if (access.status === 'auth_required') {
+    redirect(
+      `${PAGE_ROUTES.SIGN_IN}?redirect_url=${encodeURIComponent(PAGE_ROUTES.INTERVIEW_DONE(slug))}`,
+    );
+  }
+  if (access.status === 'denied') {
+    return <InterviewUnavailableState />;
+  }
+
+  const published = access.interview;
+  const socialLinks = await listActiveSocialLinks(published.tenantId);
+  const locale = published.definition.locale;
   const t = getDictionary(locale);
-  const endNode = published?.definition.questions.find((q) => q.type === 'end');
+  const endNode = published.definition.questions.find((q) => q.type === 'end');
 
   const closingAudioSrc =
-    published && endNode?.type === 'end'
+    endNode?.type === 'end'
       ? (resolveQuestionAudioMap(slug, published.definition)[endNode.id] ?? null)
       : null;
 
   const wordsMap =
-    published && endNode?.type === 'end'
+    endNode?.type === 'end'
       ? await resolveQuestionAudioWordsMap(published.definition)
       : {};
   const closingWords =

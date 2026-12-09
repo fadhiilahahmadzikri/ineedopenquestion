@@ -1,9 +1,21 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { SignIn } from '@clerk/nextjs';
+import { auth } from '@clerk/nextjs/server';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
+import { sanitizeSafeRelativeRedirect } from '@/shared/auth';
 
-export function SignInPage() {
+export async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirect_url?: string | string[] }>;
+}) {
+  const [{ userId }, params] = await Promise.all([auth(), searchParams]);
+  if (userId) {
+    redirect(sanitizeSafeRelativeRedirect(params.redirect_url, PAGE_ROUTES.SHARED));
+  }
+
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-10">
       <Link

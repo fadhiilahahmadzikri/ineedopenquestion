@@ -2,6 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { verifyPrivateSessionAccessOrBlock } from '@/entities/interview-share/server';
 import { readSessionCookieForId, type SessionWithInterview } from '@/entities/session/server';
 import {
   requireAdminServer,
@@ -101,6 +102,12 @@ export async function requireRespondentSession(
   if (!session) {
     return err(appError(ERROR_CODES.SESSION_NOT_FOUND, 'Interview session not found.', 404));
   }
+
+  const shareAccess = await verifyPrivateSessionAccessOrBlock(session);
+  if (!shareAccess.ok) {
+    return shareAccess;
+  }
+
   if (session.expired) {
     return err(appError(ERROR_CODES.SESSION_EXPIRED, 'Interview session has expired.', 410));
   }

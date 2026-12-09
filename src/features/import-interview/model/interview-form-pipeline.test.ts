@@ -49,5 +49,16 @@ describe('interview-form-pipeline', () => {
     const badJsonRes = interviewJsonImportPipeline.validate({ jsonText: '{invalid' });
     expect(badJsonRes.ok).toBe(false);
     expect(badJsonRes.errors.jsonText).toContain('Format JSON belum valid');
+
+    const badPumlRes = interviewJsonImportPipeline.validate({
+      jsonText: '@startuml\nstate "No target" as p1 <<open>>\n@enduml',
+    });
+    expect(badPumlRes.ok).toBe(false);
+    expect(badPumlRes.errors.jsonText).toBeTruthy();
+
+    const goodPumlRes = interviewJsonImportPipeline.validate({
+      jsonText: '@startuml\n[*] --> p1\nstate "Apa kabarmu?" as p1 <<open>>\np1 --> [*]\n@enduml',
+    });
+    expect(goodPumlRes.ok).toBe(true);
   });
 });

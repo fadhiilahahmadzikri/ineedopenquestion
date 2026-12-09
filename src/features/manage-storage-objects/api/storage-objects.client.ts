@@ -7,7 +7,7 @@ import {
   type StorageMediaKind,
   type StorageProviderId,
 } from '@/shared/api';
-import { API_ROUTES } from '@/shared/config';
+import { API_ROUTES, SESSION_STATUSES } from '@/shared/config';
 import type {
   DriverObjectsListResponse,
   PurgeDriverObjectsResult,
@@ -18,7 +18,7 @@ const dbRefSchema = z.object({
   entity: z.enum(['answer', 'session']),
   id: z.string(),
   sessionId: z.string(),
-  sessionStatus: z.enum(['in_progress', 'completed', 'abandoned']),
+  sessionStatus: z.enum(SESSION_STATUSES),
   interviewId: z.string(),
   interviewTitle: z.string(),
   archivedAt: z.string().nullable(),

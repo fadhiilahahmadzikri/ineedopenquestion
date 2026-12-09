@@ -5,7 +5,7 @@ import { buildStructuredExportJson } from '@/entities/session/server';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import { resolveAdminReadTenantScope } from '@/features/admin-auth/server';
 import { buildExportSessionsPage } from '@/features/export-responses/server';
-import { EXPORT_CONFIG } from '@/shared/config';
+import { EXPORT_CONFIG, SESSION_STATUSES } from '@/shared/config';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { getRequestId, problemResponse, requireTenantPermissionRoute } from '../_lib/handler';
 
@@ -14,7 +14,7 @@ const exportQuerySchema = z.object({
   sessionId: z.uuid().optional(),
   sessionIds: z.array(z.uuid()).max(100).optional(),
   tenantId: z.string().trim().max(128).optional(),
-  status: z.enum(['in_progress', 'completed', 'abandoned']).optional(),
+  status: z.enum(SESSION_STATUSES).optional(),
   q: z.string().trim().max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce

@@ -2,7 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useClerk, useOrganization, useUser } from '@clerk/nextjs';
-import { Building2Icon, ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from 'lucide-react';
+import {
+  Building2Icon,
+  ChevronsUpDownIcon,
+  LogOutIcon,
+  MailCheckIcon,
+  UserRoundIcon,
+} from 'lucide-react';
 import { PAGE_ROUTES } from '@/shared/config';
 import {
   DropdownMenu,
@@ -86,6 +92,10 @@ export function NavUser({
               <DropdownMenuItem onClick={() => router.push(PAGE_ROUTES.ADMIN_WORKSPACE)}>
                 <Building2Icon aria-hidden="true" />
                 {organization ? 'Workspace Organisasi' : 'Pilih Organisasi'}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push(PAGE_ROUTES.SHARED)}>
+                <MailCheckIcon aria-hidden="true" />
+                Wawancara Dibagikan
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

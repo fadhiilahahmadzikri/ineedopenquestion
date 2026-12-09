@@ -12,11 +12,7 @@ import {
   UploadCloudIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  validateInterview,
-  type InterviewDefinition,
-  type ValidationIssue,
-} from '@/entities/interview';
+import { type InterviewDefinition } from '@/entities/interview';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -29,10 +25,11 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import type { InterviewBuilderDraft } from '../model/builder';
-import { applyPartialJsonPatchToDraft, type AppliedPatchSummary } from '../model/json-patch';
+import { evaluateImportCodeInput, type ImportParseState } from '../model/import-code-parser';
 import { JsonManualPasteDialog } from './JsonManualPasteDialog';
 import { JsonPatchDialog } from './JsonPatchDialog';
 import { JsonTemplatePopover } from './JsonTemplatePopover';
+import { PumlReconciliationPreview } from './PumlReconciliationPreview';
 
 interface JsonDropzoneImporterProps {
   initialJson?: string;
@@ -42,87 +39,6 @@ interface JsonDropzoneImporterProps {
   onLoadToVisual: (def: InterviewDefinition) => void;
   onApplyPartialPatch?: (nextDraft: InterviewBuilderDraft) => void;
   onPublishJson: (def: InterviewDefinition) => Promise<void>;
-}
-
-type ParseState =
-  | { status: 'empty' }
-  | { status: 'error'; title: string; issues: string[] }
-  | {
-      status: 'valid-full';
-      definition: InterviewDefinition;
-      warnings: ValidationIssue[];
-      fileName?: string;
-      rawText: string;
-    }
-  | {
-      status: 'valid-patch';
-      summary: AppliedPatchSummary;
-      fileName?: string;
-      rawText: string;
-    };
-
-function isPatchShape(parsed: unknown): boolean {
-  if (Array.isArray(parsed)) return true;
-  if (typeof parsed !== 'object' || parsed === null) return false;
-  const obj = parsed as Record<string, unknown>;
-  return 'patchVersion' in obj || 'interview' in obj || (!('schemaVersion' in obj) && 'questions' in obj);
-}
-
-function parseJsonInput(
-  rawText: string,
-  currentDraft?: InterviewBuilderDraft,
-  fileName?: string,
-): ParseState {
-  if (!rawText.trim()) return { status: 'empty' };
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawText);
-  } catch (error) {
-    return {
-      status: 'error',
-      title: 'File atau teks bukan format JSON yang valid.',
-      issues: [error instanceof Error ? error.message : 'Periksa tanda kurung, koma, atau tanda kutip.'],
-    };
-  }
-
-  if (currentDraft && isPatchShape(parsed)) {
-    const patchRes = applyPartialJsonPatchToDraft(currentDraft, rawText);
-    if (patchRes.ok) {
-      return {
-        status: 'valid-patch',
-        summary: patchRes.value,
-        fileName,
-        rawText,
-      };
-    }
-    return {
-      status: 'error',
-      title: 'JSON patch belum sesuai.',
-      issues: [patchRes.error],
-    };
-  }
-
-  const res = validateInterview(parsed);
-  if (!res.ok) {
-    return {
-      status: 'error',
-      title: 'Struktur JSON belum sesuai aturan platform.',
-      issues: res.error.slice(0, 8).map((err) => {
-        const prefix = err.path && err.path !== '$' ? `[${err.path}] ` : '';
-        const hint = err.hint ? ` (${err.hint})` : '';
-        return `${err.rule} ${prefix}${err.message}${hint}`;
-      }),
-    };
-  }
-
-  return {
-    status: 'valid-full',
-    definition: res.value.definition,
-    warnings: res.value.warnings,
-    fileName,
-    rawText,
-  };
 }
 
 export function JsonDropzoneImporter({
@@ -139,12 +55,12 @@ export function JsonDropzoneImporter({
   const [manualText, setManualText] = useState(initialJson);
   const [manualOpen, setManualOpen] = useState(false);
   const [patchDialogOpen, setPatchDialogOpen] = useState(false);
-  const [parseState, setParseState] = useState<ParseState>(() =>
-    initialJson.trim() ? parseJsonInput(initialJson) : { status: 'empty' },
+  const [parseState, setParseState] = useState<ImportParseState>(() =>
+    initialJson.trim() ? evaluateImportCodeInput(initialJson) : { status: 'empty' },
   );
 
   function evaluateText(text: string, fileName?: string): boolean {
-    const nextState = parseJsonInput(text, currentDraft, fileName);
+    const nextState = evaluateImportCodeInput(text, currentDraft, fileName);
     setParseState(nextState);
     if (nextState.status === 'error') {
       toast.error(nextState.issues[0] ?? nextState.title);
@@ -156,6 +72,10 @@ export function JsonDropzoneImporter({
       );
       return true;
     }
+    if (nextState.status === 'valid-puml') {
+      toast.success('PlantUML valid dan siap direkonsiliasi lewat menu aksi.');
+      return true;
+    }
     if (nextState.status === 'valid-full') {
       toast.success('JSON valid dan siap diproses lewat menu aksi.');
       return true;
@@ -164,12 +84,18 @@ export function JsonDropzoneImporter({
   }
 
   async function processFile(file: File) {
-    if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
-      toast.error('Jenis file tidak didukung. Unggah file berekstensi .json.');
+    const lowerName = file.name.toLowerCase();
+    const supportedExt =
+      lowerName.endsWith('.json') ||
+      lowerName.endsWith('.puml') ||
+      lowerName.endsWith('.plantuml') ||
+      file.type === 'application/json';
+    if (!supportedExt) {
+      toast.error('Jenis file tidak didukung. Unggah file .json atau .puml.');
       setParseState({
         status: 'error',
         title: 'Jenis file tidak didukung.',
-        issues: ['Unggah file berekstensi .json yang sesuai dengan format template.'],
+        issues: ['Unggah file berekstensi .json atau .puml / .plantuml.'],
       });
       return;
     }
@@ -213,10 +139,10 @@ export function JsonDropzoneImporter({
         onClick={() => setManualOpen(true)}
       >
         <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
-        Tempel JSON Manual
+        Tempel Kode Manual
       </Button>
 
-      <JsonTemplatePopover />
+      <JsonTemplatePopover currentDraft={currentDraft} />
     </div>
   );
 
@@ -225,7 +151,7 @@ export function JsonDropzoneImporter({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.puml,.plantuml,application/json,text/plain"
         className="sr-only"
         onChange={handleFileChange}
       />
@@ -247,103 +173,164 @@ export function JsonDropzoneImporter({
       >
         <UploadCloudIcon className="size-7 text-muted-foreground" aria-hidden="true" />
         <span className="text-sm font-medium text-foreground">
-          Jatuhkan file .json di sini, atau klik untuk memilih
+          Jatuhkan file .json atau .puml di sini, atau klik untuk memilih
         </span>
         <span className="text-xs text-muted-foreground">
-          Mendukung definisi wawancara penuh maupun patch parsial per ID pertanyaan
+          Mendukung definisi JSON penuh, patch parsial per ID, dan kode PlantUML (.puml)
         </span>
       </button>
 
       {parseState.status === 'error' ? (
-        <Alert variant="destructive">
-          <AlertDescription className="space-y-1 text-xs">
-            <p className="font-medium">{parseState.title}</p>
-            {parseState.issues.map((issue) => (
-              <p key={issue}>{issue}</p>
-            ))}
-          </AlertDescription>
-        </Alert>
+        parseState.pumlPlan ? (
+          <PumlReconciliationPreview plan={parseState.pumlPlan} />
+        ) : (
+          <Alert variant="destructive">
+            <AlertDescription className="space-y-1 text-xs">
+              <p className="font-medium">{parseState.title}</p>
+              {parseState.issues.map((issue) => (
+                <p key={issue}>{issue}</p>
+              ))}
+            </AlertDescription>
+          </Alert>
+        )
       ) : null}
 
-      {parseState.status === 'valid-full' || parseState.status === 'valid-patch' ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
-            <CheckCircle2Icon className="size-4 shrink-0 text-emerald-400" aria-hidden="true" />
-            {parseState.fileName ? (
-              <Badge variant="squircleNeutral">{parseState.fileName}</Badge>
-            ) : null}
-            {parseState.status === 'valid-full' ? (
-              <span className="text-muted-foreground">
-                Siap ({parseState.definition.questions.filter((q) => q.type !== 'end').length}{' '}
-                pertanyaan{parseState.warnings.length > 0 ? `, ${parseState.warnings.length} catatan` : ''})
-              </span>
-            ) : (
-              <span className="text-muted-foreground">
-                Patch siap ({parseState.summary.updatedQuestionIds.length} pertanyaan,{' '}
-                {parseState.summary.updatedGeneralFields.length} field umum)
-              </span>
-            )}
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={submitting}
-                  aria-label="Menu aksi hasil JSON"
-                />
-              }
-            >
-              <MoreVerticalIcon className="size-4" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
+      {parseState.status === 'valid-full' ||
+      parseState.status === 'valid-patch' ||
+      parseState.status === 'valid-puml' ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+              <CheckCircle2Icon className="size-4 shrink-0 text-emerald-400" aria-hidden="true" />
+              {parseState.fileName ? (
+                <Badge variant="squircleNeutral">{parseState.fileName}</Badge>
+              ) : null}
               {parseState.status === 'valid-full' ? (
-                <>
-                  <DropdownMenuItem onClick={() => onLoadToVisual(parseState.definition)}>
-                    <FileCode2Icon aria-hidden="true" />
-                    Buka di Editor Visual
+                <span className="text-muted-foreground">
+                  Siap ({parseState.definition.questions.filter((q) => q.type !== 'end').length}{' '}
+                  pertanyaan{parseState.warnings.length > 0 ? `, ${parseState.warnings.length} catatan` : ''})
+                </span>
+              ) : parseState.status === 'valid-patch' ? (
+                <span className="text-muted-foreground">
+                  Patch siap ({parseState.summary.updatedQuestionIds.length} pertanyaan,{' '}
+                  {parseState.summary.updatedGeneralFields.length} field umum)
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  PUML siap (
+                  {parseState.plan.nextDraft?.questions.length ?? 0} pertanyaan tervalidasi)
+                </span>
+              )}
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    disabled={submitting}
+                    aria-label="Menu aksi hasil impor"
+                  />
+                }
+              >
+                <MoreVerticalIcon className="size-4" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                {parseState.status === 'valid-full' ? (
+                  <>
+                    <DropdownMenuItem onClick={() => onLoadToVisual(parseState.definition)}>
+                      <FileCode2Icon aria-hidden="true" />
+                      Buka di Editor Visual
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void onPublishJson(parseState.definition)}>
+                      <SendIcon aria-hidden="true" />
+                      Terbitkan Wawancara
+                    </DropdownMenuItem>
+                  </>
+                ) : parseState.status === 'valid-patch' && onApplyPartialPatch ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      onApplyPartialPatch(parseState.summary.nextDraft);
+                      toast.success('Patch berhasil diterapkan ke editor visual.');
+                    }}
+                  >
+                    <SlidersHorizontalIcon aria-hidden="true" />
+                    Terapkan Patch ke Draf
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void onPublishJson(parseState.definition)}>
-                    <SendIcon aria-hidden="true" />
-                    Terbitkan Wawancara
-                  </DropdownMenuItem>
-                </>
-              ) : onApplyPartialPatch ? (
+                ) : parseState.status === 'valid-puml' ? (
+                  <>
+                    {onApplyPartialPatch && parseState.plan.nextDraft ? (
+                      <DropdownMenuItem
+                        disabled={!parseState.plan.diff?.hasAnyChange}
+                        onClick={() => {
+                          if (!parseState.plan.nextDraft) return;
+                          onApplyPartialPatch(parseState.plan.nextDraft);
+                          toast.success('Rekonsiliasi PlantUML berhasil diterapkan ke draf.');
+                        }}
+                      >
+                        <SlidersHorizontalIcon aria-hidden="true" />
+                        Terapkan Rekonsiliasi PUML
+                      </DropdownMenuItem>
+                    ) : null}
+                    {parseState.plan.nextDefinition ? (
+                      <>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            if (parseState.plan.nextDefinition) {
+                              onLoadToVisual(parseState.plan.nextDefinition);
+                            }
+                          }}
+                        >
+                          <FileCode2Icon aria-hidden="true" />
+                          Muat sebagai Wawancara Baru
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            if (parseState.plan.nextDefinition) {
+                              void onPublishJson(parseState.plan.nextDefinition);
+                            }
+                          }}
+                        >
+                          <SendIcon aria-hidden="true" />
+                          Terbitkan Wawancara
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
                 <DropdownMenuItem
                   onClick={() => {
-                    onApplyPartialPatch(parseState.summary.nextDraft);
-                    toast.success('Patch berhasil diterapkan ke editor visual.');
+                    void navigator.clipboard?.writeText(parseState.rawText);
+                    toast.success(
+                      parseState.status === 'valid-puml'
+                        ? 'Kode PlantUML disalin.'
+                        : 'Teks JSON disalin.',
+                    );
                   }}
                 >
-                  <SlidersHorizontalIcon aria-hidden="true" />
-                  Terapkan Patch ke Draf
+                  <CopyIcon aria-hidden="true" />
+                  {parseState.status === 'valid-puml' ? 'Salin Kode PUML' : 'Salin Teks JSON'}
                 </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuItem
-                onClick={() => {
-                  void navigator.clipboard?.writeText(parseState.rawText);
-                  toast.success('Teks JSON disalin.');
-                }}
-              >
-                <CopyIcon aria-hidden="true" />
-                Salin Teks JSON
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => {
-                  setManualText('');
-                  setParseState({ status: 'empty' });
-                }}
-              >
-                <Trash2Icon aria-hidden="true" />
-                Bersihkan Hasil Muatan
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => {
+                    setManualText('');
+                    setParseState({ status: 'empty' });
+                  }}
+                >
+                  <Trash2Icon aria-hidden="true" />
+                  Bersihkan Hasil Muatan
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          {parseState.status === 'valid-puml' ? (
+            <PumlReconciliationPreview plan={parseState.plan} />
+          ) : null}
         </div>
       ) : null}
     </>
@@ -385,10 +372,10 @@ export function JsonDropzoneImporter({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <CardTitle className="text-base">Impor &amp; Patch JSON</CardTitle>
+          <CardTitle className="text-base">Impor &amp; Patch Massal</CardTitle>
           <CardDescription>
-            Unggah JSON definisi lengkap atau file patch parsial per field. Aksi penerapan tersedia
-            pada menu kontekstual di sebelah hasil validasi.
+            Unggah definisi JSON, patch parsial per field, atau kode PlantUML (.puml). Aksi
+            penerapan tersedia pada menu kontekstual di sebelah hasil validasi.
           </CardDescription>
         </div>
         {actionControls}

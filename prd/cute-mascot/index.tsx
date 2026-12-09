@@ -39,9 +39,9 @@ const DEFAULT_IDLE_MESSAGES = [
 
 // Pesan khusus saat hantu menyerobot maju (spoof lunge)
 const DEFAULT_SPOOF_MESSAGES = [
-  'BAAA!! DEKET KAN?!',
-  'CIILUUUK... BAA!!',
-  'HEHE KAGET YA?!',
+  'HIIIHUUU...!',
+  'SANTAI AJA BANG!',
+  'AKU TAU KAMU LAGI LIAT AKU!',
   'WOOO!! HALOOO!!',
 ];
 
