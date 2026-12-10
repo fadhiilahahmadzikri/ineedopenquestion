@@ -5,3 +5,8 @@ export {
   LONG_PRESS_MOVE_THRESHOLD_PX,
   useLongPress,
 } from './use-long-press';
+export {
+  useStepSnackBar,
+  type StepSnackBarController,
+  type UseStepSnackBarOptions,
+} from './use-step-snack-bar';

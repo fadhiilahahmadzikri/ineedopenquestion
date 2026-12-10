@@ -78,25 +78,25 @@ export function SocialLinkRow({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <ActionIconButton
-          label={`Naikkan urutan ${item.title}`}
-          variant="outline"
-          className="max-md:size-11"
-          disabled={rowBusy || isFirst}
-          loading={busyKind === 'up'}
-          onClick={() => onMove('up')}
-          icon={<ArrowUpIcon className="size-4" aria-hidden="true" />}
-        />
+        <div className="hidden items-center gap-1.5 md:flex">
+          <ActionIconButton
+            label={`Naikkan urutan ${item.title}`}
+            variant="outline"
+            disabled={rowBusy || isFirst}
+            loading={busyKind === 'up'}
+            onClick={() => onMove('up')}
+            icon={<ArrowUpIcon className="size-4" aria-hidden="true" />}
+          />
 
-        <ActionIconButton
-          label={`Turunkan urutan ${item.title}`}
-          variant="outline"
-          className="max-md:size-11"
-          disabled={rowBusy || isLast}
-          loading={busyKind === 'down'}
-          onClick={() => onMove('down')}
-          icon={<ArrowDownIcon className="size-4" aria-hidden="true" />}
-        />
+          <ActionIconButton
+            label={`Turunkan urutan ${item.title}`}
+            variant="outline"
+            disabled={rowBusy || isLast}
+            loading={busyKind === 'down'}
+            onClick={() => onMove('down')}
+            icon={<ArrowDownIcon className="size-4" aria-hidden="true" />}
+          />
+        </div>
 
         <Tooltip>
           <TooltipTrigger render={<span className="inline-flex items-center gap-1.5 px-1" />}>
@@ -132,6 +132,24 @@ export function SocialLinkRow({
             )}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem
+              className="md:hidden"
+              disabled={rowBusy || isFirst}
+              onClick={() => onMove('up')}
+            >
+              <ArrowUpIcon aria-hidden="true" />
+              Naikkan urutan
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="md:hidden"
+              disabled={rowBusy || isLast}
+              onClick={() => onMove('down')}
+            >
+              <ArrowDownIcon aria-hidden="true" />
+              Turunkan urutan
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="md:hidden" />
+
             <DropdownMenuItem disabled={rowBusy} onClick={onEdit}>
               <PencilIcon aria-hidden="true" />
               Ubah tautan

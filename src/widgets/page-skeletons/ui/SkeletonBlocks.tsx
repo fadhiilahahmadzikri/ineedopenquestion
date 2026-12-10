@@ -33,13 +33,23 @@ export function AdminPageHeaderSkeleton({
   );
 }
 
-export function AdminKpiGridSkeleton({ count = 4 }: { count?: number }) {
+export function AdminKpiGridSkeleton({
+  count = 4,
+  layout = 'grid',
+}: {
+  count?: number;
+  layout?: 'grid' | 'bento-interview';
+}) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="flex min-w-0 items-center gap-3 rounded-xl border border-border/65 bg-card p-3 shadow-[var(--shadow-clerk-card)]"
+          className={
+            layout === 'bento-interview' && idx < 2
+              ? 'col-span-2 flex min-w-0 items-center gap-3 rounded-xl border border-border/65 bg-card p-3 shadow-[var(--shadow-clerk-card)] lg:col-span-1'
+              : 'flex min-w-0 items-center gap-3 rounded-xl border border-border/65 bg-card p-3 shadow-[var(--shadow-clerk-card)]'
+          }
         >
           <Skeleton className="size-10 shrink-0 rounded-xl" />
           <div className="min-w-0 flex-1 space-y-1.5">

@@ -1,0 +1,157 @@
+import type { CSSProperties } from 'react';
+import { QUESTION_NODE_COLOR_REGEX } from '@/entities/interview';
+
+interface RgbColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+const CANVAS_BG_RGB: RgbColor = { r: 6, g: 9, b: 17 };
+const CARD_SURFACE_RGB: RgbColor = { r: 19, g: 25, b: 38 };
+const SHELTER_BASE_RGB: RgbColor = { r: 11, g: 18, b: 32 };
+const WHITE_RGB: RgbColor = { r: 255, g: 255, b: 255 };
+
+function parseHexRgb(hex: string): RgbColor | null {
+  const normalized = hex.trim();
+  if (!QUESTION_NODE_COLOR_REGEX.test(normalized)) return null;
+  const r = Number.parseInt(normalized.slice(1, 3), 16);
+  const g = Number.parseInt(normalized.slice(3, 5), 16);
+  const b = Number.parseInt(normalized.slice(5, 7), 16);
+  return { r, g, b };
+}
+
+function rgbToHex({ r, g, b }: RgbColor): string {
+  const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+  const hexByte = (value: number) => clampByte(value).toString(16).padStart(2, '0');
+  return `#${hexByte(r)}${hexByte(g)}${hexByte(b)}`;
+}
+
+function mixRgb(base: RgbColor, tint: RgbColor, weight: number): RgbColor {
+  const t = Math.max(0, Math.min(1, weight));
+  return {
+    r: base.r + (tint.r - base.r) * t,
+    g: base.g + (tint.g - base.g) * t,
+    b: base.b + (tint.b - base.b) * t,
+  };
+}
+
+function linearizeChannel(channel: number): number {
+  const s = channel / 255;
+  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+}
+
+function relativeLuminance(rgb: RgbColor): number {
+  return (
+    0.2126 * linearizeChannel(rgb.r) +
+    0.7152 * linearizeChannel(rgb.g) +
+    0.0722 * linearizeChannel(rgb.b)
+  );
+}
+
+function contrastRatio(a: RgbColor, b: RgbColor): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const lighter = Math.max(la, lb);
+  const darker = Math.min(la, lb);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function ensureMinContrastOnDark(fg: RgbColor, bg: RgbColor, minRatio: number): RgbColor {
+  if (contrastRatio(fg, bg) >= minRatio) return fg;
+  for (let step = 1; step <= 20; step += 1) {
+    const candidate = mixRgb(fg, WHITE_RGB, step * 0.05);
+    if (contrastRatio(candidate, bg) >= minRatio) {
+      return candidate;
+    }
+  }
+  return WHITE_RGB;
+}
+
+/**
+ * Validates and normalizes an optional node tint color into lowercase `#rrggbb`.
+ */
+export function normalizeNodeColorHex(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().toLowerCase();
+  return QUESTION_NODE_COLOR_REGEX.test(trimmed) ? trimmed : undefined;
+}
+
+/**
+ * Builds contrast-safe dark card and SkeuomorphicShelter styles from a picked node color.
+ */
+export function buildCustomNodeStyleProps(
+  nodeColor: string | undefined,
+  options?: { isDisabled?: boolean; isHighlighted?: boolean },
+): { cardStyle?: CSSProperties; shelterStyle?: CSSProperties } {
+  if (!nodeColor || options?.isDisabled) return {};
+  const picked = parseHexRgb(nodeColor);
+  if (!picked) return {};
+
+  const cardFill = mixRgb(CARD_SURFACE_RGB, picked, 0.16);
+  const borderAccent = ensureMinContrastOnDark(picked, CANVAS_BG_RGB, 3.4);
+  const shelterTop = mixRgb(SHELTER_BASE_RGB, picked, 0.25);
+  const shelterBottom = mixRgb(SHELTER_BASE_RGB, picked, 0.11);
+  const shelterText = ensureMinContrastOnDark(picked, shelterTop, 5.2);
+
+  return {
+    cardStyle: {
+      backgroundColor: rgbToHex(cardFill),
+      borderColor: `rgba(${Math.round(borderAccent.r)}, ${Math.round(borderAccent.g)}, ${Math.round(borderAccent.b)}, ${options?.isHighlighted ? 0.95 : 0.62})`,
+    },
+    shelterStyle: {
+      backgroundImage: `linear-gradient(to bottom, ${rgbToHex(shelterTop)}, ${rgbToHex(shelterBottom)})`,
+      borderColor: `rgba(${Math.round(borderAccent.r)}, ${Math.round(borderAccent.g)}, ${Math.round(borderAccent.b)}, 0.48)`,
+      color: rgbToHex(shelterText),
+    },
+  };
+}
+
+/**
+ * Resolves hex tokens for SVG/PNG flowchart exports with consistent custom-color contrast.
+ */
+export function resolveExportNodeColors(
+  nodeColor: string | undefined,
+  isDisabled: boolean,
+  questionType: 'open' | 'binary',
+): {
+  cardFill: string;
+  cardStroke: string;
+  cardStrokeOpacity: string;
+  shelterFill: string;
+  accentColor: string;
+} {
+  if (isDisabled) {
+    return {
+      cardFill: '#131926',
+      cardStroke: '#ffffff',
+      cardStrokeOpacity: '0.14',
+      shelterFill: '#0b1220',
+      accentColor: '#64748b',
+    };
+  }
+
+  const picked = nodeColor ? parseHexRgb(nodeColor) : null;
+  if (!picked) {
+    return {
+      cardFill: '#131926',
+      cardStroke: '#ffffff',
+      cardStrokeOpacity: '0.14',
+      shelterFill: '#0b1220',
+      accentColor: questionType === 'binary' ? '#f59e0b' : '#38bdf8',
+    };
+  }
+
+  const cardFill = mixRgb(CARD_SURFACE_RGB, picked, 0.16);
+  const borderAccent = ensureMinContrastOnDark(picked, CANVAS_BG_RGB, 3.4);
+  const shelterFill = mixRgb(SHELTER_BASE_RGB, picked, 0.22);
+  const textAccent = ensureMinContrastOnDark(picked, shelterFill, 5.2);
+
+  return {
+    cardFill: rgbToHex(cardFill),
+    cardStroke: rgbToHex(borderAccent),
+    cardStrokeOpacity: '0.68',
+    shelterFill: rgbToHex(shelterFill),
+    accentColor: rgbToHex(textAccent),
+  };
+}

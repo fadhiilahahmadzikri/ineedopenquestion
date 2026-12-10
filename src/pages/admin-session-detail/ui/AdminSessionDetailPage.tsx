@@ -3,15 +3,13 @@ import { CalendarClockIcon } from 'lucide-react';
 import { resolveSelfieConfig } from '@/entities/interview';
 import { LiveSessionStatusBadge } from '@/entities/session';
 import { requireAdminServer } from '@/features/admin-auth/server';
-import { SessionActionsMenu } from '@/features/export-responses';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
 import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { Badge } from '@/shared/ui/badge';
 import { KpiRadialTile } from '@/shared/ui/kpi-radial-tile';
-import { SessionAnswersBrowser } from '@/widgets/admin-session-viewer';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
-import { SessionSelfieModalTrigger } from './SessionSelfieModalTrigger';
+import { SessionDetailBrowserShell } from './SessionDetailBrowserShell';
 
 export async function AdminSessionDetailPage({
   params,
@@ -119,26 +117,21 @@ export async function AdminSessionDetailPage({
         />
       </div>
 
-      <SessionAnswersBrowser
+      <SessionDetailBrowserShell
         sessionId={session.id}
+        interviewSlug={session.interviewSlug}
+        respondentName={respondentName}
         initialQuery={initialQuery}
         initialData={{ totalCount, items }}
-        headerActions={
-          <div className="flex items-center gap-2">
-            {session.selfiePath ? (
-              <SessionSelfieModalTrigger
-                selfieUrl={API_ROUTES.ADMIN_SESSION_SELFIE(session.id)}
-                downloadUrl={API_ROUTES.ADMIN_SESSION_SELFIE(session.id, true)}
-                alt={respondentName ? `Selfie ${respondentName}` : 'Selfie narasumber'}
-                aspectRatio={selfieAspectRatio}
-              />
-            ) : null}
-            <SessionActionsMenu
-              sessionId={session.id}
-              interviewSlug={session.interviewSlug}
-              respondentName={respondentName}
-            />
-          </div>
+        selfie={
+          session.selfiePath
+            ? {
+                selfieUrl: API_ROUTES.ADMIN_SESSION_SELFIE(session.id),
+                downloadUrl: API_ROUTES.ADMIN_SESSION_SELFIE(session.id, true),
+                alt: respondentName ? `Selfie ${respondentName}` : 'Selfie narasumber',
+                aspectRatio: selfieAspectRatio,
+              }
+            : undefined
         }
       />
     </div>

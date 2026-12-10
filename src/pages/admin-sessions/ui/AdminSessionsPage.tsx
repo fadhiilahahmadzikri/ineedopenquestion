@@ -134,6 +134,10 @@ export async function AdminSessionsPage({
             interviewId={interviewId}
           />
         }
+        mobileExportContext={{
+          tenantId: admin.isMasterAdmin ? requestedTenantId : admin.tenantId,
+          interviewId,
+        }}
       />
     </div>
   );

@@ -23,6 +23,7 @@ export interface BuilderOpenQuestion {
   promptAudioSrt?: string;
   promptAudioCacheKey?: string;
   disabled?: boolean;
+  nodeColor?: string;
   optional: boolean;
   maxAnswerSeconds: number;
   next: string;
@@ -37,6 +38,7 @@ export interface BuilderBinaryQuestion {
   promptAudioSrt?: string;
   promptAudioCacheKey?: string;
   disabled?: boolean;
+  nodeColor?: string;
   positiveLabel: string;
   positiveNext: string;
   negativeLabel: string;
@@ -162,6 +164,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
         ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
         ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
         ...(q.disabled ? { disabled: true } : {}),
+        ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
         optional: Boolean(q.optional),
         maxAnswerSeconds: q.maxAnswerSeconds ?? def.settings.maxAnswerSeconds,
         next: q.next === endId ? END_NODE_ID : q.next,
@@ -176,6 +179,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
       ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
       ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
       ...(q.disabled ? { disabled: true } : {}),
+      ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
       positiveLabel: q.positive.label,
       positiveNext: q.positive.next === endId ? END_NODE_ID : q.positive.next,
       negativeLabel: q.negative.label,
@@ -242,6 +246,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     const audioTrimmed = q.promptAudioUrl.trim();
     const srtTrimmed = q.promptAudioSrt?.trim() ?? '';
     const cacheKeyTrimmed = q.promptAudioCacheKey?.trim() ?? '';
+    const nodeColorTrimmed = q.nodeColor?.trim();
     if (q.type === 'open') {
       return {
         id: q.id,
@@ -252,6 +257,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
         ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
         ...(q.disabled ? { disabled: true } : {}),
+        ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
         ...(q.optional ? { optional: true } : {}),
         ...(q.maxAnswerSeconds !== draft.defaultMaxAnswerSeconds
           ? { maxAnswerSeconds: q.maxAnswerSeconds }
@@ -269,6 +275,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
       ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
       ...(q.disabled ? { disabled: true } : {}),
+      ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
       positive: {
         label: q.positiveLabel.trim() || 'Ya',
         next: mapTarget(q.positiveNext),

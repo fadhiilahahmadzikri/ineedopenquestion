@@ -2,16 +2,18 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { SearchIcon, XIcon } from 'lucide-react';
+import { RefreshCwIcon, SearchIcon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   retryAnswerTranscriptionClient,
   useSessionAnswersQuery,
   type SessionAnswersResponse,
 } from '@/features/export-responses';
-import { useDebouncedValue } from '@/shared/lib/hooks';
+import { useDebouncedValue, useIsMobile } from '@/shared/lib/hooks';
+import { cn } from '@/shared/lib/utils';
 import { SyncIconButton } from '@/shared/ui/action-icon-button';
 import { Input } from '@/shared/ui/input';
+import { SnackBar, SnackBarAction, SnackBarDivider } from '@/shared/ui/snack-bar';
 import { SessionTimeline } from './SessionTimeline';
 
 interface SessionAnswersBrowserProps {
@@ -19,6 +21,7 @@ interface SessionAnswersBrowserProps {
   initialQuery: string;
   initialData: SessionAnswersResponse;
   headerActions?: ReactNode;
+  mobileSnackBarActions?: (ctx: { syncing: boolean; onSync: () => void }) => ReactNode;
 }
 
 export function SessionAnswersBrowser({
@@ -26,8 +29,10 @@ export function SessionAnswersBrowser({
   initialQuery,
   initialData,
   headerActions,
+  mobileSnackBarActions,
 }: SessionAnswersBrowserProps) {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [searchText, setSearchText] = useState(initialQuery);
   const [retryingAnswerId, setRetryingAnswerId] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(searchText, 250);
@@ -74,7 +79,7 @@ export function SessionAnswersBrowser({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn('flex flex-col gap-4', isMobile && 'pb-24')}>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <form onSubmit={handleSubmit} className="flex min-w-[160px] flex-1 items-center gap-2">
@@ -104,10 +109,12 @@ export function SessionAnswersBrowser({
             </div>
           </form>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <SyncIconButton syncing={isFetching} onSync={() => void refetch()} />
-            {headerActions}
-          </div>
+          {!isMobile ? (
+            <div className="flex shrink-0 items-center gap-2">
+              <SyncIconButton syncing={isFetching} onSync={() => void refetch()} />
+              {headerActions}
+            </div>
+          ) : null}
         </div>
 
         {debouncedQuery.trim() ? (
@@ -124,6 +131,36 @@ export function SessionAnswersBrowser({
         onRetryTranscript={(answerId) => void handleRetryTranscript(answerId)}
         retryingAnswerId={retryingAnswerId}
       />
+
+      {isMobile ? (
+        <SnackBar visibility="mobile" aria-label="Tindakan detail sesi jawaban">
+          {mobileSnackBarActions ? (
+            mobileSnackBarActions({ syncing: isFetching, onSync: () => void refetch() })
+          ) : (
+            <>
+              <SnackBarAction
+                variant="secondary"
+                disabled={isFetching}
+                onClick={() => void refetch()}
+                aria-label={isFetching ? 'Menyinkronkan data...' : 'Sinkronkan data'}
+              >
+                <RefreshCwIcon
+                  className={isFetching ? 'motion-safe:animate-spin' : undefined}
+                  aria-hidden="true"
+                />
+              </SnackBarAction>
+              {headerActions ? (
+                <>
+                  <SnackBarDivider />
+                  <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+                    {headerActions}
+                  </div>
+                </>
+              ) : null}
+            </>
+          )}
+        </SnackBar>
+      ) : null}
     </div>
   );
 }

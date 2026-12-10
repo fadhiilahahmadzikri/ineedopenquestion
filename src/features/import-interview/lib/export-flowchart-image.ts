@@ -1,5 +1,6 @@
 import { getNodesBounds, getSmoothStepPath, Position } from '@xyflow/react';
 import { triggerBlobDownload } from '@/shared/lib/utils';
+import { resolveExportNodeColors } from './node-color';
 import {
   computeConvergingTargetOffset,
   FLOWCHART_BOUNDARY_HEIGHT,
@@ -127,8 +128,15 @@ export function buildFlowchartSvgString(
       const dashAttr = edge.data?.disabled ? ' stroke-dasharray="4 4"' : '';
 
       const labelText = typeof edge.label === 'string' ? edge.label.trim() : '';
+      const displayLabel = fitSvgLine(labelText, 16);
+      const pillWidth = Math.max(44, Math.ceil(displayLabel.length * 6.5 + 16));
+      const pillHalfW = pillWidth / 2;
+      const isPositive = edge.data?.sourceHandleKind === 'positiveNext';
+      const isNegative = edge.data?.sourceHandleKind === 'negativeNext';
+      const pillFill = isPositive ? '#12392b' : isNegative ? '#3b2d10' : '#1e293b';
+      const pillTextFill = isPositive ? '#a7f3d0' : isNegative ? '#fde68a' : '#e2e8f0';
       const labelPill = labelText
-        ? `<g transform="translate(${labelX}, ${labelY})"><rect x="-24" y="-11" width="48" height="22" rx="6" fill="#0f172a" stroke="${escapeXml(strokeColor)}" stroke-width="1"/><text x="0" y="3.5" text-anchor="middle" fill="#f1f5f9" font-size="10" font-weight="600">${escapeXml(fitSvgLine(labelText, 8))}</text></g>`
+        ? `<g transform="translate(${labelX}, ${labelY})"><rect x="-${pillHalfW}" y="-11" width="${pillWidth}" height="22" rx="11" fill="${pillFill}"/><text x="0" y="3.5" text-anchor="middle" fill="${pillTextFill}" font-size="10" font-weight="600">${escapeXml(displayLabel)}</text></g>`
         : '';
 
       return `<path d="${escapeXml(path)}" fill="none" stroke="${escapeXml(strokeColor)}" stroke-width="2"${dashAttr} marker-end="url(#${markerId})"/>${labelPill}`;
@@ -149,17 +157,14 @@ export function buildFlowchartSvgString(
 
       const q = node.data.question;
       const isDisabled = Boolean(q.disabled);
-      const accentColor = isDisabled
-        ? '#64748b'
-        : q.type === 'binary'
-          ? '#f59e0b'
-          : '#38bdf8';
+      const { cardFill, cardStroke, cardStrokeOpacity, shelterFill, accentColor } =
+        resolveExportNodeColors(q.nodeColor, isDisabled, q.type);
       const typeLabel = q.type === 'binary' ? 'Pilihan' : 'Suara';
       const opacityAttr = isDisabled ? ' opacity="0.6"' : '';
       const line1 = fitSvgLine(q.prompt.trim() || '(Belum ditulis)', 26);
       const subMeta = isDisabled ? `${typeLabel} · Nonaktif` : typeLabel;
 
-      return `<g transform="translate(${x}, ${y})"${opacityAttr}><rect width="${dims.width}" height="${dims.height}" rx="12" fill="#131926" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1"/><rect x="10" y="14" width="32" height="32" rx="9" fill="#0b1220" stroke="${accentColor}" stroke-opacity="0.4" stroke-width="1"/><text x="26" y="34" text-anchor="middle" fill="${accentColor}" font-size="12" font-weight="700">${node.data.orderNumber}</text><text x="52" y="29" fill="#f8fafc" font-size="12" font-weight="600">${escapeXml(line1)}</text><text x="52" y="48" fill="#94a3b8" font-size="10.5">${escapeXml(subMeta)}</text></g>`;
+      return `<g transform="translate(${x}, ${y})"${opacityAttr}><rect width="${dims.width}" height="${dims.height}" rx="12" fill="${escapeXml(cardFill)}" stroke="${escapeXml(cardStroke)}" stroke-opacity="${cardStrokeOpacity}" stroke-width="1"/><rect x="10" y="14" width="32" height="32" rx="9" fill="${escapeXml(shelterFill)}" stroke="${escapeXml(accentColor)}" stroke-opacity="0.4" stroke-width="1"/><text x="26" y="34" text-anchor="middle" fill="${escapeXml(accentColor)}" font-size="12" font-weight="700">${node.data.orderNumber}</text><text x="52" y="29" fill="#f8fafc" font-size="12" font-weight="600">${escapeXml(line1)}</text><text x="52" y="48" fill="#94a3b8" font-size="10.5">${escapeXml(subMeta)}</text></g>`;
     })
     .join('');
 

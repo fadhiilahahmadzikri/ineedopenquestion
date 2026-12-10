@@ -12,6 +12,7 @@ export {
   validateQuestionAudioUrl,
 } from './lib/question-audio';
 export {
+  advanceDisabledQuestion,
   deriveFlow,
   nextId,
   offPathAnswerIds,
@@ -31,6 +32,7 @@ export {
   INTERVIEW_FIELD_LIMITS,
   INTERVIEW_QID_REGEX,
   INTERVIEW_SLUG_REGEX,
+  QUESTION_NODE_COLOR_REGEX,
   SELFIE_ASPECT_PRESETS,
   binaryQuestionSchema,
   branchSchema,

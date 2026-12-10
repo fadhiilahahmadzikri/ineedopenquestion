@@ -55,13 +55,27 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
   });
 
   const isHovered = Boolean(data?.isHovered);
-  const isDimmed = Boolean(data?.isDimmed) && !selected && !isHovered;
-  const highlighted = isHovered || Boolean(selected);
+  const isFlowHighlighted = Boolean(data?.isFlowHighlighted);
+  const isBranchChoicePending = Boolean(data?.isBranchChoicePending);
+  const isDimmed =
+    (Boolean(data?.isDimmed) && !selected && !isHovered && !isFlowHighlighted) ||
+    Boolean(data?.isFlowDimmed);
+  const highlighted = isHovered || Boolean(selected) || isFlowHighlighted;
   const isDisabled = Boolean(data?.disabled);
   const strokeColor =
     typeof style?.stroke === 'string'
       ? style.stroke
       : data?.strokeColor ?? FLOWCHART_EDGE_COLORS.next;
+  const pillToneClass =
+    data?.sourceHandleKind === 'positiveNext'
+      ? isBranchChoicePending
+        ? 'bg-emerald-500/28 text-emerald-100 ring-2 ring-emerald-400/90 shadow-[0_0_16px_rgba(16,185,129,0.35)] hover:bg-emerald-500/38'
+        : 'bg-emerald-500/20 text-emerald-200'
+      : data?.sourceHandleKind === 'negativeNext'
+        ? isBranchChoicePending
+          ? 'bg-amber-500/28 text-amber-100 ring-2 ring-amber-400/90 shadow-[0_0_16px_rgba(245,158,11,0.35)] hover:bg-amber-500/38'
+          : 'bg-amber-500/20 text-amber-200'
+        : 'bg-slate-400/18 text-slate-200';
 
   const beginThresholdPull = (startX: number, startY: number) => {
     if (!data?.onStartTargetPull) return;
@@ -143,17 +157,34 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
 
       <EdgeLabelRenderer>
         {label ? (
-          <div
-            style={{
-              position: 'absolute',
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-              borderColor: strokeColor,
-              opacity: isDimmed ? 0.45 : 1,
-            }}
-            className="nodrag nopan pointer-events-none rounded-md border bg-[#0f172a]/95 px-1.5 py-0.5 text-[11px] font-semibold text-slate-100 shadow-xs"
-          >
-            {label}
-          </div>
+          isBranchChoicePending && data?.onChooseBranch ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                data.onChooseBranch?.();
+              }}
+              style={{
+                position: 'absolute',
+                transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+                opacity: isDimmed ? 0.36 : 1,
+              }}
+              className={`nodrag nopan pointer-events-auto cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${pillToneClass}`}
+            >
+              {label}
+            </button>
+          ) : (
+            <div
+              style={{
+                position: 'absolute',
+                transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+                opacity: isDimmed ? 0.36 : 1,
+              }}
+              className={`nodrag nopan pointer-events-none rounded-full px-2 py-0.5 text-[11px] font-semibold ${pillToneClass}`}
+            >
+              {label}
+            </div>
+          )
         ) : null}
 
         {highlighted && data?.onStartTargetPull ? (

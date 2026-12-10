@@ -3,6 +3,7 @@ import {
   INTERVIEW_FIELD_LIMITS,
   INTERVIEW_QID_REGEX,
   INTERVIEW_SLUG_REGEX,
+  QUESTION_NODE_COLOR_REGEX,
   validateInterview,
   validateQuestionAudioUrl,
 } from '@/entities/interview';
@@ -65,6 +66,11 @@ const openQuestionDraftSchema = z.object({
     .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
     .optional(),
   disabled: z.boolean().optional(),
+  nodeColor: z
+    .string()
+    .trim()
+    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna node harus format hex #RRGGBB.')
+    .optional(),
   optional: z.boolean(),
   maxAnswerSeconds: z
     .number()
@@ -113,6 +119,11 @@ const binaryQuestionDraftSchema = z.object({
     .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
     .optional(),
   disabled: z.boolean().optional(),
+  nodeColor: z
+    .string()
+    .trim()
+    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna node harus format hex #RRGGBB.')
+    .optional(),
   positiveLabel: z
     .string()
     .trim()

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   FileArchiveIcon,
@@ -28,12 +28,14 @@ interface SessionActionsMenuProps {
   sessionId: string;
   interviewSlug?: string;
   respondentName?: string | null;
+  trigger?: ReactElement;
 }
 
 export function SessionActionsMenu({
   sessionId,
   interviewSlug,
   respondentName,
+  trigger,
 }: SessionActionsMenuProps) {
   const router = useRouter();
   const { startExportJob } = useExportJobs();
@@ -105,13 +107,15 @@ export function SessionActionsMenu({
             render={
               <DropdownMenuTrigger
                 render={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="max-md:size-11 md:size-9"
-                    aria-label="Menu aksi sesi"
-                  />
+                  trigger ?? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="max-md:size-11 md:size-9"
+                      aria-label="Menu aksi sesi"
+                    />
+                  )
                 }
               />
             }

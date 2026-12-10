@@ -29,7 +29,7 @@ export function AdminTenantsSkeleton() {
       className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
     >
       <AdminPageHeaderSkeleton hasAction={false} />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, idx) => (
           <Card key={idx} size="sm" className="p-4">
             <div className="space-y-2">
@@ -87,7 +87,7 @@ export function AdminSystemSkeleton() {
         </GroupedList>
       </GroupedSection>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, idx) => (
           <Card key={idx} size="sm" className="p-4">
             <div className="space-y-2">
@@ -192,7 +192,9 @@ export function AdminSocialsSkeleton() {
       aria-label="Memuat tautan sosial media"
       className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-4 md:pt-6"
     >
-      <AdminPageHeaderSkeleton fullWidthMobileAction />
+      <AdminPageHeaderSkeleton
+        actionSlot={<Skeleton className="hidden h-10 w-36 rounded-xl md:block" />}
+      />
       <GroupedSection>
         <GroupedList>
           {Array.from({ length: 4 }).map((_, idx) => (

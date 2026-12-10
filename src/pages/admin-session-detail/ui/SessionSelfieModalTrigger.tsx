@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { DownloadIcon, ImageIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
@@ -14,6 +14,7 @@ interface SessionSelfieModalTriggerProps {
   alt: string;
   aspectRatio?: number;
   label?: string;
+  renderTrigger?: (onOpen: () => void) => ReactElement;
 }
 
 /** Minimalist image icon trigger beside SessionActionsMenu that opens the selfie modal with download. */
@@ -23,20 +24,25 @@ export function SessionSelfieModalTrigger({
   alt,
   aspectRatio = 1,
   label = 'Lihat foto selfie narasumber',
+  renderTrigger,
 }: SessionSelfieModalTriggerProps) {
   const [open, setOpen] = useState(false);
   const safeRatio = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
 
   return (
     <>
-      <ActionIconButton
-        label={label}
-        variant="outline"
-        size="icon"
-        className="max-md:size-11 md:size-9"
-        onClick={() => setOpen(true)}
-        icon={<ImageIcon className="size-4" aria-hidden="true" />}
-      />
+      {renderTrigger ? (
+        renderTrigger(() => setOpen(true))
+      ) : (
+        <ActionIconButton
+          label={label}
+          variant="outline"
+          size="icon"
+          className="max-md:size-11 md:size-9"
+          onClick={() => setOpen(true)}
+          icon={<ImageIcon className="size-4" aria-hidden="true" />}
+        />
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg" cardClassName="p-3 sm:p-4">

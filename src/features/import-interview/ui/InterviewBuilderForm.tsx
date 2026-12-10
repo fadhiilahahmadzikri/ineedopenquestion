@@ -2,14 +2,12 @@
 
 import { useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { InterviewDefinition } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useIsCompactBuilder } from '@/shared/lib/hooks';
 import { useZodValidationPipeline } from '@/shared/model';
-import { Button } from '@/shared/ui/button';
 import { Tabs, TabsContent } from '@/shared/ui/tabs';
 import { publishInterviewClient } from '../api/interview.client';
 import {
@@ -32,6 +30,10 @@ import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
 import { InterviewBuilderDialogs } from './InterviewBuilderDialogs';
 import { InterviewBuilderMobileDrawer } from './InterviewBuilderMobileDrawer';
+import {
+  InterviewBuilderMobileSnackBar,
+  InterviewDesktopSectionFooter,
+} from './InterviewBuilderMobileSnackBar';
 import { InterviewBuilderSidebarAside } from './InterviewBuilderSidebarAside';
 import {
   InterviewDestinationsSection,
@@ -53,6 +55,8 @@ interface InterviewBuilderFormProps {
   availableDestinations: SelectableWebhookDestination[];
   initialLinkedDestinationIds?: string[];
   actionsSlot?: ReactNode;
+  stickyAboveTabsSlot?: ReactNode;
+  stepperStickyTopClassName?: string;
 }
 
 export function InterviewBuilderForm({
@@ -62,6 +66,8 @@ export function InterviewBuilderForm({
   availableDestinations,
   initialLinkedDestinationIds = [],
   actionsSlot,
+  stickyAboveTabsSlot,
+  stepperStickyTopClassName,
 }: InterviewBuilderFormProps) {
   const router = useRouter();
   const [savedBaseline, setSavedBaseline] = useState<{
@@ -294,7 +300,7 @@ export function InterviewBuilderForm({
         onSubmit={submitVisual}
         onBlurCapture={handleFormBlurCapture}
         noValidate
-        className="grid grid-cols-1 items-start gap-6 pb-20 lg:grid-cols-[minmax(0,1fr)_296px] lg:pb-0"
+        className="grid grid-cols-1 items-start gap-6 pb-36 lg:grid-cols-[minmax(0,1fr)_296px] lg:pb-0"
       >
         <div className="min-w-0">
           <Tabs
@@ -314,6 +320,8 @@ export function InterviewBuilderForm({
               activeSection={activeSection}
               questionCount={draft.questions.length}
               unsavedChangesCount={unsavedChangesCount}
+              aboveTabsSlot={stickyAboveTabsSlot}
+              stickyTopClassName={stepperStickyTopClassName}
             />
 
             <TabsContent value="general" className="relative z-0 space-y-4 pt-2">
@@ -330,16 +338,10 @@ export function InterviewBuilderForm({
                 getError={validation.getError}
                 onTouchField={validation.touch}
               />
-              <div className="flex items-center justify-end border-t border-border/60 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => switchSection('questions')}
-                >
-                  Lanjut ke Daftar Pertanyaan
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-                </Button>
-              </div>
+              <InterviewDesktopSectionFooter
+                activeSection="general"
+                onSelectSection={switchSection}
+              />
             </TabsContent>
 
             <TabsContent value="questions" className="relative z-0 space-y-4 pt-2">
@@ -356,24 +358,10 @@ export function InterviewBuilderForm({
                 onTouchField={validation.touch}
                 onQuestionRemoved={(idx) => validation.clearPathPrefix(`questions.${idx}`)}
               />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => switchSection('general')}
-                >
-                  <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-                  Kembali ke Informasi Umum
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => switchSection('advanced')}
-                >
-                  Lanjut ke Pengaturan Lanjutan
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-                </Button>
-              </div>
+              <InterviewDesktopSectionFooter
+                activeSection="questions"
+                onSelectSection={switchSection}
+              />
             </TabsContent>
 
             <TabsContent value="advanced" className="relative z-0 space-y-4 pt-2">
@@ -384,24 +372,10 @@ export function InterviewBuilderForm({
                 getError={validation.getError}
                 onTouchField={validation.touch}
               />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => switchSection('questions')}
-                >
-                  <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-                  Kembali ke Daftar Pertanyaan
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => switchSection('destinations')}
-                >
-                  Lanjut ke Tujuan Pengiriman Audio
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-                </Button>
-              </div>
+              <InterviewDesktopSectionFooter
+                activeSection="advanced"
+                onSelectSection={switchSection}
+              />
             </TabsContent>
 
             <TabsContent value="destinations" className="relative z-0 space-y-4 pt-2">
@@ -410,33 +384,44 @@ export function InterviewBuilderForm({
                 linkedDestinationIds={linkedDestIds}
                 onToggleDestination={toggleLinkedDestination}
               />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => switchSection('advanced')}
-                >
-                  <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-                  Kembali ke Pengaturan Lanjutan
-                </Button>
-                {showPublishCard ? (
-                  <span className="text-xs text-muted-foreground">
-                    {isEditingExisting
+              <InterviewDesktopSectionFooter
+                activeSection="destinations"
+                onSelectSection={switchSection}
+                trailingHint={
+                  showPublishCard
+                    ? isEditingExisting
                       ? 'Semua bagian selesai ditinjau. Tekan Simpan untuk menerapkan.'
-                      : 'Semua bagian siap. Tekan Terbitkan untuk memublikasikan.'}
-                  </span>
-                ) : null}
-              </div>
+                      : 'Semua bagian siap. Tekan Terbitkan untuk memublikasikan.'
+                    : undefined
+                }
+              />
             </TabsContent>
           </Tabs>
         </div>
 
         {isCompactBuilder ? (
-          <InterviewBuilderMobileDrawer
-            open={mobileDrawerOpen}
-            onOpenChange={setMobileDrawerOpen}
-            {...publishControlsProps}
-          />
+          <>
+            <InterviewBuilderMobileDrawer
+              open={mobileDrawerOpen}
+              onOpenChange={setMobileDrawerOpen}
+              showCollapsedDock={isEditingExisting}
+              hasBottomSnackBar
+              {...publishControlsProps}
+            />
+            <InterviewBuilderMobileSnackBar
+              activeSection={activeSection}
+              onSelectSection={switchSection}
+              isEditingExisting={isEditingExisting}
+              submitting={submitting}
+              unsavedChangesCount={unsavedChangesCount}
+              selectedCount={selectedQuestions.length}
+              onOpenImport={() => setJsonModalOpen(true)}
+              onOpenShare={flowchartCoordinator ? flowchartCoordinator.openShare : undefined}
+              onOpenPublishDrawer={
+                showPublishCard ? () => setMobileDrawerOpen(true) : undefined
+              }
+            />
+          </>
         ) : (
           <InterviewBuilderSidebarAside
             onOpenJsonModal={() => setJsonModalOpen(true)}

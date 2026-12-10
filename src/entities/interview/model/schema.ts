@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const INTERVIEW_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const INTERVIEW_QID_REGEX = /^[a-z][a-z0-9_]*$/;
+export const QUESTION_NODE_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
 /**
  * Canonical DB-aligned + anti-bloat bounds for interview definitions (SSOT).
@@ -108,6 +109,10 @@ const baseQuestionFields = {
     )
     .optional(),
   disabled: z.boolean().optional(),
+  nodeColor: z
+    .string()
+    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna node harus format hex #RRGGBB.')
+    .optional(),
 };
 
 export const openQuestionSchema = z.strictObject({

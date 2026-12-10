@@ -4,5 +4,6 @@ export type { SelectableWebhookDestination } from './ui/InterviewDestinationsSec
 export {
   InterviewBuilderImportButton,
   InterviewFlowchartCoordinator,
+  useOptionalFlowchartCoordinator,
 } from './ui/InterviewFlowchartCoordinator';
 export { InterviewRowActions } from './ui/InterviewRowActions';

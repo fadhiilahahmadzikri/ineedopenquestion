@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminSessionListResponse } from '@/features/export-responses';
@@ -307,5 +307,56 @@ describe('AdminSessionsView', () => {
         }),
       );
     });
+  });
+
+  it('moves sync and action controls to bottom SnackBar on Android 390px while leaving search unobstructed', async () => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 390,
+    });
+    const user = userEvent.setup();
+
+    try {
+      const client = new QueryClient({
+        defaultOptions: { queries: { staleTime: 30_000, retry: false } },
+      });
+      render(
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <AdminSessionsView
+              initialData={INITIAL_DATA}
+              initialParams={{}}
+              basePath="/admin/sessions"
+            />
+          </TooltipProvider>
+        </QueryClientProvider>,
+      );
+
+      const snackBar = screen.getByRole('toolbar', {
+        name: 'Tindakan daftar jawaban masuk',
+      });
+      expect(within(snackBar).getByRole('button', { name: 'Sinkronkan data' })).toBeInTheDocument();
+      const selectAllBtn = within(snackBar).getByRole('button', { name: 'Pilih Semua' });
+      expect(selectAllBtn).toBeInTheDocument();
+
+      await user.click(selectAllBtn);
+      const selectionSnackBar = await screen.findByRole('toolbar', {
+        name: 'Tindakan pilihan sesi jawaban',
+      });
+      expect(
+        within(selectionSnackBar).getByRole('button', { name: /Hapus \(1\)/i }),
+      ).toBeInTheDocument();
+      await user.click(within(selectionSnackBar).getByRole('button', { name: 'Batalkan pilihan' }));
+      expect(
+        await screen.findByRole('toolbar', { name: 'Tindakan daftar jawaban masuk' }),
+      ).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        writable: true,
+        configurable: true,
+        value: 1024,
+      });
+    }
   });
 });

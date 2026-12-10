@@ -19,16 +19,21 @@ interface InterviewBuilderMobileDrawerProps extends InterviewPublishCardBodyProp
   open: boolean;
   onOpenChange: (open: boolean) => void;
   showPublishCard: boolean;
+  showCollapsedDock?: boolean;
+  hasBottomSnackBar?: boolean;
 }
 
 /**
  * Non-blocking swipeable bottom drawer for Android/compact screens (< lg) that
- * slides up on builder events and collapses into a compact bottom action dock.
+ * slides up on builder events and optionally collapses into an elevated action dock
+ * cleanly above the bottom SnackBar.
  */
 export function InterviewBuilderMobileDrawer({
   open,
   onOpenChange,
   showPublishCard,
+  showCollapsedDock = true,
+  hasBottomSnackBar = false,
   ...bodyProps
 }: InterviewBuilderMobileDrawerProps) {
   if (!showPublishCard) return null;
@@ -44,10 +49,14 @@ export function InterviewBuilderMobileDrawer({
 
   return (
     <>
-      {!open ? (
+      {showCollapsedDock && !open ? (
         <div
           data-slot="builder-mobile-dock"
-          className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-2xl border border-white/10 bg-surface-tray/95 p-1.5 shadow-[var(--shadow-clerk-dialog)] backdrop-blur-md lg:hidden"
+          className={
+            hasBottomSnackBar
+              ? 'fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-white/10 bg-surface-tray/95 p-1.5 shadow-[var(--shadow-clerk-dialog)] backdrop-blur-md lg:hidden'
+              : 'fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-2xl border border-white/10 bg-surface-tray/95 p-1.5 shadow-[var(--shadow-clerk-dialog)] backdrop-blur-md lg:hidden'
+          }
         >
           <div className="flex items-center gap-2 rounded-xl bg-card px-3 py-2 ring-1 ring-white/[0.08]">
             <button

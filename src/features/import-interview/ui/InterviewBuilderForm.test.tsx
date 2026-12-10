@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tabs } from '@/shared/ui/tabs';
@@ -235,7 +235,28 @@ p_ai --> [*]
     });
 
     await user.click(await screen.findByRole('button', { name: 'Terapkan Rekonsiliasi' }));
+
+    const flowchartToolbar = screen.getByRole('toolbar', {
+      name: 'Kontrol riwayat dan simpan flowchart',
+    });
+    const flowchartSaveBtn = within(flowchartToolbar).getByRole('button', { name: 'Simpan' });
+    expect(flowchartSaveBtn).toBeEnabled();
+
+    // Open Color Picker drawer via palette button and confirm picker-only UI without preset swatches
+    await user.click(screen.getByRole('button', { name: 'Ubah warna pertanyaan #1' }));
+    const colorInput = await screen.findByLabelText('Pilih warna node #1');
+    fireEvent.change(colorInput, { target: { value: '#10b981' } });
+    expect(screen.getByText('#10b981')).toBeInTheDocument();
+
+    // Trigger Flow It sequential simulation from Start node Play button
+    await user.click(screen.getByRole('button', { name: 'Putar simulasi alur (Flow It)' }));
+    expect(await screen.findByRole('region', { name: /Pertanyaan #1/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hentikan simulasi alur' }));
+
+    // Save buffered edits to form and verify dirty counter updates on InterviewBuilderForm
+    await user.click(flowchartSaveBtn);
     expect(screen.getAllByText(/perubahan belum disimpan/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('button', { name: 'Tutup mode flowchart' })).toBeInTheDocument();
   });
 
   describe('mobile Android responsive stepper, header import, and on-demand publish drawer', () => {
@@ -277,7 +298,7 @@ p_ai --> [*]
       expect(scrollByMock).toHaveBeenCalledWith({ left: 160, behavior: 'smooth' });
     });
 
-    it('surfaces Impor trigger in mobile header and opens Terbitkan & Simpan as an on-demand Drawer on builder events', async () => {
+    it('moves Import & Share into bottom SnackBar in mobile Edit mode and exposes fluid sticky Import + single SnackBar in Create mode', async () => {
       Object.defineProperty(window, 'innerWidth', {
         writable: true,
         configurable: true,
@@ -287,10 +308,9 @@ p_ai --> [*]
       const user = userEvent.setup();
       const initial = buildStarterJsonTemplate();
 
-      render(
+      const { unmount } = render(
         <TooltipProvider>
           <InterviewFlowchartCoordinator>
-            <InterviewBuilderImportButton />
             <InterviewBuilderForm
               interviewId="00000000-0000-4000-8000-000000000111"
               initialDefinition={initial}
@@ -300,13 +320,33 @@ p_ai --> [*]
         </TooltipProvider>,
       );
 
-      const importTrigger = screen.getByRole('button', { name: 'Impor & Patch Massal' });
+      const snackToolbar = screen.getByRole('toolbar', {
+        name: 'Bilah navigasi dan aksi formulir',
+      });
+      const importTrigger = within(snackToolbar).getByRole('button', {
+        name: 'Impor & Patch Massal',
+      });
       await user.click(importTrigger);
       expect(await screen.findByRole('dialog')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Tutup' }));
       await waitFor(() => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
+
+      await user.click(
+        within(snackToolbar).getByRole('button', { name: 'Berikutnya: Daftar Pertanyaan' }),
+      );
+      expect(screen.getByRole('tab', { name: /Daftar Pertanyaan/i })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await user.click(
+        within(snackToolbar).getByRole('button', { name: 'Sebelumnya: Informasi Umum' }),
+      );
+      expect(screen.getByRole('tab', { name: 'Informasi Umum' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
 
       const titleInput = screen.getByLabelText(/Judul Wawancara/i);
       titleInput.focus();
@@ -321,7 +361,34 @@ p_ai --> [*]
       await waitFor(() => {
         expect(document.querySelector('[data-slot="builder-mobile-dock"]')).not.toBeNull();
       });
+      expect(document.querySelector('[data-slot="builder-mobile-dock"]')?.className).toContain(
+        '4.75rem',
+      );
       expect(screen.getAllByText('1 perubahan belum disimpan').length).toBeGreaterThanOrEqual(2);
+
+      unmount();
+
+      render(
+        <TooltipProvider>
+          <InterviewFlowchartCoordinator>
+            <InterviewBuilderForm
+              availableDestinations={[]}
+              stickyAboveTabsSlot={<InterviewBuilderImportButton variant="fluid" />}
+              stepperStickyTopClassName="top-0"
+            />
+          </InterviewFlowchartCoordinator>
+        </TooltipProvider>,
+      );
+
+      const fluidImportBtn = screen.getByRole('button', { name: 'Impor & Patch Massal' });
+      expect(fluidImportBtn).toHaveClass('w-full');
+      expect(fluidImportBtn.closest('div[class*="sticky"]')?.className).toContain('top-0');
+
+      const createSnack = screen.getByRole('toolbar', {
+        name: 'Bilah navigasi dan aksi formulir',
+      });
+      expect(within(createSnack).getByRole('button', { name: 'Terbitkan' })).toBeInTheDocument();
+      expect(document.querySelector('[data-slot="builder-mobile-dock"]')).toBeNull();
     });
   });
 });

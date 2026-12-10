@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '@/shared/lib/utils';
@@ -58,10 +58,14 @@ export function InterviewStepperTabs({
   activeSection,
   questionCount,
   unsavedChangesCount,
+  aboveTabsSlot,
+  stickyTopClassName = 'top-14',
 }: {
   activeSection: BuilderSectionTab;
   questionCount: number;
   unsavedChangesCount: number;
+  aboveTabsSlot?: ReactNode;
+  stickyTopClassName?: string;
 }) {
   const prefersReducedMotion = useReducedMotion();
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -110,8 +114,14 @@ export function InterviewStepperTabs({
   }
 
   return (
-    <div className="sticky top-14 z-20 -mx-4 bg-background px-4 py-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background md:-mx-6 md:px-6 lg:mx-0 lg:px-0">
+    <div
+      className={cn(
+        'sticky z-20 -mx-4 bg-background px-4 py-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background md:-mx-6 md:px-6 lg:mx-0 lg:px-0',
+        stickyTopClassName,
+      )}
+    >
       <div className="flex flex-col gap-2">
+        {aboveTabsSlot ? <div>{aboveTabsSlot}</div> : null}
         <div className="relative">
           <div
             ref={scrollContainerRef}

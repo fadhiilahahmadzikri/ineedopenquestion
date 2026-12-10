@@ -62,6 +62,7 @@ function mergeParsedQuestion(
     ...(existing?.promptAudioCacheKey
       ? { promptAudioCacheKey: existing.promptAudioCacheKey }
       : {}),
+    ...(existing?.nodeColor ? { nodeColor: existing.nodeColor } : {}),
   };
 
   const base =

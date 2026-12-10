@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocialLinkRecord } from '@/entities/social-link';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AdminSocialsConsole } from './AdminSocialsConsole';
@@ -45,6 +45,14 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     });
     updateSpy.mockResolvedValue({ ...INITIAL_ITEM, isEnabled: false });
     deleteSpy.mockResolvedValue({ id: INITIAL_ITEM.id });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 1024,
+    });
   });
 
   it('creates via quick template + URL auto-detection, toggles switch, and requires confirm before delete', async () => {
@@ -130,6 +138,44 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
       expect(
         screen.getByRole('button', { name: 'Naikkan urutan Instagram Resmi' }),
       ).not.toBeDisabled();
+    });
+  });
+
+  it('moves Naikkan/Turunkan into row MoreVert and Add button into mobile SnackBar at 390px', async () => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 390,
+    });
+
+    const user = userEvent.setup();
+    const secondItem: SocialLinkRecord = {
+      ...INITIAL_ITEM,
+      id: '00000000-0000-4000-8000-000000000002',
+      title: 'GitHub Komunitas',
+      url: 'https://github.com/amanah',
+      platformKey: 'github',
+      sortOrder: 1,
+    };
+
+    render(
+      <TooltipProvider>
+        <AdminSocialsConsole initialItems={[INITIAL_ITEM, secondItem]} />
+      </TooltipProvider>,
+    );
+
+    const snackBar = screen.getByRole('toolbar', { name: 'Tindakan tautan sosial media' });
+    expect(within(snackBar).getByRole('button', { name: 'Tambah Sosmed' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' }));
+    const moveUpItem = await screen.findByRole('menuitem', { name: 'Naikkan urutan' });
+    expect(moveUpItem).toHaveAttribute('aria-disabled', 'true');
+    const moveDownItem = screen.getByRole('menuitem', { name: 'Turunkan urutan' });
+    expect(moveDownItem).not.toHaveAttribute('aria-disabled', 'true');
+
+    await user.click(moveDownItem);
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledTimes(2);
     });
   });
 });

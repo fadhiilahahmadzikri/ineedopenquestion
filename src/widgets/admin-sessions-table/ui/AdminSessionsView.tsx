@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckSquareIcon, MoreVerticalIcon, Trash2Icon } from 'lucide-react';
+import { CheckSquareIcon, Trash2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { downloadSessionsBackupZip } from '@/entities/session';
 import type { WorkspaceBasicInfo } from '@/entities/workspace';
@@ -14,17 +14,13 @@ import {
   type AdminSessionsQueryParams,
 } from '@/features/export-responses';
 import { ApiHttpError } from '@/shared/api';
-import { useDebouncedValue } from '@/shared/lib/hooks';
+import { useDebouncedValue, useIsMobile } from '@/shared/lib/hooks';
+import { cn } from '@/shared/lib/utils';
 import { SyncIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/shared/ui/dropdown-menu';
 import { AdminSessionsFilterBar, type InterviewOption } from './AdminSessionsFilterBar';
+import { AdminSessionsMobileSnackBar } from './AdminSessionsMobileSnackBar';
 import { AdminSessionsTable, type AdminSessionRowItem } from './AdminSessionsTable';
 
 interface AdminSessionsViewProps {
@@ -38,6 +34,16 @@ interface AdminSessionsViewProps {
   showInterviewColumn?: boolean;
   showTenantColumn?: boolean;
   headerActions?: ReactNode | ((ctx: { onSelectAllMobile?: () => void }) => ReactNode);
+  mobileSnackBarActions?: (ctx: {
+    onSelectAllMobile?: () => void;
+    syncing: boolean;
+    onSync: () => void;
+  }) => ReactNode;
+  mobileExportContext?: {
+    tenantId?: string;
+    interviewId?: string;
+    interviewSlug?: string;
+  };
   emptyMessage?: string;
 }
 
@@ -52,10 +58,13 @@ export function AdminSessionsView({
   showInterviewColumn = true,
   showTenantColumn = false,
   headerActions,
+  mobileSnackBarActions,
+  mobileExportContext,
   emptyMessage,
 }: AdminSessionsViewProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
 
   const [tenantId, setTenantId] = useState(lockedTenantId ?? initialParams.tenantId ?? 'all');
   const [queryText, setQueryText] = useState(initialParams.query ?? '');
@@ -312,25 +321,23 @@ export function AdminSessionsView({
 
   const onSelectAllMobile =
     !selectionMode && activeData.items.length > 0 ? handleEnterSelectAll : undefined;
-  const usesCustomHeaderMenu = typeof headerActions === 'function';
-  const resolvedHeaderActions = usesCustomHeaderMenu
-    ? headerActions({ onSelectAllMobile })
-    : headerActions;
+  const resolvedHeaderActions =
+    typeof headerActions === 'function' ? headerActions({ onSelectAllMobile }) : headerActions;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className={cn('flex flex-col gap-5', isMobile && 'pb-24')}>
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-[140px] flex-1 items-center gap-2">
             {filterBar}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <SyncIconButton syncing={isFetching} onSync={() => void refetch()} />
-            {resolvedHeaderActions}
+          {!isMobile ? (
+            <div className="flex shrink-0 items-center gap-2">
+              <SyncIconButton syncing={isFetching} onSync={() => void refetch()} />
+              {resolvedHeaderActions}
 
-            {!selectionMode && activeData.items.length > 0 ? (
-              <>
+              {!selectionMode && activeData.items.length > 0 ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -341,36 +348,12 @@ export function AdminSessionsView({
                   <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
                   Pilih Semua
                 </Button>
-
-                {!usesCustomHeaderMenu && onSelectAllMobile ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="md:hidden"
-                          aria-label="Menu tindakan jawaban"
-                        />
-                      }
-                    >
-                      <MoreVerticalIcon className="size-4" aria-hidden="true" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      <DropdownMenuItem onClick={onSelectAllMobile}>
-                        <CheckSquareIcon aria-hidden="true" />
-                        Pilih Semua
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </>
-            ) : null}
-          </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
-        {selectionMode && activeData.items.length > 0 ? (
+        {!isMobile && selectionMode && activeData.items.length > 0 ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               type="button"
@@ -405,6 +388,33 @@ export function AdminSessionsView({
           </div>
         ) : null}
       </div>
+
+      {isMobile ? (
+        <AdminSessionsMobileSnackBar
+          selectionMode={selectionMode}
+          hasItems={activeData.items.length > 0}
+          allVisibleSelected={allVisibleSelected}
+          selectedCount={selectedIds.length}
+          deleting={deleting}
+          backingUp={backingUp}
+          syncing={isFetching}
+          onSync={() => void refetch()}
+          onSelectAll={handleEnterSelectAll}
+          onToggleSelectAllVisible={toggleSelectAllVisible}
+          onClearSelection={clearSelection}
+          onRequestDeleteSelected={() => setDeleteTargets(selectedItems)}
+          mobileExportContext={
+            mobileExportContext
+              ? {
+                  ...mobileExportContext,
+                  status: status || undefined,
+                  query: debouncedQuery.trim() || undefined,
+                }
+              : undefined
+          }
+          customActions={mobileSnackBarActions}
+        />
+      ) : null}
 
       <AdminSessionsTable
         sessions={activeData.items}

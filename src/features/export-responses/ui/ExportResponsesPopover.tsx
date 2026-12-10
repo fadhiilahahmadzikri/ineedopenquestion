@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { DownloadIcon, FileArchiveIcon, FileJsonIcon, FileSpreadsheetIcon } from 'lucide-react';
 import type { ExportFormat } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
@@ -14,6 +14,7 @@ interface ExportResponsesPopoverProps {
   interviewSlug?: string;
   status?: string;
   query?: string;
+  trigger?: ReactElement;
 }
 
 const EXPORT_FORMAT_ITEMS: ReadonlyArray<{
@@ -32,6 +33,7 @@ export function ExportResponsesPopover({
   interviewSlug,
   status,
   query,
+  trigger,
 }: ExportResponsesPopoverProps) {
   const [open, setOpen] = useState(false);
   const { startExportJob } = useExportJobs();
@@ -64,12 +66,14 @@ export function ExportResponsesPopover({
           render={
             <PopoverTrigger
               render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label="Unduh data jawaban"
-                />
+                trigger ?? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Unduh data jawaban"
+                  />
+                )
               }
             />
           }

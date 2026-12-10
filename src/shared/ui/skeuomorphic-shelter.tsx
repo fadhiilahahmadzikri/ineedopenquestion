@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/shared/lib/utils';
 
 type ShelterSize = 'sm' | 'md' | 'lg';
@@ -9,6 +9,7 @@ interface SkeuomorphicShelterProps {
   size?: ShelterSize;
   tone?: ShelterTone;
   className?: string;
+  style?: CSSProperties;
 }
 
 const SIZE_CLASSES: Record<ShelterSize, string> = {
@@ -38,10 +39,12 @@ export function SkeuomorphicShelter({
   size = 'md',
   tone = 'neutral',
   className,
+  style,
 }: SkeuomorphicShelterProps) {
   return (
     <div
       data-slot="skeuomorphic-shelter"
+      style={style}
       className={cn(
         'relative inline-flex shrink-0 items-center justify-center border text-xs font-semibold tabular-nums select-none',
         'shadow-[inset_0_2px_5px_rgba(0,0,0,0.78),inset_0_-1px_1px_rgba(255,255,255,0.08),0_1px_0_rgba(255,255,255,0.06)]',

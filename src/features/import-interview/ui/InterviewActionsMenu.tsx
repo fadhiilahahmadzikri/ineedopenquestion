@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactElement } from 'react';
 import Link from 'next/link';
 import {
   CheckSquareIcon,
@@ -43,6 +44,7 @@ interface InterviewActionsMenuProps {
   onOpenFlowchart?: () => void;
   onOpenShareDialog?: () => void;
   onSelectAllSessions?: () => void;
+  trigger?: ReactElement;
 }
 
 export function InterviewActionsMenu({
@@ -57,6 +59,7 @@ export function InterviewActionsMenu({
   onOpenFlowchart,
   onOpenShareDialog,
   onSelectAllSessions,
+  trigger,
 }: InterviewActionsMenuProps) {
   const flowchartCoordinator = useOptionalFlowchartCoordinator();
   const handleOpenFlowchart = onOpenFlowchart ?? flowchartCoordinator?.openFlowchart;
@@ -93,12 +96,14 @@ export function InterviewActionsMenu({
             render={
               <DropdownMenuTrigger
                 render={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label="Menu aksi wawancara"
-                  />
+                  trigger ?? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Menu aksi wawancara"
+                    />
+                  )
                 }
               />
             }

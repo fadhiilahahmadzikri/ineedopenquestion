@@ -43,8 +43,11 @@ interface FlowchartQuestionNodeData extends Record<string, unknown> {
   unreachable: boolean;
   isDropTarget?: boolean;
   isConnectTarget?: boolean;
+  isFlowDimmed?: boolean;
+  isFlowActive?: boolean;
   onEditQuestion?: (questionId: string) => void;
   onDeleteQuestion?: (questionId: string) => void;
+  onOpenColorPicker?: (questionId: string) => void;
 }
 
 interface FlowchartBoundaryNodeData extends Record<string, unknown> {
@@ -52,6 +55,10 @@ interface FlowchartBoundaryNodeData extends Record<string, unknown> {
   label: string;
   subtitle: string;
   isConnectTarget?: boolean;
+  isFlowPlaying?: boolean;
+  isFlowActive?: boolean;
+  isFlowDimmed?: boolean;
+  onToggleFlowIt?: () => void;
 }
 
 export type FlowchartQuestionNode = Node<FlowchartQuestionNodeData, 'question'>;
@@ -66,6 +73,10 @@ interface FlowchartEdgeData extends Record<string, unknown> {
   targetSlotCount?: number;
   isHovered?: boolean;
   isDimmed?: boolean;
+  isFlowDimmed?: boolean;
+  isFlowHighlighted?: boolean;
+  isBranchChoicePending?: boolean;
+  onChooseBranch?: () => void;
   onStartTargetPull?: (edgeId: string, clientX: number, clientY: number) => void;
 }
 

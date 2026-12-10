@@ -130,6 +130,7 @@ export async function AdminInterviewDetailPage({
       {!isEditMode ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <KpiStatTile
+            className="col-span-2 lg:col-span-1"
             label="Status"
             icon={<CheckCircle2Icon className="size-4" aria-hidden="true" />}
             value={
@@ -139,6 +140,7 @@ export async function AdminInterviewDetailPage({
             }
           />
           <KpiStatTile
+            className="col-span-2 lg:col-span-1"
             label="Tautan"
             icon={<Link2Icon className="size-4" aria-hidden="true" />}
             value={

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  builderDraftToDefinition,
   countInterviewBuilderUnsavedChanges,
   createEmptyBuilderDraft,
+  definitionToBuilderDraft,
   END_NODE_ID,
   removeBuilderQuestionAtIndex,
   type InterviewBuilderDraft,
 } from './builder';
+import { reconcilePumlToDraft } from './reconcile-puml.use-case';
 import {
   buildFlowchartGraph,
   computeConvergingTargetOffset,
@@ -206,5 +209,26 @@ describe('interview-flowchart model', () => {
     const trimmed = removeBuilderQuestionAtIndex(draft, 1);
     expect(trimmed.questions.map((q) => q.id)).toEqual(['q1', 'q3']);
     expect(trimmed.questions[0]?.type === 'binary' && trimmed.questions[0].positiveNext).toBe('q3');
+  });
+
+  it('preserves custom nodeColor across builder round-trip and PUML reconciliation', () => {
+    const draft = makeBranchingDraft();
+    draft.questions[0] = { ...draft.questions[0]!, nodeColor: '#e11d48' };
+
+    const definition = builderDraftToDefinition(draft);
+    const roundTripped = definitionToBuilderDraft(definition);
+    expect(roundTripped.questions[0]?.nodeColor).toBe('#e11d48');
+
+    const pumlPlan = reconcilePumlToDraft({
+      rawText: `@startuml
+title Survei Klinik
+[*] --> q1
+state "Pertanyaan baru" as q1 <<open>>
+q1 --> [*]
+@enduml`,
+      currentDraft: roundTripped,
+    });
+    expect(pumlPlan.isReady).toBe(true);
+    expect(pumlPlan.nextDraft?.questions[0]?.nodeColor).toBe('#e11d48');
   });
 });

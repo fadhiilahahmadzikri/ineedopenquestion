@@ -23,21 +23,19 @@ export async function AdminInterviewNewPage() {
 
   return (
     <InterviewFlowchartCoordinator>
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <div className="sticky top-0 z-30 -mx-4 bg-background px-4 md:-mx-6 md:px-6">
-          <div className="flex h-14 items-center justify-between gap-3">
-            <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
-              Buat Wawancara Baru
-            </h1>
-            <InterviewBuilderImportButton />
-          </div>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 pt-4 md:pt-6">
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">Buat Wawancara Baru</h1>
+          <p className="text-sm text-muted-foreground">
+            Tulis judul, atur daftar pertanyaan, dan nyalakan saluran webhook yang diinginkan.
+          </p>
         </div>
 
-        <p className="-mt-3 text-sm text-muted-foreground">
-          Tulis judul, atur daftar pertanyaan, dan nyalakan saluran webhook yang diinginkan.
-        </p>
-
-        <InterviewBuilderForm availableDestinations={destinations} />
+        <InterviewBuilderForm
+          availableDestinations={destinations}
+          stickyAboveTabsSlot={<InterviewBuilderImportButton variant="fluid" />}
+          stepperStickyTopClassName="top-0"
+        />
       </div>
     </InterviewFlowchartCoordinator>
   );

@@ -120,16 +120,16 @@ export function AdminInterviewDetailSkeleton() {
         </div>
       </div>
 
-      <AdminKpiGridSkeleton count={4} />
+      <AdminKpiGridSkeleton count={4} layout="bento-interview" />
 
       <AdminFilterToolbarSkeleton
         trailingActions={
-          <>
-            <Skeleton className="size-10 shrink-0 rounded-xl max-md:size-11" />
-            <Skeleton className="size-10 shrink-0 rounded-xl max-md:size-11" />
-            <Skeleton className="h-10 w-24 shrink-0 rounded-xl max-md:h-11" />
-            <Skeleton className="size-10 shrink-0 rounded-xl max-md:size-11" />
-          </>
+          <div className="hidden items-center gap-2 md:flex">
+            <Skeleton className="size-10 shrink-0 rounded-xl" />
+            <Skeleton className="size-10 shrink-0 rounded-xl" />
+            <Skeleton className="h-10 w-24 shrink-0 rounded-xl" />
+            <Skeleton className="size-10 shrink-0 rounded-xl" />
+          </div>
         }
       />
 
@@ -149,7 +149,6 @@ export function AdminInterviewBuilderSkeleton() {
       <div className="-mx-4 bg-background px-4 md:-mx-6 md:px-6">
         <div className="flex h-14 items-center justify-between gap-3">
           <Skeleton className="h-7 w-56 max-w-[70vw] rounded-lg" />
-          <Skeleton className="size-11 rounded-xl lg:hidden" />
         </div>
       </div>
 
@@ -157,6 +156,7 @@ export function AdminInterviewBuilderSkeleton() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_296px]">
         <div className="min-w-0 space-y-4">
+          <Skeleton className="h-10 w-full rounded-xl max-md:h-11 lg:hidden" />
           <div className="flex items-center gap-2 overflow-hidden py-1">
             <Skeleton className="h-9 w-32 shrink-0 rounded-xl" />
             <Skeleton className="size-3.5 shrink-0 rounded-sm" />
@@ -210,12 +210,11 @@ export function AdminSessionsSkeleton() {
       <AdminPageHeaderSkeleton hasSubtitle={false} hasAction={false} />
       <AdminFilterToolbarSkeleton
         trailingActions={
-          <>
-            <Skeleton className="size-10 shrink-0 rounded-xl max-md:size-11" />
-            <Skeleton className="size-10 shrink-0 rounded-xl max-md:size-11" />
-            <Skeleton className="hidden h-10 w-28 shrink-0 rounded-xl md:block" />
-            <Skeleton className="size-11 shrink-0 rounded-xl md:hidden" />
-          </>
+          <div className="hidden items-center gap-2 md:flex">
+            <Skeleton className="size-10 shrink-0 rounded-xl" />
+            <Skeleton className="size-10 shrink-0 rounded-xl" />
+            <Skeleton className="h-10 w-28 shrink-0 rounded-xl" />
+          </div>
         }
       />
       <TableSkeleton columns={6} rows={7} mobileVisibleColumns={[0, 1, 5]} hasFooter />
@@ -254,10 +253,10 @@ export function AdminSessionDetailSkeleton() {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Skeleton className="h-10 min-w-[160px] flex-1 rounded-xl max-md:h-11" />
-        <div className="flex shrink-0 items-center gap-2">
-          <Skeleton className="size-10 rounded-xl max-md:size-11" />
-          <Skeleton className="size-10 rounded-xl max-md:size-11" />
-          <Skeleton className="size-10 rounded-xl max-md:size-11" />
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
+          <Skeleton className="size-10 rounded-xl" />
+          <Skeleton className="size-10 rounded-xl" />
+          <Skeleton className="size-10 rounded-xl" />
         </div>
       </div>
 

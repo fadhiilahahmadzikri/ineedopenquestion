@@ -19,6 +19,7 @@ describe('export-flowchart-image', () => {
         positiveNext: END_NODE_ID,
         negativeLabel: 'Tidak',
         negativeNext: END_NODE_ID,
+        nodeColor: '#e11d48',
       },
     ];
 
@@ -32,5 +33,11 @@ describe('export-flowchart-image', () => {
     expect(svg).toContain('Selesai');
     expect(svg).toContain('Apakah Anda memakai BPJS');
     expect(svg).toContain('<path ');
+    // Borderless pastel branch pills without stroke border
+    expect(svg).toContain('rx="11" fill="#12392b"');
+    expect(svg).toContain('rx="11" fill="#3b2d10"');
+    expect(svg).not.toContain('rx="11" fill="#12392b" stroke=');
+    // Custom nodeColor applied to node card instead of default blue/amber card
+    expect(svg).not.toContain('fill="#131926" stroke="#ffffff"');
   });
 });
