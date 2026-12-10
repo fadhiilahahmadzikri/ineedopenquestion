@@ -168,7 +168,7 @@ export class AmbientAudioSource {
 
   setActive(ctx: AudioContext, analyser: AnalyserNode): void {
     analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.82;
+    analyser.smoothingTimeConstant = 0.74;
     // Set maxDecibels before minDecibels so Web Audio range invariants always hold
     analyser.maxDecibels = -22;
     analyser.minDecibels = -85;

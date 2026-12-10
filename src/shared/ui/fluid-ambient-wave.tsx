@@ -3,83 +3,99 @@
 import { useEffect, useRef } from 'react';
 import { cn } from '@/shared/lib/utils';
 import {
-  FLUID_AMBIENT_LOBES,
-  FluidWaveRenderer,
+  FLUID_SOFT_SMOKE_CONFIG,
+  FluidWaveSimulation,
+  FluidWebglRenderer,
   ambientAudioSource,
-  computeFluidCanvasSize,
+  type FluidCurveMode,
+  type FluidPointerState,
 } from '@/shared/lib/voice';
-
-const MAX_WAVE_BUFFER_W = 460;
-const MAX_WAVE_BUFFER_H = 170;
-
-function computeLobeCount(width: number): number {
-  return Math.max(FLUID_AMBIENT_LOBES, Math.min(25, Math.round(width / 22)));
-}
 
 interface FluidAmbientWaveProps {
   mode?: 'fixed' | 'contained';
+  curveMode?: FluidCurveMode;
+  smokeIntensity?: number;
   className?: string;
 }
 
 /**
- * Uncaged cobalt-to-pastel-cyan volumetric smoky wave emerging from `#060911`.
- * Renders into a capped low-res buffer (`<= 460x170`) with CSS bilinear upscaling
- * so 22 smoke plumes + GPU blur run smoothly across Android and Desktop Web.
+ * Volumetric WebGL blue-vapor fluid background rendered in soft-smoke (`Asap Lembut`)
+ * mode with premultiplied alpha melting seamlessly into `#060911`. Falls back to a
+ * subtle radial mist layer when WebGL is unavailable without drawing stroke lines.
  */
-export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWaveProps) {
+export function FluidAmbientWave({
+  mode = 'fixed',
+  curveMode = FLUID_SOFT_SMOKE_CONFIG.CURVE_MODE_DEFAULT,
+  smokeIntensity = FLUID_SOFT_SMOKE_CONFIG.SMOKE_INTENSITY_DEFAULT,
+  className,
+}: FluidAmbientWaveProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fallbackRef = useRef<HTMLDivElement | null>(null);
+  const curveModeRef = useRef<FluidCurveMode>(curveMode);
+  const smokeIntensityRef = useRef<number>(smokeIntensity);
+
+  useEffect(() => {
+    curveModeRef.current = curveMode;
+  }, [curveMode]);
+
+  useEffect(() => {
+    smokeIntensityRef.current = smokeIntensity;
+  }, [smokeIntensity]);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
     const canvas = canvasRef.current;
+    const fallbackEl = fallbackRef.current;
     if (!wrapper || !canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
 
-    let bufferW = 360;
-    let bufferH = 140;
-    const renderer = new FluidWaveRenderer(computeLobeCount(bufferW), 22);
+    const showFallback = () => {
+      canvas.classList.add('hidden');
+      if (fallbackEl) fallbackEl.classList.remove('hidden');
+    };
 
+    const renderer = new FluidWebglRenderer(canvas);
+    if (!renderer.init()) {
+      showFallback();
+      return;
+    }
+
+    canvas.classList.remove('hidden');
+    if (fallbackEl) fallbackEl.classList.add('hidden');
+
+    const simulation = new FluidWaveSimulation(curveModeRef.current);
+    const pointerState: FluidPointerState = { x: 0.5, active: false };
     let animationId: number | null = null;
     let lastTime = performance.now();
-    let activeTime = 0;
+    let elapsed = 0;
     let isInViewport = true;
     let isPageVisible = typeof document === 'undefined' || !document.hidden;
+    let contextLost = false;
 
-    const drawCurrentScene = (now: number) => {
+    const drawFrame = (now: number) => {
+      if (contextLost) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      activeTime += dt;
+      elapsed += dt;
 
-      renderer.renderFrame(ctx, bufferW, bufferH, dt, activeTime, ambientAudioSource, {
-        withBackdrop: false,
+      const frame = ambientAudioSource.sample(FLUID_SOFT_SMOKE_CONFIG.LOBE_COUNT, elapsed);
+      const uniforms = simulation.step(dt, frame, {
+        curveMode: curveModeRef.current,
+        smokeIntensity: smokeIntensityRef.current,
+        pointer: pointerState,
       });
+      renderer.render(uniforms);
     };
 
     const handleResize = () => {
+      if (contextLost) return;
       const rect = canvas.getBoundingClientRect();
       const logicalW = rect.width || canvas.clientWidth || 800;
       const logicalH = rect.height || canvas.clientHeight || 260;
-      const sized = computeFluidCanvasSize(
-        logicalW,
-        logicalH,
-        MAX_WAVE_BUFFER_W,
-        MAX_WAVE_BUFFER_H,
-        200,
-        80,
-      );
-      bufferW = sized.width;
-      bufferH = sized.height;
-      renderer.setLobeCount(computeLobeCount(bufferW));
-      if (canvas.width !== bufferW || canvas.height !== bufferH) {
-        canvas.width = bufferW;
-        canvas.height = bufferH;
-      }
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-
+      const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+      renderer.resize(logicalW, logicalH, dpr);
       lastTime = performance.now();
-      drawCurrentScene(lastTime);
+      drawFrame(lastTime);
     };
 
     const stopLoop = () => {
@@ -90,14 +106,14 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
     };
 
     const startLoop = () => {
-      if (animationId !== null || !isInViewport || !isPageVisible) return;
+      if (animationId !== null || !isInViewport || !isPageVisible || contextLost) return;
       lastTime = performance.now();
       const tick = (now: number) => {
-        if (!isInViewport || !isPageVisible) {
+        if (!isInViewport || !isPageVisible || contextLost) {
           animationId = null;
           return;
         }
-        drawCurrentScene(now);
+        drawFrame(now);
         animationId = requestAnimationFrame(tick);
       };
       animationId = requestAnimationFrame(tick);
@@ -137,6 +153,27 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      stopLoop();
+      showFallback();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
+
+    const hoverHost = wrapper.parentElement;
+    const handleMouseMove = (event: MouseEvent) => {
+      const rect = wrapper.getBoundingClientRect();
+      if (!rect.width) return;
+      pointerState.x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      pointerState.active = true;
+    };
+    const handleMouseLeave = () => {
+      pointerState.active = false;
+    };
+    hoverHost?.addEventListener('mousemove', handleMouseMove, { passive: true });
+    hoverHost?.addEventListener('mouseleave', handleMouseLeave, { passive: true });
+
     startLoop();
 
     return () => {
@@ -144,6 +181,10 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      hoverHost?.removeEventListener('mousemove', handleMouseMove);
+      hoverHost?.removeEventListener('mouseleave', handleMouseLeave);
+      renderer.dispose();
     };
   }, [mode]);
 
@@ -159,6 +200,15 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
       )}
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
+      <div
+        ref={fallbackRef}
+        data-slot="fluid-ambient-fallback"
+        className="pointer-events-none absolute inset-0 hidden"
+        style={{
+          background:
+            'radial-gradient(ellipse 90% 62% at 50% 88%, rgba(140, 226, 255, 0.32) 0%, rgba(36, 91, 255, 0.36) 36%, rgba(9, 19, 74, 0.28) 68%, rgba(6, 9, 17, 0) 100%)',
+        }}
+      />
     </div>
   );
 }

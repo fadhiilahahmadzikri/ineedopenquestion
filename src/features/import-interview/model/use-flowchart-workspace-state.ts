@@ -239,7 +239,13 @@ export function useFlowchartWorkspaceState({
     onConnectionAttempt: handleConnectionAttempt,
   });
 
-  const activeHoveredEdgeId = branchHoverEdgeId ?? edgeUx.hoveredEdgeId;
+  const singleSelectedEdgeId = useMemo(() => {
+    if (nodes.some((n) => n.selected)) return null;
+    const selectedEdges = edges.filter((e) => e.selected);
+    return selectedEdges.length === 1 ? (selectedEdges[0]?.id ?? null) : null;
+  }, [edges, nodes]);
+
+  const activeHoveredEdgeId = branchHoverEdgeId ?? edgeUx.hoveredEdgeId ?? singleSelectedEdgeId;
   const branchIsolation = useMemo(() => {
     if (!activeHoveredEdgeId || flowIt.isPlaying || history.previewEntry) return null;
     const hoveredEdge = edges.find((e) => e.id === activeHoveredEdgeId);
@@ -328,6 +334,7 @@ export function useFlowchartWorkspaceState({
       isPreviewing,
       orientation: displayedSnapshot.orientation,
       nodeViewMode: viewModes.nodeViewMode,
+      highlightWidth: displayedSnapshot.highlightWidth,
       flowItState,
       isolatedNodeIds: branchIsolation?.activeNodeIds ?? null,
       previewDiff,
@@ -336,7 +343,7 @@ export function useFlowchartWorkspaceState({
       onOpenColorPicker: handleOpenColorPicker,
       onToggleFlowIt: handleToggleFlowIt,
     }),
-    [branchIsolation?.activeNodeIds, displayedSnapshot.orientation, dragSwap.dropTargetId, edgeUx.connectHoverNodeId, flowItState, handleDeleteQuestion, handleEditQuestion, handleOpenColorPicker, handleToggleFlowIt, isFlowPlaying, isPreviewing, previewDiff, viewModes.nodeViewMode],
+    [branchIsolation?.activeNodeIds, displayedSnapshot.highlightWidth, displayedSnapshot.orientation, dragSwap.dropTargetId, edgeUx.connectHoverNodeId, flowItState, handleDeleteQuestion, handleEditQuestion, handleOpenColorPicker, handleToggleFlowIt, isFlowPlaying, isPreviewing, previewDiff, viewModes.nodeViewMode],
   );
 
   const edgeDecorationOptions = useMemo(

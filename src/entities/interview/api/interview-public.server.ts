@@ -156,3 +156,39 @@ export async function getPublicInterviewSeoMetadataBySlug(
     updatedAt: row.updatedAt.toISOString(),
   };
 }
+
+export interface PublicInterviewSitemapEntry {
+  slug: string;
+  updatedAt: string;
+}
+
+/**
+ * Fetches lightweight published/public interview slugs for sitemap.xml generation.
+ */
+export async function listPublicInterviewSitemapEntries(
+  limit = 1000,
+): Promise<PublicInterviewSitemapEntry[]> {
+  const safeLimit = Math.max(1, Math.min(limit, 5000));
+  const db = getDb();
+  const rows = await db
+    .select({
+      slug: interviews.slug,
+      updatedAt: interviews.updatedAt,
+    })
+    .from(interviews)
+    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
+    .where(
+      and(
+        eq(interviews.status, 'published'),
+        eq(interviews.visibility, 'public'),
+        eq(workspaces.status, 'active'),
+      ),
+    )
+    .orderBy(desc(interviews.updatedAt))
+    .limit(safeLimit);
+
+  return rows.map((row) => ({
+    slug: row.slug,
+    updatedAt: row.updatedAt.toISOString(),
+  }));
+}

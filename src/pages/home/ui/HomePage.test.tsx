@@ -59,7 +59,7 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: /Ceritakan pendapatmu lewat suara/i,
+        name: /Wawancara online, tanpa tatap muka\. Cukup lewat rekaman suara\./i,
       }),
     ).toBeInTheDocument();
 
@@ -81,14 +81,22 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
     const orgNode = parsedGraph['@graph']?.find((entry) => entry['@type'] === 'Organization');
     const websiteNode = parsedGraph['@graph']?.find((entry) => entry['@type'] === 'WebSite');
     const webappNode = parsedGraph['@graph']?.find((entry) => entry['@type'] === 'WebApplication');
+    const webpageNode = parsedGraph['@graph']?.find((entry) => entry['@type'] === 'WebPage');
+    const itemListNode = parsedGraph['@graph']?.find((entry) => entry['@type'] === 'ItemList');
     expect((orgNode?.logo as { url?: string } | undefined)?.url).toContain(
       APP_PUBLIC_INFO.BRAND_ICON_PATH,
     );
     expect(orgNode?.image).toContain(APP_PUBLIC_INFO.OG_IMAGE_PATH);
     expect(websiteNode?.image).toContain(APP_PUBLIC_INFO.OG_IMAGE_PATH);
+    expect(websiteNode?.inLanguage).toBe(APP_PUBLIC_INFO.SCHEMA_LANGUAGE);
     expect(webappNode?.image).toContain(APP_PUBLIC_INFO.OG_IMAGE_PATH);
+    expect(webappNode?.inLanguage).toBe(APP_PUBLIC_INFO.SCHEMA_LANGUAGE);
+    expect(webpageNode?.inLanguage).toBe(APP_PUBLIC_INFO.SCHEMA_LANGUAGE);
+    expect(itemListNode?.numberOfItems).toBe(2);
+    expect(jsonLdEl?.textContent).toContain('EntryPoint');
     expect(jsonLdEl?.textContent).toContain('SearchAction');
     expect(jsonLdEl?.textContent).toContain('FAQPage');
+    expect(jsonLdEl?.textContent).toContain('platform wawancara online');
 
     expect(screen.queryByText(/Selfie opsional/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Selfie wajib/i)).not.toBeInTheDocument();
@@ -104,23 +112,23 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
       'href',
       APP_PUBLIC_INFO.GITHUB_REPO_URL,
     );
-    expect(within(header).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    expect(within(header).getByRole('link', { name: 'Masuk' })).toHaveAttribute(
       'href',
       PAGE_ROUTES.SIGN_IN,
     );
     expect(within(header).queryByText(/Portal Penyelenggara/i)).not.toBeInTheDocument();
 
     const footer = screen.getByRole('contentinfo');
-    expect(within(footer).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    expect(within(footer).getByRole('link', { name: 'Masuk' })).toHaveAttribute(
       'href',
       PAGE_ROUTES.SIGN_IN,
     );
     expect(within(footer).queryByText(/Organizer Sign In/i)).not.toBeInTheDocument();
-    expect(within(footer).getByRole('link', { name: /Privacy Policy/i })).toHaveAttribute(
+    expect(within(footer).getByRole('link', { name: 'Kebijakan Privasi' })).toHaveAttribute(
       'href',
       PAGE_ROUTES.PRIVACY,
     );
-    expect(within(footer).getByRole('link', { name: /Terms of Service/i })).toHaveAttribute(
+    expect(within(footer).getByRole('link', { name: 'Ketentuan Layanan' })).toHaveAttribute(
       'href',
       PAGE_ROUTES.TERMS,
     );
@@ -138,7 +146,7 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
     await user.click(menuToggle);
     const mobileMenu = document.getElementById('landing-mobile-menu');
     expect(mobileMenu).not.toBeNull();
-    expect(within(mobileMenu as HTMLElement).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    expect(within(mobileMenu as HTMLElement).getByRole('link', { name: 'Masuk' })).toHaveAttribute(
       'href',
       PAGE_ROUTES.SIGN_IN,
     );

@@ -109,7 +109,7 @@ export function LandingSiteHeader() {
               'min-h-11 shrink-0 whitespace-nowrap rounded-xl px-3.5 text-xs font-medium sm:px-4 sm:text-sm',
             )}
           >
-            Sign in
+            Masuk
           </Link>
 
           <Button
@@ -155,7 +155,7 @@ export function LandingSiteHeader() {
               className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
             >
               <GitHubMark />
-              GitHub Repository
+              Repositori GitHub
             </a>
             <Link
               href={PAGE_ROUTES.SIGN_IN}
@@ -165,7 +165,7 @@ export function LandingSiteHeader() {
                 'mt-2 min-h-11 w-full rounded-xl text-sm font-medium',
               )}
             >
-              Sign in
+              Masuk
             </Link>
           </nav>
         </div>

@@ -11,6 +11,7 @@ const listAllLinksMock = vi.fn();
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(),
   redirect: vi.fn(),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
 }));
 
 vi.mock('@/features/admin-auth/server', () => ({
@@ -100,5 +101,51 @@ describe('AdminInterviewDetailPage', () => {
     expect(webhookTile?.className).not.toContain('col-span-2');
     expect(screen.getByText('12 sesi')).toBeInTheDocument();
     expect(screen.getByText('1 saluran')).toBeInTheDocument();
+  });
+
+  it('positions Edit mode Share and More actions inside the right sidebar slot above Editor Visual & Massal', async () => {
+    getInterviewByIdMock.mockResolvedValueOnce({
+      id: 'iv_1',
+      tenantId: 'org_1',
+      slug: 'survei-pasien',
+      title: 'Survei Pengalaman Pasien',
+      status: 'published',
+      visibility: 'private',
+      activeShareCount: 2,
+      definition: {
+        schemaVersion: 1,
+        slug: 'survei-pasien',
+        title: 'Survei Pengalaman Pasien',
+        locale: 'id-ID',
+        start: 'q1',
+        settings: {
+          maxAnswerSeconds: 90,
+          retentionDays: 365,
+          consent: { version: '1.0', title: 'Persetujuan', body: 'Saya setuju.' },
+          review: { perAnswerConfirm: true, finalReview: true },
+        },
+        questions: [
+          { id: 'q1', type: 'open', prompt: 'Bagaimana layanan?', optional: false, next: 'end' },
+          { id: 'end', type: 'end', title: 'Terima kasih', message: 'Selesai.' },
+        ],
+      },
+    });
+    const ui = await AdminInterviewDetailPage({
+      params: Promise.resolve({ interviewId: 'iv_1' }),
+      searchParams: Promise.resolve({ mode: 'edit' }),
+    });
+    render(<TooltipProvider>{ui}</TooltipProvider>);
+
+    const editorHeading = screen.getByText('Editor Visual & Massal');
+    const sidebarAside = editorHeading.closest('aside');
+    const sidebarColumn = sidebarAside?.parentElement ?? null;
+    expect(sidebarAside).not.toBeNull();
+    expect(sidebarColumn).not.toBeNull();
+
+    const shareButton = screen.getByRole('button', { name: /Bagikan/i });
+    const actionsButton = screen.getByRole('button', { name: /Menu aksi wawancara/i });
+    expect(sidebarColumn).toContainElement(shareButton);
+    expect(sidebarColumn).toContainElement(actionsButton);
+    expect(sidebarAside).not.toContainElement(shareButton);
   });
 });

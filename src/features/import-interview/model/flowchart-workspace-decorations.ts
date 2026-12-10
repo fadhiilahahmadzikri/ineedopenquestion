@@ -72,6 +72,7 @@ export function decorateFlowchartNodes(
     isPreviewing: boolean;
     orientation: FlowchartOrientation;
     nodeViewMode?: FlowchartNodeViewMode;
+    highlightWidth: number;
     flowItState: FlowItState;
     isolatedNodeIds: ReadonlySet<string> | null;
     previewDiff: FlowchartDiffResult | null;
@@ -86,6 +87,7 @@ export function decorateFlowchartNodes(
     connectHoverNodeId,
     isPlaying,
     isPreviewing,
+    highlightWidth,
     flowItState,
     isolatedNodeIds,
     previewDiff,
@@ -100,6 +102,10 @@ export function decorateFlowchartNodes(
   const nextNodes = nodes.map((node) => {
     const isConnectTarget = connectHoverNodeId === node.id;
     const isFlowActive = flowItState.currentNodeId === node.id;
+    const isFlowVisited =
+      isPlaying &&
+      !isFlowActive &&
+      (node.id === FLOWCHART_START_NODE_ID || flowItState.visitedNodeIds.has(node.id));
     const isFlowDimmed =
       isPlaying &&
       node.id !== FLOWCHART_START_NODE_ID &&
@@ -133,8 +139,11 @@ export function decorateFlowchartNodes(
         node.data.isConnectTarget === isConnectTarget &&
         node.data.isFlowPlaying === nextIsFlowPlaying &&
         node.data.isFlowActive === isFlowActive &&
+        node.data.isFlowVisited === isFlowVisited &&
         node.data.isFlowDimmed === nextIsFlowDimmed &&
         node.data.isBranchDimmed === isBranchDimmed &&
+        node.data.isBranchHighlighted === isBranchHighlighted &&
+        node.data.highlightWidth === highlightWidth &&
         node.data.isDiffHighlighted === isDiffHighlighted &&
         node.data.nodeViewMode === nextNodeViewMode &&
         node.data.onToggleFlowIt === nextToggle
@@ -150,8 +159,11 @@ export function decorateFlowchartNodes(
           isConnectTarget,
           isFlowPlaying: nextIsFlowPlaying,
           isFlowActive,
+          isFlowVisited,
           isFlowDimmed: nextIsFlowDimmed,
           isBranchDimmed,
+          isBranchHighlighted,
+          highlightWidth,
           isDiffHighlighted,
           nodeViewMode: nextNodeViewMode,
           onToggleFlowIt: nextToggle,
@@ -173,11 +185,13 @@ export function decorateFlowchartNodes(
       node.data.isDropTarget === nextDropTarget &&
       node.data.isConnectTarget === isConnectTarget &&
       node.data.isFlowActive === isFlowActive &&
+      node.data.isFlowVisited === isFlowVisited &&
       node.data.isFlowLoadingAudio === nextLoadingAudio &&
       node.data.isFlowPlayingAudio === nextPlayingAudio &&
       node.data.isFlowDimmed === isFlowDimmed &&
       node.data.isBranchDimmed === isBranchDimmed &&
       node.data.isBranchHighlighted === isBranchHighlighted &&
+      node.data.highlightWidth === highlightWidth &&
       node.data.diffBadge === diffBadge &&
       node.data.isDiffHighlighted === isDiffHighlighted &&
       node.data.onEditQuestion === nextEdit &&
@@ -196,11 +210,13 @@ export function decorateFlowchartNodes(
         isDropTarget: nextDropTarget,
         isConnectTarget,
         isFlowActive,
+        isFlowVisited,
         isFlowLoadingAudio: nextLoadingAudio,
         isFlowPlayingAudio: nextPlayingAudio,
         isFlowDimmed,
         isBranchDimmed,
         isBranchHighlighted,
+        highlightWidth,
         diffBadge,
         isDiffHighlighted,
         onEditQuestion: nextEdit,

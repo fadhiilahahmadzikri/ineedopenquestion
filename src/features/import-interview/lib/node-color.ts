@@ -107,6 +107,38 @@ export function buildCustomNodeStyleProps(
   };
 }
 
+export type FlowchartHighlightTone =
+  | 'selection'
+  | 'branch'
+  | 'flowActive'
+  | 'flowVisited'
+  | 'diff';
+
+const HIGHLIGHT_TONE_COLORS: Record<FlowchartHighlightTone, { ring: string; halo: string }> = {
+  selection: { ring: 'rgba(56, 189, 248, 0.96)', halo: 'rgba(56, 189, 248, 0.28)' },
+  branch: { ring: 'rgba(56, 189, 248, 0.96)', halo: 'rgba(56, 189, 248, 0.25)' },
+  flowActive: { ring: 'rgba(52, 211, 153, 0.98)', halo: 'rgba(16, 185, 129, 0.30)' },
+  flowVisited: { ring: 'rgba(52, 211, 153, 0.78)', halo: 'rgba(16, 185, 129, 0.18)' },
+  diff: { ring: 'rgba(251, 191, 36, 0.96)', halo: 'rgba(251, 191, 36, 0.28)' },
+};
+
+/**
+ * Scales node highlight ring and outer glow thickness uniformly from global `highlightWidth`.
+ */
+export function buildFlowchartNodeHighlightStyle(
+  tone: FlowchartHighlightTone | null,
+  highlightWidth: number,
+): CSSProperties | undefined {
+  if (!tone) return undefined;
+  const clamped = Math.max(1, Math.min(8, highlightWidth));
+  const ringPx = Math.round(Math.max(1.5, Math.min(4.2, 1 + clamped * 0.4)) * 10) / 10;
+  const haloPx = Math.round((2 + clamped * 1.15) * 10) / 10;
+  const colors = HIGHLIGHT_TONE_COLORS[tone];
+  return {
+    boxShadow: `0 0 0 ${ringPx}px ${colors.ring}, 0 0 0 ${Math.round((ringPx + haloPx) * 10) / 10}px ${colors.halo}`,
+  };
+}
+
 /**
  * Resolves hex tokens for SVG/PNG flowchart exports with consistent custom-color contrast.
  */

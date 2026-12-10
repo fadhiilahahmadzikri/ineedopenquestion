@@ -3,7 +3,11 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export const APP_PUBLIC_INFO = {
   APP_NAME: 'open-question' as const,
-  APP_SUBTITLE: 'Voice Interview & Structured Archive Platform' as const,
+  APP_ALTERNATE_NAME: 'Open Question' as const,
+  APP_SUBTITLE: 'Platform Wawancara Online Tanpa Tatap Muka' as const,
+  SITE_LANGUAGE: 'id' as const,
+  SCHEMA_LANGUAGE: 'id-ID' as const,
+  OG_LOCALE: 'id_ID' as const,
   CANONICAL_ORIGIN: 'https://openquestion.my.id' as const,
   GITHUB_REPO_URL: 'https://github.com/fadhiilahahmadzikri/ineedopenquestion' as const,
   SUPPORT_EMAIL: 'maganghealthcare666@gmail.com' as const,
@@ -13,9 +17,25 @@ export const APP_PUBLIC_INFO = {
   OG_IMAGE_PATH: '/og-image.png' as const,
   OG_IMAGE_WIDTH: 1200 as const,
   OG_IMAGE_HEIGHT: 675 as const,
-  OG_IMAGE_ALT: 'open-question: Open-source voice interview and response archival web application' as const,
+  OG_IMAGE_ALT:
+    'open-question: Platform wawancara online tanpa tatap muka cukup lewat rekaman suara' as const,
   META_DESCRIPTION:
-    'open-question is an open-source voice interview and response archival web application with consent tracking, transcripts, Excel/JSON/ZIP exports, and optional Google Drive archive backup.' as const,
+    'open-question adalah platform wawancara online tanpa tatap muka cukup lewat rekaman suara. Mendukung riset kualitatif, wawancara kerja jarak jauh, penelitian skripsi, survei pelanggan, transkrip otomatis, dan arsip terstruktur.' as const,
+  META_KEYWORDS: [
+    'platform wawancara online',
+    'wawancara suara online',
+    'wawancara tanpa tatap muka',
+    'aplikasi wawancara online',
+    'wawancara kerja jarak jauh',
+    'wawancara kerja asinkron',
+    'riset kualitatif online',
+    'wawancara penelitian skripsi',
+    'kuesioner suara online',
+    'survei responden lewat suara',
+    'rekaman jawaban wawancara',
+    'transkrip wawancara otomatis',
+    'open-question',
+  ] as const,
 } as const;
 
 export const AUDIO_BUCKET_NAME = 'interview-audio' as const;

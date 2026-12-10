@@ -1,0 +1,124 @@
+import { act, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FluidAmbientWave } from './fluid-ambient-wave';
+
+function createMockWebglContext() {
+  const deleteShader = vi.fn();
+  const deleteProgram = vi.fn();
+  const deleteBuffer = vi.fn();
+  const deleteTexture = vi.fn();
+  const drawArrays = vi.fn();
+
+  const gl = {
+    VERTEX_SHADER: 0x8b31,
+    FRAGMENT_SHADER: 0x8b30,
+    COMPILE_STATUS: 0x8b81,
+    LINK_STATUS: 0x8b82,
+    ARRAY_BUFFER: 0x8892,
+    STATIC_DRAW: 0x88e4,
+    FLOAT: 0x1406,
+    TEXTURE0: 0x84c0,
+    TEXTURE_2D: 0x0de1,
+    UNPACK_ALIGNMENT: 0x0cf5,
+    TEXTURE_MIN_FILTER: 0x2801,
+    TEXTURE_MAG_FILTER: 0x2800,
+    TEXTURE_WRAP_S: 0x2802,
+    TEXTURE_WRAP_T: 0x2803,
+    LINEAR: 0x2601,
+    CLAMP_TO_EDGE: 0x812f,
+    RGBA: 0x1908,
+    UNSIGNED_BYTE: 0x1401,
+    BLEND: 0x0be2,
+    ONE: 1,
+    ONE_MINUS_SRC_ALPHA: 0x0303,
+    COLOR_BUFFER_BIT: 0x4000,
+    TRIANGLES: 0x0004,
+    createShader: vi.fn(() => ({})),
+    shaderSource: vi.fn(),
+    compileShader: vi.fn(),
+    getShaderParameter: vi.fn(() => true),
+    deleteShader,
+    createProgram: vi.fn(() => ({})),
+    attachShader: vi.fn(),
+    linkProgram: vi.fn(),
+    getProgramParameter: vi.fn(() => true),
+    deleteProgram,
+    useProgram: vi.fn(),
+    createBuffer: vi.fn(() => ({})),
+    bindBuffer: vi.fn(),
+    bufferData: vi.fn(),
+    deleteBuffer,
+    getAttribLocation: vi.fn(() => 0),
+    enableVertexAttribArray: vi.fn(),
+    vertexAttribPointer: vi.fn(),
+    createTexture: vi.fn(() => ({})),
+    activeTexture: vi.fn(),
+    bindTexture: vi.fn(),
+    pixelStorei: vi.fn(),
+    texParameteri: vi.fn(),
+    texImage2D: vi.fn(),
+    texSubImage2D: vi.fn(),
+    deleteTexture,
+    getUniformLocation: vi.fn(() => ({})),
+    uniform1i: vi.fn(),
+    uniform1f: vi.fn(),
+    uniform2f: vi.fn(),
+    enable: vi.fn(),
+    blendFunc: vi.fn(),
+    clearColor: vi.fn(),
+    clear: vi.fn(),
+    viewport: vi.fn(),
+    drawArrays,
+  };
+
+  return {
+    gl: gl as unknown as WebGLRenderingContext,
+    spies: { deleteShader, deleteProgram, deleteBuffer, deleteTexture, drawArrays },
+  };
+}
+
+describe('FluidAmbientWave', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reveals the soft radial mist fallback when WebGL is unavailable', () => {
+    const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+
+    const { container } = render(<FluidAmbientWave mode="contained" />);
+    const canvas = container.querySelector('canvas');
+    const fallback = container.querySelector('[data-slot="fluid-ambient-fallback"]');
+
+    expect(getContextSpy).toHaveBeenCalledWith('webgl', expect.objectContaining({ alpha: true }));
+    expect(canvas).toHaveClass('hidden');
+    expect(fallback).not.toHaveClass('hidden');
+  });
+
+  it('renders volumetric WebGL frames, handles context loss cleanly, and disposes GPU objects on unmount', () => {
+    const mockGl = createMockWebglContext();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((contextId: string) =>
+      contextId === 'webgl' ? mockGl.gl : null,
+    );
+
+    const { container, unmount } = render(<FluidAmbientWave mode="fixed" />);
+    const canvas = container.querySelector('canvas');
+    const fallback = container.querySelector('[data-slot="fluid-ambient-fallback"]');
+
+    expect(canvas).not.toBeNull();
+    expect(canvas).not.toHaveClass('hidden');
+    expect(fallback).toHaveClass('hidden');
+    expect(mockGl.spies.drawArrays).toHaveBeenCalledWith(mockGl.gl.TRIANGLES, 0, 6);
+
+    act(() => {
+      canvas?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    });
+    expect(canvas).toHaveClass('hidden');
+    expect(fallback).not.toHaveClass('hidden');
+
+    unmount();
+    expect(mockGl.spies.deleteShader).toHaveBeenCalledTimes(2);
+    expect(mockGl.spies.deleteProgram).toHaveBeenCalledTimes(1);
+    expect(mockGl.spies.deleteBuffer).toHaveBeenCalledTimes(1);
+    expect(mockGl.spies.deleteTexture).toHaveBeenCalledTimes(1);
+  });
+});

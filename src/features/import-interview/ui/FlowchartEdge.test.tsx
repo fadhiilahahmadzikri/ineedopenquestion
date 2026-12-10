@@ -2,8 +2,10 @@ import { Position, ReactFlowProvider } from '@xyflow/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/shared/ui/tooltip';
 import { FlowchartCanvasContextMenu } from './FlowchartCanvasContextMenu';
 import { FlowchartQuestionEdge } from './FlowchartEdge';
+import { FLOWCHART_NODE_TYPES } from './FlowchartQuestionNode';
 
 function renderEdgeSvg(props: {
   edgePattern: 'solid' | 'dashed';
@@ -246,5 +248,147 @@ describe('FlowchartEdge rail patterns and animation + edge context menu', () => 
 
     const wideHalo = thickHover.container.querySelector('.oq-edge-halo');
     expect(wideHalo).toHaveAttribute('stroke-width', '6.8');
+  });
+
+  it('scales edge core and halo stroke widths uniformly across isFlowHighlighted and isBranchHighlighted states', () => {
+    const branchView = render(
+      <ReactFlowProvider>
+        <svg>
+          <FlowchartQuestionEdge
+            id="edge:q1:next"
+            source="q1"
+            target="q2"
+            sourceX={0}
+            sourceY={40}
+            targetX={220}
+            targetY={40}
+            sourcePosition={Position.Right}
+            targetPosition={Position.Left}
+            animated={false}
+            data={{
+              sourceHandleKind: 'next',
+              strokeColor: '#38bdf8',
+              orientation: 'horizontal',
+              arrowStyle: 'orthogonal',
+              edgePattern: 'solid',
+              highlightWidth: 6,
+              isBranchHighlighted: true,
+            }}
+          />
+        </svg>
+      </ReactFlowProvider>,
+    );
+
+    expect(branchView.container.querySelector('.oq-edge-halo')).toHaveAttribute('stroke-width', '6.8');
+    const branchPath = branchView.container.querySelector('.react-flow__edge-path') as SVGPathElement;
+    expect(Number.parseFloat(branchPath.style.strokeWidth)).toBeCloseTo(3.9, 2);
+    branchView.unmount();
+
+    const flowView = render(
+      <ReactFlowProvider>
+        <svg>
+          <FlowchartQuestionEdge
+            id="edge:q1:next"
+            source="q1"
+            target="q2"
+            sourceX={0}
+            sourceY={40}
+            targetX={220}
+            targetY={40}
+            sourcePosition={Position.Right}
+            targetPosition={Position.Left}
+            animated={false}
+            data={{
+              sourceHandleKind: 'next',
+              strokeColor: '#38bdf8',
+              orientation: 'horizontal',
+              arrowStyle: 'orthogonal',
+              edgePattern: 'solid',
+              highlightWidth: 6,
+              isFlowHighlighted: true,
+            }}
+          />
+        </svg>
+      </ReactFlowProvider>,
+    );
+
+    expect(flowView.container.querySelector('.oq-edge-halo')).toHaveAttribute('stroke-width', '6.8');
+    const flowPath = flowView.container.querySelector('.react-flow__edge-path') as SVGPathElement;
+    expect(Number.parseFloat(flowPath.style.strokeWidth)).toBeCloseTo(3.9, 2);
+  });
+
+  it('scales question and boundary node rings and outer glow cleanly with global highlightWidth', () => {
+    const QuestionNode = FLOWCHART_NODE_TYPES.question;
+    const BoundaryNode = FLOWCHART_NODE_TYPES.boundary;
+
+    const { container } = render(
+      <TooltipProvider>
+        <ReactFlowProvider>
+          <QuestionNode
+            id="q1"
+            type="question"
+            dragging={false}
+            zIndex={1}
+            selectable
+            deletable
+            selected={false}
+            draggable
+            isConnectable
+            positionAbsoluteX={0}
+            positionAbsoluteY={0}
+            data={{
+              question: {
+                id: 'q1',
+                type: 'open',
+                prompt: 'Ceritakan pengalaman Anda',
+                helper: '',
+                promptAudioUrl: '',
+                optional: false,
+                maxAnswerSeconds: 60,
+                next: 'q2',
+              },
+              orderNumber: 1,
+              promptPreview: 'Ceritakan pengalaman Anda',
+              targetSummary: 'Lanjut ke #2',
+              unreachable: false,
+              isBranchHighlighted: true,
+              highlightWidth: 6,
+            }}
+          />
+          <BoundaryNode
+            id="__flowchart_start__"
+            type="boundary"
+            dragging={false}
+            zIndex={1}
+            selectable={false}
+            deletable={false}
+            selected={false}
+            draggable={false}
+            isConnectable
+            positionAbsoluteX={-200}
+            positionAbsoluteY={0}
+            data={{
+              kind: 'start',
+              label: 'Start Flow',
+              subtitle: 'Mulai alur',
+              isFlowVisited: true,
+              highlightWidth: 6,
+            }}
+          />
+        </ReactFlowProvider>
+      </TooltipProvider>,
+    );
+
+    const questionCard = container.querySelector('[data-testid="flowchart-node-q1"]') as HTMLElement;
+    expect(questionCard).toHaveAttribute('data-highlight-width', '6');
+    expect(questionCard.style.boxShadow).toContain('3.4px');
+    expect(questionCard.style.boxShadow).toContain('12.3px');
+
+    const startCard = container.querySelector(
+      '[data-testid="flowchart-boundary-start"] [data-highlight-width="6"]',
+    ) as HTMLElement | null;
+    expect(startCard).not.toBeNull();
+    expect(startCard!.style.boxShadow).toContain('3.4px');
+    expect(startCard!.style.boxShadow).toContain('12.3px');
   });
 });

@@ -6,6 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: `${APP_PUBLIC_INFO.APP_NAME} · ${APP_PUBLIC_INFO.APP_SUBTITLE}`,
     short_name: APP_PUBLIC_INFO.APP_NAME,
     description: APP_PUBLIC_INFO.META_DESCRIPTION,
+    lang: APP_PUBLIC_INFO.SITE_LANGUAGE,
+    categories: ['productivity', 'business', 'education'],
     start_url: PAGE_ROUTES.HOME,
     display: 'standalone',
     background_color: '#09090b',

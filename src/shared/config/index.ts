@@ -65,6 +65,7 @@ export {
   STT_TIMEOUT_MS,
 } from './constants';
 export { CLERK_DARK_APPEARANCE } from './clerk-appearance';
+export { buildPublicMetadata, type PublicMetadataOptions } from './seo';
 export { getClientEnv, isLiveSttEnabled, type ClientEnv } from './env.client';
 export { API_ROUTES, PAGE_ROUTES } from './routes';
 export {

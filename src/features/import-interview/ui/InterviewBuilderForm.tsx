@@ -63,6 +63,7 @@ interface InterviewBuilderFormProps {
   initialLinkedDestinationIds?: string[];
   editLifecycleMeta?: InterviewEditLifecycleMeta;
   actionsSlot?: ReactNode;
+  sidebarTopSlot?: ReactNode;
   stepperStickyTopClassName?: string;
 }
 
@@ -74,6 +75,7 @@ export function InterviewBuilderForm({
   initialLinkedDestinationIds = [],
   editLifecycleMeta,
   actionsSlot,
+  sidebarTopSlot,
   stepperStickyTopClassName,
 }: InterviewBuilderFormProps) {
   const router = useRouter();
@@ -402,8 +404,22 @@ export function InterviewBuilderForm({
           </Tabs>
         </div>
 
-        {isCompactBuilder ? (
+        {!isCompactBuilder ? (
+          <div className="hidden lg:block">
+            {sidebarTopSlot ? (
+              <div className="mb-2 flex h-14 items-center justify-end gap-2">{sidebarTopSlot}</div>
+            ) : (
+              <div aria-hidden="true" className="hidden lg:block lg:h-16" />
+            )}
+            <InterviewBuilderSidebarAside
+              onOpenJsonModal={() => setJsonModalOpen(true)}
+              onOpenFlowchart={() => setFlowchartOpen(true)}
+              {...publishControlsProps}
+            />
+          </div>
+        ) : (
           <>
+            {sidebarTopSlot}
             <InterviewBuilderMobileDrawer
               open={mobileDrawerOpen}
               onOpenChange={setMobileDrawerOpen}
@@ -429,12 +445,6 @@ export function InterviewBuilderForm({
               editLifecycleMeta={editLifecycleMeta}
             />
           </>
-        ) : (
-          <InterviewBuilderSidebarAside
-            onOpenJsonModal={() => setJsonModalOpen(true)}
-            onOpenFlowchart={() => setFlowchartOpen(true)}
-            {...publishControlsProps}
-          />
         )}
       </form>
 

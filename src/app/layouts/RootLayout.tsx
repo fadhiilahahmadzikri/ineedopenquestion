@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 import type { ReactNode } from 'react';
-import { APP_PUBLIC_INFO, CLERK_DARK_APPEARANCE, PAGE_ROUTES } from '@/shared/config';
+import {
+  APP_PUBLIC_INFO,
+  buildPublicMetadata,
+  CLERK_DARK_APPEARANCE,
+  PAGE_ROUTES,
+} from '@/shared/config';
 import { fontVariables } from '../fonts';
 import { Providers } from './Providers';
 import '../styles/globals.css';
@@ -13,12 +18,17 @@ const ROOT_TITLE = `${APP_PUBLIC_INFO.APP_NAME} · ${APP_PUBLIC_INFO.APP_SUBTITL
 export const metadata: Metadata = {
   metadataBase: new URL(APP_PUBLIC_INFO.CANONICAL_ORIGIN),
   applicationName: APP_PUBLIC_INFO.APP_NAME,
-  title: {
-    default: ROOT_TITLE,
-    template: `%s · ${APP_PUBLIC_INFO.APP_NAME}`,
-  },
-  description: APP_PUBLIC_INFO.META_DESCRIPTION,
-  alternates: { canonical: PAGE_ROUTES.HOME },
+  authors: [{ name: APP_PUBLIC_INFO.APP_NAME, url: APP_PUBLIC_INFO.CANONICAL_ORIGIN }],
+  creator: APP_PUBLIC_INFO.APP_NAME,
+  publisher: APP_PUBLIC_INFO.APP_NAME,
+  ...buildPublicMetadata({
+    title: {
+      default: ROOT_TITLE,
+      template: `%s · ${APP_PUBLIC_INFO.APP_NAME}`,
+    },
+    socialTitle: ROOT_TITLE,
+    canonicalPath: PAGE_ROUTES.HOME,
+  }),
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
@@ -31,29 +41,6 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: '/apple-icon.png', type: 'image/png' }],
     shortcut: [APP_PUBLIC_INFO.BRAND_ICON_PATH],
-  },
-  robots: { index: true, follow: true },
-  openGraph: {
-    type: 'website',
-    locale: 'id_ID',
-    siteName: APP_PUBLIC_INFO.APP_NAME,
-    url: APP_PUBLIC_INFO.CANONICAL_ORIGIN,
-    title: ROOT_TITLE,
-    description: APP_PUBLIC_INFO.META_DESCRIPTION,
-    images: [
-      {
-        url: APP_PUBLIC_INFO.OG_IMAGE_PATH,
-        width: APP_PUBLIC_INFO.OG_IMAGE_WIDTH,
-        height: APP_PUBLIC_INFO.OG_IMAGE_HEIGHT,
-        alt: APP_PUBLIC_INFO.OG_IMAGE_ALT,
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: ROOT_TITLE,
-    description: APP_PUBLIC_INFO.META_DESCRIPTION,
-    images: [APP_PUBLIC_INFO.OG_IMAGE_PATH],
   },
   ...(googleSiteVerification ? { verification: { google: googleSiteVerification } } : {}),
 };
@@ -75,7 +62,11 @@ export function RootLayout({ children }: { children: ReactNode }) {
       signUpFallbackRedirectUrl={PAGE_ROUTES.SHARED}
       afterSignOutUrl={PAGE_ROUTES.HOME}
     >
-      <html lang="en" className={`${fontVariables} dark`} suppressHydrationWarning>
+      <html
+        lang={APP_PUBLIC_INFO.SITE_LANGUAGE}
+        className={`${fontVariables} dark`}
+        suppressHydrationWarning
+      >
         <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
           <Providers>{children}</Providers>
         </body>

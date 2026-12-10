@@ -2,14 +2,8 @@
 
 import { memo, useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import {
-  CheckCircle2Icon,
-  PaletteIcon,
-  PencilIcon,
-  PlayIcon,
-  SquareIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { PaletteIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Badge } from '@/shared/ui/badge';
@@ -17,16 +11,18 @@ import { Button } from '@/shared/ui/button';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
-import { buildCustomNodeStyleProps } from '../lib/node-color';
+import {
+  buildCustomNodeStyleProps,
+  buildFlowchartNodeHighlightStyle,
+  type FlowchartHighlightTone,
+} from '../lib/node-color';
 import {
   getFlowchartNodeShapeDescriptor,
   resolveEffectiveNodeShape,
 } from '../lib/node-shape';
 import { useFlowItSpectrum } from '../model/flow-it-spectrum-context';
-import type {
-  FlowchartBoundaryNode,
-  FlowchartQuestionNode,
-} from '../model/interview-flowchart';
+import type { FlowchartQuestionNode } from '../model/interview-flowchart';
+import { FlowchartBoundaryNodeCard } from './FlowchartBoundaryNode';
 
 function NodeCardInlineSpectrum() {
   const levels = useFlowItSpectrum();
@@ -40,126 +36,6 @@ function NodeCardInlineSpectrum() {
     />
   );
 }
-
-const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
-  data,
-  selected,
-}: NodeProps<FlowchartBoundaryNode>) {
-  const isStart = data.kind === 'start';
-  const isVertical = data.orientation === 'vertical';
-  const isConnectTarget = Boolean(data.isConnectTarget);
-  const isFlowPlaying = Boolean(data.isFlowPlaying);
-  const isFlowActive = Boolean(data.isFlowActive);
-  const isFlowDimmed = Boolean(data.isFlowDimmed);
-  const isBranchDimmed = Boolean(data.isBranchDimmed);
-  const isDiffHighlighted = Boolean(data.isDiffHighlighted);
-  const visuallyDimmed = isFlowDimmed || isBranchDimmed;
-
-  return (
-    <Tooltip>
-      <div
-        data-shape="pill"
-        data-testid={isStart ? 'flowchart-boundary-start' : 'flowchart-boundary-end'}
-        className={cn(
-          'relative w-[132px] transition-opacity',
-          visuallyDimmed && 'pointer-events-none opacity-30 grayscale',
-        )}
-      >
-        {isConnectTarget ? (
-          <div className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-sky-700 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
-            Lepas di sini
-          </div>
-        ) : null}
-
-        <TooltipTrigger
-          render={
-            <div
-              className={cn(
-                'relative flex h-[44px] w-[132px] items-center gap-2 rounded-full bg-surface-tray px-3 py-2 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] transition-[box-shadow,opacity]',
-                isDiffHighlighted && 'oq-diff-flicker-node ring-2 ring-sky-400',
-                isFlowActive
-                  ? 'ring-2 ring-emerald-400 shadow-[0_0_0_4px_rgba(16,185,129,0.22)]'
-                  : isConnectTarget
-                    ? 'ring-2 ring-sky-400 shadow-[0_0_0_4px_oklch(0.6_0.19_255/22%)]'
-                    : selected
-                      ? 'ring-2 ring-sky-400 shadow-[0_0_0_3px_rgba(56,189,248,0.22)]'
-                      : isStart
-                        ? 'ring-sky-500/45'
-                        : 'ring-indigo-400/40',
-              )}
-            />
-          }
-        >
-          {!isStart ? (
-            <Handle
-              type="target"
-              position={isVertical ? Position.Top : Position.Left}
-              aria-label="Titik masuk Selesai"
-              className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
-            />
-          ) : null}
-
-          {isStart ? (
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                data.onToggleFlowIt?.();
-              }}
-              aria-label={
-                isFlowPlaying
-                  ? 'Hentikan simulasi alur (Flow It)'
-                  : 'Putar simulasi alur (Flow It)'
-              }
-              title={isFlowPlaying ? 'Stop Flow It' : 'Flow It'}
-              className={cn(
-                'nodrag nopan inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400',
-                isFlowPlaying
-                  ? 'bg-rose-500/22 text-rose-700 hover:bg-rose-500/32 dark:text-rose-300'
-                  : 'bg-sky-500/20 text-sky-700 hover:bg-sky-500/32 dark:text-sky-300',
-              )}
-            >
-              {isFlowPlaying ? (
-                <SquareIcon className="size-2.5 fill-current" aria-hidden="true" />
-              ) : (
-                <PlayIcon className="size-3 fill-current" aria-hidden="true" />
-              )}
-            </button>
-          ) : (
-            <span
-              className={cn(
-                'inline-flex size-5 shrink-0 items-center justify-center rounded-md',
-                isFlowActive
-                  ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
-                  : 'bg-muted text-muted-foreground',
-              )}
-            >
-              <CheckCircle2Icon className="size-3" aria-hidden="true" />
-            </span>
-          )}
-          <span className="min-w-0 truncate text-xs font-semibold leading-tight text-foreground">
-            {data.label}
-          </span>
-
-          {isStart ? (
-            <Handle
-              type="source"
-              id="start"
-              position={isVertical ? Position.Bottom : Position.Right}
-              aria-label="Titik keluar Mulai"
-              className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
-            />
-          ) : null}
-        </TooltipTrigger>
-      </div>
-      <TooltipContent side="top" sideOffset={8}>
-        {data.subtitle}
-      </TooltipContent>
-    </Tooltip>
-  );
-});
 
 const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
   data,
@@ -179,16 +55,19 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     isConnectTarget,
     isFlowDimmed,
     isFlowActive,
+    isFlowVisited,
     isFlowLoadingAudio,
     isFlowPlayingAudio,
     isBranchDimmed,
     isBranchHighlighted,
+    highlightWidth: rawHighlightWidth,
     diffBadge,
     isDiffHighlighted,
     onEditQuestion,
     onDeleteQuestion,
     onOpenColorPicker,
   } = data;
+  const highlightWidth = rawHighlightWidth ?? FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_DEFAULT_PX;
   const isVertical = orientation === 'vertical';
   const isSimpleView = data.nodeViewMode === 'simple';
   const fullPromptText = question.prompt.trim() || '(Pertanyaan belum ditulis)';
@@ -201,10 +80,23 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
   const canDelete = totalQuestions > 1;
   const [tooltipOpen, setTooltipOpen] = useState(false);
 
+  const highlightTone: FlowchartHighlightTone | null = isDiffHighlighted
+    ? 'diff'
+    : isFlowActive
+      ? 'flowActive'
+      : isFlowVisited
+        ? 'flowVisited'
+        : isBranchHighlighted || isDropTarget || isConnectTarget
+          ? 'branch'
+          : selected
+            ? 'selection'
+            : null;
+  const highlightStyle = buildFlowchartNodeHighlightStyle(highlightTone, highlightWidth);
+
   const shelterTone = isDisabled ? 'neutral' : isBinary ? 'warning' : 'sky';
   const { cardStyle, shelterStyle } = buildCustomNodeStyleProps(question.nodeColor, {
     isDisabled: isDisabled || isBranchDimmed,
-    isHighlighted: Boolean(selected || isFlowActive || isBranchHighlighted || isDiffHighlighted),
+    isHighlighted: Boolean(highlightTone),
   });
   const isDetached = Boolean(unreachable || hasDetachedOutgoing);
   const subStatusLabel = isDisabled
@@ -247,21 +139,13 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
               data-testid={`flowchart-node-${question.id}`}
               data-shape={nodeShape}
               data-view-mode={isSimpleView ? 'simple' : 'standard'}
+              data-highlight-width={highlightTone ? highlightWidth : undefined}
+              style={highlightStyle}
               className={cn(
                 'relative w-[224px] rounded-xl bg-surface-tray p-1 ring-1 transition-[box-shadow,opacity]',
-                isDiffHighlighted
-                  ? 'oq-diff-flicker-node ring-2 ring-amber-400'
-                  : isFlowActive
-                    ? 'ring-2 ring-emerald-400 shadow-[0_0_0_4px_rgba(16,185,129,0.24)]'
-                    : isBranchHighlighted
-                      ? 'ring-2 ring-sky-400 shadow-[0_0_0_3px_rgba(56,189,248,0.22)]'
-                      : isDropTarget
-                        ? 'ring-2 ring-primary shadow-[0_0_0_4px_oklch(0.6_0.19_255/20%)]'
-                        : isConnectTarget
-                          ? 'ring-2 ring-sky-400 shadow-[0_0_0_4px_oklch(0.6_0.19_255/24%)]'
-                          : selected
-                            ? 'ring-2 ring-sky-400 shadow-[0_0_0_3px_rgba(56,189,248,0.24)]'
-                            : 'ring-border/80 shadow-[var(--shadow-clerk-tray)] hover:ring-sky-400/40',
+                isDiffHighlighted && 'oq-diff-flicker-node',
+                !highlightTone &&
+                  'ring-border/80 shadow-[var(--shadow-clerk-tray)] hover:ring-sky-400/40',
                 isDisabled && 'opacity-55',
               )}
             />

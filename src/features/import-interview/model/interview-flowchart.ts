@@ -62,10 +62,12 @@ interface FlowchartQuestionNodeData extends Record<string, unknown> {
   isConnectTarget?: boolean;
   isFlowDimmed?: boolean;
   isFlowActive?: boolean;
+  isFlowVisited?: boolean;
   isFlowLoadingAudio?: boolean;
   isFlowPlayingAudio?: boolean;
   isBranchDimmed?: boolean;
   isBranchHighlighted?: boolean;
+  highlightWidth?: number;
   diffBadge?: string;
   isDiffHighlighted?: boolean;
   onEditQuestion?: (questionId: string) => void;
@@ -82,8 +84,11 @@ interface FlowchartBoundaryNodeData extends Record<string, unknown> {
   isConnectTarget?: boolean;
   isFlowPlaying?: boolean;
   isFlowActive?: boolean;
+  isFlowVisited?: boolean;
   isFlowDimmed?: boolean;
   isBranchDimmed?: boolean;
+  isBranchHighlighted?: boolean;
+  highlightWidth?: number;
   isDiffHighlighted?: boolean;
   onToggleFlowIt?: () => void;
 }

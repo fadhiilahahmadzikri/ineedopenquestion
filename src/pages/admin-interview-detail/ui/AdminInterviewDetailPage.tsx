@@ -114,18 +114,6 @@ export async function AdminInterviewDetailPage({
           />
           <div className="flex shrink-0 items-center gap-2">
             <LiveInterviewBadge interviewId={interview.id} />
-            {isEditMode ? (
-              <AdminInterviewDetailHeaderActions
-                interviewId={interview.id}
-                slug={interview.slug}
-                title={interview.title}
-                status={interview.status}
-                visibility={interview.visibility}
-                activeShareCount={interview.activeShareCount}
-                sessionCount={allSessionsCount.totalCount}
-                isEditMode
-              />
-            ) : null}
           </div>
         </div>
       </div>
@@ -179,6 +167,18 @@ export async function AdminInterviewDetailPage({
           existingSessionCount={allSessionsCount.totalCount}
           availableDestinations={destinations}
           initialLinkedDestinationIds={linkedDestinationIds}
+          sidebarTopSlot={
+            <AdminInterviewDetailHeaderActions
+              interviewId={interview.id}
+              slug={interview.slug}
+              title={interview.title}
+              status={interview.status}
+              visibility={interview.visibility}
+              activeShareCount={interview.activeShareCount}
+              sessionCount={allSessionsCount.totalCount}
+              isEditMode
+            />
+          }
           editLifecycleMeta={{
             status: interview.status,
             visibility: interview.visibility,

@@ -44,7 +44,7 @@ export function LandingHeroCard() {
           <div className="relative z-10 mx-auto grid w-full max-w-[1140px] grid-cols-1 items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="flex max-w-[640px] flex-col items-start gap-5 text-left">
               <h1 className="text-3xl leading-[1.06] font-semibold tracking-tight text-white text-balance sm:text-5xl md:text-[52px]">
-                Ceritakan pendapatmu lewat suara, selesai dalam hitungan menit
+                Wawancara online, tanpa tatap muka. Cukup lewat rekaman suara.
               </h1>
 
               <p className="max-w-[560px] text-sm leading-relaxed text-white/85 sm:text-base md:text-lg">

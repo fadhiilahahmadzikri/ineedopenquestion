@@ -5,9 +5,11 @@ export {
 } from './api/interview-access.server';
 export {
   getPublicInterviewSeoMetadataBySlug,
+  listPublicInterviewSitemapEntries,
   listPublicPublishedInterviews,
   type ListPublicInterviewsFilter,
   type PublicInterviewSeoMetadata,
+  type PublicInterviewSitemapEntry,
 } from './api/interview-public.server';
 export {
   deleteInterviewGraphTx,

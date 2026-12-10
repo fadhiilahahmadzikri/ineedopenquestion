@@ -53,12 +53,6 @@ function softCeiling(value: number, ceiling: number): number {
   return ceiling * Math.tanh(value / ceiling);
 }
 
-interface CrestBeamStyle {
-  alpha: number;
-  widthPx: number;
-  glowPx: number;
-}
-
 function createSmokePlumes(count: number): SmokePlume[] {
   return Array.from({ length: count }, (_, idx) => ({
     x: (idx + 0.5) / count,
@@ -84,7 +78,6 @@ function drawLiquidWave(
   phaseOffset: number,
   t: number,
   enableBlur: boolean,
-  crestBeam?: CrestBeamStyle,
 ) {
   ctx.save();
   const useCpuBlur = enableBlur && 'filter' in ctx;
@@ -139,37 +132,6 @@ function drawLiquidWave(
   }
   ctx.fillStyle = grad;
   ctx.fill();
-
-  if (crestBeam && crestBeam.alpha > 0.02) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    if ('filter' in ctx) {
-      ctx.filter = 'none';
-    }
-    if (enableBlur && crestBeam.glowPx > 0) {
-      ctx.shadowBlur = crestBeam.glowPx;
-      ctx.shadowColor = `rgba(125, 226, 255, ${Math.min(0.95, crestBeam.alpha * 1.1)})`;
-    }
-    ctx.beginPath();
-    ctx.moveTo(-edgePad, first.y);
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[i];
-      const p1 = pts[i + 1];
-      if (!p0 || !p1) continue;
-      const cx1 = p0.x + (p1.x - p0.x) * 0.52;
-      const cx2 = p0.x + (p1.x - p0.x) * 0.48;
-      ctx.bezierCurveTo(cx1, p0.y, cx2, p1.y, p1.x, p1.y);
-    }
-    ctx.lineTo(width + edgePad, last.y);
-    const beamGrad = ctx.createLinearGradient(0, 0, width, 0);
-    beamGrad.addColorStop(0.0, `rgba(96, 165, 250, ${crestBeam.alpha * 0.45})`);
-    beamGrad.addColorStop(0.5, `rgba(224, 253, 255, ${crestBeam.alpha})`);
-    beamGrad.addColorStop(1.0, `rgba(96, 165, 250, ${crestBeam.alpha * 0.45})`);
-    ctx.strokeStyle = beamGrad;
-    ctx.lineWidth = crestBeam.widthPx;
-    ctx.stroke();
-    ctx.restore();
-  }
 
   ctx.restore();
 }
@@ -407,11 +369,6 @@ export class FluidWaveRenderer {
       1.1,
       t,
       enableBlur,
-      {
-        alpha: beamAlpha * 0.55,
-        widthPx: 1.35,
-        glowPx: 10 + energy * 10,
-      },
     );
 
     drawLiquidWave(
@@ -431,11 +388,6 @@ export class FluidWaveRenderer {
       0.35,
       t,
       enableBlur,
-      {
-        alpha: beamAlpha * 0.95,
-        widthPx: active ? 2.1 : 1.5,
-        glowPx: 14 + energy * 16,
-      },
     );
 
     for (let i = 0; i < this.lobeCount; i++) {
@@ -458,11 +410,6 @@ export class FluidWaveRenderer {
       0,
       t,
       enableBlur,
-      {
-        alpha: Math.min(0.92, beamAlpha * 0.8),
-        widthPx: 1.4,
-        glowPx: 8 + energy * 10,
-      },
     );
 
     if (!options.withBackdrop) {

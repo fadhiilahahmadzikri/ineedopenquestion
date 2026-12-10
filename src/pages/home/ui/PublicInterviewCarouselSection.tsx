@@ -35,13 +35,15 @@ import { PublicCarouselCardsSkeleton } from '@/widgets/page-skeletons';
 interface PublicInterviewCarouselSectionProps {
   initialCatalog: PublicInterviewCatalogResult;
   initialError?: string | null;
+  initialQuery?: string;
 }
 
 export function PublicInterviewCarouselSection({
   initialCatalog,
   initialError = null,
+  initialQuery = '',
 }: PublicInterviewCarouselSectionProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [catalog, setCatalog] = useState<PublicInterviewCatalogResult>(initialCatalog);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
@@ -305,7 +307,7 @@ export function PublicInterviewCarouselSection({
                             </span>
                           </div>
                           <Badge variant="squircleNeutral">
-                            {item.locale === 'en-US' ? 'English' : 'Indonesia'}
+                            {item.locale === 'en-US' ? 'Bahasa Inggris' : 'Bahasa Indonesia'}
                           </Badge>
                         </div>
 

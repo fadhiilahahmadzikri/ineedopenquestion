@@ -61,7 +61,13 @@ const FAQ_ITEMS = [
     id: 'no-account',
     question: 'Apakah narasumber harus membuat akun atau login dulu untuk ikut wawancara?',
     answer:
-      'Tidak perlu. Responden cukup memilih kartu wawancara dari nama pembuat di beranda, membaca pemberitahuan izin, lalu langsung menjawab lewat suara.',
+      'Tidak perlu. Responden cukup memilih kartu wawancara dari nama penyelenggara di beranda atau membuka tautan undangan, membaca pemberitahuan izin, lalu langsung menjawab lewat rekaman suara.',
+  },
+  {
+    id: 'use-cases',
+    question: 'Untuk skenario apa saja platform wawancara online open-question cocok digunakan?',
+    answer:
+      'open-question digunakan untuk wawancara penelitian skripsi atau riset kualitatif, penyaringan kandidat kerja jarak jauh secara asinkron, survei kepuasan pelanggan, serta dokumentasi umpan balik komunitas tanpa harus menjadwalkan tatap muka.',
   },
   {
     id: 'find-creator',
@@ -73,22 +79,25 @@ const FAQ_ITEMS = [
     id: 'voice-result',
     question: 'Apa bentuk hasil akhir yang diterima penyelenggara wawancara?',
     answer:
-      'Penyelenggara menerima rekaman suara asli beserta transkrip jawaban yang sudah tertata per pertanyaan agar mudah didengar ulang maupun diunduh.',
+      'Penyelenggara menerima rekaman suara asli beserta transkrip otomatis yang tertata per pertanyaan agar mudah didengar ulang, ditinjau, maupun diekspor ke Excel, JSON, dan ZIP.',
   },
   {
     id: 'google-drive-scope',
     question: 'Mengapa penyelenggara bisa menghubungkan Google Drive di panel admin?',
     answer:
-      'Koneksi Google Drive bersifat opsional bagi penyelenggara untuk mencadangkan paket arsip wawancara ke folder pribadinya melalui izin folder khusus drive.file tanpa mengakses file pribadi lain.',
+      'Koneksi Google Drive bersifat opsional bagi penyelenggara untuk mencadangkan paket arsip wawancara ke folder pribadinya melalui izin folder khusus drive.file tanpa membaca berkas pribadi lain.',
   },
 ] as const;
 
-export async function HomePage() {
+export async function HomePage({ initialQuery = '' }: { initialQuery?: string } = {}) {
   let initialCatalog: PublicInterviewCatalogResult = { items: [], organizers: [] };
   let initialError: string | null = null;
 
   try {
-    initialCatalog = await listPublicPublishedInterviews({ limit: 48 });
+    initialCatalog = await listPublicPublishedInterviews({
+      query: initialQuery || undefined,
+      limit: 48,
+    });
   } catch {
     initialError =
       'Katalog wawancara belum dapat dimuat dari database saat ini. Coba muat ulang beberapa saat lagi.';
@@ -96,7 +105,7 @@ export async function HomePage() {
 
   return (
     <div className="relative flex min-h-svh w-full flex-col overflow-x-clip bg-background">
-      <LandingSeoJsonLd faqItems={FAQ_ITEMS} />
+      <LandingSeoJsonLd faqItems={FAQ_ITEMS} publicInterviews={initialCatalog.items} />
       <DotBackdrop />
       <LandingSiteHeader />
 
@@ -106,6 +115,7 @@ export async function HomePage() {
         <PublicInterviewCarouselSection
           initialCatalog={initialCatalog}
           initialError={initialError}
+          initialQuery={initialQuery}
         />
 
         <RailSection id="workflow" className="pb-6 md:pb-8">
@@ -154,19 +164,19 @@ export async function HomePage() {
 
               <div id="privacy-archive" className="flex flex-col justify-center gap-3 p-6 md:p-8">
                 <h3 className="text-base font-semibold tracking-tight text-foreground">
-                  Arsip hasil wawancara &amp; Google APIs compliance
+                  Arsip hasil wawancara &amp; kepatuhan privasi Google
                 </h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> is an open-source voice interview and
-                  response archival web application. Penyelenggara menerima rekaman suara beserta
-                  ringkasan transkrip yang siap dibaca maupun diunduh dalam bentuk dokumen kerja
-                  dan arsip terstruktur.
+                  <strong>{APP_PUBLIC_INFO.APP_NAME}</strong> adalah platform wawancara suara online
+                  dan arsip respons open-source berbasis web untuk riset kualitatif, rekrutmen jarak
+                  jauh, serta evaluasi layanan. Penyelenggara menerima rekaman suara dan transkrip
+                  terstruktur yang siap diunduh menjadi dokumen kerja.
                 </p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Opsional bagi penyelenggara yang menghubungkan Google Drive, aplikasi hanya
                   meminta izin folder khusus <code>drive.file</code> dan tidak pernah membaca atau
-                  mengubah berkas lain, serta melarang keras konten non-konsensual maupun
-                  Non-Consensual Intimate Imagery (NCII).
+                  mengubah berkas lain, serta melarang keras konten non-konsensual maupun konten
+                  intim non-konsensual / Non-Consensual Intimate Imagery (NCII).
                 </p>
               </div>
             </div>
@@ -238,19 +248,19 @@ export async function HomePage() {
                 href={PAGE_ROUTES.PRIVACY}
                 className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
               >
-                Privacy Policy
+                Kebijakan Privasi
               </Link>
               <Link
                 href={PAGE_ROUTES.TERMS}
                 className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
               >
-                Terms of Service
+                Ketentuan Layanan
               </Link>
               <Link
                 href={PAGE_ROUTES.SIGN_IN}
                 className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
               >
-                Sign in
+                Masuk
               </Link>
             </nav>
           </div>

@@ -28,6 +28,14 @@ export {
   type FluidPointerState,
   type FluidRenderOptions,
 } from './fluid-wave-renderer';
+export {
+  FluidWaveSimulation,
+  encodeWaveTextureRgba,
+  type FluidFrameUniforms,
+  type FluidSimulationOptions,
+} from './fluid-wave-physics';
+export { FluidWebglRenderer } from './fluid-webgl-renderer';
+export { FLUID_SOFT_SMOKE_CONFIG, type FluidCurveMode } from './fluid-webgl-shaders';
 export { isSpeechEngineAvailable } from './engine-registry';
 export type { CaptureStrategy, DegradeReason } from './errors';
 export {

@@ -99,10 +99,10 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
   const roundStroke = (val: number) => Math.round(val * 100) / 100;
   const haloStrokeWidth = roundStroke(2 + highlightWidth * 0.8 + (isFlickerActive ? 1.5 : 0));
   const edgeStrokeWidth = roundStroke(
-    highlighted ? Math.min(2.8, 1.8 + highlightWidth * 0.14) : 1.75,
+    highlighted ? Math.min(4.6, 1.8 + highlightWidth * 0.35) : 1.75,
   );
-  const beamGlowWidth = roundStroke(2 + highlightWidth * 0.6);
-  const beamCoreWidth = roundStroke(1.4 + Math.min(0.8, highlightWidth * 0.1));
+  const beamGlowWidth = roundStroke(2 + highlightWidth * 0.7);
+  const beamCoreWidth = roundStroke(1.4 + Math.min(0.9, highlightWidth * 0.12));
   const labelZIndex = highlighted ? 30 : 1;
   const pillColors = resolveEdgePillColors(edgeStroke);
   const pillOpacity = isFlickerDimmed ? 0.28 : isDimmed ? 0.36 : 1;
@@ -156,7 +156,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
           d={edgePath}
           fill="none"
           stroke={isDiffHighlighted ? '#fbbf24' : edgeStroke}
-          strokeOpacity={isFlickerActive ? 0.45 : 0.24}
+          strokeOpacity={isFlickerActive ? 0.55 : 0.36}
           strokeWidth={haloStrokeWidth}
           strokeLinecap="round"
           pointerEvents="none"

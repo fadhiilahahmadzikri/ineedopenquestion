@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getPublicInterviewSeoMetadataBySlug } from '@/entities/interview/server';
-import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
+import { APP_PUBLIC_INFO, PAGE_ROUTES, buildPublicMetadata } from '@/shared/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,36 +29,17 @@ export async function generateMetadata({
   const pageTitle = `${info.title} · ${info.organizerName}`;
   const pageDescription =
     info.description?.trim() ||
-    `Ikuti sesi wawancara suara "${info.title}" oleh ${info.organizerName} di ${APP_PUBLIC_INFO.APP_NAME}.`;
+    `Ikuti sesi wawancara suara online "${info.title}" oleh ${info.organizerName} di ${APP_PUBLIC_INFO.APP_NAME}.`;
   const canonicalPath = PAGE_ROUTES.INTERVIEW_LANDING(info.slug);
 
-  return {
+  return buildPublicMetadata({
     title: pageTitle,
+    socialTitle: `${pageTitle} · ${APP_PUBLIC_INFO.APP_NAME}`,
     description: pageDescription,
-    alternates: { canonical: canonicalPath },
-    robots: { index: true, follow: true },
-    openGraph: {
-      type: 'website',
-      url: `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}${canonicalPath}`,
-      siteName: APP_PUBLIC_INFO.APP_NAME,
-      title: `${pageTitle} · ${APP_PUBLIC_INFO.APP_NAME}`,
-      description: pageDescription,
-      images: [
-        {
-          url: APP_PUBLIC_INFO.OG_IMAGE_PATH,
-          width: APP_PUBLIC_INFO.OG_IMAGE_WIDTH,
-          height: APP_PUBLIC_INFO.OG_IMAGE_HEIGHT,
-          alt: `${info.title} - ${info.organizerName}`,
-        },
-      ],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: `${pageTitle} · ${APP_PUBLIC_INFO.APP_NAME}`,
-      description: pageDescription,
-      images: [APP_PUBLIC_INFO.OG_IMAGE_PATH],
-    },
-  };
+    canonicalPath,
+    extraKeywords: [info.title, info.organizerName, 'sesi wawancara online', 'wawancara suara'],
+    imageAlt: `${info.title} · ${info.organizerName}`,
+  });
 }
 
 export { InterviewLandingPage as default } from '@/pages/interview-landing';
