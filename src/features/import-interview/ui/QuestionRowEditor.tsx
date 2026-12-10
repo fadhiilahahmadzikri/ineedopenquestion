@@ -2,17 +2,32 @@
 
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVerticalIcon, PencilIcon, Trash2Icon, Volume2Icon } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  GripVerticalIcon,
+  MoreVerticalIcon,
+  PencilIcon,
+  PowerIcon,
+  Trash2Icon,
+  Volume2Icon,
+} from 'lucide-react';
 import { useLongPress } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
-import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AnimatedSuccessCheck } from '@/shared/ui/animated-success-check';
 import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { MilestoneTreeItem } from '@/shared/ui/milestone-tree';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
-import { Switch } from '@/shared/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { BuilderQuestion } from '../model/builder';
 
 export type QuestionBulkSrtStatus = 'idle' | 'processing' | 'done' | 'error';
@@ -150,7 +165,6 @@ export function QuestionRowEditor({
           >
             <p className="truncate text-sm font-medium text-foreground">{preview}</p>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="squircleNeutral">{q.id}</Badge>
               <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
                 {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
               </Badge>
@@ -176,17 +190,6 @@ export function QuestionRowEditor({
               />
             ) : (
               <>
-                <div className="flex items-center px-1">
-                  <Switch
-                    checked={!isDisabled}
-                    onCheckedChange={(checked) => onToggleActive?.(Boolean(checked))}
-                    aria-label={
-                      isDisabled
-                        ? `Aktifkan pertanyaan ${idx + 1}`
-                        : `Nonaktifkan pertanyaan ${idx + 1}`
-                    }
-                  />
-                </div>
                 <button
                   type="button"
                   disabled={dragDisabled}
@@ -197,7 +200,7 @@ export function QuestionRowEditor({
                       : 'Seret untuk mengubah urutan'
                   }
                   className={cn(
-                    'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none',
+                    'inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none max-md:size-11',
                     'hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
                     dragDisabled
                       ? 'cursor-not-allowed opacity-35'
@@ -208,18 +211,51 @@ export function QuestionRowEditor({
                 >
                   <GripVerticalIcon className="size-4" aria-hidden="true" />
                 </button>
-                <ActionIconButton
-                  label="Ubah pertanyaan"
-                  onClick={onOpenEditor}
-                  icon={<PencilIcon className="size-4" aria-hidden="true" />}
-                />
-                <ActionIconButton
-                  label="Hapus pertanyaan"
-                  disabled={!canDelete}
-                  onClick={onRequestDelete}
-                  className="text-muted-foreground hover:text-destructive"
-                  icon={<Trash2Icon className="size-4" aria-hidden="true" />}
-                />
+                <DropdownMenu>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Opsi pertanyaan ${idx + 1}`}
+                            />
+                          }
+                        />
+                      }
+                    >
+                      <MoreVerticalIcon className="size-4" aria-hidden="true" />
+                    </TooltipTrigger>
+                    <TooltipContent>Opsi pertanyaan</TooltipContent>
+                  </Tooltip>
+
+                  <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuItem onClick={onOpenEditor}>
+                      <PencilIcon aria-hidden="true" />
+                      Ubah pertanyaan
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onToggleActive?.(isDisabled)}>
+                      {isDisabled ? (
+                        <CheckCircle2Icon aria-hidden="true" />
+                      ) : (
+                        <PowerIcon aria-hidden="true" />
+                      )}
+                      {isDisabled ? 'Aktifkan pertanyaan' : 'Nonaktifkan pertanyaan'}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={!canDelete}
+                      onClick={onRequestDelete}
+                    >
+                      <Trash2Icon aria-hidden="true" />
+                      Hapus pertanyaan
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </>
             )}
           </div>

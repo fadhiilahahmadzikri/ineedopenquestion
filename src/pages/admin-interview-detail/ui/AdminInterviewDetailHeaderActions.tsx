@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { GlobeIcon, LockIcon } from 'lucide-react';
-import { InterviewActionsMenu } from '@/features/import-interview';
+import { InterviewActionsMenu, InterviewBuilderImportButton } from '@/features/import-interview';
 import { ShareInterviewDialog } from '@/features/share-interview';
 import type { InterviewVisibility } from '@/shared/config';
 import { Button } from '@/shared/ui/button';
@@ -52,6 +52,8 @@ export function AdminInterviewDetailHeaderActions({
             <span className="text-muted-foreground tabular-nums">({activeShareCount})</span>
           ) : null}
         </Button>
+
+        {isEditMode ? <InterviewBuilderImportButton /> : null}
 
         <InterviewActionsMenu
           interviewId={interviewId}

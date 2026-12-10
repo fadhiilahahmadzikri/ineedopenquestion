@@ -196,6 +196,8 @@ describe('SessionAnswersBrowser', () => {
     expect(screen.queryByText('# 1')).not.toBeInTheDocument();
     expect(screen.queryByText('Rekaman suara')).not.toBeInTheDocument();
     expect(screen.queryByText('Suara langsung')).not.toBeInTheDocument();
+    expect(screen.queryByText('2 jawaban')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sinkronkan data' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hapus sesi' })).toBeInTheDocument();
     expect(screen.getByText('Bagaimana proses pendaftaran?')).toBeInTheDocument();
     expect(screen.getByText(/“Pendaftaran cukup cepat”/)).toBeInTheDocument();

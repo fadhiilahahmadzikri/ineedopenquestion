@@ -1,11 +1,16 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Tabs } from '@/shared/ui/tabs';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { buildStarterJsonTemplate } from '../model/json-template';
 import { InterviewActionsMenu } from './InterviewActionsMenu';
 import { InterviewBuilderForm } from './InterviewBuilderForm';
-import { InterviewFlowchartCoordinator } from './InterviewFlowchartCoordinator';
+import {
+  InterviewBuilderImportButton,
+  InterviewFlowchartCoordinator,
+} from './InterviewFlowchartCoordinator';
+import { InterviewStepperTabs } from './InterviewStepperTabs';
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
@@ -232,4 +237,103 @@ p_ai --> [*]
     await user.click(await screen.findByRole('button', { name: 'Terapkan Rekonsiliasi' }));
     expect(screen.getAllByText(/perubahan belum disimpan/i).length).toBeGreaterThanOrEqual(1);
   });
+
+  describe('mobile Android responsive stepper, header import, and on-demand publish drawer', () => {
+    afterEach(() => {
+      Object.defineProperty(window, 'innerWidth', {
+        writable: true,
+        configurable: true,
+        value: 1024,
+      });
+    });
+
+    it('renders horizontally scrollable stepper tabs without scrollbar and reveals right chevron cue when overflowing', async () => {
+      const user = userEvent.setup();
+      const scrollByMock = vi.fn();
+
+      const { container } = render(
+        <div className="w-full">
+          <TabsExample activeSection="general" />
+        </div>,
+      );
+
+      const strip = container.querySelector('[data-slot="stepper-scroll-strip"]') as HTMLElement;
+      expect(strip).not.toBeNull();
+      expect(strip.className).toContain('no-scrollbar');
+      expect(strip.className).toContain('overflow-x-auto');
+
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 320 });
+      Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: 640 });
+      Object.defineProperty(strip, 'scrollLeft', { configurable: true, writable: true, value: 0 });
+      strip.scrollBy = scrollByMock;
+
+      fireEvent.scroll(strip);
+
+      const nextChevronBtn = await screen.findByRole('button', {
+        name: 'Geser tab langkah ke kanan',
+      });
+      expect(nextChevronBtn).toBeInTheDocument();
+      await user.click(nextChevronBtn);
+      expect(scrollByMock).toHaveBeenCalledWith({ left: 160, behavior: 'smooth' });
+    });
+
+    it('surfaces Impor trigger in mobile header and opens Terbitkan & Simpan as an on-demand Drawer on builder events', async () => {
+      Object.defineProperty(window, 'innerWidth', {
+        writable: true,
+        configurable: true,
+        value: 390,
+      });
+
+      const user = userEvent.setup();
+      const initial = buildStarterJsonTemplate();
+
+      render(
+        <TooltipProvider>
+          <InterviewFlowchartCoordinator>
+            <InterviewBuilderImportButton />
+            <InterviewBuilderForm
+              interviewId="00000000-0000-4000-8000-000000000111"
+              initialDefinition={initial}
+              availableDestinations={[]}
+            />
+          </InterviewFlowchartCoordinator>
+        </TooltipProvider>,
+      );
+
+      const importTrigger = screen.getByRole('button', { name: 'Impor & Patch Massal' });
+      await user.click(importTrigger);
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Tutup' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      const titleInput = screen.getByLabelText(/Judul Wawancara/i);
+      titleInput.focus();
+      fireEvent.change(titleInput, { target: { value: 'Judul Diubah Android' } });
+      expect(screen.queryByRole('dialog', { name: 'Terbitkan & Simpan' })).not.toBeInTheDocument();
+
+      fireEvent.blur(titleInput);
+      expect((await screen.findAllByText('1 perubahan belum disimpan')).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByRole('button', { name: 'Simpan' })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Tutup panel terbitkan dan simpan' }));
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="builder-mobile-dock"]')).not.toBeNull();
+      });
+      expect(screen.getAllByText('1 perubahan belum disimpan').length).toBeGreaterThanOrEqual(2);
+    });
+  });
 });
+
+function TabsExample({ activeSection }: { activeSection: 'general' | 'questions' | 'advanced' | 'destinations' }) {
+  return (
+    <Tabs value={activeSection}>
+      <InterviewStepperTabs
+        activeSection={activeSection}
+        questionCount={4}
+        unsavedChangesCount={0}
+      />
+    </Tabs>
+  );
+}

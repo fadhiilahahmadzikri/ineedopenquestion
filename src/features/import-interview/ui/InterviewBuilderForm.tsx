@@ -1,25 +1,22 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { InterviewDefinition } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
+import { useIsCompactBuilder } from '@/shared/lib/hooks';
 import { useZodValidationPipeline } from '@/shared/model';
 import { Button } from '@/shared/ui/button';
-import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/ui/dialog';
 import { Tabs, TabsContent } from '@/shared/ui/tabs';
 import { publishInterviewClient } from '../api/interview.client';
+import {
+  isTypingFieldElement,
+  scrollBuilderContainerToTop,
+  summarizeBuilderQuestionMetrics,
+} from '../lib/builder-dom';
 import {
   builderDraftToDefinition,
   countInterviewBuilderUnsavedChanges,
@@ -33,20 +30,20 @@ import {
 } from '../model/builder';
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
+import { InterviewBuilderDialogs } from './InterviewBuilderDialogs';
+import { InterviewBuilderMobileDrawer } from './InterviewBuilderMobileDrawer';
 import { InterviewBuilderSidebarAside } from './InterviewBuilderSidebarAside';
 import {
   InterviewDestinationsSection,
   type SelectableWebhookDestination,
 } from './InterviewDestinationsSection';
 import { useOptionalFlowchartCoordinator } from './InterviewFlowchartCoordinator';
-import { InterviewFlowchartDialog } from './InterviewFlowchartDialog';
 import { InterviewGeneralInfoCard } from './InterviewGeneralInfoCard';
 import {
   InterviewStepperTabs,
   resolveTabForErrorPath,
   type BuilderSectionTab,
 } from './InterviewStepperTabs';
-import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 import { QuestionListEditor } from './QuestionListEditor';
 
 interface InterviewBuilderFormProps {
@@ -80,17 +77,26 @@ export function InterviewBuilderForm({
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
 
   const [activeSection, setActiveSection] = useState<BuilderSectionTab>('general');
-  const [jsonModalOpen, setJsonModalOpen] = useState(false);
+  const [localJsonModalOpen, setLocalJsonModalOpen] = useState(false);
   const [localFlowchartOpen, setLocalFlowchartOpen] = useState(false);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [pendingDefinition, setPendingDefinition] = useState<InterviewDefinition | null>(null);
+  const pendingDrawerRevealRef = useRef(false);
 
+  const isCompactBuilder = useIsCompactBuilder();
   const flowchartCoordinator = useOptionalFlowchartCoordinator();
   const flowchartOpen = flowchartCoordinator ? flowchartCoordinator.open : localFlowchartOpen;
   const setFlowchartOpen = flowchartCoordinator
     ? flowchartCoordinator.setOpen
     : setLocalFlowchartOpen;
+  const jsonModalOpen = flowchartCoordinator
+    ? flowchartCoordinator.importOpen
+    : localJsonModalOpen;
+  const setJsonModalOpen = flowchartCoordinator
+    ? flowchartCoordinator.setImportOpen
+    : setLocalJsonModalOpen;
 
   const validation = useZodValidationPipeline(interviewBuilderPipeline, draft);
   const autoMinutes = previewEstimatedMinutes(draft);
@@ -101,20 +107,46 @@ export function InterviewBuilderForm({
     baselineDestIds: savedBaseline.destIds,
     currentDestIds: linkedDestIds,
   });
-  const selectedSet = new Set(selectedQuestionIds);
-  const selectedQuestions = draft.questions.filter((q) => selectedSet.has(q.id));
-  const selectedActiveCount = selectedQuestions.filter((q) => !q.disabled).length;
-  const selectedInactiveCount = selectedQuestions.filter((q) => Boolean(q.disabled)).length;
+  const {
+    selectedSet,
+    selectedQuestions,
+    selectedActiveCount,
+    selectedInactiveCount,
+    activeQuestionCount,
+    questionsWithAudioCount,
+    questionsWithSrtCount,
+  } = summarizeBuilderQuestionMetrics(draft.questions, selectedQuestionIds);
   const showPublishCard =
     !isEditingExisting || unsavedChangesCount > 0 || selectedQuestions.length > 0;
-  const activeQuestionCount = draft.questions.filter((q) => !q.disabled).length;
-  const questionsWithAudioCount = draft.questions.filter((q) => q.promptAudioUrl.trim()).length;
-  const questionsWithSrtCount = draft.questions.filter(
-    (q) => q.promptAudioUrl.trim() && q.promptAudioSrt?.trim(),
-  ).length;
+
+  function notifyCompactDrawerOnChange(immediate = false) {
+    if (!isCompactBuilder) return;
+    if (immediate || (typeof document !== 'undefined' && !isTypingFieldElement(document.activeElement))) {
+      pendingDrawerRevealRef.current = false;
+      setMobileDrawerOpen(true);
+      return;
+    }
+    pendingDrawerRevealRef.current = true;
+  }
+
+  function handleFormBlurCapture(e: FocusEvent<HTMLFormElement>) {
+    if (!isCompactBuilder || !pendingDrawerRevealRef.current) return;
+    if (isTypingFieldElement(e.relatedTarget)) return;
+    pendingDrawerRevealRef.current = false;
+    setMobileDrawerOpen(true);
+  }
+
+  function handleSelectedIdsChange(nextIds: string[]) {
+    const addedSelection = nextIds.length > 0 && selectedQuestionIds.length === 0;
+    setSelectedQuestionIds(nextIds);
+    if (addedSelection) {
+      notifyCompactDrawerOnChange(true);
+    }
+  }
 
   function updateDraft(patch: Partial<InterviewBuilderDraft>) {
     setDraft((prev) => ({ ...prev, ...patch }));
+    notifyCompactDrawerOnChange(false);
   }
 
   function handleBulkSetDisabled(disabled: boolean) {
@@ -126,6 +158,7 @@ export function InterviewBuilderForm({
       ),
     }));
     setSelectedQuestionIds([]);
+    notifyCompactDrawerOnChange(true);
   }
 
   function handleTitleChange(nextTitle: string) {
@@ -134,11 +167,13 @@ export function InterviewBuilderForm({
       title: nextTitle,
       slug: !slugTouched ? slugifyTitle(nextTitle) : prev.slug,
     }));
+    notifyCompactDrawerOnChange(false);
   }
 
   function handleSlugChange(nextSlug: string) {
     setSlugTouched(true);
     setDraft((prev) => ({ ...prev, slug: nextSlug }));
+    notifyCompactDrawerOnChange(false);
   }
 
   function handleSlugBlur() {
@@ -153,22 +188,14 @@ export function InterviewBuilderForm({
 
   function switchSection(next: BuilderSectionTab) {
     setActiveSection(next);
-    if (typeof document !== 'undefined') {
-      const scroller = document.querySelector('[data-slot="page-scroller"]');
-      if (scroller && typeof scroller.scrollTo === 'function') {
-        scroller.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-    }
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    scrollBuilderContainerToTop();
   }
 
   function toggleLinkedDestination(id: string, checked: boolean) {
     setLinkedDestIds((prev) =>
       checked ? [...new Set([...prev, id])] : prev.filter((item) => item !== id),
     );
+    notifyCompactDrawerOnChange(true);
   }
 
   async function publishDefinition(def: InterviewDefinition) {
@@ -185,6 +212,8 @@ export function InterviewBuilderForm({
       setPendingDefinition(null);
       setJsonModalOpen(false);
       setSelectedQuestionIds([]);
+      pendingDrawerRevealRef.current = false;
+      setMobileDrawerOpen(false);
       const message = interviewId
         ? 'Perubahan wawancara berhasil disimpan.'
         : 'Wawancara baru berhasil diterbitkan.';
@@ -220,6 +249,8 @@ export function InterviewBuilderForm({
     setSlugTouched(Boolean(initialDefinition));
     validation.reset();
     setDiscardDialogOpen(false);
+    pendingDrawerRevealRef.current = false;
+    setMobileDrawerOpen(false);
     toast.success('Perubahan yang belum disimpan telah dibatalkan.');
   }
 
@@ -231,18 +262,39 @@ export function InterviewBuilderForm({
     setJsonModalOpen(false);
     setActiveSection('questions');
     toast.success('Template JSON dimuat ke draf wawancara. Silakan periksa lalu simpan.');
+    notifyCompactDrawerOnChange(true);
   }
 
   const currentDraftDefinition = builderDraftToDefinition(draft);
   const initialJsonString = JSON.stringify(initialDefinition ?? currentDraftDefinition, null, 2);
+
+  const publishControlsProps = {
+    showPublishCard,
+    isEditingExisting,
+    submitting,
+    unsavedChangesCount,
+    questionCount: draft.questions.length,
+    activeQuestionCount,
+    questionsWithAudioCount,
+    questionsWithSrtCount,
+    linkedDestinationsCount: linkedDestIds.length,
+    selectedCount: selectedQuestions.length,
+    selectedActiveCount,
+    selectedInactiveCount,
+    actionsSlot,
+    onDiscardChanges: () => setDiscardDialogOpen(true),
+    onBulkSetDisabled: handleBulkSetDisabled,
+    onClearSelection: () => setSelectedQuestionIds([]),
+  };
 
   return (
     <>
       <form
         id="interview-builder-form"
         onSubmit={submitVisual}
+        onBlurCapture={handleFormBlurCapture}
         noValidate
-        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_296px]"
+        className="grid grid-cols-1 items-start gap-6 pb-20 lg:grid-cols-[minmax(0,1fr)_296px] lg:pb-0"
       >
         <div className="min-w-0">
           <Tabs
@@ -297,7 +349,7 @@ export function InterviewBuilderForm({
                 questions={draft.questions}
                 defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
                 selectedIds={selectedQuestionIds}
-                onSelectedIdsChange={setSelectedQuestionIds}
+                onSelectedIdsChange={handleSelectedIdsChange}
                 onBulkSetDisabled={handleBulkSetDisabled}
                 onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
                 getError={validation.getError}
@@ -370,8 +422,8 @@ export function InterviewBuilderForm({
                 {showPublishCard ? (
                   <span className="text-xs text-muted-foreground">
                     {isEditingExisting
-                      ? 'Semua bagian selesai ditinjau. Klik Simpan di panel kanan.'
-                      : 'Semua bagian siap. Klik Terbitkan di panel kanan.'}
+                      ? 'Semua bagian selesai ditinjau. Tekan Simpan untuk menerapkan.'
+                      : 'Semua bagian siap. Tekan Terbitkan untuk memublikasikan.'}
                   </span>
                 ) : null}
               </div>
@@ -379,105 +431,51 @@ export function InterviewBuilderForm({
           </Tabs>
         </div>
 
-        <InterviewBuilderSidebarAside
-          showPublishCard={showPublishCard}
-          isEditingExisting={isEditingExisting}
-          submitting={submitting}
-          unsavedChangesCount={unsavedChangesCount}
-          questionCount={draft.questions.length}
-          activeQuestionCount={activeQuestionCount}
-          questionsWithAudioCount={questionsWithAudioCount}
-          questionsWithSrtCount={questionsWithSrtCount}
-          linkedDestinationsCount={linkedDestIds.length}
-          selectedCount={selectedQuestions.length}
-          selectedActiveCount={selectedActiveCount}
-          selectedInactiveCount={selectedInactiveCount}
-          actionsSlot={actionsSlot}
-          onOpenJsonModal={() => setJsonModalOpen(true)}
-          onDiscardChanges={() => setDiscardDialogOpen(true)}
-          onBulkSetDisabled={handleBulkSetDisabled}
-          onClearSelection={() => setSelectedQuestionIds([])}
-        />
+        {isCompactBuilder ? (
+          <InterviewBuilderMobileDrawer
+            open={mobileDrawerOpen}
+            onOpenChange={setMobileDrawerOpen}
+            {...publishControlsProps}
+          />
+        ) : (
+          <InterviewBuilderSidebarAside
+            onOpenJsonModal={() => setJsonModalOpen(true)}
+            {...publishControlsProps}
+          />
+        )}
       </form>
 
-      <Dialog open={jsonModalOpen} onOpenChange={setJsonModalOpen}>
-        <DialogContent flush className="max-h-[88vh] sm:max-w-3xl">
-          <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
-            <DialogTitle className="text-base">Impor &amp; Patch Massal</DialogTitle>
-            <DialogDescription>
-              Unggah file .json atau .puml penuh, unduh template, atau ekspor/terapkan patch
-              massal per field.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="flex-1 overflow-y-auto px-5 py-4">
-            <JsonDropzoneImporter
-              embedded
-              initialJson={initialJsonString}
-              currentDraft={draft}
-              submitting={submitting}
-              onLoadToVisual={handleLoadJsonToVisual}
-              onApplyPartialPatch={(nextDraft) => {
-                setDraft(nextDraft);
-                validation.reset();
-                setJsonModalOpen(false);
-              }}
-              onPublishJson={async (def) => {
-                setPendingDefinition(def);
-              }}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setJsonModalOpen(false)}>
-              Tutup
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmActionDialog
-        open={discardDialogOpen}
-        onOpenChange={setDiscardDialogOpen}
-        title="Batalkan semua perubahan?"
-        description={`Sebanyak ${unsavedChangesCount} perubahan belum disimpan akan dikembalikan ke kondisi tersimpan terakhir.`}
-        confirmLabel="Ya, Batalkan"
-        variant="destructive"
-        onConfirm={handleDiscardAllChanges}
-      />
-
-      <ConfirmActionDialog
-        open={pendingDefinition !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDefinition(null);
-        }}
-        title={isEditingExisting ? 'Simpan perubahan?' : 'Terbitkan wawancara?'}
-        description={
-          pendingDefinition
-            ? isEditingExisting
-              ? `Perubahan pada "${pendingDefinition.title}" akan langsung berlaku di tautan /i/${pendingDefinition.slug}.`
-              : `Wawancara "${pendingDefinition.title}" dengan ${pendingDefinition.questions.filter((q) => q.type !== 'end' && !q.disabled).length} pertanyaan aktif akan diterbitkan ke /i/${pendingDefinition.slug}.`
-            : undefined
-        }
-        confirmLabel={isEditingExisting ? 'Simpan' : 'Terbitkan'}
-        pendingLabel="Menyimpan..."
-        pending={submitting}
-        onConfirm={async () => {
-          if (pendingDefinition) {
-            await publishDefinition(pendingDefinition);
-          }
-        }}
-      />
-      <InterviewFlowchartDialog
-        open={flowchartOpen}
-        onOpenChange={setFlowchartOpen}
+      <InterviewBuilderDialogs
         interviewId={interviewId}
         draft={draft}
-        onApplyDraft={(nextDraft) => {
+        initialJsonString={initialJsonString}
+        isEditingExisting={isEditingExisting}
+        submitting={submitting}
+        unsavedChangesCount={unsavedChangesCount}
+        jsonModalOpen={jsonModalOpen}
+        onJsonModalOpenChange={setJsonModalOpen}
+        discardDialogOpen={discardDialogOpen}
+        onDiscardDialogOpenChange={setDiscardDialogOpen}
+        pendingDefinition={pendingDefinition}
+        onClearPendingDefinition={() => setPendingDefinition(null)}
+        flowchartOpen={flowchartOpen}
+        onFlowchartOpenChange={setFlowchartOpen}
+        onLoadJsonToVisual={handleLoadJsonToVisual}
+        onApplyPartialPatch={(nextDraft) => {
+          setDraft(nextDraft);
+          validation.reset();
+          setJsonModalOpen(false);
+          notifyCompactDrawerOnChange(true);
+        }}
+        onPublishDefinition={publishDefinition}
+        onConfirmDiscardChanges={handleDiscardAllChanges}
+        onApplyFlowchartDraft={(nextDraft) => {
           setDraft(nextDraft);
           validation.clearPathPrefix('questions');
           validation.clearPathPrefix('startId');
+          notifyCompactDrawerOnChange(true);
         }}
+        onRequestPublishJson={(def) => setPendingDefinition(def)}
         getError={validation.getError}
         onTouchField={validation.touch}
       />

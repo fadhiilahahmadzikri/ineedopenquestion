@@ -64,6 +64,8 @@ describe('QuestionListEditor', () => {
 
     expect(screen.getByText('Bagaimana pengalaman Anda saat mendaftar?')).toBeInTheDocument();
     expect(screen.getByText('Saran perbaikan website klinik?')).toBeInTheDocument();
+    expect(screen.queryByText('p1')).not.toBeInTheDocument();
+    expect(screen.queryByText('p3')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     const searchInput = screen.getByRole('searchbox', { name: 'Cari pertanyaan wawancara' });
@@ -72,10 +74,12 @@ describe('QuestionListEditor', () => {
     expect(screen.queryByText('Bagaimana pengalaman Anda saat mendaftar?')).not.toBeInTheDocument();
     expect(screen.getByText('Saran perbaikan website klinik?')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Ubah pertanyaan' }));
+    await user.click(screen.getByRole('button', { name: 'Opsi pertanyaan 3' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Ubah pertanyaan' }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeInTheDocument();
     expect(screen.getByText('Ubah Pertanyaan')).toBeInTheDocument();
+    expect(screen.getByText('p3')).toBeInTheDocument();
     expect(dialog.querySelector('[data-slot="dialog-footer"]')).not.toHaveClass('-mx-4');
     expect(screen.getByLabelText('Teks Pertanyaan')).toHaveValue('Saran perbaikan website klinik?');
 
@@ -127,8 +131,9 @@ describe('QuestionListEditor', () => {
     );
   });
 
-  it('toggles individual active switcher and enters trailing checkbox mode on long-press for bulk disable', () => {
-    vi.useFakeTimers();
+  it('toggles individual question via MoreVert menu and enters trailing checkbox mode on long-press for bulk disable', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup();
     const onChange = vi.fn();
 
     render(
@@ -141,8 +146,8 @@ describe('QuestionListEditor', () => {
       </TooltipProvider>,
     );
 
-    const row1Switch = screen.getByRole('switch', { name: 'Nonaktifkan pertanyaan 1' });
-    fireEvent.click(row1Switch);
+    await user.click(screen.getByRole('button', { name: 'Opsi pertanyaan 1' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Nonaktifkan pertanyaan' }));
     expect(onChange).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ id: 'p1', disabled: true })]),
     );

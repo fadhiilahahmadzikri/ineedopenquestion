@@ -1,1 +1,1 @@
-export { AdminGenericSkeleton as default } from '@/widgets/page-skeletons';
+export { AdminWebhooksSkeleton as default } from '@/widgets/page-skeletons';

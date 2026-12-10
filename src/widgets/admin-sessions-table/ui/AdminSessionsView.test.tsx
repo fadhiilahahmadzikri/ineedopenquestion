@@ -187,6 +187,16 @@ describe('AdminSessionsView', () => {
     expect(tableCard).not.toBeNull();
     expect(tableCard?.contains(searchInput)).toBe(false);
 
+    const syncButton = screen.getByRole('button', { name: 'Sinkronkan data' });
+    expect(syncButton).toBeInTheDocument();
+    await user.click(syncButton);
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/admin/sessions?tenantId=org_b',
+        expect.anything(),
+      );
+    });
+
     fireEvent.change(searchInput, { target: { value: 'Budi' } });
 
     await waitFor(

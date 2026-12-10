@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { CalendarClockIcon } from 'lucide-react';
 import { resolveSelfieConfig } from '@/entities/interview';
 import { LiveSessionStatusBadge } from '@/entities/session';
 import { requireAdminServer } from '@/features/admin-auth/server';
@@ -6,6 +7,8 @@ import { SessionActionsMenu } from '@/features/export-responses';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
 import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
+import { Badge } from '@/shared/ui/badge';
+import { KpiRadialTile } from '@/shared/ui/kpi-radial-tile';
 import { SessionAnswersBrowser } from '@/widgets/admin-session-viewer';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { SessionSelfieModalTrigger } from './SessionSelfieModalTrigger';
@@ -41,11 +44,15 @@ export async function AdminSessionDetailPage({
       ? session.metadata.respondentName.trim()
       : null;
 
-  const answerSummaryLabel =
+  const isBranchAdjusted =
     branchSummary.isBranchCompleted &&
-    branchSummary.branchQuestionCount < branchSummary.totalBankQuestions
-      ? `${branchSummary.answeredCount} / ${branchSummary.branchQuestionCount} jawaban jalur · bank ${branchSummary.totalBankQuestions} soal`
-      : `${branchSummary.answeredCount} / ${branchSummary.totalBankQuestions} jawaban`;
+    branchSummary.branchQuestionCount < branchSummary.totalBankQuestions;
+  const targetAnswerCount = isBranchAdjusted
+    ? branchSummary.branchQuestionCount
+    : branchSummary.totalBankQuestions;
+  const branchNote = isBranchAdjusted
+    ? `Jalur cabang selesai · bank ${branchSummary.totalBankQuestions} soal`
+    : null;
   const startedDateLabel = new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
@@ -78,18 +85,38 @@ export async function AdminSessionDetailPage({
         ]}
       />
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold tracking-tight">{session.definition.title}</h1>
-          <LiveSessionStatusBadge status={session.status} presenceKey={session.presenceKey} />
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="min-w-0 text-xl font-semibold tracking-tight">
+              {session.definition.title}
+            </h1>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <LiveSessionStatusBadge status={session.status} presenceKey={session.presenceKey} />
+              <Badge variant="squircleNeutral" className="tabular-nums">
+                <CalendarClockIcon aria-hidden="true" />
+                {startedDateLabel} · {startedTimeLabel}
+              </Badge>
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
-          {' · '}
-          {answerSummaryLabel}
-          {' · '}
-          {startedDateLabel} {startedTimeLabel}
-        </p>
+
+        <KpiRadialTile
+          label="Progres Jawaban"
+          completed={branchSummary.answeredCount}
+          total={targetAnswerCount}
+          unitLabel="jawaban"
+          detailNote={branchNote}
+          tone={
+            targetAnswerCount > 0 && branchSummary.answeredCount >= targetAnswerCount
+              ? 'success'
+              : 'neutral'
+          }
+          className="w-full lg:w-auto lg:min-w-64 lg:shrink-0"
+        />
       </div>
 
       <SessionAnswersBrowser

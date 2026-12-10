@@ -75,8 +75,18 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
 
     const jsonLdEl = container.querySelector('script[type="application/ld+json"]');
     expect(jsonLdEl).not.toBeNull();
-    expect(jsonLdEl?.textContent).toContain('Organization');
-    expect(jsonLdEl?.textContent).toContain(APP_PUBLIC_INFO.BRAND_ICON_PATH);
+    const parsedGraph = JSON.parse(jsonLdEl?.textContent ?? '{}') as {
+      '@graph'?: Array<Record<string, unknown>>;
+    };
+    const orgNode = parsedGraph['@graph']?.find((entry) => entry['@type'] === 'Organization');
+    const websiteNode = parsedGraph['@graph']?.find((entry) => entry['@type'] === 'WebSite');
+    const webappNode = parsedGraph['@graph']?.find((entry) => entry['@type'] === 'WebApplication');
+    expect((orgNode?.logo as { url?: string } | undefined)?.url).toContain(
+      APP_PUBLIC_INFO.BRAND_ICON_PATH,
+    );
+    expect(orgNode?.image).toContain(APP_PUBLIC_INFO.OG_IMAGE_PATH);
+    expect(websiteNode?.image).toContain(APP_PUBLIC_INFO.OG_IMAGE_PATH);
+    expect(webappNode?.image).toContain(APP_PUBLIC_INFO.OG_IMAGE_PATH);
     expect(jsonLdEl?.textContent).toContain('SearchAction');
     expect(jsonLdEl?.textContent).toContain('FAQPage');
 

@@ -92,16 +92,15 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
     );
     expect(listInterviewsForAdminMock).not.toHaveBeenCalled();
 
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Menu daftar wawancara' }));
-    expect(await screen.findByRole('menuitem', { name: 'Buat Wawancara Baru' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Buat Wawancara Baru' })).toHaveAttribute(
       'href',
       '/admin/interviews/new',
     );
-    expect(screen.getByRole('menuitem', { name: 'Kelola Link Sosmed' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Kelola Link Sosmed' })).toHaveAttribute(
       'href',
       '/admin/socials',
     );
+    expect(screen.queryByRole('button', { name: 'Menu daftar wawancara' })).not.toBeInTheDocument();
   });
 
   it('renders scoped interview list and back navigation when Master Admin selects a tenantId', async () => {

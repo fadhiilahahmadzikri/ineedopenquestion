@@ -307,7 +307,7 @@ export function QuestionListEditor({
           ? `Daftar Pertanyaan (${activeCount} aktif / ${questions.length})`
           : `Daftar Pertanyaan (${questions.length})`
       }
-      description="Ketuk baris untuk mengubah, geser tombol kanan untuk aktif/nonaktif, atau tekan lama baris untuk pilih massal."
+      description="Ketuk baris untuk mengubah detail, buka menu opsi untuk status atau hapus, atau tekan lama baris untuk pilih massal."
     >
       <QuestionListToolbar
         searchQuery={searchQuery}

@@ -15,6 +15,7 @@ import {
 } from '@/features/export-responses';
 import { ApiHttpError } from '@/shared/api';
 import { useDebouncedValue } from '@/shared/lib/hooks';
+import { SyncIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
@@ -23,7 +24,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
-import { Spinner } from '@/shared/ui/spinner';
 import { AdminSessionsFilterBar, type InterviewOption } from './AdminSessionsFilterBar';
 import { AdminSessionsTable, type AdminSessionRowItem } from './AdminSessionsTable';
 
@@ -88,7 +88,11 @@ export function AdminSessionsView({
     page,
   };
 
-  const { data, isFetching } = useAdminSessionsQuery(currentParams, initialParams, initialData);
+  const { data, isFetching, refetch } = useAdminSessionsQuery(
+    currentParams,
+    initialParams,
+    initialData,
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -317,12 +321,12 @@ export function AdminSessionsView({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex min-w-[140px] flex-1 items-center gap-2">
             {filterBar}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
+            <SyncIconButton syncing={isFetching} onSync={() => void refetch()} />
             {resolvedHeaderActions}
 
             {!selectionMode && activeData.items.length > 0 ? (

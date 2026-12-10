@@ -1,1 +1,1 @@
-export { AdminGenericSkeleton as default } from '@/widgets/page-skeletons';
+export { AdminSocialsSkeleton as default } from '@/widgets/page-skeletons';

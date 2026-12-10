@@ -55,7 +55,7 @@ export function LandingSeoJsonLd({ faqItems }: { faqItems: readonly LandingSeoFa
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web Browser',
         description: APP_PUBLIC_INFO.META_DESCRIPTION,
-        image: logoUrl,
+        image: ogImageUrl,
         screenshot: ogImageUrl,
         publisher: { '@id': organizationId },
       },
