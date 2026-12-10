@@ -89,4 +89,62 @@ describe('useFlowchartHistory', () => {
       document.body.removeChild(textInput);
     }
   });
+
+  it('tracks node positions across Ctrl+Z/Ctrl+Y, supports non-mutating hover preview, and reversible jumpToIndex', () => {
+    const initialDraft = createEmptyBuilderDraft();
+    const { result } = renderHook(() =>
+      useFlowchartHistory({ initialDraft, enabled: true, suspendShortcuts: false }),
+    );
+
+    act(() => {
+      result.current.commitSnapshot(
+        (curr) => ({
+          ...curr,
+          positions: { ...curr.positions, q1: { x: 420, y: 180 } },
+        }),
+        { actionLabel: 'Geser node #1 ke kanan', kind: 'move' },
+      );
+    });
+    act(() => {
+      result.current.commitSnapshot(
+        (curr) => ({
+          ...curr,
+          orientation: 'vertical',
+        }),
+        { actionLabel: 'Ubah orientasi vertikal', kind: 'layout' },
+      );
+    });
+
+    expect(result.current.unsavedActionCount).toBe(2);
+    expect(result.current.timelineEntries).toHaveLength(3);
+    expect(result.current.snapshot.positions.q1).toEqual({ x: 420, y: 180 });
+    expect(result.current.snapshot.orientation).toBe('vertical');
+
+    // Hover preview at index 1 must NOT alter active snapshot
+    act(() => {
+      result.current.setPreviewIndex(1);
+    });
+    expect(result.current.previewEntry?.actionLabel).toBe('Geser node #1 ke kanan');
+    expect(result.current.snapshot.orientation).toBe('vertical');
+
+    // Revert 1 step via Ctrl+Z, then redo via Ctrl+Y
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true }));
+    });
+    expect(result.current.snapshot.orientation).toBe('horizontal');
+    expect(result.current.snapshot.positions.q1).toEqual({ x: 420, y: 180 });
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, cancelable: true }));
+    });
+    expect(result.current.snapshot.orientation).toBe('vertical');
+
+    // Reversible timeline jump back to baseline (index 0) leaves redo steps intact
+    act(() => {
+      result.current.jumpToIndex(0);
+    });
+    expect(result.current.unsavedActionCount).toBe(0);
+    expect(result.current.redoCount).toBe(2);
+    expect(result.current.snapshot.positions.q1).toBeUndefined();
+  });
 });

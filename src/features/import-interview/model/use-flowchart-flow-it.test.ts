@@ -89,6 +89,27 @@ describe('useFlowchartFlowIt', () => {
 
     expect(result.current.state.phase).toBe('awaiting_branch');
     expect(result.current.state.pendingBinaryNodeId).toBe('p_bin');
+    expect(result.current.state.branchFlickerPolarity).toBe('positive');
+
+    act(() => {
+      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
+    });
+    expect(result.current.state.branchFlickerPolarity).toBe('negative');
+
+    act(() => {
+      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
+    });
+    expect(result.current.state.branchFlickerPolarity).toBe('positive');
+
+    act(() => {
+      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
+    });
+    expect(result.current.state.branchFlickerPolarity).toBe('negative');
+
+    act(() => {
+      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
+    });
+    expect(result.current.state.branchFlickerPolarity).toBeNull();
 
     act(() => {
       result.current.chooseBranch('p_bin', 'negative');

@@ -1,0 +1,279 @@
+import type {
+  FlowchartArrowStyle,
+  FlowchartNodePositions,
+  FlowchartOrientation,
+} from '@/entities/interview';
+import { END_NODE_ID, resolveDraftStartId, type InterviewBuilderDraft } from './builder';
+import { FLOWCHART_START_NODE_ID } from './flowchart-layout-engine';
+
+export interface FlowchartWorkspaceSnapshot {
+  draft: InterviewBuilderDraft;
+  positions: FlowchartNodePositions;
+  orientation: FlowchartOrientation;
+  arrowStyle: FlowchartArrowStyle;
+}
+
+export interface FlowchartHistoryActionMeta {
+  actionLabel: string;
+  kind: 'move' | 'layout' | 'edge' | 'question' | 'style' | 'workspace';
+}
+
+export interface FlowchartDiffResult {
+  movedNodeIds: ReadonlySet<string>;
+  addedNodeIds: ReadonlySet<string>;
+  removedNodeIds: ReadonlySet<string>;
+  modifiedQuestionIds: ReadonlySet<string>;
+  modifiedEdgeIds: ReadonlySet<string>;
+  highlightedNodeIds: ReadonlySet<string>;
+  layoutChanged: boolean;
+  orientationChanged: boolean;
+  arrowStyleChanged: boolean;
+  changeSummary: string[];
+}
+
+const POSITION_DIFF_THRESHOLD_PX = 2;
+
+function getPositionDistance(
+  a?: { x: number; y: number },
+  b?: { x: number; y: number },
+): number {
+  if (!a && !b) return 0;
+  if (!a || !b) return Infinity;
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/**
+ * Computes structural, spatial, and routing differences between a previewed snapshot
+ * and the current working snapshot for Git-style hover preview cognition.
+ */
+export function computeFlowchartSnapshotDiff(
+  preview: FlowchartWorkspaceSnapshot,
+  current: FlowchartWorkspaceSnapshot,
+): FlowchartDiffResult {
+  const movedNodeIds = new Set<string>();
+  const addedNodeIds = new Set<string>();
+  const removedNodeIds = new Set<string>();
+  const modifiedQuestionIds = new Set<string>();
+  const modifiedEdgeIds = new Set<string>();
+  const highlightedNodeIds = new Set<string>();
+  const changeSummary: string[] = [];
+
+  const orientationChanged = preview.orientation !== current.orientation;
+  const arrowStyleChanged = preview.arrowStyle !== current.arrowStyle;
+  if (orientationChanged) {
+    changeSummary.push(
+      `Orientasi: ${preview.orientation === 'vertical' ? 'Vertikal' : 'Horizontal'}`,
+    );
+  }
+  if (arrowStyleChanged) {
+    changeSummary.push(`Gaya panah: ${preview.arrowStyle}`);
+  }
+
+  const allNodeIds = new Set([
+    FLOWCHART_START_NODE_ID,
+    END_NODE_ID,
+    ...Object.keys(preview.positions),
+    ...Object.keys(current.positions),
+  ]);
+  for (const id of allNodeIds) {
+    if (getPositionDistance(preview.positions[id], current.positions[id]) > POSITION_DIFF_THRESHOLD_PX) {
+      movedNodeIds.add(id);
+      highlightedNodeIds.add(id);
+    }
+  }
+
+  const prevStartId = resolveDraftStartId(preview.draft);
+  const currStartId = resolveDraftStartId(current.draft);
+  if (prevStartId !== currStartId) {
+    modifiedEdgeIds.add(`edge:${FLOWCHART_START_NODE_ID}:start`);
+    highlightedNodeIds.add(FLOWCHART_START_NODE_ID);
+    if (prevStartId) highlightedNodeIds.add(prevStartId);
+    changeSummary.push('Titik mulai berubah');
+  }
+
+  const previewById = new Map(preview.draft.questions.map((q, idx) => [q.id, { q, idx }] as const));
+  const currentById = new Map(current.draft.questions.map((q, idx) => [q.id, { q, idx }] as const));
+
+  for (const [id, entry] of previewById.entries()) {
+    const currEntry = currentById.get(id);
+    if (!currEntry) {
+      removedNodeIds.add(id);
+      highlightedNodeIds.add(id);
+      continue;
+    }
+
+    const prevQ = entry.q;
+    const currQ = currEntry.q;
+    const qContentChanged =
+      prevQ.type !== currQ.type ||
+      prevQ.prompt !== currQ.prompt ||
+      prevQ.helper !== currQ.helper ||
+      prevQ.promptAudioUrl !== currQ.promptAudioUrl ||
+      Boolean(prevQ.disabled) !== Boolean(currQ.disabled) ||
+      prevQ.nodeColor !== currQ.nodeColor ||
+      entry.idx !== currEntry.idx;
+
+    if (qContentChanged) {
+      modifiedQuestionIds.add(id);
+      highlightedNodeIds.add(id);
+    }
+
+    if (prevQ.type === 'open' && currQ.type === 'open') {
+      if (prevQ.next !== currQ.next) {
+        modifiedEdgeIds.add(`edge:${id}:next`);
+        highlightedNodeIds.add(id);
+        changeSummary.push(`Jalur #${entry.idx + 1} diubah`);
+      }
+    } else if (prevQ.type === 'binary' && currQ.type === 'binary') {
+      if (
+        prevQ.positiveNext !== currQ.positiveNext ||
+        prevQ.positiveLabel !== currQ.positiveLabel
+      ) {
+        modifiedEdgeIds.add(`edge:${id}:positiveNext`);
+        highlightedNodeIds.add(id);
+        changeSummary.push(`Cabang #${entry.idx + 1} (${prevQ.positiveLabel}) diubah`);
+      }
+      if (
+        prevQ.negativeNext !== currQ.negativeNext ||
+        prevQ.negativeLabel !== currQ.negativeLabel
+      ) {
+        modifiedEdgeIds.add(`edge:${id}:negativeNext`);
+        highlightedNodeIds.add(id);
+        changeSummary.push(`Cabang #${entry.idx + 1} (${prevQ.negativeLabel}) diubah`);
+      }
+    } else if (prevQ.type !== currQ.type) {
+      modifiedEdgeIds.add(`edge:${id}:next`);
+      modifiedEdgeIds.add(`edge:${id}:positiveNext`);
+      modifiedEdgeIds.add(`edge:${id}:negativeNext`);
+      highlightedNodeIds.add(id);
+    }
+  }
+
+  for (const id of currentById.keys()) {
+    if (!previewById.has(id)) {
+      addedNodeIds.add(id);
+    }
+  }
+
+  if (movedNodeIds.size > 0 && changeSummary.length === 0) {
+    changeSummary.push(`${movedNodeIds.size} posisi node bergeser`);
+  }
+
+  return {
+    movedNodeIds,
+    addedNodeIds,
+    removedNodeIds,
+    modifiedQuestionIds,
+    modifiedEdgeIds,
+    highlightedNodeIds,
+    layoutChanged: movedNodeIds.size > 0 || orientationChanged,
+    orientationChanged,
+    arrowStyleChanged,
+    changeSummary,
+  };
+}
+
+/**
+ * Computes root-to-end branch isolation sets (prefix from Mulai into branch source +
+ * the chosen branch edge only + forward reachable suffix toward Selesai).
+ */
+export function computeBranchPathIsolation(
+  draft: InterviewBuilderDraft,
+  focusEdge: { source: string; sourceHandle?: string | null; target: string },
+): {
+  activeNodeIds: ReadonlySet<string>;
+  activeEdgeIds: ReadonlySet<string>;
+} {
+  const byId = new Map(draft.questions.map((q) => [q.id, q] as const));
+  const startId = resolveDraftStartId(draft);
+  const activeNodeIds = new Set<string>();
+  const activeEdgeIds = new Set<string>();
+
+  const forwardAdj = new Map<string, Array<{ edgeId: string; target: string }>>();
+  const reverseAdj = new Map<string, Array<{ edgeId: string; source: string }>>();
+
+  const registerEdge = (source: string, edgeId: string, target: string) => {
+    const out = forwardAdj.get(source) ?? [];
+    out.push({ edgeId, target });
+    forwardAdj.set(source, out);
+    const inc = reverseAdj.get(target) ?? [];
+    inc.push({ edgeId, source });
+    reverseAdj.set(target, inc);
+  };
+
+  if (startId && (byId.has(startId) || startId === END_NODE_ID)) {
+    registerEdge(FLOWCHART_START_NODE_ID, `edge:${FLOWCHART_START_NODE_ID}:start`, startId);
+  }
+  for (const q of draft.questions) {
+    if (q.type === 'open') {
+      if (q.next === END_NODE_ID || byId.has(q.next)) {
+        registerEdge(q.id, `edge:${q.id}:next`, q.next);
+      }
+      continue;
+    }
+    if (q.positiveNext === END_NODE_ID || byId.has(q.positiveNext)) {
+      registerEdge(q.id, `edge:${q.id}:positiveNext`, q.positiveNext);
+    }
+    if (q.negativeNext === END_NODE_ID || byId.has(q.negativeNext)) {
+      registerEdge(q.id, `edge:${q.id}:negativeNext`, q.negativeNext);
+    }
+  }
+
+  // Forward reachability from Mulai defines valid upstream vertices.
+  const reachableFromStart = new Set<string>([FLOWCHART_START_NODE_ID]);
+  const fQueue: string[] = [FLOWCHART_START_NODE_ID];
+  while (fQueue.length > 0) {
+    const cur = fQueue.shift()!;
+    for (const next of forwardAdj.get(cur) ?? []) {
+      if (!reachableFromStart.has(next.target)) {
+        reachableFromStart.add(next.target);
+        fQueue.push(next.target);
+      }
+    }
+  }
+
+  // Walk backwards from focusEdge.source through reachable ancestors back to Mulai.
+  activeNodeIds.add(focusEdge.source);
+  const revQueue: string[] = [focusEdge.source];
+  const revVisited = new Set<string>([focusEdge.source]);
+  while (revQueue.length > 0) {
+    const cur = revQueue.shift()!;
+    for (const inc of reverseAdj.get(cur) ?? []) {
+      if (!reachableFromStart.has(inc.source)) continue;
+      activeEdgeIds.add(inc.edgeId);
+      activeNodeIds.add(inc.source);
+      if (!revVisited.has(inc.source)) {
+        revVisited.add(inc.source);
+        revQueue.push(inc.source);
+      }
+    }
+  }
+
+  // Activate ONLY the focused outgoing branch from focusEdge.source.
+  const focusEdgeId = focusEdge.sourceHandle
+    ? `edge:${focusEdge.source}:${focusEdge.sourceHandle}`
+    : '';
+  if (focusEdgeId) {
+    activeEdgeIds.add(focusEdgeId);
+  }
+
+  // Walk forward strictly starting from focusEdge.target so sibling branches stay isolated off.
+  if (focusEdge.target) {
+    activeNodeIds.add(focusEdge.target);
+    const downQueue: string[] = [focusEdge.target];
+    const downVisited = new Set<string>([focusEdge.target]);
+    while (downQueue.length > 0) {
+      const cur = downQueue.shift()!;
+      for (const next of forwardAdj.get(cur) ?? []) {
+        activeEdgeIds.add(next.edgeId);
+        activeNodeIds.add(next.target);
+        if (!downVisited.has(next.target)) {
+          downVisited.add(next.target);
+          downQueue.push(next.target);
+        }
+      }
+    }
+  }
+
+  return { activeNodeIds, activeEdgeIds };
+}

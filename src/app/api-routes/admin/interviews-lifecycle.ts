@@ -1,7 +1,11 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { getInterviewAccessTargetById, updateInterviewStatus } from '@/entities/interview/server';
+import {
+  getInterviewAccessTargetById,
+  getInterviewByIdForAdmin,
+  updateInterviewStatus,
+} from '@/entities/interview/server';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   replaceInterviewDestinationsUseCase,
@@ -29,6 +33,43 @@ const toggleDestinationSchema = z.strictObject({
   destinationId: z.uuid(),
   isActive: z.boolean(),
 });
+
+export async function adminGetInterviewDefinitionHandler(
+  request: NextRequest,
+  context: { params: Promise<{ interviewId: string }> },
+) {
+  const requestId = getRequestId(request);
+  const admin = await requireTenantPermissionRoute(
+    request,
+    TENANT_PERMISSIONS.INTERVIEWS_MANAGE,
+  );
+  if (!admin.ok) return problemResponse(admin.error, requestId);
+
+  const { interviewId } = await context.params;
+  const id = parseUuidParam(interviewId);
+  if (!id) {
+    return problemResponse(
+      appError(ERROR_CODES.VALIDATION_ERROR, 'ID wawancara tidak valid.', 400),
+      requestId,
+    );
+  }
+
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const interview = await getInterviewByIdForAdmin(tenantScope, id);
+  if (!interview || !interview.definition) {
+    return problemResponse(
+      appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404),
+      requestId,
+    );
+  }
+
+  return NextResponse.json({
+    interviewId: interview.id,
+    slug: interview.slug,
+    title: interview.title,
+    definition: interview.definition,
+  });
+}
 
 export async function adminUpdateInterviewStatusHandler(
   request: NextRequest,

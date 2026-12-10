@@ -187,6 +187,55 @@ export const questionSchema = z.discriminatedUnion('type', [
 export const selfieModeSchema = z.enum(['disabled', 'optional', 'required']);
 export const selfieAspectRatioSchema = z.enum(['1:1', '4:3', '16:9', 'custom']);
 
+export const flowchartEdgeColorsSchema = z.strictObject({
+  start: z
+    .string()
+    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna panah mulai harus format hex #RRGGBB.')
+    .optional(),
+  next: z
+    .string()
+    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna panah lanjut harus format hex #RRGGBB.')
+    .optional(),
+  positiveNext: z
+    .string()
+    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna cabang positif harus format hex #RRGGBB.')
+    .optional(),
+  negativeNext: z
+    .string()
+    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna cabang negatif harus format hex #RRGGBB.')
+    .optional(),
+  disabled: z
+    .string()
+    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna panah nonaktif harus format hex #RRGGBB.')
+    .optional(),
+});
+
+export const FLOWCHART_ORIENTATIONS = ['horizontal', 'vertical'] as const;
+export const FLOWCHART_ARROW_STYLES = ['orthogonal', 'curved', 'straight'] as const;
+
+export const flowchartOrientationSchema = z.enum(FLOWCHART_ORIENTATIONS);
+export const flowchartArrowStyleSchema = z.enum(FLOWCHART_ARROW_STYLES);
+
+export const flowchartNodePointSchema = z.strictObject({
+  x: z.number().finite(),
+  y: z.number().finite(),
+});
+
+export const flowchartSettingsSchema = z.strictObject({
+  edgeColors: flowchartEdgeColorsSchema.optional(),
+  orientation: flowchartOrientationSchema.optional(),
+  arrowStyle: flowchartArrowStyleSchema.optional(),
+  positions: z
+    .record(z.string().min(1).max(INTERVIEW_FIELD_LIMITS.QID_MAX), flowchartNodePointSchema)
+    .optional(),
+});
+
+export type FlowchartOrientation = z.infer<typeof flowchartOrientationSchema>;
+export type FlowchartArrowStyle = z.infer<typeof flowchartArrowStyleSchema>;
+export type FlowchartNodePositions = Record<string, { x: number; y: number }>;
+export type FlowchartEdgeColorKey = 'start' | 'next' | 'positiveNext' | 'negativeNext' | 'disabled';
+export type FlowchartEdgeColorsConfig = z.infer<typeof flowchartEdgeColorsSchema>;
+
 export const selfieSettingsSchema = z
   .strictObject({
     mode: selfieModeSchema.default('disabled'),
@@ -262,6 +311,7 @@ export const interviewSchema = z.strictObject({
     }),
     collectRespondentName: z.boolean().optional(),
     selfie: selfieSettingsSchema.optional(),
+    flowchart: flowchartSettingsSchema.optional(),
     maxAnswerSeconds: z
       .number()
       .int('Durasi rekaman harus bilangan bulat.')

@@ -7,7 +7,11 @@ import { downloadSessionsBackupZip } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
-import { deleteInterviewClient, updateInterviewStatusClient } from '../api/interview.client';
+import {
+  deleteInterviewClient,
+  fetchInterviewDefinitionClient,
+  updateInterviewStatusClient,
+} from '../api/interview.client';
 
 interface UseInterviewLifecycleOptions {
   interviewId: string;
@@ -30,12 +34,28 @@ export function useInterviewLifecycleActions({
   const [busy, setBusy] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyingJson, setCopyingJson] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingToggle, setPendingToggle] = useState<boolean | null>(null);
 
   const isPublished = status === 'published';
   const copyLinkDisabled = visibility === 'private' && activeShareCount === 0;
   const relativeUrl = PAGE_ROUTES.INTERVIEW_LANDING(slug);
+
+  async function handleCopyJson() {
+    if (copyingJson) return;
+    setCopyingJson(true);
+    try {
+      const { definition } = await fetchInterviewDefinitionClient(interviewId);
+      await navigator.clipboard.writeText(JSON.stringify(definition, null, 2));
+      toast.success('Teks JSON wawancara disalin.');
+    } catch (err) {
+      const msg = err instanceof ApiHttpError ? err.message : 'Gagal menyalin teks JSON.';
+      toast.error(msg);
+    } finally {
+      setCopyingJson(false);
+    }
+  }
 
   async function handleCopyLink() {
     if (copyLinkDisabled) {
@@ -119,6 +139,7 @@ export function useInterviewLifecycleActions({
     busy,
     backingUp,
     copied,
+    copyingJson,
     confirmOpen,
     setConfirmOpen,
     pendingToggle,
@@ -127,6 +148,7 @@ export function useInterviewLifecycleActions({
     copyLinkDisabled,
     relativeUrl,
     handleCopyLink,
+    handleCopyJson,
     requestTogglePublish: (checked: boolean) => setPendingToggle(checked),
     handleTogglePublish,
     handleDelete,

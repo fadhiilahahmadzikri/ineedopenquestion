@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import type { InterviewDefinition } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
-import { PAGE_ROUTES } from '@/shared/config';
+import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { useIsCompactBuilder } from '@/shared/lib/hooks';
 import { useZodValidationPipeline } from '@/shared/model';
 import { Tabs, TabsContent } from '@/shared/ui/tabs';
@@ -48,12 +48,20 @@ import {
 } from './InterviewStepperTabs';
 import { QuestionListEditor } from './QuestionListEditor';
 
+interface InterviewEditLifecycleMeta {
+  status: 'draft' | 'published' | 'archived';
+  visibility: InterviewVisibility;
+  activeShareCount: number;
+  sessionCount: number;
+}
+
 interface InterviewBuilderFormProps {
   interviewId?: string;
   initialDefinition?: InterviewDefinition | null;
   existingSessionCount?: number;
   availableDestinations: SelectableWebhookDestination[];
   initialLinkedDestinationIds?: string[];
+  editLifecycleMeta?: InterviewEditLifecycleMeta;
   actionsSlot?: ReactNode;
   stickyAboveTabsSlot?: ReactNode;
   stepperStickyTopClassName?: string;
@@ -65,6 +73,7 @@ export function InterviewBuilderForm({
   existingSessionCount = 0,
   availableDestinations,
   initialLinkedDestinationIds = [],
+  editLifecycleMeta,
   actionsSlot,
   stickyAboveTabsSlot,
   stepperStickyTopClassName,
@@ -271,9 +280,6 @@ export function InterviewBuilderForm({
     notifyCompactDrawerOnChange(true);
   }
 
-  const currentDraftDefinition = builderDraftToDefinition(draft);
-  const initialJsonString = JSON.stringify(initialDefinition ?? currentDraftDefinition, null, 2);
-
   const publishControlsProps = {
     showPublishCard,
     isEditingExisting,
@@ -420,11 +426,16 @@ export function InterviewBuilderForm({
               onOpenPublishDrawer={
                 showPublishCard ? () => setMobileDrawerOpen(true) : undefined
               }
+              interviewId={interviewId}
+              interviewSlug={draft.slug || initialDefinition?.slug || 'wawancara'}
+              interviewTitle={draft.title || initialDefinition?.title}
+              editLifecycleMeta={editLifecycleMeta}
             />
           </>
         ) : (
           <InterviewBuilderSidebarAside
             onOpenJsonModal={() => setJsonModalOpen(true)}
+            onOpenFlowchart={() => setFlowchartOpen(true)}
             {...publishControlsProps}
           />
         )}
@@ -433,7 +444,6 @@ export function InterviewBuilderForm({
       <InterviewBuilderDialogs
         interviewId={interviewId}
         draft={draft}
-        initialJsonString={initialJsonString}
         isEditingExisting={isEditingExisting}
         submitting={submitting}
         unsavedChangesCount={unsavedChangesCount}
@@ -460,7 +470,6 @@ export function InterviewBuilderForm({
           validation.clearPathPrefix('startId');
           notifyCompactDrawerOnChange(true);
         }}
-        onRequestPublishJson={(def) => setPendingDefinition(def)}
         getError={validation.getError}
         onTouchField={validation.touch}
       />

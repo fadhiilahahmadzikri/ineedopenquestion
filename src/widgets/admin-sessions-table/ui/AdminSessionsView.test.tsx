@@ -341,16 +341,14 @@ describe('AdminSessionsView', () => {
       expect(selectAllBtn).toBeInTheDocument();
 
       await user.click(selectAllBtn);
-      const selectionSnackBar = await screen.findByRole('toolbar', {
-        name: 'Tindakan pilihan sesi jawaban',
+      const selectionTopper = await screen.findByLabelText('Tindakan pilihan sesi jawaban');
+      expect(
+        within(selectionTopper).getByRole('button', { name: /Hapus \(1\)/i }),
+      ).toBeInTheDocument();
+      await user.click(within(selectionTopper).getByRole('button', { name: 'Batalkan' }));
+      await waitFor(() => {
+        expect(screen.queryByLabelText('Tindakan pilihan sesi jawaban')).not.toBeInTheDocument();
       });
-      expect(
-        within(selectionSnackBar).getByRole('button', { name: /Hapus \(1\)/i }),
-      ).toBeInTheDocument();
-      await user.click(within(selectionSnackBar).getByRole('button', { name: 'Batalkan pilihan' }));
-      expect(
-        await screen.findByRole('toolbar', { name: 'Tindakan daftar jawaban masuk' }),
-      ).toBeInTheDocument();
     } finally {
       Object.defineProperty(window, 'innerWidth', {
         writable: true,

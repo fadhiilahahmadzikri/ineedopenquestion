@@ -8,6 +8,7 @@ export const PAGE_ROUTES = {
   ADMIN_TENANTS: '/admin/tenants',
   ADMIN_INVITATIONS: '/admin/invitations',
   ADMIN_INTERVIEW_NEW: '/admin/interviews/new',
+  ADMIN_INTERVIEW_NEW_FLOWCHART: '/admin/interviews/new?mode=flowchart',
   ADMIN_SESSIONS: '/admin/sessions',
   ADMIN_SOCIALS: '/admin/socials',
   ADMIN_WEBHOOKS: '/admin/webhooks',
@@ -73,6 +74,8 @@ export const API_ROUTES = {
   ADMIN_ANSWER_TRANSCRIBE: (sessionId: string, answerId: string) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/transcribe`,
   ADMIN_INTERVIEWS_PUBLISH: '/api/admin/interviews/publish',
+  ADMIN_INTERVIEW_DETAIL: (interviewId: string) =>
+    `/api/admin/interviews/${encodeURIComponent(interviewId)}`,
   ADMIN_INTERVIEW_STATUS: (interviewId: string) =>
     `/api/admin/interviews/${encodeURIComponent(interviewId)}/status`,
   ADMIN_INTERVIEW_DELETE: (interviewId: string) =>

@@ -1,36 +1,47 @@
 import {
   MarkerType,
-  Position,
   type Edge,
   type Node,
   type SmoothStepPathOptions,
 } from '@xyflow/react';
+import type {
+  FlowchartArrowStyle,
+  FlowchartNodePositions,
+  FlowchartOrientation,
+} from '@/entities/interview';
 import {
   END_NODE_ID,
   resolveDraftStartId,
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
+import {
+  computeArrangedFlowchartLayout,
+  FLOWCHART_BOUNDARY_HEIGHT,
+  FLOWCHART_BOUNDARY_WIDTH,
+  FLOWCHART_QUESTION_HEIGHT,
+  FLOWCHART_QUESTION_WIDTH,
+  FLOWCHART_START_NODE_ID,
+  getOrientationHandles,
+} from './flowchart-layout-engine';
+import {
+  FLOWCHART_EDGE_COLORS,
+  FLOWCHART_EDGE_COLOR_OPTIONS,
+  resolveFlowchartEdgeColors,
+} from './interview-flowchart-colors';
 
-export const FLOWCHART_START_NODE_ID = '__start__';
+export {
+  FLOWCHART_BOUNDARY_HEIGHT,
+  FLOWCHART_BOUNDARY_WIDTH,
+  FLOWCHART_EDGE_COLORS,
+  FLOWCHART_EDGE_COLOR_OPTIONS,
+  FLOWCHART_QUESTION_HEIGHT,
+  FLOWCHART_QUESTION_WIDTH,
+  FLOWCHART_START_NODE_ID,
+  resolveFlowchartEdgeColors,
+};
 
-export const FLOWCHART_QUESTION_WIDTH = 224;
-export const FLOWCHART_QUESTION_HEIGHT = 76;
-export const FLOWCHART_BOUNDARY_WIDTH = 132;
-export const FLOWCHART_BOUNDARY_HEIGHT = 44;
-
-const FLOWCHART_COL_STEP = 312;
-const FLOWCHART_ROW_STEP = 112;
-const FLOWCHART_UNREACHABLE_ROW_OFFSET = 56;
 const PROMPT_PREVIEW_LIMIT = 46;
-
-export const FLOWCHART_EDGE_COLORS = {
-  start: '#64748b',
-  next: '#3b82f6',
-  positiveNext: '#10b981',
-  negativeNext: '#f59e0b',
-  disabled: '#475569',
-} as const;
 
 export type FlowchartSourceHandle = 'start' | 'next' | 'positiveNext' | 'negativeNext';
 
@@ -41,10 +52,15 @@ interface FlowchartQuestionNodeData extends Record<string, unknown> {
   promptPreview: string;
   targetSummary: string;
   unreachable: boolean;
+  orientation?: FlowchartOrientation;
   isDropTarget?: boolean;
   isConnectTarget?: boolean;
   isFlowDimmed?: boolean;
   isFlowActive?: boolean;
+  isBranchDimmed?: boolean;
+  isBranchHighlighted?: boolean;
+  diffBadge?: string;
+  isDiffHighlighted?: boolean;
   onEditQuestion?: (questionId: string) => void;
   onDeleteQuestion?: (questionId: string) => void;
   onOpenColorPicker?: (questionId: string) => void;
@@ -54,10 +70,13 @@ interface FlowchartBoundaryNodeData extends Record<string, unknown> {
   kind: 'start' | 'end';
   label: string;
   subtitle: string;
+  orientation?: FlowchartOrientation;
   isConnectTarget?: boolean;
   isFlowPlaying?: boolean;
   isFlowActive?: boolean;
   isFlowDimmed?: boolean;
+  isBranchDimmed?: boolean;
+  isDiffHighlighted?: boolean;
   onToggleFlowIt?: () => void;
 }
 
@@ -68,6 +87,8 @@ export type FlowchartNode = FlowchartQuestionNode | FlowchartBoundaryNode;
 interface FlowchartEdgeData extends Record<string, unknown> {
   sourceHandleKind: FlowchartSourceHandle;
   strokeColor: string;
+  orientation?: FlowchartOrientation;
+  arrowStyle?: FlowchartArrowStyle;
   disabled?: boolean;
   targetSlotIndex?: number;
   targetSlotCount?: number;
@@ -75,7 +96,12 @@ interface FlowchartEdgeData extends Record<string, unknown> {
   isDimmed?: boolean;
   isFlowDimmed?: boolean;
   isFlowHighlighted?: boolean;
+  isBranchHighlighted?: boolean;
   isBranchChoicePending?: boolean;
+  flickerDimmed?: boolean;
+  flickerActive?: boolean;
+  isDiffHighlighted?: boolean;
+  onHoverBranch?: (edgeId: string | null) => void;
   onChooseBranch?: () => void;
   onStartTargetPull?: (edgeId: string, clientX: number, clientY: number) => void;
 }
@@ -87,13 +113,16 @@ export type FlowchartEdge = Edge<FlowchartEdgeData, 'flowchart'> & {
 export function computeConvergingTargetOffset(
   slotIndex = 0,
   slotCount = 1,
-): { targetOffsetY: number; stepOffset: number } {
+  orientation: FlowchartOrientation = 'horizontal',
+): { targetOffsetX: number; targetOffsetY: number; stepOffset: number } {
   if (slotCount <= 1) {
-    return { targetOffsetY: 0, stepOffset: 20 };
+    return { targetOffsetX: 0, targetOffsetY: 0, stepOffset: 20 };
   }
   const spacing = Math.min(12, Math.floor(28 / Math.max(1, slotCount - 1)));
+  const spread = (slotIndex - (slotCount - 1) / 2) * spacing;
   return {
-    targetOffsetY: (slotIndex - (slotCount - 1) / 2) * spacing,
+    targetOffsetX: orientation === 'vertical' ? spread : 0,
+    targetOffsetY: orientation === 'horizontal' ? spread : 0,
     stepOffset: 18 + slotIndex * 14,
   };
 }
@@ -132,64 +161,14 @@ function buildTargetSummary(
   return `${question.positiveLabel || 'Ya'} -> ${pos} · ${question.negativeLabel || 'Tidak'} -> ${neg}`;
 }
 
-function computeQuestionColumnLayers(
-  draft: InterviewBuilderDraft,
-  byId: ReadonlyMap<string, BuilderQuestion>,
-): { layerById: Map<string, number>; reachable: Set<string> } {
-  const layerById = new Map<string, number>();
-  const reachable = new Set<string>();
-  const startId = resolveDraftStartId(draft);
-
-  if (!startId || !byId.has(startId)) {
-    return { layerById, reachable };
-  }
-
-  // BFS establishes reachability; longest-path relaxation aligns forward edges left-to-right.
-  const queue: string[] = [startId];
-  reachable.add(startId);
-  layerById.set(startId, 1);
-
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    const current = byId.get(id);
-    if (!current) continue;
-    for (const nextId of outgoingTargetIds(current)) {
-      if (nextId === END_NODE_ID || !byId.has(nextId)) continue;
-      if (!reachable.has(nextId)) {
-        reachable.add(nextId);
-        layerById.set(nextId, (layerById.get(id) ?? 1) + 1);
-        queue.push(nextId);
-      }
-    }
-  }
-
-  const maxSteps = Math.max(1, draft.questions.length);
-  for (let pass = 0; pass < maxSteps; pass += 1) {
-    let changed = false;
-    for (const q of draft.questions) {
-      if (!reachable.has(q.id)) continue;
-      const fromLayer = layerById.get(q.id) ?? 1;
-      for (const nextId of outgoingTargetIds(q)) {
-        if (!reachable.has(nextId) || nextId === q.id) continue;
-        const candidate = Math.min(fromLayer + 1, maxSteps + 1);
-        if (candidate > (layerById.get(nextId) ?? 1)) {
-          layerById.set(nextId, candidate);
-          changed = true;
-        }
-      }
-    }
-    if (!changed) break;
-  }
-
-  return { layerById, reachable };
-}
-
 function makeEdge(params: {
   id: string;
   source: string;
   sourceHandle: FlowchartSourceHandle;
   target: string;
   strokeColor: string;
+  orientation: FlowchartOrientation;
+  arrowStyle: FlowchartArrowStyle;
   label?: string;
   animated?: boolean;
   disabled?: boolean;
@@ -231,21 +210,52 @@ function makeEdge(params: {
     data: {
       sourceHandleKind: params.sourceHandle,
       strokeColor: params.strokeColor,
+      orientation: params.orientation,
+      arrowStyle: params.arrowStyle,
       disabled: params.disabled,
     },
   };
 }
 
+function readLockedPosition(
+  preservedPositions:
+    | ReadonlyMap<string, { x: number; y: number }>
+    | FlowchartNodePositions
+    | undefined,
+  id: string,
+): { x: number; y: number } | undefined {
+  if (!preservedPositions) return undefined;
+  if (preservedPositions instanceof Map) {
+    return preservedPositions.get(id);
+  }
+  return (preservedPositions as FlowchartNodePositions)[id];
+}
+
 /**
  * Projects an editable InterviewBuilderDraft into positioned React Flow nodes and edges.
- * Supports optional preserved positions so panning/dragging stays stable across minor edits.
+ * Uses locked coordinates when available while adapting handles/lanes for horizontal/vertical orientation.
  */
 export function buildFlowchartGraph(
   draft: InterviewBuilderDraft,
-  preservedPositions?: ReadonlyMap<string, { x: number; y: number }>,
-  options?: { animatedEdges?: boolean },
-): { nodes: FlowchartNode[]; edges: FlowchartEdge[] } {
+  preservedPositions?:
+    | ReadonlyMap<string, { x: number; y: number }>
+    | FlowchartNodePositions,
+  options?: {
+    animatedEdges?: boolean;
+    orientation?: FlowchartOrientation;
+    arrowStyle?: FlowchartArrowStyle;
+  },
+): {
+  nodes: FlowchartNode[];
+  edges: FlowchartEdge[];
+  rankById: Map<string, number>;
+} {
   const animatedEdges = options?.animatedEdges ?? true;
+  const orientation: FlowchartOrientation =
+    options?.orientation ?? draft.flowchartOrientation ?? 'horizontal';
+  const arrowStyle: FlowchartArrowStyle =
+    options?.arrowStyle ?? draft.flowchartArrowStyle ?? 'orthogonal';
+
   const byId = new Map<string, BuilderQuestion>();
   const indexById = new Map<string, number>();
 
@@ -254,68 +264,14 @@ export function buildFlowchartGraph(
     indexById.set(q.id, idx);
   });
 
-  const { layerById, reachable } = computeQuestionColumnLayers(draft, byId);
-
-  const reachableByCol = new Map<number, BuilderQuestion[]>();
-  const unreachableQuestions: BuilderQuestion[] = [];
-  let maxCol = 1;
-
-  for (const q of draft.questions) {
-    if (!reachable.has(q.id)) {
-      unreachableQuestions.push(q);
-      continue;
-    }
-    const col = layerById.get(q.id) ?? 1;
-    maxCol = Math.max(maxCol, col);
-    const bucket = reachableByCol.get(col) ?? [];
-    bucket.push(q);
-    reachableByCol.set(col, bucket);
-  }
-
-  let maxStackSize = 1;
-  for (const list of reachableByCol.values()) {
-    maxStackSize = Math.max(maxStackSize, list.length);
-  }
-  const canvasCenterY = ((maxStackSize - 1) * FLOWCHART_ROW_STEP) / 2;
-
-  const autoPositions = new Map<string, { x: number; y: number }>();
-
-  autoPositions.set(FLOWCHART_START_NODE_ID, {
-    x: 0,
-    y: canvasCenterY + (FLOWCHART_QUESTION_HEIGHT - FLOWCHART_BOUNDARY_HEIGHT) / 2,
-  });
-
-  for (const [col, bucket] of reachableByCol.entries()) {
-    const colHeight = (bucket.length - 1) * FLOWCHART_ROW_STEP;
-    const startY = canvasCenterY - colHeight / 2;
-    bucket.forEach((q, rowIdx) => {
-      autoPositions.set(q.id, {
-        x: (col - 1) * FLOWCHART_COL_STEP + (FLOWCHART_BOUNDARY_WIDTH + 96),
-        y: startY + rowIdx * FLOWCHART_ROW_STEP,
-      });
-    });
-  }
-
-  const reachableBottomY =
-    maxStackSize > 0
-      ? canvasCenterY + ((maxStackSize - 1) * FLOWCHART_ROW_STEP) / 2 + FLOWCHART_QUESTION_HEIGHT
-      : FLOWCHART_QUESTION_HEIGHT;
-
-  unreachableQuestions.forEach((q, idx) => {
-    autoPositions.set(q.id, {
-      x: idx * (FLOWCHART_QUESTION_WIDTH + 40) + (FLOWCHART_BOUNDARY_WIDTH + 96),
-      y: reachableBottomY + FLOWCHART_UNREACHABLE_ROW_OFFSET,
-    });
-  });
-
-  const endColX = maxCol * FLOWCHART_COL_STEP + (FLOWCHART_BOUNDARY_WIDTH + 96);
-  autoPositions.set(END_NODE_ID, {
-    x: endColX,
-    y: canvasCenterY + (FLOWCHART_QUESTION_HEIGHT - FLOWCHART_BOUNDARY_HEIGHT) / 2,
-  });
+  const { positions: autoPositions, rankById, reachable } = computeArrangedFlowchartLayout(
+    draft,
+    orientation,
+  );
+  const { sourcePosition, targetPosition } = getOrientationHandles(orientation);
 
   const positionOf = (id: string) =>
-    preservedPositions?.get(id) ?? autoPositions.get(id) ?? { x: 0, y: 0 };
+    readLockedPosition(preservedPositions, id) ?? autoPositions[id] ?? { x: 0, y: 0 };
 
   const nodes: FlowchartNode[] = [
     {
@@ -324,12 +280,15 @@ export function buildFlowchartGraph(
       position: positionOf(FLOWCHART_START_NODE_ID),
       width: FLOWCHART_BOUNDARY_WIDTH,
       height: FLOWCHART_BOUNDARY_HEIGHT,
-      draggable: false,
+      sourcePosition,
+      targetPosition,
+      draggable: true,
       selectable: true,
       data: {
         kind: 'start',
         label: 'Mulai',
         subtitle: 'Awal sesi',
+        orientation,
       },
     },
   ];
@@ -341,8 +300,8 @@ export function buildFlowchartGraph(
       position: positionOf(q.id),
       width: FLOWCHART_QUESTION_WIDTH,
       height: FLOWCHART_QUESTION_HEIGHT,
-      sourcePosition: Position.Right,
-      targetPosition: Position.Left,
+      sourcePosition,
+      targetPosition,
       data: {
         question: q,
         orderNumber: idx + 1,
@@ -350,6 +309,7 @@ export function buildFlowchartGraph(
         promptPreview: truncateLabel(q.prompt),
         targetSummary: buildTargetSummary(q, indexById),
         unreachable: !reachable.has(q.id),
+        orientation,
       },
     });
   });
@@ -360,17 +320,21 @@ export function buildFlowchartGraph(
     position: positionOf(END_NODE_ID),
     width: FLOWCHART_BOUNDARY_WIDTH,
     height: FLOWCHART_BOUNDARY_HEIGHT,
-    draggable: false,
+    sourcePosition,
+    targetPosition,
+    draggable: true,
     selectable: true,
     data: {
       kind: 'end',
       label: 'Selesai',
       subtitle: 'Halaman akhir',
+      orientation,
     },
   });
 
   const edges: FlowchartEdge[] = [];
   const startId = resolveDraftStartId(draft);
+  const edgeColors = resolveFlowchartEdgeColors(draft.flowchartEdgeColors);
 
   if (startId && (byId.has(startId) || startId === END_NODE_ID)) {
     edges.push(
@@ -379,7 +343,9 @@ export function buildFlowchartGraph(
         source: FLOWCHART_START_NODE_ID,
         sourceHandle: 'start',
         target: startId,
-        strokeColor: FLOWCHART_EDGE_COLORS.start,
+        strokeColor: edgeColors.start,
+        orientation,
+        arrowStyle,
         animated: animatedEdges,
       }),
     );
@@ -395,9 +361,9 @@ export function buildFlowchartGraph(
             source: q.id,
             sourceHandle: 'next',
             target: q.next,
-            strokeColor: q.disabled
-              ? FLOWCHART_EDGE_COLORS.disabled
-              : FLOWCHART_EDGE_COLORS.next,
+            strokeColor: q.disabled ? edgeColors.disabled : edgeColors.next,
+            orientation,
+            arrowStyle,
             animated: edgeAnimated,
             disabled: Boolean(q.disabled),
           }),
@@ -414,9 +380,9 @@ export function buildFlowchartGraph(
           sourceHandle: 'positiveNext',
           target: q.positiveNext,
           label: q.positiveLabel.trim() || 'Ya',
-          strokeColor: q.disabled
-            ? FLOWCHART_EDGE_COLORS.disabled
-            : FLOWCHART_EDGE_COLORS.positiveNext,
+          strokeColor: q.disabled ? edgeColors.disabled : edgeColors.positiveNext,
+          orientation,
+          arrowStyle,
           animated: edgeAnimated,
           disabled: Boolean(q.disabled),
         }),
@@ -431,9 +397,9 @@ export function buildFlowchartGraph(
           sourceHandle: 'negativeNext',
           target: q.negativeNext,
           label: q.negativeLabel.trim() || 'Tidak',
-          strokeColor: q.disabled
-            ? FLOWCHART_EDGE_COLORS.disabled
-            : FLOWCHART_EDGE_COLORS.negativeNext,
+          strokeColor: q.disabled ? edgeColors.disabled : edgeColors.negativeNext,
+          orientation,
+          arrowStyle,
           animated: edgeAnimated,
           disabled: Boolean(q.disabled),
         }),
@@ -441,8 +407,10 @@ export function buildFlowchartGraph(
     }
   }
 
-  // Spread converging target lanes vertically by source Y order so overlapping edges stay distinct.
-  const yByNodeId = new Map(nodes.map((n) => [n.id, n.position.y] as const));
+  // Spread converging target lanes along the axis perpendicular to flow direction.
+  const coordByNodeId = new Map(
+    nodes.map((n) => [n.id, orientation === 'vertical' ? n.position.x : n.position.y] as const),
+  );
   const incomingGroups = new Map<string, FlowchartEdge[]>();
   for (const edge of edges) {
     const group = incomingGroups.get(edge.target) ?? [];
@@ -451,7 +419,7 @@ export function buildFlowchartGraph(
   }
   for (const group of incomingGroups.values()) {
     if (group.length <= 1) continue;
-    group.sort((a, b) => (yByNodeId.get(a.source) ?? 0) - (yByNodeId.get(b.source) ?? 0));
+    group.sort((a, b) => (coordByNodeId.get(a.source) ?? 0) - (coordByNodeId.get(b.source) ?? 0));
     group.forEach((edge, slotIdx) => {
       if (edge.data) {
         edge.data = {
@@ -463,5 +431,5 @@ export function buildFlowchartGraph(
     });
   }
 
-  return { nodes, edges };
+  return { nodes, edges, rankById };
 }

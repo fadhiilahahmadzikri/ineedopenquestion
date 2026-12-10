@@ -10,6 +10,20 @@ const mockUpdateInterviewStatusClient = vi.fn<
   (id: string, status: 'published' | 'archived') => Promise<{ id: string; status: 'published' | 'archived' }>
 >(async () => ({ id: 'id-1', status: 'archived' }));
 
+const mockFetchInterviewDefinitionClient = vi.fn<
+  (id: string) => Promise<{
+    interviewId: string;
+    slug: string;
+    title: string;
+    definition: Record<string, unknown>;
+  }>
+>(async (id) => ({
+  interviewId: id,
+  slug: 'survei-pasien',
+  title: 'Survei Pasien',
+  definition: { schemaVersion: 1, slug: 'survei-pasien' },
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     refresh: mockRefresh,
@@ -19,6 +33,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('../api/interview.client', () => ({
   deleteInterviewClient: (id: string) => mockDeleteInterviewClient(id),
+  fetchInterviewDefinitionClient: (id: string) => mockFetchInterviewDefinitionClient(id),
   updateInterviewStatusClient: (id: string, status: 'published' | 'archived') =>
     mockUpdateInterviewStatusClient(id, status),
 }));
@@ -97,5 +112,38 @@ describe('InterviewRowActions', () => {
 
     await user.click(screen.getByRole('menuitem', { name: 'Bagikan wawancara' }));
     expect(onOpenShareDialog).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches interview definition JSON and copies formatted text via Salin Teks JSON action', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <TooltipProvider>
+        <InterviewRowActions
+          interviewId="11111111-1111-4111-8111-111111111111"
+          slug="survei-pasien"
+          title="Survei Pasien"
+          status="published"
+          sessionCount={0}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi Survei Pasien' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Salin Teks JSON' }));
+
+    await waitFor(() => {
+      expect(mockFetchInterviewDefinitionClient).toHaveBeenCalledWith(
+        '11111111-1111-4111-8111-111111111111',
+      );
+      expect(writeText).toHaveBeenCalledWith(
+        JSON.stringify({ schemaVersion: 1, slug: 'survei-pasien' }, null, 2),
+      );
+    });
   });
 });

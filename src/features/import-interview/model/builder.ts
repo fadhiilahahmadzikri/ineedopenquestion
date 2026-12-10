@@ -3,16 +3,39 @@ import {
   DEFAULT_CONSENT_VERSION,
   DEFAULT_RETENTION_DAYS,
 } from '@/shared/config';
-import { countRecordFieldChanges } from '@/shared/model';
 import {
   estimateInterviewMinutes,
+  QUESTION_NODE_COLOR_REGEX,
   validateInterview,
   validateQuestionAudioUrl,
+  type FlowchartArrowStyle,
+  type FlowchartEdgeColorsConfig,
+  type FlowchartNodePositions,
+  type FlowchartOrientation,
   type InterviewDefinition,
   type Question,
   type SelfieAspectRatio,
   type SelfieMode,
 } from '@/entities/interview';
+import {
+  END_NODE_ID,
+  countInterviewBuilderUnsavedChanges,
+  formatQuestionTargetLabel,
+  nextAvailableQuestionId,
+  patchBuilderQuestionAtIndex,
+  removeBuilderQuestionAtIndex,
+  withQuestionActiveState,
+} from './builder-mutations';
+
+export {
+  END_NODE_ID,
+  countInterviewBuilderUnsavedChanges,
+  formatQuestionTargetLabel,
+  nextAvailableQuestionId,
+  patchBuilderQuestionAtIndex,
+  removeBuilderQuestionAtIndex,
+  withQuestionActiveState,
+};
 
 export interface BuilderOpenQuestion {
   id: string;
@@ -66,6 +89,10 @@ export interface InterviewBuilderDraft {
   selfieAspectRatio: SelfieAspectRatio;
   selfieCustomWidth: number;
   selfieCustomHeight: number;
+  flowchartEdgeColors?: FlowchartEdgeColorsConfig;
+  flowchartOrientation?: FlowchartOrientation;
+  flowchartArrowStyle?: FlowchartArrowStyle;
+  flowchartPositions?: FlowchartNodePositions;
   startId?: string;
   endId: string;
   endTitle: string;
@@ -78,7 +105,36 @@ export interface InterviewBuilderDraft {
   questions: BuilderQuestion[];
 }
 
-export const END_NODE_ID = 'selesai';
+function normalizeFlowchartEdgeColors(
+  raw?: FlowchartEdgeColorsConfig,
+): FlowchartEdgeColorsConfig | undefined {
+  if (!raw) return undefined;
+  const cleaned: FlowchartEdgeColorsConfig = {};
+  const keys = ['start', 'next', 'positiveNext', 'negativeNext', 'disabled'] as const;
+  for (const key of keys) {
+    const val = raw[key]?.trim().toLowerCase();
+    if (val && QUESTION_NODE_COLOR_REGEX.test(val)) {
+      cleaned[key] = val;
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
+function normalizeFlowchartPositions(
+  raw?: FlowchartNodePositions,
+): FlowchartNodePositions | undefined {
+  if (!raw) return undefined;
+  const cleaned: FlowchartNodePositions = {};
+  for (const [id, pt] of Object.entries(raw)) {
+    const key = id.trim();
+    if (!key || !pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+    cleaned[key] = {
+      x: Math.round(pt.x * 100) / 100,
+      y: Math.round(pt.y * 100) / 100,
+    };
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
 
 export function sanitizeSlugTyping(raw: string): string {
   return raw
@@ -187,6 +243,11 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     };
   });
 
+  const flowchartEdgeColors = normalizeFlowchartEdgeColors(def.settings.flowchart?.edgeColors);
+  const flowchartOrientation = def.settings.flowchart?.orientation;
+  const flowchartArrowStyle = def.settings.flowchart?.arrowStyle;
+  const flowchartPositions = normalizeFlowchartPositions(def.settings.flowchart?.positions);
+
   return {
     slug: def.slug,
     title: def.title,
@@ -206,6 +267,10 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     selfieAspectRatio: def.settings.selfie?.aspectRatio ?? '1:1',
     selfieCustomWidth: def.settings.selfie?.customAspectWidth ?? 3,
     selfieCustomHeight: def.settings.selfie?.customAspectHeight ?? 4,
+    ...(flowchartEdgeColors ? { flowchartEdgeColors } : {}),
+    ...(flowchartOrientation ? { flowchartOrientation } : {}),
+    ...(flowchartArrowStyle ? { flowchartArrowStyle } : {}),
+    ...(flowchartPositions ? { flowchartPositions } : {}),
     startId: def.start,
     endId,
     endTitle: endNode && endNode.type === 'end' ? endNode.title : 'Terima kasih!',
@@ -305,6 +370,16 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     ...(endActionUrlTrimmed ? { actionUrl: endActionUrlTrimmed } : {}),
   });
 
+  const normalizedEdgeColors = normalizeFlowchartEdgeColors(draft.flowchartEdgeColors);
+  const normalizedPositions = normalizeFlowchartPositions(draft.flowchartPositions);
+  const flowchartSettings = {
+    ...(normalizedEdgeColors ? { edgeColors: normalizedEdgeColors } : {}),
+    ...(draft.flowchartOrientation ? { orientation: draft.flowchartOrientation } : {}),
+    ...(draft.flowchartArrowStyle ? { arrowStyle: draft.flowchartArrowStyle } : {}),
+    ...(normalizedPositions ? { positions: normalizedPositions } : {}),
+  };
+  const hasFlowchartSettings = Object.keys(flowchartSettings).length > 0;
+
   return {
     schemaVersion: 1,
     slug,
@@ -338,6 +413,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
             },
           }
         : {}),
+      ...(hasFlowchartSettings ? { flowchart: flowchartSettings } : {}),
       maxAnswerSeconds: draft.defaultMaxAnswerSeconds,
       retentionDays: draft.retentionDays,
       consent: {
@@ -354,140 +430,6 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
 export function previewEstimatedMinutes(draft: InterviewBuilderDraft): number {
   const def = builderDraftToDefinition({ ...draft, durationMode: 'auto' });
   return estimateInterviewMinutes(def);
-}
-
-export function withQuestionActiveState(
-  question: BuilderQuestion,
-  active: boolean,
-): BuilderQuestion {
-  const next = { ...question };
-  if (active) {
-    delete next.disabled;
-    return next;
-  }
-  return { ...next, disabled: true };
-}
-
-export function formatQuestionTargetLabel(
-  questions: readonly BuilderQuestion[],
-  targetId: string,
-): string {
-  if (targetId === END_NODE_ID) return 'Selesai (Halaman Terima Kasih)';
-  const idx = questions.findIndex((q) => q.id === targetId);
-  if (idx === -1) return 'Selesai';
-  const preview = questions[idx]?.prompt.trim() || '(Belum ditulis)';
-  return `#${idx + 1}: ${preview.slice(0, 36)}${preview.length > 36 ? '…' : ''}`;
-}
-
-export function patchBuilderQuestionAtIndex(
-  questions: readonly BuilderQuestion[],
-  index: number,
-  patch: Partial<BuilderQuestion>,
-): BuilderQuestion[] {
-  return questions.map((item, i) => {
-    if (i !== index) return item;
-    const merged = { ...item, ...patch } as BuilderQuestion;
-    return patch.disabled === undefined && 'disabled' in patch
-      ? withQuestionActiveState(merged, true)
-      : merged;
-  });
-}
-
-export function removeBuilderQuestionAtIndex<
-  T extends Pick<InterviewBuilderDraft, 'startId' | 'questions'>,
->(draft: T, index: number): T {
-  if (draft.questions.length <= 1) return draft;
-  const removed = draft.questions[index];
-  if (!removed) return draft;
-  const fallbackNext = draft.questions[index + 1]?.id ?? END_NODE_ID;
-  const nextQuestions = draft.questions
-    .filter((_, i) => i !== index)
-    .map((q) => {
-      if (q.type === 'open') {
-        return { ...q, next: q.next === removed.id ? fallbackNext : q.next };
-      }
-      return {
-        ...q,
-        positiveNext: q.positiveNext === removed.id ? fallbackNext : q.positiveNext,
-        negativeNext: q.negativeNext === removed.id ? fallbackNext : q.negativeNext,
-      };
-    });
-
-  const nextStartId =
-    draft.startId === removed.id
-      ? fallbackNext !== END_NODE_ID
-        ? fallbackNext
-        : nextQuestions[0]?.id
-      : draft.startId;
-
-  return {
-    ...draft,
-    startId: nextStartId,
-    questions: nextQuestions,
-  };
-}
-
-export function nextAvailableQuestionId(questions: BuilderQuestion[]): string {
-  const existing = new Set(questions.map((q) => q.id));
-  let idx = questions.length + 1;
-  while (existing.has(`p${idx}`)) {
-    idx += 1;
-  }
-  return `p${idx}`;
-}
-
-export function countInterviewBuilderUnsavedChanges(params: {
-  baselineDraft: InterviewBuilderDraft;
-  currentDraft: InterviewBuilderDraft;
-  baselineDestIds: readonly string[];
-  currentDestIds: readonly string[];
-}): number {
-  const { baselineDraft, currentDraft, baselineDestIds, currentDestIds } = params;
-  const scalarKeys = (Object.keys(currentDraft) as Array<keyof InterviewBuilderDraft>).filter(
-    (k) => k !== 'questions',
-  );
-  let changes = countRecordFieldChanges(
-    baselineDraft as unknown as Record<string, unknown>,
-    currentDraft as unknown as Record<string, unknown>,
-    scalarKeys as string[],
-  );
-
-  const baselineById = new Map(baselineDraft.questions.map((q, idx) => [q.id, { q, idx }] as const));
-  const currentIds = new Set(currentDraft.questions.map((q) => q.id));
-
-  for (let i = 0; i < currentDraft.questions.length; i++) {
-    const q = currentDraft.questions[i]!;
-    const prev = baselineById.get(q.id);
-    if (!prev) {
-      changes += 1;
-      continue;
-    }
-    const qChanges = countRecordFieldChanges(
-      prev.q as unknown as Record<string, unknown>,
-      q as unknown as Record<string, unknown>,
-    );
-    changes += qChanges;
-    if (qChanges === 0 && prev.idx !== i) {
-      changes += 1;
-    }
-  }
-
-  for (const prevQ of baselineDraft.questions) {
-    if (!currentIds.has(prevQ.id)) {
-      changes += 1;
-    }
-  }
-
-  const baseDests = new Set(baselineDestIds);
-  const currDests = new Set(currentDestIds);
-  for (const id of currDests) {
-    if (!baseDests.has(id)) changes += 1;
-  }
-  for (const id of baseDests) {
-    if (!currDests.has(id)) changes += 1;
-  }
-
-  return changes;
 }
 
 export function validateBuilderDraftHuman(draft: InterviewBuilderDraft): string | null {

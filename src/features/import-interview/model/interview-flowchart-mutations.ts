@@ -1,4 +1,5 @@
 import type { Connection } from '@xyflow/react';
+import type { FlowchartOrientation } from '@/entities/interview';
 import { END_NODE_ID, type BuilderQuestion, type InterviewBuilderDraft } from './builder';
 import {
   FLOWCHART_BOUNDARY_HEIGHT,
@@ -275,8 +276,19 @@ export function getFlowchartNodeDimensions(node: FlowchartNode): {
 export function resolveFlowchartEdgeSourcePoint(
   sourceNode: FlowchartNode,
   sourceHandle?: string | null,
+  orientation: FlowchartOrientation = 'horizontal',
 ): { x: number; y: number } {
   const { width, height } = getFlowchartNodeDimensions(sourceNode);
+  if (orientation === 'vertical') {
+    let xRatio = 0.5;
+    if (sourceNode.type === 'question' && sourceNode.data.question.type === 'binary') {
+      xRatio = sourceHandle === 'negativeNext' ? 0.66 : 0.34;
+    }
+    return {
+      x: sourceNode.position.x + width * xRatio,
+      y: sourceNode.position.y + height,
+    };
+  }
   let yRatio = 0.5;
   if (sourceNode.type === 'question' && sourceNode.data.question.type === 'binary') {
     yRatio = sourceHandle === 'negativeNext' ? 0.68 : 0.32;

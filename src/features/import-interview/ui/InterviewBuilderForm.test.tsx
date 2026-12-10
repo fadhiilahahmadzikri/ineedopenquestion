@@ -27,6 +27,12 @@ vi.mock('next/navigation', () => ({
 vi.mock('../api/interview.client', () => ({
   publishInterviewClient: (...args: unknown[]) => publishMock(...(args as [])),
   deleteInterviewClient: vi.fn(async () => {}),
+  fetchInterviewDefinitionClient: vi.fn(async (id: string) => ({
+    interviewId: id,
+    slug: 'survei-uji',
+    title: 'Survei Uji',
+    definition: { schemaVersion: 1, slug: 'survei-uji' },
+  })),
   updateInterviewStatusClient: vi.fn(async () => ({ id: 'id-1', status: 'archived' })),
 }));
 
@@ -248,6 +254,12 @@ p_ai --> [*]
     fireEvent.change(colorInput, { target: { value: '#10b981' } });
     expect(screen.getByText('#10b981')).toBeInTheDocument();
 
+    // Open Warna Panah drawer and customize an arrow color
+    await user.click(screen.getByRole('button', { name: 'Warna Panah' }));
+    const positiveArrowInput = await screen.findByLabelText('Pilih warna panah Cabang Positif');
+    fireEvent.change(positiveArrowInput, { target: { value: '#8b5cf6' } });
+    expect(screen.getByText('#8b5cf6')).toBeInTheDocument();
+
     // Trigger Flow It sequential simulation from Start node Play button
     await user.click(screen.getByRole('button', { name: 'Putar simulasi alur (Flow It)' }));
     expect(await screen.findByRole('region', { name: /Pertanyaan #1/i })).toBeInTheDocument();
@@ -315,6 +327,12 @@ p_ai --> [*]
               interviewId="00000000-0000-4000-8000-000000000111"
               initialDefinition={initial}
               availableDestinations={[]}
+              editLifecycleMeta={{
+                status: 'published',
+                visibility: 'public',
+                activeShareCount: 0,
+                sessionCount: 0,
+              }}
             />
           </InterviewFlowchartCoordinator>
         </TooltipProvider>,
@@ -323,6 +341,9 @@ p_ai --> [*]
       const snackToolbar = screen.getByRole('toolbar', {
         name: 'Bilah navigasi dan aksi formulir',
       });
+      expect(
+        within(snackToolbar).getByRole('button', { name: 'Menu aksi wawancara' }),
+      ).toBeInTheDocument();
       const importTrigger = within(snackToolbar).getByRole('button', {
         name: 'Impor & Patch Massal',
       });

@@ -5,8 +5,6 @@ import {
   CheckSquareIcon,
   DownloadIcon,
   RefreshCwIcon,
-  Trash2Icon,
-  XIcon,
 } from 'lucide-react';
 import { ExportResponsesPopover } from '@/features/export-responses';
 import { SnackBar, SnackBarAction, SnackBarDivider } from '@/shared/ui/snack-bar';
@@ -14,16 +12,9 @@ import { SnackBar, SnackBarAction, SnackBarDivider } from '@/shared/ui/snack-bar
 interface AdminSessionsMobileSnackBarProps {
   selectionMode: boolean;
   hasItems: boolean;
-  allVisibleSelected: boolean;
-  selectedCount: number;
-  deleting: boolean;
-  backingUp: boolean;
   syncing: boolean;
   onSync: () => void;
   onSelectAll: () => void;
-  onToggleSelectAllVisible: () => void;
-  onClearSelection: () => void;
-  onRequestDeleteSelected: () => void;
   mobileExportContext?: {
     tenantId?: string;
     interviewId?: string;
@@ -40,59 +31,18 @@ interface AdminSessionsMobileSnackBarProps {
 
 /**
  * Bottom mobile SnackBar consolidating session sync, export download, share,
- * row actions, and multi-select delete controls off the crowded search bar.
+ * row actions, and Pilih Semua trigger off the search bar while active selections
+ * live inside BulkSelectionTopper.
  */
 export function AdminSessionsMobileSnackBar({
   selectionMode,
   hasItems,
-  allVisibleSelected,
-  selectedCount,
-  deleting,
-  backingUp,
   syncing,
   onSync,
   onSelectAll,
-  onToggleSelectAllVisible,
-  onClearSelection,
-  onRequestDeleteSelected,
   mobileExportContext,
   customActions,
 }: AdminSessionsMobileSnackBarProps) {
-  if (selectionMode && hasItems) {
-    return (
-      <SnackBar visibility="mobile" aria-label="Tindakan pilihan sesi jawaban">
-        <SnackBarAction
-          variant="secondary"
-          onClick={onToggleSelectAllVisible}
-        >
-          <CheckSquareIcon aria-hidden="true" />
-          <span>{allVisibleSelected ? 'Lepas' : 'Semua'}</span>
-        </SnackBarAction>
-
-        <SnackBarAction
-          variant="secondary"
-          disabled={deleting || backingUp}
-          onClick={onClearSelection}
-          aria-label="Batalkan pilihan"
-        >
-          <XIcon aria-hidden="true" />
-        </SnackBarAction>
-
-        <SnackBarDivider />
-
-        <SnackBarAction
-          variant="destructive"
-          fill
-          disabled={selectedCount === 0 || deleting || backingUp}
-          onClick={onRequestDeleteSelected}
-        >
-          <Trash2Icon aria-hidden="true" />
-          <span>Hapus ({selectedCount})</span>
-        </SnackBarAction>
-      </SnackBar>
-    );
-  }
-
   const onSelectAllMobile = !selectionMode && hasItems ? onSelectAll : undefined;
 
   if (customActions) {

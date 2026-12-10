@@ -44,7 +44,7 @@ export function AdminInterviewDetailHeaderActions({
   const coordinator = useOptionalFlowchartCoordinator();
   const shareOpen = coordinator ? coordinator.shareOpen : localShareOpen;
   const setShareOpen = coordinator ? coordinator.setShareOpen : setLocalShareOpen;
-  const hideInlineShareAndImport = isEditMode && isCompactBuilder;
+  const hideCompactEditHeaderControls = layout === 'header' && isEditMode && isCompactBuilder;
 
   const shareDialog = (
     <ShareInterviewDialog
@@ -56,6 +56,10 @@ export function AdminInterviewDetailHeaderActions({
       initialVisibility={visibility}
     />
   );
+
+  if (hideCompactEditHeaderControls) {
+    return shareDialog;
+  }
 
   if (layout === 'snack-bar') {
     return (
@@ -101,25 +105,23 @@ export function AdminInterviewDetailHeaderActions({
   return (
     <>
       <div className="flex items-center gap-2">
-        {!hideInlineShareAndImport ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="default"
-            onClick={() => setShareOpen(true)}
-            className="h-10 max-md:h-11"
-          >
-            {visibility === 'private' ? (
-              <LockIcon className="size-3.5 text-amber-400" aria-hidden="true" />
-            ) : (
-              <GlobeIcon className="size-3.5 text-emerald-400" aria-hidden="true" />
-            )}
-            <span>Bagikan</span>
-            {visibility === 'private' ? (
-              <span className="text-muted-foreground tabular-nums">({activeShareCount})</span>
-            ) : null}
-          </Button>
-        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="default"
+          onClick={() => setShareOpen(true)}
+          className="h-10 max-md:h-11"
+        >
+          {visibility === 'private' ? (
+            <LockIcon className="size-3.5 text-amber-400" aria-hidden="true" />
+          ) : (
+            <GlobeIcon className="size-3.5 text-emerald-400" aria-hidden="true" />
+          )}
+          <span>Bagikan</span>
+          {visibility === 'private' ? (
+            <span className="text-muted-foreground tabular-nums">({activeShareCount})</span>
+          ) : null}
+        </Button>
 
         <InterviewActionsMenu
           interviewId={interviewId}

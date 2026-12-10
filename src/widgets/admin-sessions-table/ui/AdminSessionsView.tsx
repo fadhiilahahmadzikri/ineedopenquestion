@@ -19,6 +19,7 @@ import { cn } from '@/shared/lib/utils';
 import { SyncIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
+import { BulkSelectionTopper } from '@/shared/ui/topper';
 import { AdminSessionsFilterBar, type InterviewOption } from './AdminSessionsFilterBar';
 import { AdminSessionsMobileSnackBar } from './AdminSessionsMobileSnackBar';
 import { AdminSessionsTable, type AdminSessionRowItem } from './AdminSessionsTable';
@@ -337,13 +338,19 @@ export function AdminSessionsView({
               <SyncIconButton syncing={isFetching} onSync={() => void refetch()} />
               {resolvedHeaderActions}
 
-              {!selectionMode && activeData.items.length > 0 ? (
+              {activeData.items.length > 0 ? (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={selectionMode ? 'secondary' : 'outline'}
                   size="default"
+                  disabled={selectionMode}
+                  tabIndex={selectionMode ? -1 : undefined}
+                  aria-hidden={selectionMode || undefined}
                   onClick={handleEnterSelectAll}
-                  className="hidden h-10 md:inline-flex"
+                  className={cn(
+                    'hidden h-10 md:inline-flex',
+                    selectionMode && 'pointer-events-none opacity-45',
+                  )}
                 >
                   <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
                   Pilih Semua
@@ -352,57 +359,37 @@ export function AdminSessionsView({
             </div>
           ) : null}
         </div>
-
-        {!isMobile && selectionMode && activeData.items.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="default"
-              onClick={toggleSelectAllVisible}
-              className="h-10 max-md:h-11"
-            >
-              {allVisibleSelected ? 'Lepas Semua' : 'Pilih Semua'}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="default"
-              disabled={selectedIds.length === 0 || deleting || backingUp}
-              onClick={() => setDeleteTargets(selectedItems)}
-              className="h-10 max-md:h-11"
-            >
-              <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-              Hapus ({selectedIds.length})
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="default"
-              disabled={deleting || backingUp}
-              onClick={clearSelection}
-              className="h-10 max-md:h-11"
-            >
-              Batalkan
-            </Button>
-          </div>
-        ) : null}
       </div>
+
+      <BulkSelectionTopper
+        open={selectionMode && activeData.items.length > 0}
+        summaryLabel={`${selectedIds.length} sesi dipilih`}
+        allSelected={allVisibleSelected}
+        disabled={deleting || backingUp}
+        onToggleSelectAll={toggleSelectAllVisible}
+        onCancel={clearSelection}
+        ariaLabel="Tindakan pilihan sesi jawaban"
+      >
+        <Button
+          type="button"
+          variant="destructive"
+          size="default"
+          disabled={selectedIds.length === 0 || deleting || backingUp}
+          onClick={() => setDeleteTargets(selectedItems)}
+          className="h-10 w-full max-md:h-11 sm:w-auto"
+        >
+          <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+          Hapus ({selectedIds.length})
+        </Button>
+      </BulkSelectionTopper>
 
       {isMobile ? (
         <AdminSessionsMobileSnackBar
           selectionMode={selectionMode}
           hasItems={activeData.items.length > 0}
-          allVisibleSelected={allVisibleSelected}
-          selectedCount={selectedIds.length}
-          deleting={deleting}
-          backingUp={backingUp}
           syncing={isFetching}
           onSync={() => void refetch()}
           onSelectAll={handleEnterSelectAll}
-          onToggleSelectAllVisible={toggleSelectAllVisible}
-          onClearSelection={clearSelection}
-          onRequestDeleteSelected={() => setDeleteTargets(selectedItems)}
           mobileExportContext={
             mobileExportContext
               ? {

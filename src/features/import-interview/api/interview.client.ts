@@ -7,6 +7,13 @@ const publishResponseSchema = z.object({
   slug: z.string(),
 });
 
+const interviewDefinitionResponseSchema = z.object({
+  interviewId: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  definition: z.record(z.string(), z.unknown()),
+});
+
 const statusResponseSchema = z.object({
   id: z.string(),
   status: z.enum(['published', 'archived']),
@@ -55,6 +62,15 @@ export async function updateInterviewStatusClient(
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });
+}
+
+export async function fetchInterviewDefinitionClient(
+  interviewId: string,
+): Promise<z.infer<typeof interviewDefinitionResponseSchema>> {
+  return fetchJson(
+    API_ROUTES.ADMIN_INTERVIEW_DETAIL(interviewId),
+    interviewDefinitionResponseSchema,
+  );
 }
 
 export async function deleteInterviewClient(interviewId: string): Promise<void> {

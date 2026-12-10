@@ -5,14 +5,17 @@ import {
   ArrowRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  MoreVerticalIcon,
   PencilIcon,
   SaveIcon,
   Share2Icon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
+import type { InterviewVisibility } from '@/shared/config';
 import { useStepSnackBar } from '@/shared/lib/hooks';
 import { Button } from '@/shared/ui/button';
 import { SnackBar, SnackBarAction, SnackBarDivider } from '@/shared/ui/snack-bar';
+import { InterviewActionsMenu } from './InterviewActionsMenu';
 import type { BuilderSectionTab } from './InterviewStepperTabs';
 
 const BUILDER_SECTION_ORDER: readonly BuilderSectionTab[] = [
@@ -39,11 +42,20 @@ interface InterviewBuilderMobileSnackBarProps {
   onOpenImport?: () => void;
   onOpenShare?: () => void;
   onOpenPublishDrawer?: () => void;
+  interviewId?: string;
+  interviewSlug?: string;
+  interviewTitle?: string;
+  editLifecycleMeta?: {
+    status: 'draft' | 'published' | 'archived';
+    visibility: InterviewVisibility;
+    activeShareCount: number;
+    sessionCount: number;
+  };
 }
 
 /**
  * Floating mobile/compact SnackBar providing single-handed section navigation (< / >),
- * quick Import & Patch access (pencil icon), and Share / Publish primary CTA.
+ * quick Import & Patch access (pencil icon), Share / Publish primary CTA, and overflow Morpher.
  */
 export function InterviewBuilderMobileSnackBar({
   activeSection,
@@ -55,6 +67,10 @@ export function InterviewBuilderMobileSnackBar({
   onOpenImport,
   onOpenShare,
   onOpenPublishDrawer,
+  interviewId,
+  interviewSlug,
+  interviewTitle,
+  editLifecycleMeta,
 }: InterviewBuilderMobileSnackBarProps) {
   const stepper = useStepSnackBar({
     steps: BUILDER_SECTION_ORDER,
@@ -153,6 +169,25 @@ export function InterviewBuilderMobileSnackBar({
           <span>Terbitkan</span>
         </SnackBarAction>
       )}
+
+      {isEditingExisting && interviewId && editLifecycleMeta ? (
+        <InterviewActionsMenu
+          interviewId={interviewId}
+          slug={interviewSlug || 'wawancara'}
+          title={interviewTitle}
+          status={editLifecycleMeta.status}
+          visibility={editLifecycleMeta.visibility}
+          activeShareCount={editLifecycleMeta.activeShareCount}
+          sessionCount={editLifecycleMeta.sessionCount}
+          isEditMode
+          onOpenShareDialog={onOpenShare}
+          trigger={
+            <SnackBarAction variant="secondary" aria-label="Menu aksi wawancara">
+              <MoreVerticalIcon aria-hidden="true" />
+            </SnackBarAction>
+          }
+        />
+      ) : null}
 
       <SnackBarAction
         variant="nav"

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeftIcon } from 'lucide-react';
 import { buttonVariants } from '@/shared/ui/button';
+import { ExpandableTopperTitle } from '@/shared/ui/topper';
 
 interface MasterScopedHeaderProps {
   backHref: string;
@@ -13,7 +14,7 @@ interface MasterScopedHeaderProps {
  */
 export function MasterScopedHeader({ backHref, title }: MasterScopedHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       <Link
         href={backHref}
         prefetch={false}
@@ -22,7 +23,11 @@ export function MasterScopedHeader({ backHref, title }: MasterScopedHeaderProps)
         <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
         Pilih Tenant Lain
       </Link>
-      <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">{title}</h1>
+      <ExpandableTopperTitle
+        title={title}
+        topperHeading="Organisasi Aktif"
+        className="flex-1 text-xl font-semibold tracking-tight"
+      />
     </div>
   );
 }

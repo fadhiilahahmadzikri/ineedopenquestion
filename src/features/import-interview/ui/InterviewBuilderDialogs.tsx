@@ -18,7 +18,6 @@ import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 interface InterviewBuilderDialogsProps {
   interviewId?: string;
   draft: InterviewBuilderDraft;
-  initialJsonString: string;
   isEditingExisting: boolean;
   submitting: boolean;
   unsavedChangesCount: number;
@@ -35,7 +34,6 @@ interface InterviewBuilderDialogsProps {
   onPublishDefinition: (def: InterviewDefinition) => Promise<void>;
   onConfirmDiscardChanges: () => void;
   onApplyFlowchartDraft: (nextDraft: InterviewBuilderDraft) => void;
-  onRequestPublishJson: (def: InterviewDefinition) => void;
   getError: (path: string) => string | undefined;
   onTouchField: (path: string) => void;
 }
@@ -46,7 +44,6 @@ interface InterviewBuilderDialogsProps {
 export function InterviewBuilderDialogs({
   interviewId,
   draft,
-  initialJsonString,
   isEditingExisting,
   submitting,
   unsavedChangesCount,
@@ -63,7 +60,6 @@ export function InterviewBuilderDialogs({
   onPublishDefinition,
   onConfirmDiscardChanges,
   onApplyFlowchartDraft,
-  onRequestPublishJson,
   getError,
   onTouchField,
 }: InterviewBuilderDialogsProps) {
@@ -82,14 +78,10 @@ export function InterviewBuilderDialogs({
           <div className="flex-1 overflow-y-auto px-5 py-4">
             <JsonDropzoneImporter
               embedded
-              initialJson={initialJsonString}
               currentDraft={draft}
               submitting={submitting}
               onLoadToVisual={onLoadJsonToVisual}
               onApplyPartialPatch={onApplyPartialPatch}
-              onPublishJson={async (def) => {
-                onRequestPublishJson(def);
-              }}
             />
           </div>
 

@@ -231,4 +231,45 @@ q1 --> [*]
     expect(pumlPlan.isReady).toBe(true);
     expect(pumlPlan.nextDraft?.questions[0]?.nodeColor).toBe('#e11d48');
   });
+
+  it('persists custom flowchartEdgeColors across definition round-trip, graph projection, PUML reconciliation, and reset cleanup', () => {
+    const draft = makeBranchingDraft();
+    draft.flowchartEdgeColors = {
+      start: '#0ea5e9',
+      next: '#ec4899',
+      positiveNext: '#8b5cf6',
+      negativeNext: '#ef4444',
+      disabled: '#6b7280',
+    };
+
+    const definition = builderDraftToDefinition(draft);
+    expect(definition.settings.flowchart?.edgeColors).toEqual({
+      start: '#0ea5e9',
+      next: '#ec4899',
+      positiveNext: '#8b5cf6',
+      negativeNext: '#ef4444',
+      disabled: '#6b7280',
+    });
+
+    const roundTripped = definitionToBuilderDraft(definition);
+    expect(roundTripped.flowchartEdgeColors).toEqual(definition.settings.flowchart?.edgeColors);
+
+    const { edges } = buildFlowchartGraph(roundTripped);
+    expect(edges.find((e) => e.sourceHandle === 'start')?.data?.strokeColor).toBe('#0ea5e9');
+    expect(edges.find((e) => e.sourceHandle === 'next')?.data?.strokeColor).toBe('#ec4899');
+    expect(edges.find((e) => e.sourceHandle === 'positiveNext')?.data?.strokeColor).toBe('#8b5cf6');
+    expect(edges.find((e) => e.sourceHandle === 'negativeNext')?.data?.strokeColor).toBe('#ef4444');
+
+    const pumlPlan = reconcilePumlToDraft({
+      rawText: `@startuml
+title Survei Klinik
+[*] --> q1
+state "Pertanyaan baru" as q1 <<open>>
+q1 --> [*]
+@enduml`,
+      currentDraft: roundTripped,
+    });
+    expect(pumlPlan.isReady).toBe(true);
+    expect(pumlPlan.nextDraft?.flowchartEdgeColors).toEqual(roundTripped.flowchartEdgeColors);
+  });
 });

@@ -1,0 +1,139 @@
+@keyframes oqFlowDotDrift {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 20px 20px;
+  }
+}
+
+.oq-flow-animated-dots {
+  background-image: radial-gradient(circle, oklch(0.76 0.03 255 / 14%) 1px, transparent 1px);
+  background-size: 20px 20px;
+  animation: oqFlowDotDrift 14s linear infinite;
+}
+
+.oq-workflow-flow .react-flow {
+  --xy-background-color: transparent;
+}
+
+.oq-workflow-flow .react-flow__pane {
+  touch-action: pan-y;
+}
+
+.oq-flowchart-canvas .react-flow__pane {
+  touch-action: none;
+}
+
+.oq-flowchart-canvas .react-flow__handle {
+  cursor: crosshair;
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.oq-flowchart-canvas .react-flow__handle:hover {
+  transform: scale(1.2);
+}
+
+@keyframes oqEdgeDashDraw {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+.oq-flowchart-canvas .react-flow__edge.animated path.react-flow__edge-path {
+  stroke-dasharray: 6 5;
+  animation: oqEdgeDashDraw 0.65s linear infinite;
+}
+
+.oq-workflow-flow .react-flow__node {
+  cursor: grab;
+  touch-action: none;
+}
+
+.oq-workflow-flow .react-flow__node.dragging {
+  cursor: grabbing;
+}
+
+.oq-workflow-flow .react-flow__controls {
+  display: flex;
+  flex-direction: row;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background-color: var(--surface-tray);
+  border: 1px solid oklch(1 0 0 / 10%);
+  box-shadow: var(--shadow-clerk-card);
+  animation: oqBottomToolbarSlideUp 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.oq-workflow-flow .react-flow__controls-button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background-color: var(--card);
+  color: var(--foreground);
+  fill: currentColor;
+  transition: background-color 150ms ease;
+}
+
+.oq-workflow-flow .react-flow__controls-button:hover {
+  background-color: oklch(0.24 0.015 258);
+}
+
+@keyframes oqBottomToolbarSlideUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.oq-bottom-toolbar-slide-up {
+  animation: oqBottomToolbarSlideUp 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes oqDiffFlickerRing {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.85), 0 0 18px rgba(56, 189, 248, 0.36);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.9), 0 0 22px rgba(251, 191, 36, 0.44);
+  }
+}
+
+.oq-diff-flicker-node {
+  animation: oqDiffFlickerRing 760ms ease-in-out infinite;
+}
+
+@keyframes oqDiffFlickerStroke {
+  0%,
+  100% {
+    stroke-opacity: 0.9;
+  }
+  50% {
+    stroke-opacity: 0.28;
+  }
+}
+
+.oq-diff-flicker-edge {
+  animation: oqDiffFlickerStroke 680ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oq-flow-animated-dots,
+  .oq-flowchart-canvas .react-flow__edge.animated path.react-flow__edge-path,
+  .oq-workflow-flow .react-flow__controls,
+  .oq-bottom-toolbar-slide-up,
+  .oq-diff-flicker-node,
+  .oq-diff-flicker-edge {
+    animation: none !important;
+  }
+}

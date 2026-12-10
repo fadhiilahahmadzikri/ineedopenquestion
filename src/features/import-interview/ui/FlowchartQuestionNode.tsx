@@ -18,20 +18,24 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
   data,
 }: NodeProps<FlowchartBoundaryNode>) {
   const isStart = data.kind === 'start';
+  const isVertical = data.orientation === 'vertical';
   const isConnectTarget = Boolean(data.isConnectTarget);
   const isFlowPlaying = Boolean(data.isFlowPlaying);
   const isFlowActive = Boolean(data.isFlowActive);
   const isFlowDimmed = Boolean(data.isFlowDimmed);
+  const isBranchDimmed = Boolean(data.isBranchDimmed);
+  const isDiffHighlighted = Boolean(data.isDiffHighlighted);
+  const visuallyDimmed = isFlowDimmed || isBranchDimmed;
 
   return (
     <div
       className={cn(
         'relative w-[132px] transition-all',
-        isFlowDimmed && 'pointer-events-none opacity-30 grayscale',
+        visuallyDimmed && 'pointer-events-none opacity-30 grayscale',
       )}
     >
       {isConnectTarget ? (
-        <div className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-sky-500 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
+        <div className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-sky-700 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
           Lepas di sini
         </div>
       ) : null}
@@ -39,6 +43,7 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
       <div
         className={cn(
           'relative flex h-[44px] w-[132px] items-center gap-2 rounded-xl bg-surface-tray px-3 py-2 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] transition-all',
+          isDiffHighlighted && 'oq-diff-flicker-node ring-2 ring-sky-400',
           isFlowActive
             ? 'ring-2 ring-emerald-400 shadow-[0_0_0_4px_rgba(16,185,129,0.22)]'
             : isConnectTarget
@@ -51,7 +56,7 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
         {!isStart ? (
           <Handle
             type="target"
-            position={Position.Left}
+            position={isVertical ? Position.Top : Position.Left}
             aria-label="Titik masuk Selesai"
             className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
           />
@@ -75,8 +80,8 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
             className={cn(
               'nodrag nopan inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400',
               isFlowPlaying
-                ? 'bg-rose-500/22 text-rose-300 hover:bg-rose-500/32'
-                : 'bg-sky-500/20 text-sky-300 hover:bg-sky-500/32',
+                ? 'bg-rose-500/22 text-rose-700 hover:bg-rose-500/32 dark:text-rose-300'
+                : 'bg-sky-500/20 text-sky-700 hover:bg-sky-500/32 dark:text-sky-300',
             )}
           >
             {isFlowPlaying ? (
@@ -90,7 +95,7 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
             className={cn(
               'inline-flex size-5 shrink-0 items-center justify-center rounded-md',
               isFlowActive
-                ? 'bg-emerald-500/20 text-emerald-300'
+                ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
                 : 'bg-muted text-muted-foreground',
             )}
           >
@@ -106,7 +111,7 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
           <Handle
             type="source"
             id="start"
-            position={Position.Right}
+            position={isVertical ? Position.Bottom : Position.Right}
             aria-label="Titik keluar Mulai"
             className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
           />
@@ -128,15 +133,22 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     promptPreview,
     targetSummary,
     unreachable,
+    orientation,
     isDropTarget,
     isConnectTarget,
     isFlowDimmed,
     isFlowActive,
+    isBranchDimmed,
+    isBranchHighlighted,
+    diffBadge,
+    isDiffHighlighted,
     onEditQuestion,
     onDeleteQuestion,
     onOpenColorPicker,
   } = data;
+  const isVertical = orientation === 'vertical';
   const isDisabled = Boolean(question.disabled);
+  const visuallyDimmed = Boolean(isFlowDimmed || isBranchDimmed);
   const isBinary = question.type === 'binary';
   const hasAudio = Boolean(question.promptAudioUrl.trim());
   const hasSrt = Boolean(question.promptAudioSrt?.trim());
@@ -145,8 +157,8 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
 
   const shelterTone = isDisabled ? 'neutral' : isBinary ? 'warning' : 'sky';
   const { cardStyle, shelterStyle } = buildCustomNodeStyleProps(question.nodeColor, {
-    isDisabled,
-    isHighlighted: Boolean(selected || isFlowActive),
+    isDisabled: isDisabled || isBranchDimmed,
+    isHighlighted: Boolean(selected || isFlowActive || isBranchHighlighted || isDiffHighlighted),
   });
   const subStatusLabel = isDisabled
     ? 'Nonaktif'
@@ -158,15 +170,20 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
 
   return (
     <Tooltip
-      open={!dragging && !isFlowDimmed && tooltipOpen}
+      open={!dragging && !visuallyDimmed && tooltipOpen}
       onOpenChange={(next) => setTooltipOpen(next)}
     >
       <div
         className={cn(
           'group/fnode relative w-[224px] transition-all',
-          isFlowDimmed && 'pointer-events-none opacity-30 grayscale',
+          visuallyDimmed && 'pointer-events-none opacity-30 grayscale',
         )}
       >
+        {diffBadge ? (
+          <div className="pointer-events-none absolute -top-5 right-1 z-20 rounded-full bg-amber-500 px-2 py-0.5 text-[9px] font-semibold text-slate-950 shadow-sm">
+            {diffBadge}
+          </div>
+        ) : null}
         {isDropTarget ? (
           <div className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground shadow-sm">
             Lepas untuk tukar urutan
@@ -183,15 +200,19 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
               data-testid={`flowchart-node-${question.id}`}
               className={cn(
                 'relative w-[224px] rounded-xl bg-surface-tray p-1 ring-1 transition-all',
-                isFlowActive
-                  ? 'ring-2 ring-emerald-400 shadow-[0_0_0_4px_rgba(16,185,129,0.24)]'
-                  : isDropTarget
-                    ? 'ring-2 ring-primary shadow-[0_0_0_4px_oklch(0.6_0.19_255/20%)]'
-                    : isConnectTarget
-                      ? 'ring-2 ring-sky-400 shadow-[0_0_0_4px_oklch(0.6_0.19_255/24%)]'
-                      : selected
-                        ? 'ring-sky-400/70 shadow-[var(--shadow-clerk-tray)]'
-                        : 'ring-border/80 shadow-[var(--shadow-clerk-tray)] hover:ring-sky-400/40',
+                isDiffHighlighted
+                  ? 'oq-diff-flicker-node ring-2 ring-amber-400'
+                  : isFlowActive
+                    ? 'ring-2 ring-emerald-400 shadow-[0_0_0_4px_rgba(16,185,129,0.24)]'
+                    : isBranchHighlighted
+                      ? 'ring-2 ring-sky-400 shadow-[0_0_0_3px_rgba(56,189,248,0.22)]'
+                      : isDropTarget
+                        ? 'ring-2 ring-primary shadow-[0_0_0_4px_oklch(0.6_0.19_255/20%)]'
+                        : isConnectTarget
+                          ? 'ring-2 ring-sky-400 shadow-[0_0_0_4px_oklch(0.6_0.19_255/24%)]'
+                          : selected
+                            ? 'ring-sky-400/70 shadow-[var(--shadow-clerk-tray)]'
+                            : 'ring-border/80 shadow-[var(--shadow-clerk-tray)] hover:ring-sky-400/40',
                 isDisabled && 'opacity-55',
               )}
             />
@@ -199,7 +220,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
         >
           <Handle
             type="target"
-            position={Position.Left}
+            position={isVertical ? Position.Top : Position.Left}
             aria-label={`Titik masuk pertanyaan ${orderNumber}`}
             className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
           />
@@ -296,16 +317,16 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
               <Handle
                 type="source"
                 id="positiveNext"
-                position={Position.Right}
-                style={{ top: '32%' }}
+                position={isVertical ? Position.Bottom : Position.Right}
+                style={isVertical ? { left: '34%' } : { top: '32%' }}
                 aria-label={`Jalur ${question.positiveLabel || 'Ya'} pertanyaan ${orderNumber}`}
                 className="!size-2.5 !border-2 !border-[#070a12] !bg-emerald-400"
               />
               <Handle
                 type="source"
                 id="negativeNext"
-                position={Position.Right}
-                style={{ top: '68%' }}
+                position={isVertical ? Position.Bottom : Position.Right}
+                style={isVertical ? { left: '66%' } : { top: '68%' }}
                 aria-label={`Jalur ${question.negativeLabel || 'Tidak'} pertanyaan ${orderNumber}`}
                 className="!size-2.5 !border-2 !border-[#070a12] !bg-amber-400"
               />
@@ -314,7 +335,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
             <Handle
               type="source"
               id="next"
-              position={Position.Right}
+              position={isVertical ? Position.Bottom : Position.Right}
               aria-label={`Jalur lanjut pertanyaan ${orderNumber}`}
               className="!size-2.5 !border-2 !border-[#070a12] !bg-sky-400"
             />

@@ -18,6 +18,7 @@ import {
 import { FLOWCHART_START_NODE_ID } from './interview-flowchart';
 
 export type FlowItPhase = 'idle' | 'playing_audio' | 'holding' | 'awaiting_branch' | 'completed';
+export type BranchFlickerPolarity = 'positive' | 'negative' | null;
 
 export interface FlowItState {
   phase: FlowItPhase;
@@ -25,6 +26,7 @@ export interface FlowItState {
   visitedNodeIds: ReadonlySet<string>;
   visitedEdgeKeys: ReadonlySet<string>;
   pendingBinaryNodeId: string | null;
+  branchFlickerPolarity: BranchFlickerPolarity;
   spectrumBars: number[];
   audioError: string | null;
 }
@@ -35,6 +37,7 @@ const INITIAL_FLOW_IT_STATE: FlowItState = {
   visitedNodeIds: new Set<string>(),
   visitedEdgeKeys: new Set<string>(),
   pendingBinaryNodeId: null,
+  branchFlickerPolarity: null,
   spectrumBars: [],
   audioError: null,
 };
@@ -80,10 +83,19 @@ export function useFlowchartFlowIt({
 
   const runTokenRef = useRef(0);
   const timerRef = useRef<number | null>(null);
+  const flickerTimersRef = useRef<number[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const spectrumRef = useRef<AudioElementSpectrum | null>(null);
 
+  const clearBranchFlickerTimers = useCallback(() => {
+    for (const tid of flickerTimersRef.current) {
+      window.clearTimeout(tid);
+    }
+    flickerTimersRef.current = [];
+  }, []);
+
   const cleanupMedia = useCallback(() => {
+    clearBranchFlickerTimers();
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -101,7 +113,7 @@ export function useFlowchartFlowIt({
       audio.load();
       audioRef.current = null;
     }
-  }, []);
+  }, [clearBranchFlickerTimers]);
 
   const stopFlowIt = useCallback(() => {
     runTokenRef.current += 1;
@@ -132,15 +144,45 @@ export function useFlowchartFlowIt({
         return;
       }
 
+      clearBranchFlickerTimers();
+      const totalAlternations = FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_CYCLES * 2;
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
       setState((prev) => ({
         ...prev,
         phase: 'awaiting_branch',
         pendingBinaryNodeId: question.id,
+        branchFlickerPolarity: reducedMotion ? null : 'positive',
         spectrumBars: [],
         audioError: null,
       }));
+
+      if (!reducedMotion) {
+        for (let step = 1; step < totalAlternations; step += 1) {
+          const polarity: BranchFlickerPolarity = step % 2 === 0 ? 'positive' : 'negative';
+          const tid = window.setTimeout(() => {
+            if (runTokenRef.current !== token) return;
+            setState((prev) =>
+              prev.phase === 'awaiting_branch'
+                ? { ...prev, branchFlickerPolarity: polarity }
+                : prev,
+            );
+          }, step * FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
+          flickerTimersRef.current.push(tid);
+        }
+        const settleTid = window.setTimeout(() => {
+          if (runTokenRef.current !== token) return;
+          setState((prev) =>
+            prev.phase === 'awaiting_branch' ? { ...prev, branchFlickerPolarity: null } : prev,
+          );
+        }, totalAlternations * FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
+        flickerTimersRef.current.push(settleTid);
+      }
     },
-    [],
+    [clearBranchFlickerTimers],
   );
 
   const scheduleTimedHold = useCallback(
@@ -386,6 +428,7 @@ export function useFlowchartFlowIt({
       visitedNodeIds: new Set<string>([FLOWCHART_START_NODE_ID]),
       visitedEdgeKeys: new Set<string>([startEdgeKey]),
       pendingBinaryNodeId: null,
+      branchFlickerPolarity: null,
       spectrumBars: [],
       audioError: null,
     });
@@ -410,19 +453,21 @@ export function useFlowchartFlowIt({
       const edgeKey = makeFlowEdgeKey(question.id, handleId, targetId);
       const token = runTokenRef.current;
 
+      clearBranchFlickerTimers();
       setState((prev) => {
         const nextEdges = new Set(prev.visitedEdgeKeys);
         nextEdges.add(edgeKey);
         return {
           ...prev,
           pendingBinaryNodeId: null,
+          branchFlickerPolarity: null,
           visitedEdgeKeys: nextEdges,
         };
       });
 
       enterNode(targetId, token);
     },
-    [enterNode, state.pendingBinaryNodeId, state.phase],
+    [clearBranchFlickerTimers, enterNode, state.pendingBinaryNodeId, state.phase],
   );
 
   return {

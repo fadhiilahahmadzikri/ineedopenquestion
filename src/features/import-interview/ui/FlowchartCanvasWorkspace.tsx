@@ -20,8 +20,9 @@ export interface FlowchartCanvasWorkspaceProps {
 }
 
 /**
- * Interactive ReactFlow studio canvas rendering toolbar, interactive graph,
- * non-blocking FloatingDrawer overlays, and secondary node dialogs.
+ * Interactive ReactFlow studio canvas rendering visual toolbar, interactive graph,
+ * vertical/horizontal layouts, multi-style connectors, non-blocking drawers,
+ * interactive Git-style history preview dock, and centered bottom node creator.
  */
 export function FlowchartCanvasWorkspace({
   interviewId,
@@ -33,6 +34,7 @@ export function FlowchartCanvasWorkspace({
 }: FlowchartCanvasWorkspaceProps) {
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const ws = useFlowchartWorkspaceState({
+    interviewId,
     initialDraft,
     canvasWrapperRef,
     onCommitDraftToForm,
@@ -42,10 +44,18 @@ export function FlowchartCanvasWorkspace({
   return (
     <>
       <FlowchartHeaderBar
+        orientation={ws.activeSnapshot.orientation}
+        onChangeOrientation={ws.handleChangeOrientation}
+        arrowStyle={ws.activeSnapshot.arrowStyle}
+        onChangeArrowStyle={ws.handleChangeArrowStyle}
         animatedEdges={ws.animatedEdges}
         onToggleAnimatedEdges={ws.toggleAnimatedEdges}
+        edgeColorsOpen={ws.edgeColorsOpen}
+        onToggleEdgeColors={ws.toggleEdgeColors}
         isFlowPlaying={ws.flowIt.isPlaying}
         exportingPng={ws.exportingPng}
+        onOpenNewWorkspace={ws.requestNewWorkspace}
+        onOpenCreateNode={() => ws.setNodeCreatorOpen(true)}
         onOpenPuml={() => ws.setPumlOpen(true)}
         onAutoLayout={ws.handleAutoLayout}
         onDownloadPng={() => void ws.handleDownloadPng()}
@@ -85,21 +95,31 @@ export function FlowchartCanvasWorkspace({
           fitViewOptions={{ padding: 0.18 }}
           minZoom={0.25}
           maxZoom={1.6}
-          nodesDraggable={!ws.flowIt.isPlaying}
-          nodesConnectable={!ws.flowIt.isPlaying}
-          edgesReconnectable={!ws.flowIt.isPlaying}
+          nodesDraggable={!ws.flowIt.isPlaying && !ws.history.previewEntry}
+          nodesConnectable={!ws.flowIt.isPlaying && !ws.history.previewEntry}
+          edgesReconnectable={!ws.flowIt.isPlaying && !ws.history.previewEntry}
           proOptions={{ hideAttribution: true }}
         >
           <Controls position="bottom-left" showInteractive={false} />
-          <FlowchartLivePullOverlay cablePull={ws.edgeUx.cablePull} />
+          <FlowchartLivePullOverlay
+            cablePull={ws.edgeUx.cablePull}
+            arrowStyle={ws.activeSnapshot.arrowStyle}
+          />
         </ReactFlow>
 
         <FlowchartOverlays
           canUndo={ws.history.canUndo}
           canRedo={ws.history.canRedo}
           isDirty={ws.history.isDirty}
-          onUndo={ws.history.undo}
-          onRedo={ws.history.redo}
+          unsavedActionCount={ws.history.unsavedActionCount}
+          historyEntries={ws.history.timelineEntries}
+          activeTimelineIndex={ws.history.activeTimelineIndex}
+          previewIndex={ws.history.previewIndex}
+          previewDiff={ws.previewDiff}
+          onUndo={ws.handleUndo}
+          onRedo={ws.handleRedo}
+          onPreviewHistory={ws.handlePreviewHistory}
+          onCommitHistoryJump={ws.handleCommitHistoryJump}
           onSave={ws.handleSaveToForm}
           guideOpen={ws.guideOpen}
           onToggleGuide={ws.toggleGuide}
@@ -111,6 +131,11 @@ export function FlowchartCanvasWorkspace({
           colorOrderNumber={ws.colorIndex + 1}
           onChangeNodeColor={ws.handleChangeNodeColor}
           onCloseColorPicker={ws.dismissColorPicker}
+          edgeColorsOpen={ws.edgeColorsOpen}
+          edgeColors={ws.activeDraft.flowchartEdgeColors}
+          onChangeEdgeColor={ws.handleChangeEdgeColor}
+          onResetAllEdgeColors={ws.handleResetAllEdgeColors}
+          onCloseEdgeColors={ws.dismissEdgeColors}
         />
 
         <FlowchartSwapContextMenu
@@ -137,6 +162,12 @@ export function FlowchartCanvasWorkspace({
         pumlOpen={ws.pumlOpen}
         onPumlOpenChange={ws.setPumlOpen}
         onApplyPumlDraft={ws.handleApplyPumlDraft}
+        nodeCreatorOpen={ws.nodeCreatorOpen}
+        onNodeCreatorOpenChange={ws.setNodeCreatorOpen}
+        onCreateVisualNode={ws.handleCreateVisualNode}
+        newWorkspaceConfirmOpen={ws.newWorkspaceConfirmOpen}
+        onNewWorkspaceConfirmOpenChange={ws.setNewWorkspaceConfirmOpen}
+        onConfirmNewWorkspace={() => ws.confirmNewWorkspace()}
         getError={getError}
         onTouchField={onTouchField}
       />

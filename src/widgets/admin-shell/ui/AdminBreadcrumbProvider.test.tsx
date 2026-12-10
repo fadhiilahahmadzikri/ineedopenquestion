@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_ROUTES } from '@/shared/config';
 import {
   AdminBreadcrumbOverride,
@@ -14,6 +15,14 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('AdminNavbarBreadcrumb and AdminBreadcrumbOverride', () => {
+  afterEach(() => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 1024,
+    });
+  });
+
   it('resolves static admin routes in the navbar without extra overrides', () => {
     mockPathname.current = PAGE_ROUTES.ADMIN_INTERVIEW_NEW;
     const { rerender } = render(
@@ -69,5 +78,42 @@ describe('AdminNavbarBreadcrumb and AdminBreadcrumbOverride', () => {
 
     expect(screen.queryByText('Ubah Pertanyaan & Webhook')).not.toBeInTheDocument();
     expect(screen.getByText('Penyimpanan & Arsip')).toBeInTheDocument();
+  });
+
+  it('opens vertical circular milestone Topper on mobile viewport tap', async () => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 390,
+    });
+    const user = userEvent.setup();
+    mockPathname.current = '/admin/interviews/int-123';
+
+    render(
+      <AdminBreadcrumbProvider>
+        <AdminNavbarBreadcrumb />
+        <AdminBreadcrumbOverride
+          items={[
+            { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
+            { label: 'Survei Pengalaman Pasien Rawat Jalan', href: '/admin/interviews/int-123' },
+            { label: 'Ubah Pertanyaan & Webhook' },
+          ]}
+        />
+      </AdminBreadcrumbProvider>,
+    );
+
+    const trigger = screen.getByRole('button', {
+      name: /Buka jalur navigasi: Wawancara \/ Survei Pengalaman Pasien Rawat Jalan \/ Ubah Pertanyaan & Webhook/i,
+    });
+    await user.click(trigger);
+
+    await waitFor(() => {
+      expect(screen.getByText('Jalur Navigasi')).toBeInTheDocument();
+    });
+    expect(document.querySelectorAll('[data-slot="milestone-tree-item"]')).toHaveLength(3);
+    expect(
+      screen.getByRole('link', { name: 'Survei Pengalaman Pasien Rawat Jalan' }),
+    ).toHaveAttribute('href', '/admin/interviews/int-123');
+    expect(screen.getByText('Saat ini')).toBeInTheDocument();
   });
 });

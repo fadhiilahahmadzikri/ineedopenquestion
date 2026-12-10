@@ -1,12 +1,12 @@
 'use client';
 
-import { PlusIcon, Share2Icon } from 'lucide-react';
+import { PlusIcon, Share2Icon, WorkflowIcon } from 'lucide-react';
 import { PAGE_ROUTES } from '@/shared/config';
 import { ActionIconLink } from '@/shared/ui/action-icon-button';
 
 /**
  * Direct icon-based header actions with descriptive tooltips for creating an
- * interview or opening social links management.
+ * interview, opening visual Flowchart workspace, or managing social links.
  */
 export function AdminInterviewsActionsMenu() {
   return (
@@ -18,6 +18,14 @@ export function AdminInterviewsActionsMenu() {
         variant="outline"
         size="icon"
         icon={<PlusIcon aria-hidden="true" />}
+      />
+      <ActionIconLink
+        href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW_FLOWCHART}
+        prefetch={false}
+        label="Buat Workspace Flowchart"
+        variant="outline"
+        size="icon"
+        icon={<WorkflowIcon aria-hidden="true" />}
       />
       <ActionIconLink
         href={PAGE_ROUTES.ADMIN_SOCIALS}

@@ -1,8 +1,11 @@
 import type { ReactFlowInstance } from '@xyflow/react';
+import type { FlowchartEdgeColorKey, FlowchartOrientation } from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { normalizeNodeColorHex } from '../lib/node-color';
 import { END_NODE_ID, type InterviewBuilderDraft } from './builder';
+import type { FlowchartDiffResult } from './flowchart-diff';
 import {
+  FLOWCHART_EDGE_COLORS,
   FLOWCHART_START_NODE_ID,
   type FlowchartEdge,
   type FlowchartNode,
@@ -54,7 +57,11 @@ export function decorateFlowchartNodes(
     dropTargetId: string | null;
     connectHoverNodeId: string | null;
     isPlaying: boolean;
+    isPreviewing: boolean;
+    orientation: FlowchartOrientation;
     flowItState: FlowItState;
+    isolatedNodeIds: ReadonlySet<string> | null;
+    previewDiff: FlowchartDiffResult | null;
     onEditQuestion: (questionId: string) => void;
     onDeleteQuestion: (questionId: string) => void;
     onOpenColorPicker: (questionId: string) => void;
@@ -65,7 +72,10 @@ export function decorateFlowchartNodes(
     dropTargetId,
     connectHoverNodeId,
     isPlaying,
+    isPreviewing,
     flowItState,
+    isolatedNodeIds,
+    previewDiff,
     onEditQuestion,
     onDeleteQuestion,
     onOpenColorPicker,
@@ -79,33 +89,58 @@ export function decorateFlowchartNodes(
       isPlaying &&
       node.id !== FLOWCHART_START_NODE_ID &&
       !flowItState.visitedNodeIds.has(node.id);
+    const isBranchDimmed = Boolean(isolatedNodeIds && !isolatedNodeIds.has(node.id));
+    const isBranchHighlighted = Boolean(isolatedNodeIds && isolatedNodeIds.has(node.id));
+    const isDiffHighlighted = Boolean(previewDiff?.highlightedNodeIds.has(node.id));
+
+    let diffBadge: string | undefined;
+    if (previewDiff) {
+      if (previewDiff.removedNodeIds.has(node.id)) {
+        diffBadge = 'Akan dihapus';
+      } else if (previewDiff.modifiedQuestionIds.has(node.id)) {
+        diffBadge = 'Diubah';
+      } else if (previewDiff.movedNodeIds.has(node.id)) {
+        diffBadge = 'Bergeser';
+      } else if (isDiffHighlighted) {
+        diffBadge = 'Terdampak';
+      }
+    }
 
     if (node.type === 'boundary') {
       const isStart = node.data.kind === 'start';
       return {
         ...node,
+        draggable: !isPlaying && !isPreviewing,
         data: {
           ...node.data,
           isConnectTarget,
           isFlowPlaying: isStart ? isPlaying : false,
           isFlowActive,
           isFlowDimmed: isStart ? false : isFlowDimmed,
-          onToggleFlowIt: isStart ? onToggleFlowIt : undefined,
+          isBranchDimmed,
+          isDiffHighlighted,
+          onToggleFlowIt: isStart && !isPreviewing ? onToggleFlowIt : undefined,
         },
       };
     }
 
+    const actionsLocked = isPlaying || isPreviewing;
     return {
       ...node,
+      draggable: !actionsLocked,
       data: {
         ...node.data,
         isDropTarget: dropTargetId === node.id,
         isConnectTarget,
         isFlowActive,
         isFlowDimmed,
-        onEditQuestion: isPlaying ? undefined : onEditQuestion,
-        onDeleteQuestion: isPlaying ? undefined : onDeleteQuestion,
-        onOpenColorPicker: isPlaying ? undefined : onOpenColorPicker,
+        isBranchDimmed,
+        isBranchHighlighted,
+        diffBadge,
+        isDiffHighlighted,
+        onEditQuestion: actionsLocked ? undefined : onEditQuestion,
+        onDeleteQuestion: actionsLocked ? undefined : onDeleteQuestion,
+        onOpenColorPicker: actionsLocked ? undefined : onOpenColorPicker,
       },
     };
   });
@@ -117,7 +152,11 @@ export function decorateFlowchartEdges(
     animatedEdges: boolean;
     hoveredEdgeId: string | null;
     isPlaying: boolean;
+    isPreviewing: boolean;
     flowItState: FlowItState;
+    isolatedEdgeIds: ReadonlySet<string> | null;
+    previewDiff: FlowchartDiffResult | null;
+    onHoverBranch: (edgeId: string | null) => void;
     onChooseBranch: (questionId: string, polarity: 'positive' | 'negative') => void;
     onStartTargetPull: (edgeId: string, clientX: number, clientY: number) => void;
   },
@@ -126,7 +165,11 @@ export function decorateFlowchartEdges(
     animatedEdges,
     hoveredEdgeId,
     isPlaying,
+    isPreviewing,
     flowItState,
+    isolatedEdgeIds,
+    previewDiff,
+    onHoverBranch,
     onChooseBranch,
     onStartTargetPull,
   } = options;
@@ -138,33 +181,47 @@ export function decorateFlowchartEdges(
       flowItState.phase === 'awaiting_branch' &&
       flowItState.pendingBinaryNodeId === edge.source &&
       (sourceHandleKind === 'positiveNext' || sourceHandleKind === 'negativeNext');
+
+    const polarity = sourceHandleKind === 'positiveNext' ? 'positive' : 'negative';
+    const flickerPolarity = flowItState.branchFlickerPolarity;
+    const flickerActive =
+      isBranchChoicePending && flickerPolarity !== null && flickerPolarity === polarity;
+    const flickerDimmed =
+      isBranchChoicePending && flickerPolarity !== null && flickerPolarity !== polarity;
+
     const isFlowHighlighted =
       flowItState.visitedEdgeKeys.has(edgeKey) || isBranchChoicePending;
     const isFlowDimmed = isPlaying && !isFlowHighlighted;
 
+    const isBranchHighlighted = Boolean(isolatedEdgeIds && isolatedEdgeIds.has(edge.id));
+    const isBranchDimmed = Boolean(isolatedEdgeIds && !isolatedEdgeIds.has(edge.id));
     const isHovered = hoveredEdgeId === edge.id;
-    const isDimmed =
-      (hoveredEdgeId !== null && !isHovered && !edge.selected) || isFlowDimmed;
+    const isDiffHighlighted = Boolean(previewDiff?.modifiedEdgeIds.has(edge.id));
+    const isDimmed = isBranchDimmed || isFlowDimmed;
 
     return {
       ...edge,
-      zIndex: isHovered || edge.selected || isFlowHighlighted ? 1000 : 1,
-      animated: (animatedEdges && !edge.data?.disabled) || isFlowHighlighted,
+      zIndex:
+        isHovered || edge.selected || isFlowHighlighted || isBranchHighlighted || isDiffHighlighted
+          ? 1000
+          : 1,
+      animated: (animatedEdges && !edge.data?.disabled) || isFlowHighlighted || isBranchHighlighted,
       data: {
         ...edge.data!,
         isHovered,
         isDimmed,
         isFlowDimmed,
         isFlowHighlighted,
+        isBranchHighlighted,
         isBranchChoicePending,
+        flickerActive,
+        flickerDimmed,
+        isDiffHighlighted,
+        onHoverBranch,
         onChooseBranch: isBranchChoicePending
-          ? () =>
-              onChooseBranch(
-                edge.source,
-                sourceHandleKind === 'positiveNext' ? 'positive' : 'negative',
-              )
+          ? () => onChooseBranch(edge.source, polarity)
           : undefined,
-        onStartTargetPull: isPlaying ? undefined : onStartTargetPull,
+        onStartTargetPull: isPlaying || isPreviewing ? undefined : onStartTargetPull,
       },
     };
   });
@@ -188,6 +245,40 @@ export function applyQuestionNodeColor(
       return { ...q, nodeColor: normalizedHex };
     }),
   };
+}
+
+export function applyFlowchartEdgeColor(
+  draft: InterviewBuilderDraft,
+  key: FlowchartEdgeColorKey,
+  hex: string | undefined,
+): InterviewBuilderDraft {
+  const normalizedHex = normalizeNodeColorHex(hex);
+  const nextEdgeColors = { ...(draft.flowchartEdgeColors ?? {}) };
+  if (!normalizedHex || normalizedHex === FLOWCHART_EDGE_COLORS[key]) {
+    delete nextEdgeColors[key];
+  } else {
+    nextEdgeColors[key] = normalizedHex;
+  }
+
+  if (Object.keys(nextEdgeColors).length === 0) {
+    const copy = { ...draft };
+    delete copy.flowchartEdgeColors;
+    return copy;
+  }
+
+  return {
+    ...draft,
+    flowchartEdgeColors: nextEdgeColors,
+  };
+}
+
+export function resetAllFlowchartEdgeColors(
+  draft: InterviewBuilderDraft,
+): InterviewBuilderDraft {
+  if (!draft.flowchartEdgeColors) return draft;
+  const copy = { ...draft };
+  delete copy.flowchartEdgeColors;
+  return copy;
 }
 
 export function resolveSwapPopoverPosition(

@@ -8,6 +8,7 @@ import type {
   OnConnectStart,
   ReactFlowInstance,
 } from '@xyflow/react';
+import type { FlowchartOrientation } from '@/entities/interview';
 import {
   FLOWCHART_EDGE_COLORS,
   type FlowchartEdge,
@@ -23,6 +24,7 @@ export interface ActiveCablePull {
   edgeId: string;
   sourceId: string;
   sourceHandle: string | null;
+  orientation: FlowchartOrientation;
   sourceX: number;
   sourceY: number;
   targetX: number;
@@ -58,9 +60,10 @@ export function useFlowchartEdgeInteractions(params: {
   reactFlow: ReactFlowInstance<FlowchartNode, FlowchartEdge>;
   nodes: FlowchartNode[];
   edges: FlowchartEdge[];
+  orientation: FlowchartOrientation;
   onConnectionAttempt: (connection: Connection) => void;
 }) {
-  const { reactFlow, nodes, edges, onConnectionAttempt } = params;
+  const { reactFlow, nodes, edges, orientation, onConnectionAttempt } = params;
 
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [connectHoverNodeId, setConnectHoverNodeId] = useState<string | null>(null);
@@ -174,15 +177,24 @@ export function useFlowchartEdgeInteractions(params: {
       const sourceNode = nodesRef.current.find((n) => n.id === edge.source);
       if (!sourceNode) return;
 
-      const sourcePt = resolveFlowchartEdgeSourcePoint(sourceNode, edge.sourceHandle);
+      const sourcePt = resolveFlowchartEdgeSourcePoint(sourceNode, edge.sourceHandle, orientation);
       const strokeColor = edge.data?.strokeColor ?? FLOWCHART_EDGE_COLORS.next;
       cleanupRef.current?.();
 
       const updatePull = (x: number, y: number): FlowchartNode | null => {
         const { flowPt, hit } = resolveHoveredTargetAtClient(x, y, edge.source);
         const snapDims = hit ? getFlowchartNodeDimensions(hit) : null;
-        const targetX = hit ? hit.position.x : flowPt.x;
-        const targetY = hit && snapDims ? hit.position.y + snapDims.height / 2 : flowPt.y;
+        const targetX = hit
+          ? orientation === 'vertical' && snapDims
+            ? hit.position.x + snapDims.width / 2
+            : hit.position.x
+          : flowPt.x;
+        const targetY =
+          hit && snapDims
+            ? orientation === 'vertical'
+              ? hit.position.y
+              : hit.position.y + snapDims.height / 2
+            : flowPt.y;
         const nextHoverId = hit?.id ?? null;
 
         setConnectHoverNodeId((prev) => (prev === nextHoverId ? prev : nextHoverId));
@@ -190,6 +202,7 @@ export function useFlowchartEdgeInteractions(params: {
           edgeId: edge.id,
           sourceId: edge.source,
           sourceHandle: edge.sourceHandle ?? null,
+          orientation,
           sourceX: sourcePt.x,
           sourceY: sourcePt.y,
           targetX,
@@ -228,7 +241,7 @@ export function useFlowchartEdgeInteractions(params: {
       window.addEventListener('mousemove', handleMove);
       window.addEventListener('mouseup', handleUp);
     },
-    [resolveHoveredTargetAtClient],
+    [orientation, resolveHoveredTargetAtClient],
   );
 
   const handleEdgeMouseEnter = useCallback((_event: React.MouseEvent, edge: Edge) => {

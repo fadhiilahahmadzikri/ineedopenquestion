@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   CheckIcon,
   CopyIcon,
@@ -13,7 +13,19 @@ import {
 } from 'lucide-react';
 import { triggerBlobDownload } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/shared/ui/popover';
+import {
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from '@/shared/ui/dropdown-menu';
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@/shared/ui/popover';
 import { createEmptyBuilderDraft, type InterviewBuilderDraft } from '../model/builder';
 import {
   buildAudioPatchTemplate,
@@ -27,11 +39,17 @@ function downloadTextFile(filename: string, content: string, mimeType: string) {
   triggerBlobDownload(new Blob([content], { type: mimeType }), filename);
 }
 
-interface JsonTemplatePopoverProps {
-  currentDraft?: InterviewBuilderDraft;
+interface TemplateActionDescriptor {
+  key: string;
+  label: string;
+  description?: string;
+  icon: ReactNode;
+  onSelect: () => void;
 }
 
-export function JsonTemplatePopover({ currentDraft }: JsonTemplatePopoverProps) {
+function useTemplateActionDescriptors(
+  currentDraft?: InterviewBuilderDraft,
+): TemplateActionDescriptor[] {
   const [copiedGuide, setCopiedGuide] = useState(false);
   const [copiedAiPrompt, setCopiedAiPrompt] = useState(false);
 
@@ -48,6 +66,135 @@ export function JsonTemplatePopover({ currentDraft }: JsonTemplatePopoverProps) 
     setTimeout(() => setCopiedAiPrompt(false), 1800);
   }
 
+  return [
+    {
+      key: 'puml',
+      label: 'Kode Diagram (.puml)',
+      description: 'PlantUML ringkas untuk diedit AI lalu direkonsiliasi ulang',
+      icon: <FileCode2Icon className="size-4 shrink-0 text-sky-400" aria-hidden="true" />,
+      onSelect: () => {
+        const sourceDraft = currentDraft ?? createEmptyBuilderDraft();
+        downloadTextFile(
+          `${sourceDraft.slug || 'template-wawancara'}.puml`,
+          draftToPuml(sourceDraft),
+          'text/plain;charset=utf-8',
+        );
+      },
+    },
+    {
+      key: 'ai-prompt',
+      label: copiedAiPrompt ? 'AI Prompt Copied' : 'Copy AI Prompt',
+      icon: copiedAiPrompt ? (
+        <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      ) : (
+        <SparklesIcon className="size-4 shrink-0 text-sky-400" aria-hidden="true" />
+      ),
+      onSelect: () => void handleCopyAiPrompt(),
+    },
+    {
+      key: 'starter-json',
+      label: 'Starter Lengkap (.json)',
+      description: 'Definisi penuh beserta cabang biner',
+      icon: (
+        <FileJsonIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      ),
+      onSelect: () =>
+        downloadTextFile(
+          'template-wawancara-lengkap.json',
+          JSON.stringify(buildStarterJsonTemplate(), null, 2),
+          'application/json',
+        ),
+    },
+    {
+      key: 'audio-patch',
+      label: 'Template Patch Audio (.json)',
+      description: 'Ringkas: id + promptAudioUrl untuk penyisipan massal',
+      icon: (
+        <FileSpreadsheetIcon
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      ),
+      onSelect: () =>
+        downloadTextFile(
+          'template-patch-audio.json',
+          JSON.stringify(buildAudioPatchTemplate(), null, 2),
+          'application/json',
+        ),
+    },
+    {
+      key: 'text-patch',
+      label: 'Template Patch Teks (.json)',
+      description: 'Ubah judul atau teks pertanyaan tanpa menimpa field lain',
+      icon: (
+        <FileCode2Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      ),
+      onSelect: () =>
+        downloadTextFile(
+          'template-patch-teks.json',
+          JSON.stringify(buildTextPatchTemplate(), null, 2),
+          'application/json',
+        ),
+    },
+    {
+      key: 'guide-md',
+      label: 'Panduan Format & Skema (.md)',
+      description: 'Aturan validasi skema, graf DAG, dan contoh',
+      icon: (
+        <FileTextIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      ),
+      onSelect: () =>
+        downloadTextFile(
+          'panduan-format-wawancara.md',
+          buildFormatGuideMarkdown(),
+          'text/markdown;charset=utf-8',
+        ),
+    },
+    {
+      key: 'copy-guide',
+      label: copiedGuide ? 'Panduan Tersalin' : 'Salin Panduan Format',
+      icon: copiedGuide ? (
+        <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      ) : (
+        <CopyIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      ),
+      onSelect: () => void handleCopyGuide(),
+    },
+  ];
+}
+
+export function JsonTemplateMenuItems({
+  currentDraft,
+}: {
+  currentDraft?: InterviewBuilderDraft;
+}) {
+  const items = useTemplateActionDescriptors(currentDraft);
+
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+          Unduh Template &amp; Panduan
+        </DropdownMenuLabel>
+        {items.map((item) => (
+          <DropdownMenuItem key={item.key} onClick={item.onSelect}>
+            {item.icon}
+            {item.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuGroup>
+    </>
+  );
+}
+
+interface JsonTemplatePopoverProps {
+  currentDraft?: InterviewBuilderDraft;
+}
+
+export function JsonTemplatePopover({ currentDraft }: JsonTemplatePopoverProps) {
+  const items = useTemplateActionDescriptors(currentDraft);
+
   return (
     <Popover>
       <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>
@@ -61,135 +208,24 @@ export function JsonTemplatePopover({ currentDraft }: JsonTemplatePopoverProps) 
           </PopoverTitle>
         </PopoverHeader>
         <div className="flex flex-col gap-1 pt-1">
-          <button
-            type="button"
-            className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-            onClick={() => {
-              const sourceDraft = currentDraft ?? createEmptyBuilderDraft();
-              downloadTextFile(
-                `${sourceDraft.slug || 'template-wawancara'}.puml`,
-                draftToPuml(sourceDraft),
-                'text/plain;charset=utf-8',
-              );
-            }}
-          >
-            <FileCode2Icon className="mt-0.5 size-4 shrink-0 text-sky-400" aria-hidden="true" />
-            <span className="flex flex-col">
-              <span className="font-medium">Kode Diagram (.puml)</span>
-              <span className="text-xs text-muted-foreground">
-                PlantUML ringkas untuk diedit AI lalu direkonsiliasi ulang
-              </span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-            onClick={() => void handleCopyAiPrompt()}
-          >
-            {copiedAiPrompt ? (
-              <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            ) : (
-              <SparklesIcon className="size-4 shrink-0 text-sky-400" aria-hidden="true" />
-            )}
-            <span className="font-medium">
-              {copiedAiPrompt ? 'AI Prompt Copied' : 'Copy AI Prompt'}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-            onClick={() =>
-              downloadTextFile(
-                'template-wawancara-lengkap.json',
-                JSON.stringify(buildStarterJsonTemplate(), null, 2),
-                'application/json',
-              )
-            }
-          >
-            <FileJsonIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="flex flex-col">
-              <span className="font-medium">Starter Lengkap (.json)</span>
-              <span className="text-xs text-muted-foreground">
-                Definisi penuh beserta cabang biner
-              </span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-            onClick={() =>
-              downloadTextFile(
-                'template-patch-audio.json',
-                JSON.stringify(buildAudioPatchTemplate(), null, 2),
-                'application/json',
-              )
-            }
-          >
-            <FileSpreadsheetIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="flex flex-col">
-              <span className="font-medium">Template Patch Audio (.json)</span>
-              <span className="text-xs text-muted-foreground">
-                Ringkas: id + promptAudioUrl untuk penyisipan massal
-              </span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-            onClick={() =>
-              downloadTextFile(
-                'template-patch-teks.json',
-                JSON.stringify(buildTextPatchTemplate(), null, 2),
-                'application/json',
-              )
-            }
-          >
-            <FileCode2Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="flex flex-col">
-              <span className="font-medium">Template Patch Teks (.json)</span>
-              <span className="text-xs text-muted-foreground">
-                Ubah judul atau teks pertanyaan tanpa menimpa field lain
-              </span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-            onClick={() =>
-              downloadTextFile(
-                'panduan-format-wawancara.md',
-                buildFormatGuideMarkdown(),
-                'text/markdown;charset=utf-8',
-              )
-            }
-          >
-            <FileTextIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="flex flex-col">
-              <span className="font-medium">Panduan Format &amp; Skema (.md)</span>
-              <span className="text-xs text-muted-foreground">
-                Aturan validasi skema, graf DAG, dan contoh
-              </span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-            onClick={() => void handleCopyGuide()}
-          >
-            {copiedGuide ? (
-              <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            ) : (
-              <CopyIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            )}
-            <span className="font-medium">
-              {copiedGuide ? 'Panduan Tersalin' : 'Salin Panduan Format'}
-            </span>
-          </button>
+          {items.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+              onClick={item.onSelect}
+            >
+              <span className={item.description ? 'mt-0.5' : undefined}>{item.icon}</span>
+              {item.description ? (
+                <span className="flex flex-col">
+                  <span className="font-medium">{item.label}</span>
+                  <span className="text-xs text-muted-foreground">{item.description}</span>
+                </span>
+              ) : (
+                <span className="font-medium">{item.label}</span>
+              )}
+            </button>
+          ))}
         </div>
       </PopoverContent>
     </Popover>

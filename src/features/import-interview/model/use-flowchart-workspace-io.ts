@@ -1,0 +1,156 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { downloadFlowchartPng, downloadFlowchartSvg } from '../lib/export-flowchart-image';
+import type { InterviewBuilderDraft } from './builder';
+import type { FlowchartWorkspaceSnapshot } from './flowchart-diff';
+import { computeArrangedFlowchartLayout } from './flowchart-layout-engine';
+import {
+  computeDraftFingerprint,
+  hydrateInitialFlowchartWorkspace,
+  markFlowchartStorageSynced,
+  saveFlowchartWorkspaceToStorage,
+} from './flowchart-workspace-storage';
+import type { FlowchartEdge, FlowchartNode } from './interview-flowchart';
+
+export function resolveInitialWorkspaceSeeds(params: {
+  interviewId?: string;
+  initialDraft: InterviewBuilderDraft;
+}) {
+  const { interviewId, initialDraft } = params;
+  const hydrated = hydrateInitialFlowchartWorkspace({ interviewId, initialDraft });
+  const baselineArranged = computeArrangedFlowchartLayout(
+    initialDraft,
+    initialDraft.flowchartOrientation ?? 'horizontal',
+  );
+  const initialBaselineSnapshot: FlowchartWorkspaceSnapshot = {
+    draft: initialDraft,
+    positions:
+      initialDraft.flowchartPositions && Object.keys(initialDraft.flowchartPositions).length > 0
+        ? initialDraft.flowchartPositions
+        : baselineArranged.positions,
+    orientation: initialDraft.flowchartOrientation ?? 'horizontal',
+    arrowStyle: initialDraft.flowchartArrowStyle ?? 'orthogonal',
+  };
+
+  const seedArranged = computeArrangedFlowchartLayout(hydrated.draft, hydrated.orientation);
+  const initialSeedSnapshot: FlowchartWorkspaceSnapshot = {
+    draft: hydrated.draft,
+    positions:
+      Object.keys(hydrated.positions).length > 0 ? hydrated.positions : seedArranged.positions,
+    orientation: hydrated.orientation,
+    arrowStyle: hydrated.arrowStyle,
+  };
+
+  const restoredDirtyOnInit =
+    computeDraftFingerprint(hydrated.draft) !== hydrated.baselineFingerprint ||
+    JSON.stringify(initialSeedSnapshot.positions) !==
+      JSON.stringify(initialBaselineSnapshot.positions) ||
+    initialSeedSnapshot.orientation !== initialBaselineSnapshot.orientation ||
+    initialSeedSnapshot.arrowStyle !== initialBaselineSnapshot.arrowStyle;
+
+  return {
+    hydrated,
+    initialBaselineSnapshot,
+    initialSeedSnapshot,
+    restoredDirtyOnInit,
+  };
+}
+
+/**
+ * Manages Flowchart Workspace persistence synchronization (instant localStorage mirror +
+ * canonical DB save propagation) and SVG/PNG vector/raster export handlers.
+ */
+export function useFlowchartWorkspaceIo(params: {
+  interviewId?: string;
+  baselineFingerprint: string;
+  activeSnapshot: FlowchartWorkspaceSnapshot;
+  animatedEdges: boolean;
+  nodes: FlowchartNode[];
+  edges: FlowchartEdge[];
+  onCommitDraftToForm: (nextDraft: InterviewBuilderDraft) => void;
+  markHistorySaved: (saved?: FlowchartWorkspaceSnapshot) => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const {
+    interviewId,
+    baselineFingerprint,
+    activeSnapshot,
+    animatedEdges,
+    nodes,
+    edges,
+    onCommitDraftToForm,
+    markHistorySaved,
+    onDirtyChange,
+  } = params;
+
+  const [exportingPng, setExportingPng] = useState(false);
+
+  useEffect(() => {
+    saveFlowchartWorkspaceToStorage(interviewId, {
+      orientation: activeSnapshot.orientation,
+      arrowStyle: activeSnapshot.arrowStyle,
+      animatedEdges,
+      positions: activeSnapshot.positions,
+      baselineFingerprint,
+      draft: activeSnapshot.draft,
+    });
+  }, [activeSnapshot, animatedEdges, baselineFingerprint, interviewId]);
+
+  const handleSaveToForm = useCallback(() => {
+    const syncedDraft: InterviewBuilderDraft = {
+      ...activeSnapshot.draft,
+      flowchartOrientation: activeSnapshot.orientation,
+      flowchartArrowStyle: activeSnapshot.arrowStyle,
+      flowchartPositions: activeSnapshot.positions,
+    };
+    onCommitDraftToForm(syncedDraft);
+    const savedSnap: FlowchartWorkspaceSnapshot = {
+      ...activeSnapshot,
+      draft: syncedDraft,
+    };
+    markHistorySaved(savedSnap);
+    markFlowchartStorageSynced(interviewId, syncedDraft);
+    onDirtyChange(false);
+    toast.success(
+      'Perubahan flowchart diterapkan ke draf. Tekan Simpan wawancara untuk menyimpan ke database.',
+    );
+  }, [activeSnapshot, interviewId, markHistorySaved, onCommitDraftToForm, onDirtyChange]);
+
+  const handleDownloadSvg = useCallback(() => {
+    const { draft } = activeSnapshot;
+    downloadFlowchartSvg(
+      nodes,
+      edges,
+      draft.slug || draft.title || 'wawancara',
+      draft.title || 'Flowchart Wawancara',
+    );
+    toast.success('Flowchart SVG berhasil diunduh.');
+  }, [activeSnapshot, edges, nodes]);
+
+  const handleDownloadPng = useCallback(async () => {
+    setExportingPng(true);
+    const { draft } = activeSnapshot;
+    try {
+      await downloadFlowchartPng(
+        nodes,
+        edges,
+        draft.slug || draft.title || 'wawancara',
+        draft.title || 'Flowchart Wawancara',
+      );
+      toast.success('Flowchart PNG berhasil diunduh.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Gagal mengekspor flowchart PNG.');
+    } finally {
+      setExportingPng(false);
+    }
+  }, [activeSnapshot, edges, nodes]);
+
+  return {
+    exportingPng,
+    handleSaveToForm,
+    handleDownloadSvg,
+    handleDownloadPng,
+  };
+}

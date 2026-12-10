@@ -8,9 +8,11 @@ import {
   type InterviewBuilderDraft,
 } from '../model/builder';
 import { FlowchartPumlDialog } from './FlowchartPumlDialog';
+import { FlowchartNodeDrawer } from './FlowchartNodeDrawer';
 import { QuestionEditorDialog } from './QuestionEditorDialog';
 
 import type { SwapMenuState } from '../model/flowchart-workspace-decorations';
+import type { CreateVisualNodeInput } from '../model/flowchart-workspace-actions';
 
 export function FlowchartSwapContextMenu({
   swapMenu,
@@ -73,6 +75,12 @@ interface FlowchartSubdialogsProps {
   pumlOpen: boolean;
   onPumlOpenChange: (open: boolean) => void;
   onApplyPumlDraft: (nextDraft: InterviewBuilderDraft) => void;
+  nodeCreatorOpen: boolean;
+  onNodeCreatorOpenChange: (open: boolean) => void;
+  onCreateVisualNode: (input: CreateVisualNodeInput) => void;
+  newWorkspaceConfirmOpen: boolean;
+  onNewWorkspaceConfirmOpenChange: (open: boolean) => void;
+  onConfirmNewWorkspace: () => void;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
 }
@@ -97,6 +105,12 @@ export function FlowchartSubdialogs({
   pumlOpen,
   onPumlOpenChange,
   onApplyPumlDraft,
+  nodeCreatorOpen,
+  onNodeCreatorOpenChange,
+  onCreateVisualNode,
+  newWorkspaceConfirmOpen,
+  onNewWorkspaceConfirmOpenChange,
+  onConfirmNewWorkspace,
   getError,
   onTouchField,
 }: FlowchartSubdialogsProps) {
@@ -155,6 +169,25 @@ export function FlowchartSubdialogs({
         onOpenChange={onPumlOpenChange}
         draft={draft}
         onApplyReconciledDraft={onApplyPumlDraft}
+      />
+
+      <FlowchartNodeDrawer
+        open={nodeCreatorOpen}
+        onOpenChange={onNodeCreatorOpenChange}
+        interviewId={interviewId}
+        locale={draft.locale}
+        existingQuestions={draft.questions}
+        onCreateNode={onCreateVisualNode}
+      />
+
+      <ConfirmActionDialog
+        open={newWorkspaceConfirmOpen}
+        onOpenChange={onNewWorkspaceConfirmOpenChange}
+        title="Buat workspace flowchart baru?"
+        description="Semua pertanyaan di kanvas saat ini akan diganti dengan susunan awal yang bersih untuk mulai menyusun alur baru secara visual."
+        confirmLabel="Buat Workspace Baru"
+        variant="destructive"
+        onConfirm={onConfirmNewWorkspace}
       />
     </>
   );

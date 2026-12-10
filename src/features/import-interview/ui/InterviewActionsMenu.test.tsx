@@ -13,6 +13,20 @@ const mockUpdateInterviewStatusClient = vi.fn<
   ) => Promise<{ id: string; status: 'published' | 'archived' }>
 >(async () => ({ id: 'id-1', status: 'archived' }));
 
+const mockFetchInterviewDefinitionClient = vi.fn<
+  (id: string) => Promise<{
+    interviewId: string;
+    slug: string;
+    title: string;
+    definition: Record<string, unknown>;
+  }>
+>(async (id) => ({
+  interviewId: id,
+  slug: 'apa-aja',
+  title: 'Survei Pasien',
+  definition: { schemaVersion: 1, slug: 'apa-aja' },
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     refresh: mockRefresh,
@@ -22,6 +36,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('../api/interview.client', () => ({
   deleteInterviewClient: (id: string) => mockDeleteInterviewClient(id),
+  fetchInterviewDefinitionClient: (id: string) => mockFetchInterviewDefinitionClient(id),
   updateInterviewStatusClient: (id: string, status: 'published' | 'archived') =>
     mockUpdateInterviewStatusClient(id, status),
 }));
@@ -119,5 +134,38 @@ describe('InterviewActionsMenu', () => {
     expect(
       screen.getByRole('menuitem', { name: 'Buka halaman narasumber' }),
     ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('fetches interview definition JSON and copies text when clicking Salin Teks JSON', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <TooltipProvider>
+        <InterviewActionsMenu
+          interviewId="11111111-1111-4111-8111-111111111111"
+          slug="apa-aja"
+          title="Survei Pasien"
+          status="published"
+          sessionCount={0}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi wawancara' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Salin Teks JSON' }));
+
+    await waitFor(() => {
+      expect(mockFetchInterviewDefinitionClient).toHaveBeenCalledWith(
+        '11111111-1111-4111-8111-111111111111',
+      );
+      expect(writeText).toHaveBeenCalledWith(
+        JSON.stringify({ schemaVersion: 1, slug: 'apa-aja' }, null, 2),
+      );
+    });
   });
 });

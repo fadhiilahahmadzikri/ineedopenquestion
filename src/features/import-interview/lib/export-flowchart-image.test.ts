@@ -39,5 +39,45 @@ describe('export-flowchart-image', () => {
     expect(svg).not.toContain('rx="11" fill="#12392b" stroke=');
     // Custom nodeColor applied to node card instead of default blue/amber card
     expect(svg).not.toContain('fill="#131926" stroke="#ffffff"');
+
+    // Custom flowchartEdgeColors produce matching arrow markers, path strokes, and harmonized branch pill fills
+    draft.flowchartEdgeColors = {
+      positiveNext: '#8b5cf6',
+      negativeNext: '#f43f5e',
+    };
+    const customGraph = buildFlowchartGraph(draft);
+    const customSvg = buildFlowchartSvgString(customGraph.nodes, customGraph.edges, {
+      title: draft.title,
+    });
+    expect(customSvg).toContain('id="arrow-8b5cf6"');
+    expect(customSvg).toContain('id="arrow-f43f5e"');
+    expect(customSvg).toContain('stroke="#8b5cf6"');
+    expect(customSvg).toContain('stroke="#f43f5e"');
+    expect(customSvg).not.toContain('rx="11" fill="#12392b"');
+  });
+
+  it('supports vertical orientation and curved or straight arrow SVG connector paths', () => {
+    const draft = createEmptyBuilderDraft();
+    draft.flowchartOrientation = 'vertical';
+
+    const curvedGraph = buildFlowchartGraph(draft, undefined, {
+      orientation: 'vertical',
+      arrowStyle: 'curved',
+    });
+    const curvedSvg = buildFlowchartSvgString(curvedGraph.nodes, curvedGraph.edges, {
+      title: 'Vertikal Curved',
+    });
+    expect(curvedSvg).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
+    expect(curvedSvg).toContain('C');
+
+    const straightGraph = buildFlowchartGraph(draft, undefined, {
+      orientation: 'vertical',
+      arrowStyle: 'straight',
+    });
+    const straightSvg = buildFlowchartSvgString(straightGraph.nodes, straightGraph.edges, {
+      title: 'Vertikal Straight',
+    });
+    expect(straightSvg).toContain('<path d="M ');
+    expect(straightSvg).not.toContain(' C ');
   });
 });

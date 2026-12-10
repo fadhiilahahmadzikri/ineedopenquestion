@@ -19,6 +19,7 @@ import { formatInterviewStatusLabel, formatInterviewVisibilityLabel } from '@/sh
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { Badge } from '@/shared/ui/badge';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
+import { ExpandableTopperTitle } from '@/shared/ui/topper';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { AdminInterviewDetailHeaderActions } from './AdminInterviewDetailHeaderActions';
 import { AdminInterviewDetailSessionsSection } from './AdminInterviewDetailSessionsSection';
@@ -106,9 +107,11 @@ export async function AdminInterviewDetailPage({
 
       <div className="sticky top-0 z-30 -mx-4 bg-background px-4 md:-mx-6 md:px-6">
         <div className="flex h-14 items-center justify-between gap-3">
-          <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
-            {interview.title}
-          </h1>
+          <ExpandableTopperTitle
+            title={interview.title}
+            subtitle={`/i/${interview.slug}`}
+            className="flex-1 text-xl font-semibold tracking-tight"
+          />
           <div className="flex shrink-0 items-center gap-2">
             <LiveInterviewBadge interviewId={interview.id} />
             {isEditMode ? (
@@ -176,6 +179,12 @@ export async function AdminInterviewDetailPage({
           existingSessionCount={allSessionsCount.totalCount}
           availableDestinations={destinations}
           initialLinkedDestinationIds={linkedDestinationIds}
+          editLifecycleMeta={{
+            status: interview.status,
+            visibility: interview.visibility,
+            activeShareCount: interview.activeShareCount,
+            sessionCount: allSessionsCount.totalCount,
+          }}
         />
       ) : (
         <AdminInterviewDetailSessionsSection

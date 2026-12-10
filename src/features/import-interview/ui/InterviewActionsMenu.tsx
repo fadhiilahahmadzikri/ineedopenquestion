@@ -8,6 +8,7 @@ import {
   ExternalLinkIcon,
   EyeIcon,
   EyeOffIcon,
+  FileJsonIcon,
   MessageSquareTextIcon,
   MoreVerticalIcon,
   Share2Icon,
@@ -66,6 +67,7 @@ export function InterviewActionsMenu({
   const {
     busy,
     backingUp,
+    copyingJson,
     confirmOpen,
     setConfirmOpen,
     pendingToggle,
@@ -74,6 +76,7 @@ export function InterviewActionsMenu({
     copyLinkDisabled,
     relativeUrl,
     handleCopyLink,
+    handleCopyJson,
     requestTogglePublish,
     handleTogglePublish,
     handleDelete,
@@ -182,6 +185,14 @@ export function InterviewActionsMenu({
           >
             <ExternalLinkIcon aria-hidden="true" />
             Buka halaman narasumber
+          </DropdownMenuItem>
+
+          <DropdownMenuItem
+            disabled={busy || copyingJson}
+            onClick={() => void handleCopyJson()}
+          >
+            <FileJsonIcon aria-hidden="true" />
+            {copyingJson ? 'Menyalin JSON...' : 'Salin Teks JSON'}
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />

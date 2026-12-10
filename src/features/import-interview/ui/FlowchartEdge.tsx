@@ -6,10 +6,14 @@ import {
   EdgeLabelRenderer,
   Position,
   ViewportPortal,
+  getBezierPath,
   getSmoothStepPath,
+  getStraightPath,
   type EdgeProps,
 } from '@xyflow/react';
 import { GripVerticalIcon } from 'lucide-react';
+import type { FlowchartArrowStyle, FlowchartOrientation } from '@/entities/interview';
+import { resolveEdgePillColors } from '../lib/node-color';
 import {
   computeConvergingTargetOffset,
   FLOWCHART_EDGE_COLORS,
@@ -18,6 +22,49 @@ import {
 import type { ActiveCablePull } from '../model/use-flowchart-edge-interactions';
 
 const EDGE_PULL_THRESHOLD_PX = 5;
+
+function buildEdgePathByStyle(params: {
+  arrowStyle: FlowchartArrowStyle;
+  sourceX: number;
+  sourceY: number;
+  sourcePosition: Position;
+  targetX: number;
+  targetY: number;
+  targetPosition: Position;
+  stepOffset: number;
+}): [string, number, number] {
+  if (params.arrowStyle === 'curved') {
+    const [path, lx, ly] = getBezierPath({
+      sourceX: params.sourceX,
+      sourceY: params.sourceY,
+      sourcePosition: params.sourcePosition,
+      targetX: params.targetX,
+      targetY: params.targetY,
+      targetPosition: params.targetPosition,
+    });
+    return [path, lx, ly];
+  }
+  if (params.arrowStyle === 'straight') {
+    const [path, lx, ly] = getStraightPath({
+      sourceX: params.sourceX,
+      sourceY: params.sourceY,
+      targetX: params.targetX,
+      targetY: params.targetY,
+    });
+    return [path, lx, ly];
+  }
+  const [path, lx, ly] = getSmoothStepPath({
+    sourceX: params.sourceX,
+    sourceY: params.sourceY,
+    sourcePosition: params.sourcePosition,
+    targetX: params.targetX,
+    targetY: params.targetY,
+    targetPosition: params.targetPosition,
+    borderRadius: 16,
+    offset: params.stepOffset,
+  });
+  return [path, lx, ly];
+}
 
 export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
   id,
@@ -37,45 +84,55 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
 }: EdgeProps<FlowchartEdge>) {
   const dragListenCleanupRef = useRef<(() => void) | null>(null);
 
-  const { targetOffsetY, stepOffset } = computeConvergingTargetOffset(
+  const orientation: FlowchartOrientation = data?.orientation ?? 'horizontal';
+  const arrowStyle: FlowchartArrowStyle = data?.arrowStyle ?? 'orthogonal';
+  const { targetOffsetX, targetOffsetY, stepOffset } = computeConvergingTargetOffset(
     data?.targetSlotIndex,
     data?.targetSlotCount,
+    orientation,
   );
+  const effectiveTargetX = targetX + targetOffsetX;
   const effectiveTargetY = targetY + targetOffsetY;
 
-  const [edgePath, labelX, labelY] = getSmoothStepPath({
+  const [edgePath, labelX, labelY] = buildEdgePathByStyle({
+    arrowStyle,
     sourceX,
     sourceY,
     sourcePosition,
-    targetX,
+    targetX: effectiveTargetX,
     targetY: effectiveTargetY,
     targetPosition,
-    borderRadius: 16,
-    offset: stepOffset,
+    stepOffset,
   });
 
   const isHovered = Boolean(data?.isHovered);
   const isFlowHighlighted = Boolean(data?.isFlowHighlighted);
+  const isBranchHighlighted = Boolean(data?.isBranchHighlighted);
   const isBranchChoicePending = Boolean(data?.isBranchChoicePending);
+  const isFlickerActive = Boolean(data?.flickerActive);
+  const isFlickerDimmed = Boolean(data?.flickerDimmed);
+  const isDiffHighlighted = Boolean(data?.isDiffHighlighted);
   const isDimmed =
-    (Boolean(data?.isDimmed) && !selected && !isHovered && !isFlowHighlighted) ||
+    (Boolean(data?.isDimmed) && !selected && !isHovered && !isFlowHighlighted && !isBranchHighlighted) ||
     Boolean(data?.isFlowDimmed);
-  const highlighted = isHovered || Boolean(selected) || isFlowHighlighted;
+  const highlighted =
+    isHovered || Boolean(selected) || isFlowHighlighted || isBranchHighlighted || isFlickerActive || isDiffHighlighted;
   const isDisabled = Boolean(data?.disabled);
   const strokeColor =
     typeof style?.stroke === 'string'
       ? style.stroke
       : data?.strokeColor ?? FLOWCHART_EDGE_COLORS.next;
-  const pillToneClass =
-    data?.sourceHandleKind === 'positiveNext'
-      ? isBranchChoicePending
-        ? 'bg-emerald-500/28 text-emerald-100 ring-2 ring-emerald-400/90 shadow-[0_0_16px_rgba(16,185,129,0.35)] hover:bg-emerald-500/38'
-        : 'bg-emerald-500/20 text-emerald-200'
-      : data?.sourceHandleKind === 'negativeNext'
-        ? isBranchChoicePending
-          ? 'bg-amber-500/28 text-amber-100 ring-2 ring-amber-400/90 shadow-[0_0_16px_rgba(245,158,11,0.35)] hover:bg-amber-500/38'
-          : 'bg-amber-500/20 text-amber-200'
-        : 'bg-slate-400/18 text-slate-200';
+  const pillColors = resolveEdgePillColors(strokeColor);
+  const pillOpacity = isFlickerDimmed ? 0.28 : isDimmed ? 0.36 : 1;
+  const pillStyle = {
+    backgroundColor: pillColors.pillFill,
+    color: pillColors.pillText,
+    ...(isFlickerActive || isBranchChoicePending
+      ? {
+          boxShadow: `0 0 0 ${isFlickerActive ? '2.5px' : '2px'} ${pillColors.ringColor}, 0 0 ${isFlickerActive ? '22px' : '16px'} ${pillColors.glowRgba}`,
+        }
+      : {}),
+  };
 
   const beginThresholdPull = (startX: number, startY: number) => {
     if (!data?.onStartTargetPull) return;
@@ -100,26 +157,28 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
     window.addEventListener('mouseup', cleanup);
   };
 
-  const pullGripX = targetX - 24;
-  const pullGripY = effectiveTargetY;
+  const pullGripX = orientation === 'vertical' ? effectiveTargetX : effectiveTargetX - 24;
+  const pullGripY = orientation === 'vertical' ? effectiveTargetY - 24 : effectiveTargetY;
 
   return (
     <g
       data-testid={`flowchart-edge-${id}`}
       style={{
-        opacity: isDimmed ? 0.36 : 1,
-        transition: 'opacity 140ms ease',
+        opacity: isFlickerDimmed ? 0.25 : isDimmed ? 0.24 : 1,
+        filter: isFlickerDimmed || isDimmed ? 'grayscale(0.7)' : undefined,
+        transition: 'opacity 160ms ease, filter 160ms ease',
       }}
     >
       {highlighted ? (
         <path
           d={edgePath}
           fill="none"
-          stroke={strokeColor}
-          strokeOpacity={0.28}
-          strokeWidth={9}
+          stroke={isDiffHighlighted ? '#fbbf24' : strokeColor}
+          strokeOpacity={isFlickerActive ? 0.48 : 0.28}
+          strokeWidth={isFlickerActive ? 11 : 9}
           strokeLinecap="round"
           pointerEvents="none"
+          className={isDiffHighlighted ? 'oq-diff-flicker-edge' : undefined}
         />
       ) : null}
 
@@ -130,7 +189,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         interactionWidth={interactionWidth}
         style={{
           ...style,
-          stroke: strokeColor,
+          stroke: isDiffHighlighted ? '#fbbf24' : strokeColor,
           strokeWidth: highlighted ? 3 : 2,
           ...(isDisabled
             ? { strokeDasharray: '4 4' }
@@ -149,6 +208,8 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         stroke="transparent"
         strokeWidth={interactionWidth}
         className="nopan cursor-grab active:cursor-grabbing"
+        onMouseEnter={() => data?.onHoverBranch?.(id)}
+        onMouseLeave={() => data?.onHoverBranch?.(null)}
         onMouseDown={(e) => {
           if (e.button !== 0 || !data?.onStartTargetPull) return;
           beginThresholdPull(e.clientX, e.clientY);
@@ -167,27 +228,32 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
               style={{
                 position: 'absolute',
                 transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-                opacity: isDimmed ? 0.36 : 1,
+                opacity: pillOpacity,
+                filter: isFlickerDimmed ? 'grayscale(0.85)' : undefined,
+                ...pillStyle,
               }}
-              className={`nodrag nopan pointer-events-auto cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${pillToneClass}`}
+              className="nodrag nopan pointer-events-auto cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               {label}
             </button>
           ) : (
             <div
+              onMouseEnter={() => data?.onHoverBranch?.(id)}
+              onMouseLeave={() => data?.onHoverBranch?.(null)}
               style={{
                 position: 'absolute',
                 transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-                opacity: isDimmed ? 0.36 : 1,
+                opacity: pillOpacity,
+                ...pillStyle,
               }}
-              className={`nodrag nopan pointer-events-none rounded-full px-2 py-0.5 text-[11px] font-semibold ${pillToneClass}`}
+              className="nodrag nopan pointer-events-auto cursor-default rounded-full px-2 py-0.5 text-[11px] font-semibold transition-opacity"
             >
               {label}
             </div>
           )
         ) : null}
 
-        {highlighted && data?.onStartTargetPull ? (
+        {highlighted && !isDiffHighlighted && data?.onStartTargetPull ? (
           <button
             type="button"
             aria-label="Tarik ujung jalur ke target lain"
@@ -213,17 +279,25 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
   );
 });
 
-export function FlowchartLivePullOverlay({ cablePull }: { cablePull: ActiveCablePull | null }) {
+export function FlowchartLivePullOverlay({
+  cablePull,
+  arrowStyle = 'orthogonal',
+}: {
+  cablePull: ActiveCablePull | null;
+  arrowStyle?: FlowchartArrowStyle;
+}) {
   if (!cablePull) return null;
 
-  const [path] = getSmoothStepPath({
+  const isVertical = cablePull.orientation === 'vertical';
+  const [path] = buildEdgePathByStyle({
+    arrowStyle,
     sourceX: cablePull.sourceX,
     sourceY: cablePull.sourceY,
-    sourcePosition: Position.Right,
+    sourcePosition: isVertical ? Position.Bottom : Position.Right,
     targetX: cablePull.targetX,
     targetY: cablePull.targetY,
-    targetPosition: Position.Left,
-    borderRadius: 16,
+    targetPosition: isVertical ? Position.Top : Position.Left,
+    stepOffset: 20,
   });
 
   return (

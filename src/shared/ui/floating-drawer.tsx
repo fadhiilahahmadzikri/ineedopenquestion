@@ -33,19 +33,19 @@ export interface FloatingDrawerProps {
 }
 
 const ANCHOR_CLASSES: Record<FloatingDrawerAnchor, string> = {
-  'top-center': 'top-3 left-1/2 -translate-x-1/2',
+  'top-center': 'top-3 inset-x-0 mx-auto w-fit',
   'top-right': 'top-3 right-3',
   'top-left': 'top-3 left-3',
   'bottom-right': 'right-3 bottom-3',
   'bottom-left': 'bottom-3 left-3',
-  'bottom-center': 'bottom-3 left-1/2 -translate-x-1/2',
+  'bottom-center': 'bottom-3 inset-x-0 mx-auto w-fit',
 };
 
-const DIRECTION_OFFSETS: Record<FloatingDrawerDirection, { x: number; y: number }> = {
-  top: { x: 0, y: -18 },
-  bottom: { x: 0, y: 18 },
-  left: { x: -20, y: 0 },
-  right: { x: 20, y: 0 },
+const DIRECTION_OFFSETS: Record<FloatingDrawerDirection, { x: string | number; y: string | number }> = {
+  top: { x: 0, y: '-115%' },
+  bottom: { x: 0, y: '115%' },
+  left: { x: '-115%', y: 0 },
+  right: { x: '115%', y: 0 },
 };
 
 /**
@@ -84,10 +84,10 @@ export function FloatingDrawer({
 
   const initialMotion = prefersReducedMotion
     ? { opacity: 0 }
-    : { opacity: 0, x: offset.x, y: offset.y, scale: 0.98 };
+    : { opacity: 0, x: offset.x, y: offset.y };
   const activeMotion = prefersReducedMotion
     ? { opacity: 1 }
-    : { opacity: 1, x: 0, y: 0, scale: 1 };
+    : { opacity: 1, x: 0, y: 0 };
 
   const hasHeader = Boolean(title || description || headerExtra || (showCloseButton && onClose));
 
@@ -104,8 +104,8 @@ export function FloatingDrawer({
           animate={activeMotion}
           exit={initialMotion}
           transition={{
-            duration: prefersReducedMotion ? 0.01 : 0.22,
-            ease: [0.22, 1, 0.36, 1],
+            duration: prefersReducedMotion ? 0.01 : 0.28,
+            ease: [0.32, 0.72, 0, 1],
           }}
           className={cn(
             contained ? 'absolute z-30' : 'fixed z-50',

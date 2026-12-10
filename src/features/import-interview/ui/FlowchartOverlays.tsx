@@ -8,20 +8,35 @@ import {
   SquareIcon,
   Undo2Icon,
 } from 'lucide-react';
+import type { FlowchartEdgeColorKey, FlowchartEdgeColorsConfig } from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
 import { FloatingDrawer } from '@/shared/ui/floating-drawer';
 import type { BuilderQuestion } from '../model/builder';
+import type { FlowchartDiffResult } from '../model/flowchart-diff';
+import {
+  FLOWCHART_EDGE_COLOR_OPTIONS,
+  resolveFlowchartEdgeColors,
+} from '../model/interview-flowchart';
 import type { FlowItState } from '../model/use-flowchart-flow-it';
+import type { FlowchartHistoryEntry } from '../model/use-flowchart-history';
+import { FlowchartHistoryDock } from './FlowchartHistoryDock';
 
 interface FlowchartOverlaysProps {
   canUndo: boolean;
   canRedo: boolean;
   isDirty: boolean;
+  unsavedActionCount: number;
+  historyEntries: readonly FlowchartHistoryEntry[];
+  activeTimelineIndex: number;
+  previewIndex: number | null;
+  previewDiff: FlowchartDiffResult | null;
   onUndo: () => void;
   onRedo: () => void;
+  onPreviewHistory: (index: number | null) => void;
+  onCommitHistoryJump: (index: number) => void;
   onSave: () => void;
   guideOpen: boolean;
   onToggleGuide: () => void;
@@ -33,6 +48,11 @@ interface FlowchartOverlaysProps {
   colorOrderNumber: number;
   onChangeNodeColor: (questionId: string, hex: string | undefined) => void;
   onCloseColorPicker: () => void;
+  edgeColorsOpen: boolean;
+  edgeColors?: FlowchartEdgeColorsConfig;
+  onChangeEdgeColor: (key: FlowchartEdgeColorKey, hex: string | undefined) => void;
+  onResetAllEdgeColors: () => void;
+  onCloseEdgeColors: () => void;
 }
 
 function resolveFlowItStatusText(state: FlowItState): string {
@@ -43,7 +63,7 @@ function resolveFlowItStatusText(state: FlowItState): string {
     case 'holding':
       return 'Berpindah ke pertanyaan berikutnya...';
     case 'awaiting_branch':
-      return 'Pilih salah satu cabang pada jalur.';
+      return 'Pilih salah satu.';
     case 'completed':
       return 'Simulasi alur selesai.';
     default:
@@ -52,16 +72,23 @@ function resolveFlowItStatusText(state: FlowItState): string {
 }
 
 /**
- * Renders non-blocking Flowchart Studio overlays: bottom-right Undo/Redo/Save controls,
- * top-center shortcut guide drawer, top-right Flow It audio spectrum drawer, and bottom-right
- * node color picker drawer.
+ * Renders Flowchart Studio sliding drawers & bottom toolbars: top-center shortcut / branch
+ * announcement drawer, top-right Flow It audio spectrum, bottom-center history diff dock,
+ * bottom-right Undo/Redo/Save bar, and vertical-sliding color pickers.
  */
 export function FlowchartOverlays({
   canUndo,
   canRedo,
   isDirty,
+  unsavedActionCount,
+  historyEntries,
+  activeTimelineIndex,
+  previewIndex,
+  previewDiff,
   onUndo,
   onRedo,
+  onPreviewHistory,
+  onCommitHistoryJump,
   onSave,
   guideOpen,
   onToggleGuide,
@@ -73,40 +100,59 @@ export function FlowchartOverlays({
   colorOrderNumber,
   onChangeNodeColor,
   onCloseColorPicker,
+  edgeColorsOpen,
+  edgeColors,
+  onChangeEdgeColor,
+  onResetAllEdgeColors,
+  onCloseEdgeColors,
 }: FlowchartOverlaysProps) {
   const isPlaying = flowItState.phase !== 'idle';
+  const isAwaitingBranch = flowItState.phase === 'awaiting_branch';
   const pickerHex =
     colorQuestion?.nodeColor ?? FLOWCHART_SIMULATION_CONFIG.DEFAULT_NODE_COLOR;
+  const resolvedEdgeColors = resolveFlowchartEdgeColors(edgeColors);
+  const hasEdgeColorOverrides = Boolean(
+    edgeColors && Object.values(edgeColors).some((value) => Boolean(value)),
+  );
 
   return (
     <>
       <FloatingDrawer
-        open={guideOpen && !isPlaying}
-        onClose={onCloseGuide}
+        open={(guideOpen && !isPlaying) || isAwaitingBranch}
+        onClose={isAwaitingBranch ? undefined : onCloseGuide}
         direction="top"
         anchor="top-center"
         contained
         showHandle
-        title="Pintasan Editor Flowchart"
-        className="w-[min(28rem,calc(100%-1.5rem))]"
+        showCloseButton={!isAwaitingBranch}
+        title={isAwaitingBranch ? 'Pilih salah satu.' : 'Pintasan Editor Flowchart'}
+        className={cn(
+          isAwaitingBranch ? 'w-56 text-center' : 'w-[min(28rem,calc(100%-1.5rem))]',
+        )}
       >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground ring-1 ring-border/80">
-              Ctrl+Z
-            </kbd>
-            <span>Urungkan</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground ring-1 ring-border/80">
-              Ctrl+R
-            </kbd>
-            <span>Ulangi</span>
-          </span>
-          <span className="text-[11px] text-muted-foreground">
-            Klik <strong>Simpan</strong> di kanan bawah untuk menerapkan perubahan.
-          </span>
-        </div>
+        {isAwaitingBranch ? (
+          <p className="text-xs font-medium text-foreground">
+            Klik label cabang di kanvas untuk melanjutkan simulasi.
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground ring-1 ring-border/80">
+                Ctrl+Z
+              </kbd>
+              <span>Urungkan</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground ring-1 ring-border/80">
+                Ctrl+Y
+              </kbd>
+              <span>Ulangi</span>
+            </span>
+            <span className="text-[11px] text-muted-foreground">
+              Klik <strong>Simpan</strong> di kanan bawah untuk menerapkan perubahan.
+            </span>
+          </div>
+        )}
       </FloatingDrawer>
 
       <FloatingDrawer
@@ -127,7 +173,7 @@ export function FlowchartOverlays({
             onClick={onStopFlowIt}
             aria-label="Hentikan simulasi alur"
             title="Hentikan simulasi"
-            className="text-rose-400 hover:bg-rose-500/15 hover:text-rose-300"
+            className="text-rose-700 hover:bg-rose-500/15 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300"
           >
             <SquareIcon className="size-3 fill-current" aria-hidden="true" />
           </Button>
@@ -146,7 +192,7 @@ export function FlowchartOverlays({
       <FloatingDrawer
         open={colorQuestion !== null && !isPlaying}
         onClose={onCloseColorPicker}
-        direction="right"
+        direction="bottom"
         anchor="bottom-right"
         contained
         showHandle
@@ -186,10 +232,93 @@ export function FlowchartOverlays({
         ) : null}
       </FloatingDrawer>
 
+      <FloatingDrawer
+        open={edgeColorsOpen && !isPlaying}
+        onClose={onCloseEdgeColors}
+        direction="top"
+        anchor="top-right"
+        contained
+        showHandle
+        title="Warna Panah Alur"
+        description="Ubah warna jalur dan pill cabang lalu tekan Simpan."
+        className="w-72 max-w-[calc(100%-1.5rem)]"
+      >
+        <div className="space-y-2.5">
+          <div className="space-y-2">
+            {FLOWCHART_EDGE_COLOR_OPTIONS.map((option) => {
+              const customHex = edgeColors?.[option.key];
+              const effectiveHex = resolvedEdgeColors[option.key];
+              const isCustomized = Boolean(
+                customHex && customHex.toLowerCase() !== option.defaultColor.toLowerCase(),
+              );
+              return (
+                <div
+                  key={option.key}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-background/60 px-2.5 py-2"
+                >
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                    <input
+                      type="color"
+                      value={effectiveHex}
+                      onChange={(event) => onChangeEdgeColor(option.key, event.target.value)}
+                      aria-label={`Pilih warna panah ${option.label}`}
+                      className="size-8 shrink-0 cursor-pointer overflow-hidden rounded-md border border-border bg-transparent p-0.5"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-medium text-foreground">
+                        {option.label}
+                      </span>
+                      <span className="block truncate font-mono text-[10px] uppercase text-muted-foreground">
+                        {isCustomized ? effectiveHex : `Bawaan (${option.defaultColor})`}
+                      </span>
+                    </span>
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={!isCustomized}
+                    onClick={() => onChangeEdgeColor(option.key, undefined)}
+                    aria-label={`Reset warna panah ${option.label}`}
+                    title={`Reset warna ${option.label}`}
+                  >
+                    <RotateCcwIcon aria-hidden="true" />
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+
+          {hasEdgeColorOverrides ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={onResetAllEdgeColors}
+              className="w-full"
+            >
+              <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
+              Reset Semua Default
+            </Button>
+          ) : null}
+        </div>
+      </FloatingDrawer>
+
+      <FlowchartHistoryDock
+        entries={historyEntries}
+        activeIndex={activeTimelineIndex}
+        previewIndex={previewIndex}
+        unsavedActionCount={unsavedActionCount}
+        previewDiff={previewDiff}
+        disabled={isPlaying}
+        onPreviewHistory={onPreviewHistory}
+        onCommitHistoryJump={onCommitHistoryJump}
+      />
+
       <div
         role="toolbar"
         aria-label="Kontrol riwayat dan simpan flowchart"
-        className="absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-xl bg-surface-tray/95 p-1 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] backdrop-blur-sm"
+        className="oq-bottom-toolbar-slide-up absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-xl bg-surface-tray/95 p-1 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] backdrop-blur-sm"
       >
         <Button
           type="button"
@@ -209,8 +338,8 @@ export function FlowchartOverlays({
           size="icon-xs"
           disabled={!canRedo || isPlaying}
           onClick={onRedo}
-          aria-label="Ulangi (Ctrl+R)"
-          title="Ulangi (Ctrl+R)"
+          aria-label="Ulangi (Ctrl+Y)"
+          title="Ulangi (Ctrl+Y / Ctrl+R)"
         >
           <Redo2Icon aria-hidden="true" />
         </Button>

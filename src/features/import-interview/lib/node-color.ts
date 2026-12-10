@@ -155,3 +155,51 @@ export function resolveExportNodeColors(
     accentColor: rgbToHex(textAccent),
   };
 }
+
+const DEFAULT_EDGE_PILL_BY_HEX: Record<string, { fill: string; text: string; glowRgba: string }> = {
+  '#10b981': { fill: '#12392b', text: '#a7f3d0', glowRgba: 'rgba(16, 185, 129, 0.38)' },
+  '#f59e0b': { fill: '#3b2d10', text: '#fde68a', glowRgba: 'rgba(245, 158, 11, 0.38)' },
+};
+
+/**
+ * Resolves dark pill surface and WCAG AA text fill colors from a branch arrow color,
+ * preserving canonical branch pill palettes when defaults are unchanged.
+ */
+export function resolveEdgePillColors(strokeColor: string): {
+  pillFill: string;
+  pillText: string;
+  glowRgba: string;
+  ringColor: string;
+} {
+  const normalized = strokeColor.trim().toLowerCase();
+  const preset = DEFAULT_EDGE_PILL_BY_HEX[normalized];
+  if (preset) {
+    return {
+      pillFill: preset.fill,
+      pillText: preset.text,
+      glowRgba: preset.glowRgba,
+      ringColor: normalized,
+    };
+  }
+
+  const picked = parseHexRgb(normalized);
+  if (!picked) {
+    return {
+      pillFill: '#1e293b',
+      pillText: '#e2e8f0',
+      glowRgba: 'rgba(148, 163, 184, 0.32)',
+      ringColor: '#94a3b8',
+    };
+  }
+
+  const pillFill = mixRgb(SHELTER_BASE_RGB, picked, 0.24);
+  const pillText = ensureMinContrastOnDark(picked, pillFill, 5.2);
+  const ringAccent = ensureMinContrastOnDark(picked, CANVAS_BG_RGB, 3.6);
+
+  return {
+    pillFill: rgbToHex(pillFill),
+    pillText: rgbToHex(pillText),
+    glowRgba: `rgba(${Math.round(ringAccent.r)}, ${Math.round(ringAccent.g)}, ${Math.round(ringAccent.b)}, 0.38)`,
+    ringColor: rgbToHex(ringAccent),
+  };
+}

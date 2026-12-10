@@ -96,6 +96,10 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
       'href',
       '/admin/interviews/new',
     );
+    expect(screen.getByRole('link', { name: 'Buat Workspace Flowchart' })).toHaveAttribute(
+      'href',
+      '/admin/interviews/new?mode=flowchart',
+    );
     expect(screen.getByRole('link', { name: 'Kelola Link Sosmed' })).toHaveAttribute(
       'href',
       '/admin/socials',

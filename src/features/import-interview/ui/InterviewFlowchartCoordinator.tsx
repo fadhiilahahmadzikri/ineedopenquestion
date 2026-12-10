@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { FileSlidersIcon } from 'lucide-react';
+import { FileSlidersIcon, WorkflowIcon } from 'lucide-react';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 
@@ -30,8 +30,14 @@ const FlowchartCoordinatorContext = createContext<FlowchartCoordinatorContextVal
  * Coordinates Mode Flowchart, Import & Patch, and Share modals between page headers
  * and the sibling InterviewBuilderForm / mobile SnackBar.
  */
-export function InterviewFlowchartCoordinator({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function InterviewFlowchartCoordinator({
+  children,
+  defaultOpenFlowchart = false,
+}: {
+  children: ReactNode;
+  defaultOpenFlowchart?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpenFlowchart);
   const [importOpen, setImportOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -113,5 +119,36 @@ export function InterviewBuilderImportButton({
         icon={<FileSlidersIcon aria-hidden="true" />}
       />
     </div>
+  );
+}
+
+/**
+ * Direct visual Mode Flowchart launcher accessible inside both Create and Edit builder views.
+ */
+export function InterviewBuilderFlowchartButton({
+  variant = 'button',
+}: {
+  variant?: 'button' | 'icon';
+}) {
+  const coordinator = useOptionalFlowchartCoordinator();
+  if (!coordinator) return null;
+
+  if (variant === 'icon') {
+    return (
+      <ActionIconButton
+        label="Buka Mode Flowchart"
+        variant="outline"
+        size="icon"
+        onClick={coordinator.openFlowchart}
+        icon={<WorkflowIcon aria-hidden="true" />}
+      />
+    );
+  }
+
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={coordinator.openFlowchart}>
+      <WorkflowIcon data-icon="inline-start" aria-hidden="true" />
+      Mode Flowchart
+    </Button>
   );
 }

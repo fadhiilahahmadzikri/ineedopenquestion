@@ -89,6 +89,12 @@ describe('QuestionListEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Membutuhkan Suara' }));
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(searchInput).toHaveValue('');
+
+    const dragBtn = screen.getByRole('button', { name: 'Geser urutan pertanyaan 1' });
+    expect(dragBtn).toHaveClass('touch-none', 'max-md:size-11');
+
+    const treeSpines = document.querySelectorAll('[data-slot="milestone-tree-item"] span[class*="-top-px"], [data-slot="milestone-tree-item"] span[class*="-bottom-px"]');
+    expect(treeSpines.length).toBeGreaterThanOrEqual(4);
   });
 
   it('runs sequential bulk SRT generation for questions with audio URLs', async () => {

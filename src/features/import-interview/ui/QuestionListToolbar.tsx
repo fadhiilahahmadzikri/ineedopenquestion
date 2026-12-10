@@ -1,10 +1,12 @@
 'use client';
 
 import { CheckSquareIcon, SearchIcon, SparklesIcon, SquareIcon, XIcon } from 'lucide-react';
+import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Facet } from '@/shared/ui/facet';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
+import { BulkSelectionTopper } from '@/shared/ui/topper';
 
 export type QuestionFilterKind = 'all' | 'active' | 'disabled' | 'open' | 'binary';
 
@@ -124,43 +126,22 @@ export function QuestionListToolbar({
 
         <div className="flex flex-wrap items-center gap-2">
           {hasQuestions ? (
-            selectionMode ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="default"
-                  onClick={onToggleSelectAllVisible}
-                  className="h-10 max-md:h-11"
-                >
-                  {allVisibleSelected ? 'Lepas Semua' : 'Pilih Semua'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="default"
-                  onClick={onClearSelection}
-                  className="h-10 max-md:h-11"
-                >
-                  Batalkan ({selectedCount})
-                </Button>
-              </>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="default"
-                disabled={bulkRunning}
-                onClick={onStartSelection}
-                className="h-10 max-md:h-11"
-              >
-                <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
-                Pilih Semua
-              </Button>
-            )
+            <Button
+              type="button"
+              variant={selectionMode ? 'secondary' : 'outline'}
+              size="default"
+              disabled={bulkRunning || selectionMode}
+              tabIndex={selectionMode ? -1 : undefined}
+              aria-hidden={selectionMode || undefined}
+              onClick={onStartSelection}
+              className={cn('h-10 max-md:h-11', selectionMode && 'pointer-events-none opacity-45')}
+            >
+              <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
+              Pilih Semua
+            </Button>
           ) : null}
 
-          {audioCount > 0 && !selectionMode ? (
+          {audioCount > 0 ? (
             bulkRunning ? (
               <Button
                 type="button"
@@ -191,33 +172,39 @@ export function QuestionListToolbar({
         </div>
       </div>
 
-      {selectedCount > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/85 px-3 py-2 text-xs lg:hidden">
-          <span className="font-medium text-foreground">{selectedCount} pertanyaan dipilih</span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {selectedActiveCount > 0 ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => onBulkSetDisabled(true)}
-              >
-                Ubah ke Nonaktif
-              </Button>
-            ) : null}
-            {selectedInactiveCount > 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onBulkSetDisabled(false)}
-              >
-                Aktifkan
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      <BulkSelectionTopper
+        open={selectionMode}
+        summaryLabel={
+          selectedCount > 0 ? `${selectedCount} pertanyaan dipilih` : 'Mode pilih pertanyaan'
+        }
+        allSelected={allVisibleSelected}
+        onToggleSelectAll={onToggleSelectAllVisible}
+        onCancel={onClearSelection}
+        ariaLabel="Tindakan pilihan massal pertanyaan"
+      >
+        {selectedActiveCount > 0 ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="default"
+            onClick={() => onBulkSetDisabled(true)}
+            className="h-10 w-full max-md:h-11 sm:w-auto"
+          >
+            Ubah ke Nonaktif
+          </Button>
+        ) : null}
+        {selectedInactiveCount > 0 ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="default"
+            onClick={() => onBulkSetDisabled(false)}
+            className="h-10 w-full max-md:h-11 sm:w-auto"
+          >
+            Aktifkan
+          </Button>
+        ) : null}
+      </BulkSelectionTopper>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { Badge } from '@/shared/ui/badge';
 import { KpiRadialTile } from '@/shared/ui/kpi-radial-tile';
+import { ExpandableTopperTitle } from '@/shared/ui/topper';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { SessionDetailBrowserShell } from './SessionDetailBrowserShell';
 
@@ -86,9 +87,11 @@ export async function AdminSessionDetailPage({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 text-xl font-semibold tracking-tight">
-              {session.definition.title}
-            </h1>
+            <ExpandableTopperTitle
+              title={session.definition.title}
+              subtitle={respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
+              className="min-w-0 max-w-full text-xl font-semibold tracking-tight"
+            />
             <div className="flex flex-wrap items-center gap-1.5">
               <LiveSessionStatusBadge status={session.status} presenceKey={session.presenceKey} />
               <Badge variant="squircleNeutral" className="tabular-nums">

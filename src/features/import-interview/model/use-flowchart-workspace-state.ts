@@ -7,47 +7,43 @@ import {
   useReactFlow,
   type Connection,
   type Edge,
-  type OnNodeDrag,
 } from '@xyflow/react';
 import { toast } from 'sonner';
-import { triggerJsonDownload } from '@/shared/lib/utils';
+import type {
+  FlowchartArrowStyle,
+  FlowchartEdgeColorKey,
+  FlowchartOrientation,
+} from '@/entities/interview';
+import type { InterviewBuilderDraft } from './builder';
+import { computeBranchPathIsolation, computeFlowchartSnapshotDiff } from './flowchart-diff';
+import { computeRearrangedSnapshot } from './flowchart-workspace-actions';
 import {
-  downloadFlowchartPng,
-  downloadFlowchartSvg,
-} from '../lib/export-flowchart-image';
-import {
-  patchBuilderQuestionAtIndex,
-  removeBuilderQuestionAtIndex,
-  type BuilderQuestion,
-  type InterviewBuilderDraft,
-} from './builder';
-import {
+  applyFlowchartEdgeColor,
   applyQuestionNodeColor,
   decorateFlowchartEdges,
   decorateFlowchartNodes,
-  findQuestionEntryById,
   focusFlowchartNodeInViewport,
+  resetAllFlowchartEdgeColors,
   resolveFlowItNodeLabel,
-  resolveSwapPopoverPosition,
-  type SwapMenuState,
 } from './flowchart-workspace-decorations';
-import {
-  buildFlowchartGraph,
-  type FlowchartEdge,
-  type FlowchartNode,
-} from './interview-flowchart';
-import {
-  applyFlowchartEdgeChange,
-  findOverlappingQuestionNode,
-  swapQuestionsOrder,
-  validateFlowchartConnection,
-  type PendingEdgeChange,
-} from './interview-flowchart-mutations';
+import { buildFlowchartGraph, type FlowchartEdge, type FlowchartNode } from './interview-flowchart';
+import { validateFlowchartConnection } from './interview-flowchart-mutations';
+import { useFlowchartDragSwap } from './use-flowchart-drag-swap';
 import { useFlowchartEdgeInteractions } from './use-flowchart-edge-interactions';
 import { useFlowchartFlowIt } from './use-flowchart-flow-it';
 import { useFlowchartHistory } from './use-flowchart-history';
+import {
+  useFlowchartPositionTween,
+  type FlowchartPositionTransitionMode,
+} from './use-flowchart-position-tween';
+import { useFlowchartWorkspaceDialogs } from './use-flowchart-workspace-dialogs';
+import {
+  resolveInitialWorkspaceSeeds,
+  useFlowchartWorkspaceIo,
+} from './use-flowchart-workspace-io';
 
 interface UseFlowchartWorkspaceStateOptions {
+  interviewId?: string;
   initialDraft: InterviewBuilderDraft;
   canvasWrapperRef: RefObject<HTMLDivElement | null>;
   onCommitDraftToForm: (nextDraft: InterviewBuilderDraft) => void;
@@ -55,48 +51,60 @@ interface UseFlowchartWorkspaceStateOptions {
 }
 
 /**
- * Coordinates ReactFlow graph layout, buffered O(1) Undo/Redo history, Flow It sequential
- * simulation, drag/drop question swap, edge rewiring, node coloring, and image exports.
+ * Orchestrates ReactFlow canvas rendering, snapshot Undo/Redo, interpolated position tweening,
+ * Flow It simulation, branch path isolation, and Git-style history diff previewing.
  */
 export function useFlowchartWorkspaceState({
+  interviewId,
   initialDraft,
   canvasWrapperRef,
   onCommitDraftToForm,
   onDirtyChange,
 }: UseFlowchartWorkspaceStateOptions) {
   const reactFlow = useReactFlow<FlowchartNode, FlowchartEdge>();
-  const preservedPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
-  const dragOriginRef = useRef<Map<string, { x: number; y: number }>>(new Map());
 
-  const [animatedEdges, setAnimatedEdges] = useState(true);
-  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
-  const [swapMenu, setSwapMenu] = useState<SwapMenuState | null>(null);
-  const [pendingEdgeConfirm, setPendingEdgeConfirm] = useState<{
-    change: PendingEdgeChange;
-    description: string;
-  } | null>(null);
-  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
-  const [deleteQuestionId, setDeleteQuestionId] = useState<string | null>(null);
-  const [colorPickerQuestionId, setColorPickerQuestionId] = useState<string | null>(null);
-  const [guideOpen, setGuideOpen] = useState(true);
-  const [exportingPng, setExportingPng] = useState(false);
-  const [pumlOpen, setPumlOpen] = useState(false);
+  const seeds = useMemo(
+    () => resolveInitialWorkspaceSeeds({ interviewId, initialDraft }),
+    [interviewId, initialDraft],
+  );
+
+  const [animatedEdges, setAnimatedEdges] = useState(() => seeds.hydrated.animatedEdges);
+  const [transitionMode, setTransitionMode] =
+    useState<FlowchartPositionTransitionMode>('instant');
+  const [branchHoverEdgeId, setBranchHoverEdgeId] = useState<string | null>(null);
+  const suspendShortcutsRef = useRef(false);
+  const checkShortcutsSuspended = useCallback(() => suspendShortcutsRef.current, []);
+  const handleKeyboardHistoryTransition = useCallback(() => {
+    setTransitionMode('undo-redo');
+  }, []);
 
   const history = useFlowchartHistory({
-    initialDraft,
+    initialDraft: seeds.hydrated.draft,
+    initialSnapshot: seeds.initialSeedSnapshot,
+    baselineSnapshot: seeds.initialBaselineSnapshot,
+    restoredDirtyOnInit: seeds.restoredDirtyOnInit,
     enabled: true,
-    suspendShortcuts: Boolean(
-      pendingEdgeConfirm || deleteQuestionId || editingQuestionId || pumlOpen,
-    ),
+    suspendShortcuts: checkShortcutsSuspended,
+    onKeyboardHistoryAction: handleKeyboardHistoryTransition,
   });
+
   const activeDraft = history.draft;
+  const activeSnapshot = history.snapshot;
+  const displayedSnapshot = history.previewEntry?.snapshot ?? activeSnapshot;
 
   useEffect(() => {
-    onDirtyChange(history.isDirty);
-  }, [history.isDirty, onDirtyChange]);
+    onDirtyChange(history.isDirty || seeds.restoredDirtyOnInit);
+  }, [history.isDirty, onDirtyChange, seeds.restoredDirtyOnInit]);
 
   const handleFocusNode = useCallback(
     (nodeId: string) => focusFlowchartNodeInViewport(reactFlow, nodeId),
+    [reactFlow],
+  );
+
+  const handleFitView = useCallback(
+    (duration = 300) => {
+      void reactFlow.fitView({ padding: 0.18, duration });
+    },
     [reactFlow],
   );
 
@@ -105,52 +113,132 @@ export function useFlowchartWorkspaceState({
     onFocusNode: handleFocusNode,
   });
 
+  const effectiveTransitionMode: FlowchartPositionTransitionMode = history.previewEntry
+    ? 'preview'
+    : transitionMode;
+
   const [{ nodes: initialNodes, edges: initialEdges }] = useState(() =>
-    buildFlowchartGraph(initialDraft, undefined, { animatedEdges: true }),
+    buildFlowchartGraph(seeds.initialSeedSnapshot.draft, seeds.initialSeedSnapshot.positions, {
+      animatedEdges: seeds.hydrated.animatedEdges,
+      orientation: seeds.initialSeedSnapshot.orientation,
+      arrowStyle: seeds.initialSeedSnapshot.arrowStyle,
+    }),
   );
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowchartNode>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowchartEdge>(initialEdges);
 
-  useEffect(() => {
-    const fresh = buildFlowchartGraph(activeDraft, preservedPositionsRef.current, {
-      animatedEdges,
-    });
-    setNodes(fresh.nodes);
-    setEdges(fresh.edges);
-  }, [activeDraft, animatedEdges, setEdges, setNodes]);
+  const dragSwap = useFlowchartDragSwap({
+    nodes,
+    setNodes,
+    canvasWrapperRef,
+    commitSnapshot: (updater, meta) => {
+      setTransitionMode('instant');
+      history.commitSnapshot(updater, meta);
+    },
+    onBeforeProgrammaticMove: () => setTransitionMode('rearrange-stagger'),
+  });
+
+  const dialogs = useFlowchartWorkspaceDialogs({
+    activeDraft,
+    clearSwapMenu: dragSwap.clearSwapMenu,
+    resetDragMenuState: dragSwap.resetDragMenuState,
+    onFocusNode: handleFocusNode,
+    onFitView: handleFitView,
+    setTransitionMode,
+    commitSnapshot: history.commitSnapshot,
+    commitDraft: history.commitDraft,
+  });
 
   useEffect(() => {
-    if (!swapMenu) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setSwapMenu(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [swapMenu]);
+    suspendShortcutsRef.current = dialogs.suspendShortcuts;
+  }, [dialogs.suspendShortcuts]);
 
+  const io = useFlowchartWorkspaceIo({
+    interviewId,
+    baselineFingerprint: seeds.hydrated.baselineFingerprint,
+    activeSnapshot,
+    animatedEdges,
+    nodes,
+    edges,
+    onCommitDraftToForm,
+    markHistorySaved: history.markSaved,
+    onDirtyChange,
+  });
+
+  const targetLayout = useMemo(
+    () =>
+      buildFlowchartGraph(displayedSnapshot.draft, displayedSnapshot.positions, {
+        animatedEdges,
+        orientation: displayedSnapshot.orientation,
+        arrowStyle: displayedSnapshot.arrowStyle,
+      }),
+    [animatedEdges, displayedSnapshot],
+  );
+
+  const resolvedTargetPositions = useMemo(() => {
+    const out: Record<string, { x: number; y: number }> = {};
+    for (const n of targetLayout.nodes) {
+      out[n.id] = n.position;
+    }
+    return out;
+  }, [targetLayout.nodes]);
+
+  const tweenedPositions = useFlowchartPositionTween({
+    targetPositions: resolvedTargetPositions,
+    rankById: targetLayout.rankById,
+    transitionMode: effectiveTransitionMode,
+    isManualDragging: dragSwap.isDraggingNode,
+  });
+
+  useEffect(() => {
+    const syncedNodes = targetLayout.nodes.map((node) => ({
+      ...node,
+      position: tweenedPositions[node.id] ?? node.position,
+    }));
+    setNodes(syncedNodes);
+    setEdges(targetLayout.edges);
+  }, [setEdges, setNodes, targetLayout.edges, targetLayout.nodes, tweenedPositions]);
+
+  const setPendingEdge = dialogs.setPendingEdgeConfirm;
+  const clearSwapOnConnect = dragSwap.clearSwapMenu;
   const handleConnectionAttempt = useCallback(
     (connection: Connection) => {
-      if (flowIt.isPlaying) return;
+      if (flowIt.isPlaying || history.previewEntry) return;
       const check = validateFlowchartConnection(activeDraft, connection);
       if (!check.ok) {
         toast.error(check.reason);
         return;
       }
-      setSwapMenu(null);
-      setPendingEdgeConfirm({ change: check.change, description: check.description });
+      clearSwapOnConnect();
+      setPendingEdge({ change: check.change, description: check.description });
     },
-    [activeDraft, flowIt.isPlaying],
+    [activeDraft, clearSwapOnConnect, flowIt.isPlaying, history.previewEntry, setPendingEdge],
   );
 
   const edgeUx = useFlowchartEdgeInteractions({
     reactFlow,
     nodes,
     edges,
+    orientation: displayedSnapshot.orientation,
     onConnectionAttempt: handleConnectionAttempt,
   });
+
+  const activeHoveredEdgeId = branchHoverEdgeId ?? edgeUx.hoveredEdgeId;
+  const branchIsolation = useMemo(() => {
+    if (!activeHoveredEdgeId || flowIt.isPlaying || history.previewEntry) return null;
+    const hoveredEdge = edges.find((e) => e.id === activeHoveredEdgeId);
+    if (!hoveredEdge) return null;
+    return computeBranchPathIsolation(displayedSnapshot.draft, {
+      source: hoveredEdge.source,
+      sourceHandle: hoveredEdge.sourceHandle,
+      target: hoveredEdge.target,
+    });
+  }, [activeHoveredEdgeId, displayedSnapshot.draft, edges, flowIt.isPlaying, history.previewEntry]);
+
+  const previewDiff = useMemo(() => {
+    if (!history.previewEntry) return null;
+    return computeFlowchartSnapshotDiff(history.previewEntry.snapshot, history.snapshot);
+  }, [history.previewEntry, history.snapshot]);
 
   const handleConnect = useCallback(
     (connection: Connection) => {
@@ -168,69 +256,141 @@ export function useFlowchartWorkspaceState({
     [edgeUx, handleConnectionAttempt],
   );
 
-  const handleEditQuestion = useCallback((questionId: string) => {
-    setSwapMenu(null);
-    setColorPickerQuestionId(null);
-    setEditingQuestionId(questionId);
-  }, []);
+  const handleUndo = useCallback(() => {
+    setTransitionMode('undo-redo');
+    history.undo();
+  }, [history]);
 
-  const handleDeleteQuestion = useCallback(
-    (questionId: string) => {
-      if (activeDraft.questions.length <= 1) {
-        toast.error('Minimal harus tersisa 1 pertanyaan dalam wawancara.');
-        return;
-      }
-      setSwapMenu(null);
-      setColorPickerQuestionId(null);
-      setDeleteQuestionId(questionId);
-    },
-    [activeDraft.questions.length],
-  );
+  const handleRedo = useCallback(() => {
+    setTransitionMode('undo-redo');
+    history.redo();
+  }, [history]);
 
-  const handleOpenColorPicker = useCallback((questionId: string) => {
-    setSwapMenu(null);
-    setColorPickerQuestionId((prev) => (prev === questionId ? null : questionId));
-  }, []);
-
-  const handleChangeNodeColor = useCallback(
-    (questionId: string, hex: string | undefined) => {
-      history.commitDraft((curr) => applyQuestionNodeColor(curr, questionId, hex));
+  const handlePreviewHistory = useCallback(
+    (index: number | null) => {
+      setTransitionMode('preview');
+      history.setPreviewIndex(index);
     },
     [history],
   );
 
+  const handleCommitHistoryJump = useCallback(
+    (index: number) => {
+      setTransitionMode('undo-redo');
+      history.jumpToIndex(index);
+    },
+    [history],
+  );
+
+  const handleChangeNodeColor = useCallback(
+    (questionId: string, hex: string | undefined) => {
+      history.commitDraft(
+        (curr) => applyQuestionNodeColor(curr, questionId, hex),
+        { actionLabel: 'Ubah warna node', kind: 'style' },
+      );
+    },
+    [history],
+  );
+
+  const handleChangeEdgeColor = useCallback(
+    (key: FlowchartEdgeColorKey, hex: string | undefined) => {
+      history.commitDraft(
+        (curr) => applyFlowchartEdgeColor(curr, key, hex),
+        { actionLabel: 'Ubah warna panah', kind: 'style' },
+      );
+    },
+    [history],
+  );
+
+  const handleResetAllEdgeColors = useCallback(() => {
+    history.commitDraft(
+      (curr) => resetAllFlowchartEdgeColors(curr),
+      { actionLabel: 'Reset semua warna panah', kind: 'style' },
+    );
+  }, [history]);
+
+  const closeOverlays = dialogs.closeOverlayPanels;
   const handleToggleFlowIt = useCallback(() => {
     if (flowIt.isPlaying) {
       flowIt.stopFlowIt();
       return;
     }
-    setSwapMenu(null);
-    setColorPickerQuestionId(null);
+    closeOverlays();
+    setBranchHoverEdgeId(null);
     flowIt.startFlowIt();
-  }, [flowIt]);
+  }, [closeOverlays, flowIt]);
+
+  const handleAutoLayout = useCallback(() => {
+    dragSwap.resetDragMenuState();
+    setTransitionMode('rearrange-stagger');
+    history.commitSnapshot(
+      (curr) => computeRearrangedSnapshot(curr),
+      { actionLabel: 'Rapikan layout diagram', kind: 'layout' },
+    );
+    requestAnimationFrame(() => handleFitView(320));
+  }, [dragSwap, handleFitView, history]);
+
+  const handleChangeOrientation = useCallback(
+    (nextOrientation: FlowchartOrientation) => {
+      if (nextOrientation === activeSnapshot.orientation) return;
+      dragSwap.resetDragMenuState();
+      setTransitionMode('rearrange-stagger');
+      history.commitSnapshot(
+        (curr) => computeRearrangedSnapshot(curr, nextOrientation),
+        {
+          actionLabel:
+            nextOrientation === 'vertical'
+              ? 'Ubah orientasi Vertikal'
+              : 'Ubah orientasi Horizontal',
+          kind: 'layout',
+        },
+      );
+      requestAnimationFrame(() => handleFitView(320));
+    },
+    [activeSnapshot.orientation, dragSwap, handleFitView, history],
+  );
+
+  const handleChangeArrowStyle = useCallback(
+    (nextStyle: FlowchartArrowStyle) => {
+      if (nextStyle === activeSnapshot.arrowStyle) return;
+      history.commitSnapshot(
+        (curr) => ({ ...curr, arrowStyle: nextStyle }),
+        { actionLabel: `Gaya panah: ${nextStyle}`, kind: 'style' },
+      );
+    },
+    [activeSnapshot.arrowStyle, history],
+  );
 
   const decoratedNodes = useMemo(
     () =>
       decorateFlowchartNodes(nodes, {
-        dropTargetId,
+        dropTargetId: dragSwap.dropTargetId,
         connectHoverNodeId: edgeUx.connectHoverNodeId,
         isPlaying: flowIt.isPlaying,
+        isPreviewing: Boolean(history.previewEntry),
+        orientation: displayedSnapshot.orientation,
         flowItState: flowIt.state,
-        onEditQuestion: handleEditQuestion,
-        onDeleteQuestion: handleDeleteQuestion,
-        onOpenColorPicker: handleOpenColorPicker,
+        isolatedNodeIds: branchIsolation?.activeNodeIds ?? null,
+        previewDiff,
+        onEditQuestion: dialogs.handleEditQuestion,
+        onDeleteQuestion: dialogs.handleDeleteQuestion,
+        onOpenColorPicker: dialogs.handleOpenColorPicker,
         onToggleFlowIt: handleToggleFlowIt,
       }),
     [
-      dropTargetId,
+      branchIsolation?.activeNodeIds,
+      dialogs.handleDeleteQuestion,
+      dialogs.handleEditQuestion,
+      dialogs.handleOpenColorPicker,
+      displayedSnapshot.orientation,
+      dragSwap.dropTargetId,
       edgeUx.connectHoverNodeId,
       flowIt.isPlaying,
       flowIt.state,
-      handleDeleteQuestion,
-      handleEditQuestion,
-      handleOpenColorPicker,
       handleToggleFlowIt,
+      history.previewEntry,
       nodes,
+      previewDiff,
     ],
   );
 
@@ -238,251 +398,71 @@ export function useFlowchartWorkspaceState({
     () =>
       decorateFlowchartEdges(edges, {
         animatedEdges,
-        hoveredEdgeId: edgeUx.hoveredEdgeId,
+        hoveredEdgeId: activeHoveredEdgeId,
         isPlaying: flowIt.isPlaying,
+        isPreviewing: Boolean(history.previewEntry),
         flowItState: flowIt.state,
+        isolatedEdgeIds: branchIsolation?.activeEdgeIds ?? null,
+        previewDiff,
+        onHoverBranch: setBranchHoverEdgeId,
         onChooseBranch: flowIt.chooseBranch,
         onStartTargetPull: edgeUx.startEdgeTargetPull,
       }),
     [
+      activeHoveredEdgeId,
       animatedEdges,
-      edgeUx.hoveredEdgeId,
+      branchIsolation?.activeEdgeIds,
       edgeUx.startEdgeTargetPull,
       edges,
       flowIt.chooseBranch,
       flowIt.isPlaying,
       flowIt.state,
+      history.previewEntry,
+      previewDiff,
     ],
   );
 
-  const handleAutoLayout = useCallback(() => {
-    preservedPositionsRef.current.clear();
-    setDropTargetId(null);
-    setSwapMenu(null);
-    const fresh = buildFlowchartGraph(activeDraft, undefined, { animatedEdges });
-    setNodes(fresh.nodes);
-    setEdges(fresh.edges);
-    requestAnimationFrame(() => {
-      void reactFlow.fitView({ padding: 0.18, duration: 220 });
-    });
-  }, [activeDraft, animatedEdges, reactFlow, setEdges, setNodes]);
-
-  const handleNodeDragStart: OnNodeDrag<FlowchartNode> = useCallback((_event, node) => {
-    setSwapMenu(null);
-    dragOriginRef.current.set(node.id, { ...node.position });
-  }, []);
-
-  const handleNodeDrag: OnNodeDrag<FlowchartNode> = useCallback(
-    (_event, draggedNode) => {
-      if (draggedNode.type !== 'question') return;
-      const candidate = findOverlappingQuestionNode(draggedNode, nodes);
-      setDropTargetId((prev) => (prev === (candidate?.id ?? null) ? prev : candidate?.id ?? null));
-    },
-    [nodes],
-  );
-
-  const handleNodeDragStop: OnNodeDrag<FlowchartNode> = useCallback(
-    (event, draggedNode) => {
-      setDropTargetId(null);
-      if (draggedNode.type !== 'question') return;
-
-      const candidate = findOverlappingQuestionNode(draggedNode, nodes);
-      if (!candidate) {
-        preservedPositionsRef.current.set(draggedNode.id, { ...draggedNode.position });
-        return;
-      }
-
-      const origin = dragOriginRef.current.get(draggedNode.id);
-      if (origin) {
-        setNodes((prev) =>
-          prev.map((n) => (n.id === draggedNode.id ? { ...n, position: origin } : n)),
-        );
-      }
-
-      const coords = resolveSwapPopoverPosition(
-        event as MouseEvent | TouchEvent,
-        canvasWrapperRef.current?.getBoundingClientRect(),
-      );
-      setSwapMenu({
-        sourceId: draggedNode.id,
-        sourceOrder: draggedNode.data.orderNumber,
-        targetId: candidate.id,
-        targetOrder: candidate.data.orderNumber,
-        ...coords,
-      });
-    },
-    [canvasWrapperRef, nodes, setNodes],
-  );
-
-  const confirmSwapOrder = useCallback(() => {
-    if (!swapMenu) return;
-    const { sourceId, targetId, sourceOrder, targetOrder } = swapMenu;
-    preservedPositionsRef.current.clear();
-    history.commitDraft((curr) => ({
-      ...curr,
-      questions: swapQuestionsOrder(curr.questions, sourceId, targetId),
-    }));
-    setSwapMenu(null);
-    toast.success(`Urutan pertanyaan #${sourceOrder} dan #${targetOrder} ditukar.`);
-  }, [history, swapMenu]);
-
-  const confirmEdgeChange = useCallback(() => {
-    if (!pendingEdgeConfirm) return;
-    const change = pendingEdgeConfirm.change;
-    history.commitDraft((curr) => applyFlowchartEdgeChange(curr, change));
-    setPendingEdgeConfirm(null);
-    toast.success('Alur pertanyaan diperbarui.');
-  }, [history, pendingEdgeConfirm]);
-
-  const executeDeleteQuestion = useCallback(
-    (withBackup = false) => {
-      if (!deleteQuestionId) return;
-      const idx = activeDraft.questions.findIndex((q) => q.id === deleteQuestionId);
-      if (idx === -1 || activeDraft.questions.length <= 1) {
-        setDeleteQuestionId(null);
-        return;
-      }
-      const target = activeDraft.questions[idx]!;
-      if (withBackup) {
-        triggerJsonDownload(target, `backup-pertanyaan-${target.id}.json`);
-      }
-      if (editingQuestionId === target.id) setEditingQuestionId(null);
-      if (colorPickerQuestionId === target.id) setColorPickerQuestionId(null);
-      setDeleteQuestionId(null);
-      history.commitDraft((curr) => {
-        const targetIdx = curr.questions.findIndex((q) => q.id === target.id);
-        if (targetIdx === -1 || curr.questions.length <= 1) return curr;
-        return removeBuilderQuestionAtIndex(curr, targetIdx);
-      });
-      toast.success(`Pertanyaan #${idx + 1} dihapus dari alur.`);
-    },
-    [activeDraft.questions, colorPickerQuestionId, deleteQuestionId, editingQuestionId, history],
-  );
-
-  const handleSaveToForm = useCallback(() => {
-    onCommitDraftToForm(activeDraft);
-    history.markSaved(activeDraft);
-    onDirtyChange(false);
-    toast.success('Perubahan flowchart disimpan.');
-  }, [activeDraft, history, onCommitDraftToForm, onDirtyChange]);
-
-  const handleDownloadSvg = useCallback(() => {
-    downloadFlowchartSvg(
-      decoratedNodes,
-      decoratedEdges,
-      activeDraft.slug || activeDraft.title || 'wawancara',
-      activeDraft.title || 'Flowchart Wawancara',
-    );
-    toast.success('Flowchart SVG berhasil diunduh.');
-  }, [activeDraft.slug, activeDraft.title, decoratedEdges, decoratedNodes]);
-
-  const handleDownloadPng = useCallback(async () => {
-    setExportingPng(true);
-    try {
-      await downloadFlowchartPng(
-        decoratedNodes,
-        decoratedEdges,
-        activeDraft.slug || activeDraft.title || 'wawancara',
-        activeDraft.title || 'Flowchart Wawancara',
-      );
-      toast.success('Flowchart PNG berhasil diunduh.');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Gagal mengekspor flowchart PNG.');
-    } finally {
-      setExportingPng(false);
-    }
-  }, [activeDraft.slug, activeDraft.title, decoratedEdges, decoratedNodes]);
-
-  const handlePatchEditingQuestion = useCallback(
-    (patch: Partial<BuilderQuestion>) => {
-      if (!editingQuestionId) return;
-      history.commitDraft((curr) => {
-        const idx = curr.questions.findIndex((q) => q.id === editingQuestionId);
-        if (idx < 0) return curr;
-        return {
-          ...curr,
-          questions: patchBuilderQuestionAtIndex(curr.questions, idx, patch),
-        };
-      });
-    },
-    [editingQuestionId, history],
-  );
-
-  const handleApplyPumlDraft = useCallback(
-    (nextDraft: InterviewBuilderDraft) => {
-      preservedPositionsRef.current.clear();
-      history.commitDraft(nextDraft);
-      requestAnimationFrame(() => {
-        void reactFlow.fitView({ padding: 0.18, duration: 220 });
-      });
-    },
-    [history, reactFlow],
-  );
-
-  const { index: editingIndex, question: editingQuestion } = findQuestionEntryById(
-    activeDraft.questions,
-    editingQuestionId,
-  );
-  const { index: deleteIndex, question: deleteQuestion } = findQuestionEntryById(
-    activeDraft.questions,
-    deleteQuestionId,
-  );
-  const { index: colorIndex, question: colorQuestion } = findQuestionEntryById(
-    activeDraft.questions,
-    colorPickerQuestionId,
-  );
-
-  const flowItNodeId = flowIt.state.currentNodeId;
   const flowItNodeLabel = useMemo(
-    () => resolveFlowItNodeLabel(activeDraft, flowItNodeId),
-    [activeDraft, flowItNodeId],
+    () => resolveFlowItNodeLabel(activeDraft, flowIt.state.currentNodeId),
+    [activeDraft, flowIt.state.currentNodeId],
   );
 
   return {
     activeDraft,
+    activeSnapshot,
     history,
+    previewDiff,
     flowIt,
     flowItNodeLabel,
     animatedEdges,
     toggleAnimatedEdges: () => setAnimatedEdges((prev) => !prev),
-    exportingPng,
-    guideOpen,
-    toggleGuide: () => setGuideOpen((prev) => !prev),
-    closeGuide: () => setGuideOpen(false),
-    pumlOpen,
-    setPumlOpen,
-    swapMenu,
-    clearSwapMenu: () => setSwapMenu(null),
-    pendingEdgeConfirm,
-    dismissEdgeConfirm: () => setPendingEdgeConfirm(null),
-    editingQuestion,
-    editingIndex,
-    dismissEdit: () => setEditingQuestionId(null),
-    deleteQuestion,
-    deleteIndex,
-    dismissDelete: () => setDeleteQuestionId(null),
-    colorQuestion,
-    colorIndex,
-    dismissColorPicker: () => setColorPickerQuestionId(null),
+    exportingPng: io.exportingPng,
+    handleSaveToForm: io.handleSaveToForm,
+    handleDownloadSvg: io.handleDownloadSvg,
+    handleDownloadPng: io.handleDownloadPng,
+    ...dialogs,
+    swapMenu: dragSwap.swapMenu,
+    clearSwapMenu: dragSwap.clearSwapMenu,
+    confirmSwapOrder: dragSwap.confirmSwapOrder,
     decoratedNodes,
     decoratedEdges,
     onNodesChange,
     onEdgesChange,
     edgeUx,
+    handleUndo,
+    handleRedo,
+    handlePreviewHistory,
+    handleCommitHistoryJump,
     handleConnect,
     handleReconnect,
-    handleNodeDragStart,
-    handleNodeDrag,
-    handleNodeDragStop,
+    handleNodeDragStart: dragSwap.handleNodeDragStart,
+    handleNodeDrag: dragSwap.handleNodeDrag,
+    handleNodeDragStop: dragSwap.handleNodeDragStop,
     handleAutoLayout,
+    handleChangeOrientation,
+    handleChangeArrowStyle,
     handleChangeNodeColor,
-    confirmSwapOrder,
-    confirmEdgeChange,
-    executeDeleteQuestion,
-    handleSaveToForm,
-    handleDownloadSvg,
-    handleDownloadPng,
-    handlePatchEditingQuestion,
-    handleApplyPumlDraft,
+    handleChangeEdgeColor,
+    handleResetAllEdgeColors,
   };
 }

@@ -3,11 +3,14 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  CaptionsIcon,
   CheckCircle2Icon,
+  GitBranchIcon,
   GripVerticalIcon,
   MoreVerticalIcon,
   PencilIcon,
   PowerIcon,
+  SpeechIcon,
   Trash2Icon,
   Volume2Icon,
 } from 'lucide-react';
@@ -126,7 +129,7 @@ export function QuestionRowEditor({
         transition,
       }}
       className={cn(
-        'relative z-0 border-b border-border/50 last:border-b-0',
+        'relative z-0',
         isSelected && 'bg-primary/[0.06]',
         isDragging && 'z-20 rounded-xl bg-card/95 shadow-lg ring-1 ring-primary/40',
       )}
@@ -165,17 +168,32 @@ export function QuestionRowEditor({
           >
             <p className="truncate text-sm font-medium text-foreground">{preview}</p>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}>
-                {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
+              <Badge
+                variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}
+                title={q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
+              >
+                {q.type === 'open' ? (
+                  <SpeechIcon aria-hidden="true" />
+                ) : (
+                  <GitBranchIcon aria-hidden="true" />
+                )}
+                <span className="sr-only md:not-sr-only">
+                  {q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
+                </span>
               </Badge>
               {isDisabled ? <Badge variant="squircleNeutral">Nonaktif</Badge> : null}
               {hasAudio ? (
-                <Badge variant="squircleAmber">
-                  <Volume2Icon className="size-3" aria-hidden="true" />
-                  Audio
+                <Badge variant="squircleAmber" title="Audio tersedia">
+                  <Volume2Icon aria-hidden="true" />
+                  <span className="sr-only md:not-sr-only">Audio</span>
                 </Badge>
               ) : null}
-              {hasSrt ? <Badge variant="squircleEmerald">SRT</Badge> : null}
+              {hasSrt ? (
+                <Badge variant="squircleEmerald" title="Transkrip SRT tersedia">
+                  <CaptionsIcon aria-hidden="true" />
+                  <span className="sr-only md:not-sr-only">SRT</span>
+                </Badge>
+              ) : null}
               {hasRowError ? <Badge variant="squircleDestructive">Perlu perbaikan</Badge> : null}
             </div>
           </button>
@@ -200,7 +218,7 @@ export function QuestionRowEditor({
                       : 'Seret untuk mengubah urutan'
                   }
                   className={cn(
-                    'inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none max-md:size-11',
+                    'inline-flex size-9 touch-none select-none items-center justify-center rounded-md text-muted-foreground transition-colors outline-none max-md:size-11',
                     'hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
                     dragDisabled
                       ? 'cursor-not-allowed opacity-35'

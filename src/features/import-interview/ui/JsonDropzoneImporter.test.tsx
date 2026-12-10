@@ -1,23 +1,36 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyBuilderDraft } from '../model/builder';
 import { buildStarterJsonTemplate } from '../model/json-template';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 
 describe('JsonDropzoneImporter', () => {
-  it('opens split template popover, validates uploaded .json files, and triggers load/publish via MoreVert menu', async () => {
+  afterEach(() => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 1024,
+    });
+  });
+
+  it('starts with an empty dropzone, opens template popover, validates uploaded .json, and offers direct Muat ke Draf Editor without publish/copy clutter', async () => {
     const user = userEvent.setup();
+    const draft = createEmptyBuilderDraft();
     const onLoadToVisual = vi.fn();
-    const onPublishJson = vi.fn(async () => {});
 
     const { container } = render(
       <JsonDropzoneImporter
+        currentDraft={draft}
         submitting={false}
         onLoadToVisual={onLoadToVisual}
-        onPublishJson={onPublishJson}
+        onApplyPartialPatch={vi.fn()}
       />,
     );
+
+    expect(screen.queryByText(/Siap dimuat/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Terbitkan Wawancara')).not.toBeInTheDocument();
+    expect(screen.queryByText('Salin Teks JSON')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Unduh Template/i }));
     expect(screen.getByRole('button', { name: /Kode Diagram \(\.puml\)/i })).toBeInTheDocument();
@@ -36,18 +49,23 @@ describe('JsonDropzoneImporter', () => {
     await waitFor(() => {
       expect(screen.getByText('riset.json')).toBeInTheDocument();
     });
-    expect(screen.getByText(/Siap \(4 pertanyaan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Siap dimuat \(4 pertanyaan/i)).toBeInTheDocument();
+    expect(screen.queryByText('Terbitkan Wawancara')).not.toBeInTheDocument();
+    expect(screen.queryByText('Salin Teks JSON')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Menu aksi hasil impor' }));
-    await user.click(await screen.findByText('Buka di Editor Visual'));
+    await user.click(screen.getByRole('button', { name: 'Muat ke Draf Editor' }));
     expect(onLoadToVisual).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole('button', { name: 'Menu aksi hasil impor' }));
-    await user.click(await screen.findByText('Terbitkan Wawancara'));
-    expect(onPublishJson).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Bersihkan' }));
+    expect(screen.queryByText('riset.json')).not.toBeInTheDocument();
   });
 
-  it('opens manual paste modal with inline validation and supports partial field patching & PUML upload reconciliation', async () => {
+  it('folds top import actions inside a mobile Morpher menu on Android and supports patch + PUML reconciliation', async () => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 390,
+    });
     const user = userEvent.setup();
     const draft = createEmptyBuilderDraft();
     draft.questions[0]!.promptAudioUrl = 'https://drive.google.com/file/d/KEEP_AUDIO/view';
@@ -59,11 +77,13 @@ describe('JsonDropzoneImporter', () => {
         submitting={false}
         onLoadToVisual={vi.fn()}
         onApplyPartialPatch={onApplyPartialPatch}
-        onPublishJson={vi.fn(async () => {})}
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /Tempel Kode Manual/i }));
+    await user.click(screen.getByRole('button', { name: 'Opsi impor, patch & template' }));
+    expect(await screen.findByRole('menuitem', { name: 'Ekspor / Patch Field' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Tempel Kode Manual' }));
+
     const textarea = await screen.findByLabelText('Konten teks kode wawancara');
     fireEvent.change(textarea, { target: { value: '{"schemaVersion": 1}' } });
     fireEvent.blur(textarea);
@@ -80,7 +100,8 @@ describe('JsonDropzoneImporter', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /Ekspor \/ Patch Field/i }));
+    await user.click(screen.getByRole('button', { name: 'Opsi impor, patch & template' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Ekspor / Patch Field' }));
     expect(await screen.findByText(/Ekspor Selektif & Patch JSON Parsial/i)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Terapkan Patch JSON' }));
     const patchTextarea = await screen.findByLabelText('Tempel JSON patch parsial');
@@ -116,8 +137,7 @@ p3_ai --> [*]
     });
     expect(screen.getByText('+1 baru')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Menu aksi hasil impor' }));
-    await user.click(await screen.findByText('Terapkan Rekonsiliasi PUML'));
+    await user.click(screen.getByRole('button', { name: 'Terapkan Rekonsiliasi PUML' }));
     expect(onApplyPartialPatch).toHaveBeenLastCalledWith(
       expect.objectContaining({
         questions: expect.arrayContaining([
