@@ -16,13 +16,15 @@ import {
   type SwapMenuState,
 } from './flowchart-workspace-decorations';
 import type { FlowchartNode } from './interview-flowchart';
-import { findOverlappingQuestionNode, swapQuestionsOrder } from './interview-flowchart-mutations';
+import { findOverlappingQuestionNode } from './interview-flowchart-mutations';
+import { swapFlowchartQuestionsUseCase } from './flowchart-workspace-actions';
 import type {
   FlowchartHistoryActionMeta,
   FlowchartWorkspaceSnapshot,
 } from './flowchart-diff';
 
 interface UseFlowchartDragSwapOptions {
+  activeSnapshot: FlowchartWorkspaceSnapshot;
   nodes: FlowchartNode[];
   setNodes: Dispatch<SetStateAction<FlowchartNode[]>>;
   canvasWrapperRef: RefObject<HTMLDivElement | null>;
@@ -35,9 +37,10 @@ interface UseFlowchartDragSwapOptions {
 
 /**
  * Coordinates node drag-and-lock positioning (committed into Undo/Redo snapshots),
- * overlapping question order swap confirmation, and Escape dismissal.
+ * overlapping & selection-driven question order/topology swap, and Escape dismissal.
  */
 export function useFlowchartDragSwap({
+  activeSnapshot,
   nodes,
   setNodes,
   canvasWrapperRef,
@@ -182,27 +185,51 @@ export function useFlowchartDragSwap({
     [canvasWrapperRef, commitSnapshot, nodes, setNodes],
   );
 
+  const swapQuestionNodesById = useCallback(
+    (firstId: string, secondId: string): boolean => {
+      const idxA = activeSnapshot.draft.questions.findIndex((q) => q.id === firstId);
+      const idxB = activeSnapshot.draft.questions.findIndex((q) => q.id === secondId);
+      if (idxA === -1 || idxB === -1 || idxA === idxB) return false;
+
+      const fallbackPositions: Record<string, { x: number; y: number }> = {};
+      for (const n of nodes) {
+        if (n.id === firstId || n.id === secondId) {
+          fallbackPositions[n.id] = {
+            x: Math.round(n.position.x * 100) / 100,
+            y: Math.round(n.position.y * 100) / 100,
+          };
+        }
+      }
+
+      const result = swapFlowchartQuestionsUseCase.execute(
+        activeSnapshot,
+        firstId,
+        secondId,
+        fallbackPositions,
+      );
+      if (!result.ok) {
+        toast.error(result.reason);
+        return false;
+      }
+
+      const orderA = idxA + 1;
+      const orderB = idxB + 1;
+      onBeforeProgrammaticMove?.();
+      commitSnapshot(() => result.snapshot, {
+        actionLabel: `Tukar urutan #${orderA} & #${orderB}`,
+        kind: 'question',
+      });
+      setSwapMenu(null);
+      toast.success(`Pertanyaan #${orderA} dan #${orderB} berhasil ditukar.`);
+      return true;
+    },
+    [activeSnapshot, commitSnapshot, nodes, onBeforeProgrammaticMove],
+  );
+
   const confirmSwapOrder = useCallback(() => {
     if (!swapMenu) return;
-    const { sourceId, targetId, sourceOrder, targetOrder } = swapMenu;
-    onBeforeProgrammaticMove?.();
-    commitSnapshot(
-      (curr) => ({
-        ...curr,
-        positions: {},
-        draft: {
-          ...curr.draft,
-          questions: swapQuestionsOrder(curr.draft.questions, sourceId, targetId),
-        },
-      }),
-      {
-        actionLabel: `Tukar urutan #${sourceOrder} & #${targetOrder}`,
-        kind: 'question',
-      },
-    );
-    setSwapMenu(null);
-    toast.success(`Urutan pertanyaan #${sourceOrder} dan #${targetOrder} ditukar.`);
-  }, [commitSnapshot, onBeforeProgrammaticMove, swapMenu]);
+    swapQuestionNodesById(swapMenu.sourceId, swapMenu.targetId);
+  }, [swapMenu, swapQuestionNodesById]);
 
   return {
     isDraggingNode,
@@ -213,6 +240,7 @@ export function useFlowchartDragSwap({
     handleNodeDragStart,
     handleNodeDrag,
     handleNodeDragStop,
+    swapQuestionNodesById,
     confirmSwapOrder,
   };
 }

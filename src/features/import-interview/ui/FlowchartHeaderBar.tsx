@@ -7,6 +7,8 @@ import {
   PanelLeftIcon,
   PanelRightCloseIcon,
   PanelRightIcon,
+  PlayIcon,
+  SquareIcon,
   XIcon,
 } from 'lucide-react';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
@@ -25,6 +27,8 @@ interface FlowchartHeaderBarProps {
   onToggleTools: () => void;
   historySidebarOpen: boolean;
   onToggleHistorySidebar: () => void;
+  isFlowPlaying: boolean;
+  onToggleFlowIt: () => void;
   exportingPng: boolean;
   onDownloadPng: () => Promise<void> | void;
   onDownloadSvg: () => void;
@@ -39,6 +43,8 @@ export function FlowchartHeaderBar({
   onToggleTools,
   historySidebarOpen,
   onToggleHistorySidebar,
+  isFlowPlaying,
+  onToggleFlowIt,
   exportingPng,
   onDownloadPng,
   onDownloadSvg,
@@ -53,6 +59,23 @@ export function FlowchartHeaderBar({
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 md:justify-end">
+        <Button
+          type="button"
+          variant={isFlowPlaying ? 'destructive' : 'outline'}
+          size="sm"
+          onClick={onToggleFlowIt}
+          aria-pressed={isFlowPlaying}
+          aria-label={isFlowPlaying ? 'Hentikan Flow It dari navbar' : 'Putar Flow It dari navbar'}
+          title={isFlowPlaying ? 'Hentikan simulasi alur (Flow It)' : 'Putar simulasi alur (Flow It)'}
+        >
+          {isFlowPlaying ? (
+            <SquareIcon data-icon="inline-start" className="size-3 fill-current" aria-hidden="true" />
+          ) : (
+            <PlayIcon data-icon="inline-start" className="size-3 fill-current" aria-hidden="true" />
+          )}
+          {isFlowPlaying ? 'Hentikan' : 'Putar'}
+        </Button>
+
         <ActionIconButton
           label={toolsOpen ? 'Sembunyikan bilah alat kiri' : 'Tampilkan bilah alat kiri'}
           variant={toolsOpen ? 'secondary' : 'outline'}

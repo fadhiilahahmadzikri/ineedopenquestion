@@ -78,6 +78,7 @@ describe('flowchart-diff', () => {
       arrowStyle: 'orthogonal',
       edgePattern: 'dashed',
       animateEdges: true,
+      highlightWidth: 2,
     };
     const currentSnapshot: FlowchartWorkspaceSnapshot = {
       draft: currentDraft,
@@ -86,6 +87,7 @@ describe('flowchart-diff', () => {
       arrowStyle: 'curved',
       edgePattern: 'solid',
       animateEdges: false,
+      highlightWidth: 2,
     };
 
     const diff = computeFlowchartSnapshotDiff(previewSnapshot, currentSnapshot);

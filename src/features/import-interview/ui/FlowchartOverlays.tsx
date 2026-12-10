@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import {
   InfoIcon,
   Redo2Icon,
@@ -11,17 +12,18 @@ import {
 import type { FlowchartEdgeColorKey, FlowchartEdgeColorsConfig } from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { APP_HOTKEYS } from '@/shared/hotkeys';
+import { parseSrtCues } from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
 import { useHotkeyCheatSheetControl } from '@/shared/ui/app-hotkeys-provider';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
 import { FloatingDrawer } from '@/shared/ui/floating-drawer';
+import { buildGhostExternalBubble, RetroGhostMascot } from '@/shared/ui/retro-ghost';
 import { ShortcutHint } from '@/shared/ui/shortcut-hint';
-import { Skeleton } from '@/shared/ui/skeleton';
 import { Spinner } from '@/shared/ui/spinner';
 import type { BuilderQuestion } from '../model/builder';
 import type { FlowchartDiffResult } from '../model/flowchart-diff';
-import { useFlowItSpectrum } from '../model/flow-it-spectrum-context';
+import { useFlowItMediaFrame } from '../model/flow-it-spectrum-context';
 import {
   FLOWCHART_EDGE_COLOR_OPTIONS,
   resolveFlowchartEdgeColors,
@@ -51,6 +53,7 @@ interface FlowchartOverlaysProps {
   onCloseGuide: () => void;
   flowItState: FlowItState;
   flowItNodeLabel: string;
+  activeFlowQuestion: BuilderQuestion | null;
   onStopFlowIt: () => void;
   colorQuestion: BuilderQuestion | null;
   colorOrderNumber: number;
@@ -82,17 +85,55 @@ function resolveFlowItStatusText(state: FlowItState): string {
   }
 }
 
-function FlowItSpectrumPanel({ isLoadingAudio }: { isLoadingAudio: boolean }) {
-  const spectrumBars = useFlowItSpectrum();
-  if (isLoadingAudio) {
-    return (
-      <div className="flex h-9 items-center justify-center rounded-md">
-        <Skeleton className="h-5 w-full rounded bg-white/15" />
-      </div>
-    );
-  }
+function FlowItMascotStage({
+  isPlayingAudio,
+  activeQuestion,
+}: {
+  isPlayingAudio: boolean;
+  activeQuestion: BuilderQuestion | null;
+}) {
+  const { currentTimeSec, voiceLevel } = useFlowItMediaFrame();
+  const srtRaw = activeQuestion?.promptAudioSrt ?? '';
+  const cues = useMemo(() => parseSrtCues(srtRaw), [srtRaw]);
+  const externalBubble = useMemo(
+    () =>
+      buildGhostExternalBubble({
+        cues,
+        currentTimeSec,
+        fallbackText: activeQuestion?.prompt ?? '',
+        isPlaying: isPlayingAudio,
+      }),
+    [activeQuestion?.prompt, cues, currentTimeSec, isPlayingAudio],
+  );
+
   return (
-    <AudioWaveform levels={spectrumBars} colorVariant="white" className="h-9" />
+    <RetroGhostMascot
+      positioning="container"
+      className="h-44 w-full"
+      confinement="strip"
+      decoyEnabled={false}
+      wanderEnabled={false}
+      enableBubble
+      externalBubble={externalBubble}
+      voiceReactive={isPlayingAudio}
+      voiceLevel={voiceLevel}
+      fogColorHex="#060911"
+      size={{ mobile: 112, desktop: 124 }}
+      ariaLabel="Maskot pemutar pertanyaan Flow It"
+    />
+  );
+}
+
+function FlowItBareSpectrum() {
+  const { bars } = useFlowItMediaFrame();
+  return (
+    <AudioWaveform
+      data-slot="flow-it-top-spectrum"
+      ariaLabel="Spektrum audio Flow It"
+      levels={bars}
+      colorVariant="white"
+      className="mt-1 h-9"
+    />
   );
 }
 
@@ -122,6 +163,7 @@ export function FlowchartOverlays({
   onCloseGuide,
   flowItState,
   flowItNodeLabel,
+  activeFlowQuestion,
   onStopFlowIt,
   colorQuestion,
   colorOrderNumber,
@@ -228,17 +270,20 @@ export function FlowchartOverlays({
             <SquareIcon className="size-3 fill-current" aria-hidden="true" />
           </Button>
         }
-        className="w-64"
+        className="w-72 sm:w-80"
+        contentClassName="bg-[#060911] p-3 text-slate-100 ring-white/10"
       >
-        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-300">
           {flowItState.phase === 'loading_audio' ? (
             <Spinner className="size-3.5 shrink-0 text-sky-400" aria-hidden="true" />
           ) : null}
           <span className="truncate">{resolveFlowItStatusText(flowItState)}</span>
         </div>
-        <div className="rounded-lg border border-white/10 bg-[#0b1220] px-2.5 py-1.5">
-          <FlowItSpectrumPanel isLoadingAudio={flowItState.phase === 'loading_audio'} />
-        </div>
+        <FlowItMascotStage
+          isPlayingAudio={flowItState.phase === 'playing_audio'}
+          activeQuestion={activeFlowQuestion}
+        />
+        <FlowItBareSpectrum />
       </FloatingDrawer>
 
       <FloatingDrawer

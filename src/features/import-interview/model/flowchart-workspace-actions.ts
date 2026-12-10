@@ -7,6 +7,7 @@ import {
   RemoveFlowchartNodeUseCase,
   SetFlowchartStartNodeUseCase,
   SpawnOrphanNodeUseCase,
+  SwapFlowchartQuestionsUseCase,
   UpdateVisualNodeUseCase,
   type CreateVisualNodeInput,
 } from './flowchart-workspace.use-case';
@@ -22,3 +23,4 @@ export const removeFlowchartNodesBatchUseCase = new RemoveFlowchartNodesBatchUse
 export const detachFlowchartEdgeUseCase = new DetachFlowchartEdgeUseCase();
 export const setFlowchartStartNodeUseCase = new SetFlowchartStartNodeUseCase();
 export const patchFlowchartQuestionUseCase = new PatchFlowchartQuestionUseCase();
+export const swapFlowchartQuestionsUseCase = new SwapFlowchartQuestionsUseCase();

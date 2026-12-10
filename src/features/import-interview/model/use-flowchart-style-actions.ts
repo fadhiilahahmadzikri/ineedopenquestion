@@ -14,6 +14,7 @@ import type {
   FlowchartWorkspaceSnapshot,
 } from './flowchart-diff';
 import { rearrangeFlowchartUseCase } from './flowchart-workspace-actions';
+import { normalizeFlowchartHighlightWidth } from './flowchart-workspace-storage';
 import {
   applyFlowchartEdgeColor,
   applyQuestionNodeColor,
@@ -161,6 +162,18 @@ export function useFlowchartStyleActions({
     );
   }, [activeSnapshot.animateEdges, commitSnapshot]);
 
+  const handleChangeHighlightWidth = useCallback(
+    (nextWidth: number) => {
+      const normalized = normalizeFlowchartHighlightWidth(nextWidth);
+      if (normalized === activeSnapshot.highlightWidth) return;
+      commitSnapshot(
+        (curr) => ({ ...curr, highlightWidth: normalized }),
+        { actionLabel: `Ketebalan highlight: ${normalized} px`, kind: 'style' },
+      );
+    },
+    [activeSnapshot.highlightWidth, commitSnapshot],
+  );
+
   return {
     handleChangeNodeColor,
     handleChangeEdgeColor,
@@ -170,5 +183,6 @@ export function useFlowchartStyleActions({
     handleChangeArrowStyle,
     handleChangeEdgePattern,
     handleToggleAnimateEdges,
+    handleChangeHighlightWidth,
   };
 }

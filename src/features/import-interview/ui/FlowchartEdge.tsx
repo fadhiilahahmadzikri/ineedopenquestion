@@ -14,6 +14,7 @@ import type {
   FlowchartEdgePattern,
   FlowchartOrientation,
 } from '@/entities/interview';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { buildFlowchartEdgePath } from '../lib/edge-path';
 import { resolveEdgePillColors } from '../lib/node-color';
@@ -90,11 +91,20 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
       : 'oq-edge-pattern-dashed'
     : 'oq-edge-pattern-solid';
   const showSolidBeam = animateRail && !useDashedPath;
-  const strokeColor =
+  const edgeStroke =
     typeof style?.stroke === 'string'
       ? style.stroke
       : data?.strokeColor ?? FLOWCHART_EDGE_COLORS.next;
-  const pillColors = resolveEdgePillColors(strokeColor);
+  const highlightWidth = data?.highlightWidth ?? FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_DEFAULT_PX;
+  const roundStroke = (val: number) => Math.round(val * 100) / 100;
+  const haloStrokeWidth = roundStroke(2 + highlightWidth * 0.8 + (isFlickerActive ? 1.5 : 0));
+  const edgeStrokeWidth = roundStroke(
+    highlighted ? Math.min(2.8, 1.8 + highlightWidth * 0.14) : 1.75,
+  );
+  const beamGlowWidth = roundStroke(2 + highlightWidth * 0.6);
+  const beamCoreWidth = roundStroke(1.4 + Math.min(0.8, highlightWidth * 0.1));
+  const labelZIndex = highlighted ? 30 : 1;
+  const pillColors = resolveEdgePillColors(edgeStroke);
   const pillOpacity = isFlickerDimmed ? 0.28 : isDimmed ? 0.36 : 1;
   const pillStyle = {
     backgroundColor: pillColors.pillFill,
@@ -145,9 +155,9 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         <path
           d={edgePath}
           fill="none"
-          stroke={isDiffHighlighted ? '#fbbf24' : strokeColor}
-          strokeOpacity={isFlickerActive ? 0.48 : 0.28}
-          strokeWidth={isFlickerActive ? 11 : 9}
+          stroke={isDiffHighlighted ? '#fbbf24' : edgeStroke}
+          strokeOpacity={isFlickerActive ? 0.45 : 0.24}
+          strokeWidth={haloStrokeWidth}
           strokeLinecap="round"
           pointerEvents="none"
           className={isDiffHighlighted ? 'oq-diff-flicker-edge' : 'oq-edge-halo'}
@@ -162,8 +172,8 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         className={basePathClassName}
         style={{
           ...style,
-          stroke: isDiffHighlighted ? '#fbbf24' : strokeColor,
-          strokeWidth: highlighted ? 3 : 2,
+          stroke: isDiffHighlighted ? '#fbbf24' : edgeStroke,
+          strokeWidth: edgeStrokeWidth,
           strokeDasharray: undefined,
         }}
       />
@@ -174,9 +184,9 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
             d={edgePath}
             pathLength={100}
             fill="none"
-            stroke={strokeColor}
-            strokeOpacity={0.55}
-            strokeWidth={highlighted ? 6.5 : 5}
+            stroke={edgeStroke}
+            strokeOpacity={0.5}
+            strokeWidth={beamGlowWidth}
             strokeLinecap="round"
             pointerEvents="none"
             className="oq-edge-beam-glow"
@@ -186,8 +196,8 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
             pathLength={100}
             fill="none"
             stroke="#ffffff"
-            strokeOpacity={0.92}
-            strokeWidth={highlighted ? 2.8 : 2}
+            strokeOpacity={0.9}
+            strokeWidth={beamCoreWidth}
             strokeLinecap="round"
             pointerEvents="none"
             className="oq-edge-beam-core"
@@ -242,6 +252,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
               style={{
                 position: 'absolute',
                 transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+                zIndex: labelZIndex,
                 opacity: pillOpacity,
                 filter: isFlickerDimmed ? 'grayscale(0.85)' : undefined,
                 ...pillStyle,
@@ -257,6 +268,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
               style={{
                 position: 'absolute',
                 transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+                zIndex: labelZIndex,
                 opacity: pillOpacity,
                 ...pillStyle,
               }}
@@ -275,7 +287,8 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${pullGripX}px, ${pullGripY}px)`,
-              borderColor: strokeColor,
+              zIndex: 20,
+              borderColor: edgeStroke,
             }}
             onMouseDown={(e) => {
               if (e.button !== 0) return;

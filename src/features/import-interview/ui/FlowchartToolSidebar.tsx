@@ -21,6 +21,7 @@ import type {
   FlowchartEdgePattern,
   FlowchartOrientation,
 } from '@/entities/interview';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import type {
   FlowchartCanvasChromeMode,
   FlowchartNodeViewMode,
@@ -83,6 +84,8 @@ interface FlowchartToolSidebarProps {
   onChangeEdgePattern: (next: FlowchartEdgePattern) => void;
   animateEdges: boolean;
   onToggleAnimateEdges: () => void;
+  highlightWidth: number;
+  onChangeHighlightWidth: (nextWidth: number) => void;
   edgeColorsOpen: boolean;
   onToggleEdgeColors: () => void;
   nodeViewMode: FlowchartNodeViewMode;
@@ -114,6 +117,8 @@ export function FlowchartToolSidebar({
   onChangeEdgePattern,
   animateEdges,
   onToggleAnimateEdges,
+  highlightWidth,
+  onChangeHighlightWidth,
   edgeColorsOpen,
   onToggleEdgeColors,
   nodeViewMode,
@@ -349,6 +354,31 @@ export function FlowchartToolSidebar({
               checked={animateEdges}
               onCheckedChange={onToggleAnimateEdges}
               aria-label="Hidupkan animasi garis"
+            />
+          </div>
+
+          <div className="space-y-1.5 rounded-lg bg-card px-2.5 py-2 ring-1 ring-border/75">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="flowchart-highlight-width-range"
+                className="text-[11px] font-medium text-foreground"
+              >
+                Ketebalan Highlight
+              </label>
+              <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                {highlightWidth} px
+              </span>
+            </div>
+            <input
+              id="flowchart-highlight-width-range"
+              type="range"
+              min={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MIN_PX}
+              max={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MAX_PX}
+              step={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_STEP_PX}
+              value={highlightWidth}
+              onChange={(event) => onChangeHighlightWidth(Number(event.target.value))}
+              aria-label="Ketebalan highlight panah"
+              className="h-1.5 w-full cursor-pointer accent-primary"
             />
           </div>
         </section>

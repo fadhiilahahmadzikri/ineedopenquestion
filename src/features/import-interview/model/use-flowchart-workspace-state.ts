@@ -14,7 +14,6 @@ import {
   type Connection,
   type Edge,
 } from '@xyflow/react';
-import { toast } from 'sonner';
 import type { InterviewBuilderDraft } from './builder';
 import { computeBranchPathIsolation, computeFlowchartSnapshotDiff } from './flowchart-diff';
 import {
@@ -31,7 +30,6 @@ import {
   type FlowchartNode,
 } from './interview-flowchart';
 import { useFlowchartSelectionAndPalette } from './use-flowchart-selection-and-palette';
-import { validateFlowchartConnection } from './interview-flowchart-mutations';
 import { useFlowchartContextMenu } from './use-flowchart-context-menu';
 import { useFlowchartDragSwap } from './use-flowchart-drag-swap';
 import { useFlowchartEdgeInteractions } from './use-flowchart-edge-interactions';
@@ -139,6 +137,7 @@ export function useFlowchartWorkspaceState({
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowchartEdge>(initialEdges);
 
   const dragSwap = useFlowchartDragSwap({
+    activeSnapshot,
     nodes,
     setNodes,
     canvasWrapperRef,
@@ -205,37 +204,31 @@ export function useFlowchartWorkspaceState({
     isManualDragging: dragSwap.isDraggingNode,
   });
 
+  const questionOrderById = useMemo(
+    () => new Map(activeDraft.questions.map((q, idx) => [q.id, idx + 1] as const)),
+    [activeDraft.questions],
+  );
+  const preselectedQuestionIds = useMemo(
+    () => nodes.filter((n) => n.type === 'question' && n.selected).map((n) => n.id),
+    [nodes],
+  );
   const contextMenuCtrl = useFlowchartContextMenu({
     canvasWrapperRef,
     activeStartId: activeDraft.startId,
+    selectedQuestionIds: preselectedQuestionIds,
+    questionOrderById,
+    totalQuestionCount: activeDraft.questions.length,
     disabled: flowIt.isPlaying || Boolean(history.previewEntry),
     onBeforeOpen: dragSwap.clearSwapMenu,
     screenToFlowPosition: reactFlow.screenToFlowPosition,
   });
   const clearContextMenu = contextMenuCtrl.clearContextMenu;
-
-  const setPendingEdge = dialogs.setPendingEdgeConfirm;
-  const clearSwapOnConnect = dragSwap.clearSwapMenu;
+  const dialogConnectionAttempt = dialogs.handleConnectionAttempt;
+  const isLocked = flowIt.isPlaying || Boolean(history.previewEntry);
   const handleConnectionAttempt = useCallback(
-    (connection: Connection) => {
-      if (flowIt.isPlaying || history.previewEntry) return;
-      const check = validateFlowchartConnection(activeDraft, connection);
-      if (!check.ok) {
-        toast.error(check.reason);
-        return;
-      }
-      clearSwapOnConnect();
-      clearContextMenu();
-      setPendingEdge({ change: check.change, description: check.description });
-    },
-    [
-      activeDraft,
-      clearContextMenu,
-      clearSwapOnConnect,
-      flowIt.isPlaying,
-      history.previewEntry,
-      setPendingEdge,
-    ],
+    (connection: Connection) =>
+      dialogConnectionAttempt(connection, { locked: isLocked, clearContextMenu }),
+    [clearContextMenu, dialogConnectionAttempt, isLocked],
   );
 
   const edgeUx = useFlowchartEdgeInteractions({
@@ -350,6 +343,7 @@ export function useFlowchartWorkspaceState({
     () => ({
       animatedEdges: displayedSnapshot.animateEdges,
       edgePattern: displayedSnapshot.edgePattern,
+      highlightWidth: displayedSnapshot.highlightWidth,
       hoveredEdgeId: activeHoveredEdgeId,
       isPlaying: isFlowPlaying,
       isPreviewing,
@@ -360,7 +354,7 @@ export function useFlowchartWorkspaceState({
       onChooseBranch: chooseBranch,
       onStartTargetPull: edgeUx.startEdgeTargetPull,
     }),
-    [activeHoveredEdgeId, branchIsolation?.activeEdgeIds, chooseBranch, displayedSnapshot.animateEdges, displayedSnapshot.edgePattern, edgeUx.startEdgeTargetPull, flowItState, isFlowPlaying, isPreviewing, previewDiff],
+    [activeHoveredEdgeId, branchIsolation?.activeEdgeIds, chooseBranch, displayedSnapshot.animateEdges, displayedSnapshot.edgePattern, displayedSnapshot.highlightWidth, edgeUx.startEdgeTargetPull, flowItState, isFlowPlaying, isPreviewing, previewDiff],
   );
 
   useFlowchartGraphSync({
@@ -418,6 +412,10 @@ export function useFlowchartWorkspaceState({
     () => resolveFlowItNodeLabel(activeDraft, flowIt.state.currentNodeId),
     [activeDraft, flowIt.state.currentNodeId],
   );
+  const activeFlowQuestion = useMemo(
+    () => activeDraft.questions.find((q) => q.id === flowIt.state.currentNodeId) ?? null,
+    [activeDraft.questions, flowIt.state.currentNodeId],
+  );
 
   const editorApi = useFlowchartEditorHotkeys({
     reactFlow,
@@ -451,6 +449,7 @@ export function useFlowchartWorkspaceState({
     previewDiff,
     flowIt,
     flowItNodeLabel,
+    activeFlowQuestion,
     exportingPng: io.exportingPng,
     handleSaveToForm: io.handleSaveToForm,
     handleDownloadSvg: io.handleDownloadSvg,
@@ -479,10 +478,12 @@ export function useFlowchartWorkspaceState({
     handleFitView,
     handleEdgeContextMenu: contextMenuCtrl.handleEdgeContextMenu,
     handleNodeContextMenu: contextMenuCtrl.handleNodeContextMenu,
+    handleSelectionContextMenu: contextMenuCtrl.handleSelectionContextMenu,
     handlePaneContextMenu: contextMenuCtrl.handlePaneContextMenu,
     handleNodeDragStart: dragSwap.handleNodeDragStart,
     handleNodeDrag: dragSwap.handleNodeDrag,
     handleNodeDragStop: dragSwap.handleNodeDragStop,
+    swapQuestionNodesById: dragSwap.swapQuestionNodesById,
     handleToggleFlowIt,
     screenToFlowPosition: reactFlow.screenToFlowPosition,
     ...styleActions,

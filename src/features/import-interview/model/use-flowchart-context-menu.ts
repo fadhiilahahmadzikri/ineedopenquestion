@@ -40,6 +40,14 @@ export type FlowchartCanvasContextMenuState =
       y: number;
     }
   | {
+      kind: 'selection';
+      questionIds: string[];
+      orderNumbers: number[];
+      canDelete: boolean;
+      x: number;
+      y: number;
+    }
+  | {
       kind: 'pane';
       flowPosition: { x: number; y: number };
       x: number;
@@ -48,17 +56,28 @@ export type FlowchartCanvasContextMenuState =
 
 /**
  * Manages right-click pointer context menu state for canvas arrows, question cards,
- * Mulai boundary pill, and empty studio canvas pane inside Mode Flowchart.
+ * multi-node selection boxes, Mulai boundary pill, and empty studio canvas pane.
  */
 export function useFlowchartContextMenu(params: {
   canvasWrapperRef: RefObject<HTMLDivElement | null>;
   activeStartId?: string;
+  selectedQuestionIds?: readonly string[];
+  questionOrderById?: ReadonlyMap<string, number>;
+  totalQuestionCount?: number;
   disabled: boolean;
   onBeforeOpen: () => void;
   screenToFlowPosition?: (clientPos: { x: number; y: number }) => { x: number; y: number };
 }) {
-  const { canvasWrapperRef, activeStartId, disabled, onBeforeOpen, screenToFlowPosition } =
-    params;
+  const {
+    canvasWrapperRef,
+    activeStartId,
+    selectedQuestionIds = [],
+    questionOrderById,
+    totalQuestionCount = 0,
+    disabled,
+    onBeforeOpen,
+    screenToFlowPosition,
+  } = params;
   const [contextMenu, setContextMenu] = useState<FlowchartCanvasContextMenuState | null>(null);
 
   const clearContextMenu = useCallback(() => {
@@ -92,11 +111,50 @@ export function useFlowchartContextMenu(params: {
     [canvasWrapperRef, disabled, onBeforeOpen],
   );
 
+  const buildSelectionMenuState = useCallback(
+    (
+      rawIds: readonly string[],
+      event: MouseEvent,
+      totalCount: number,
+    ): FlowchartCanvasContextMenuState | null => {
+      const uniqueIds = Array.from(new Set(rawIds));
+      if (uniqueIds.length < 2) return null;
+      const coords = resolveSwapPopoverPosition(
+        event,
+        canvasWrapperRef.current?.getBoundingClientRect(),
+      );
+      const orderNumbers = uniqueIds.map((id) => questionOrderById?.get(id) ?? 0).filter((n) => n > 0);
+      return {
+        kind: 'selection',
+        questionIds: uniqueIds,
+        orderNumbers: orderNumbers.length === uniqueIds.length ? orderNumbers : uniqueIds.map((_, i) => i + 1),
+        canDelete: totalCount - uniqueIds.length >= 1,
+        ...coords,
+      };
+    },
+    [canvasWrapperRef, questionOrderById],
+  );
+
   const handleNodeContextMenu = useCallback(
     (event: ReactMouseEvent, node: FlowchartNode) => {
       if (disabled) return;
       event.preventDefault();
       onBeforeOpen();
+      if (
+        node.type === 'question' &&
+        selectedQuestionIds.length >= 2 &&
+        selectedQuestionIds.includes(node.id)
+      ) {
+        const selectionState = buildSelectionMenuState(
+          selectedQuestionIds,
+          event.nativeEvent,
+          node.data.totalQuestions ?? totalQuestionCount,
+        );
+        if (selectionState) {
+          setContextMenu(selectionState);
+          return;
+        }
+      }
       const coords = resolveSwapPopoverPosition(
         event.nativeEvent,
         canvasWrapperRef.current?.getBoundingClientRect(),
@@ -127,7 +185,37 @@ export function useFlowchartContextMenu(params: {
         ...coords,
       });
     },
-    [activeStartId, canvasWrapperRef, disabled, onBeforeOpen],
+    [
+      activeStartId,
+      buildSelectionMenuState,
+      canvasWrapperRef,
+      disabled,
+      onBeforeOpen,
+      selectedQuestionIds,
+      totalQuestionCount,
+    ],
+  );
+
+  const handleSelectionContextMenu = useCallback(
+    (event: ReactMouseEvent, selectedNodes: FlowchartNode[]) => {
+      if (disabled) return;
+      event.preventDefault();
+      onBeforeOpen();
+      const targetQuestionIds = selectedNodes
+        .filter((item) => item.type === 'question')
+        .map((item) => item.id);
+      const effectiveIds =
+        targetQuestionIds.length >= 2 ? targetQuestionIds : selectedQuestionIds;
+      const nextState = buildSelectionMenuState(
+        effectiveIds,
+        event.nativeEvent,
+        totalQuestionCount,
+      );
+      if (nextState) {
+        setContextMenu(nextState);
+      }
+    },
+    [buildSelectionMenuState, disabled, onBeforeOpen, selectedQuestionIds, totalQuestionCount],
   );
 
   const handlePaneContextMenu = useCallback(
@@ -157,6 +245,7 @@ export function useFlowchartContextMenu(params: {
     clearContextMenu,
     handleEdgeContextMenu,
     handleNodeContextMenu,
+    handleSelectionContextMenu,
     handlePaneContextMenu,
   };
 }

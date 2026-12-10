@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 
 export const INTERVIEW_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const INTERVIEW_QID_REGEX = /^[a-z][a-z0-9_]*$/;
@@ -236,6 +237,17 @@ export const flowchartSettingsSchema = z.strictObject({
   arrowStyle: flowchartArrowStyleSchema.optional(),
   edgePattern: flowchartEdgePatternSchema.optional(),
   animateEdges: z.boolean().optional(),
+  edgeHighlightWidth: z
+    .number()
+    .min(
+      FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MIN_PX,
+      `Ketebalan highlight minimal ${FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MIN_PX} px.`,
+    )
+    .max(
+      FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MAX_PX,
+      `Ketebalan highlight maksimal ${FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MAX_PX} px.`,
+    )
+    .optional(),
   positions: z
     .record(z.string().min(1).max(INTERVIEW_FIELD_LIMITS.QID_MAX), flowchartNodePointSchema)
     .optional(),

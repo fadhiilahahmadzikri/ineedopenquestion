@@ -14,6 +14,7 @@ export interface FlowchartWorkspaceSnapshot {
   arrowStyle: FlowchartArrowStyle;
   edgePattern: FlowchartEdgePattern;
   animateEdges: boolean;
+  highlightWidth: number;
 }
 
 export interface FlowchartHistoryActionMeta {
@@ -65,6 +66,7 @@ export function computeFlowchartSnapshotDiff(
   const arrowStyleChanged = preview.arrowStyle !== current.arrowStyle;
   const edgePatternChanged = preview.edgePattern !== current.edgePattern;
   const animateEdgesChanged = preview.animateEdges !== current.animateEdges;
+  const highlightWidthChanged = preview.highlightWidth !== current.highlightWidth;
   if (orientationChanged) {
     changeSummary.push(
       `Orientasi: ${preview.orientation === 'vertical' ? 'Vertikal' : 'Horizontal'}`,
@@ -80,6 +82,9 @@ export function computeFlowchartSnapshotDiff(
   }
   if (animateEdgesChanged) {
     changeSummary.push(`Animasi garis: ${preview.animateEdges ? 'Hidup' : 'Mati'}`);
+  }
+  if (highlightWidthChanged) {
+    changeSummary.push(`Ketebalan highlight: ${preview.highlightWidth} px`);
   }
 
   const allNodeIds = new Set([

@@ -8,6 +8,7 @@ export {
 } from './constants';
 export { RetroGhostMascot } from './RetroGhostMascot';
 export { RetroGhostMiniAvatar } from './RetroGhostMiniAvatar';
+export { buildGhostExternalBubble } from './subtitle-bubble';
 export {
   INTERVIEW_EMOTION_POOL,
   type GhostEmotion,

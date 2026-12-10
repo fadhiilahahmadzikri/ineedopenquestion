@@ -1,21 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  advanceDisabledQuestion,
-  validateQuestionAudioUrl,
-  type Question,
-} from '@/entities/interview';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { validateQuestionAudioUrl } from '@/entities/interview';
 import { API_ROUTES, FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import {
-  builderDraftToDefinition,
   END_NODE_ID,
   resolveDraftStartId,
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
+import { makeFlowEdgeKey, resolveNextFlowItTarget } from './flow-it-traversal';
 import { FLOWCHART_START_NODE_ID } from './interview-flowchart';
+import {
+  computeMeanAudioLevel,
+  type FlowItMediaFrame,
+} from './flow-it-spectrum-context';
+
+export { makeFlowEdgeKey };
 
 export type FlowItPhase =
   | 'idle'
@@ -46,14 +48,6 @@ const INITIAL_FLOW_IT_STATE: FlowItState = {
   audioError: null,
 };
 
-export function makeFlowEdgeKey(
-  sourceId: string,
-  sourceHandle: 'start' | 'next' | 'positiveNext' | 'negativeNext',
-  targetId: string,
-): string {
-  return `${sourceId}->${sourceHandle}->${targetId}`;
-}
-
 export interface UseFlowchartFlowItOptions {
   draft: InterviewBuilderDraft;
   onFocusNode?: (nodeId: string) => void;
@@ -62,22 +56,20 @@ export interface UseFlowchartFlowItOptions {
 export interface FlowchartFlowItController {
   state: FlowItState;
   spectrumBars: number[];
+  mediaFrame: FlowItMediaFrame;
   isPlaying: boolean;
   startFlowIt: () => void;
   stopFlowIt: () => void;
   chooseBranch: (questionId: string, polarity: 'positive' | 'negative') => void;
 }
 
-/**
- * Drives sequential Flow It canvas traversal with explicit audio initialization feedback
- * (`loading_audio`), proxied audio spectrum updates, timed holds, and branch pauses.
- */
 export function useFlowchartFlowIt({
   draft,
   onFocusNode,
 }: UseFlowchartFlowItOptions): FlowchartFlowItController {
   const [state, setState] = useState<FlowItState>(INITIAL_FLOW_IT_STATE);
   const [spectrumBars, setSpectrumBars] = useState<number[]>([]);
+  const [audioCurrentTimeSec, setAudioCurrentTimeSec] = useState(0);
 
   const draftRef = useRef(draft);
   const focusRef = useRef(onFocusNode);
@@ -93,6 +85,7 @@ export function useFlowchartFlowIt({
 
   const runTokenRef = useRef(0);
   const timerRef = useRef<number | null>(null);
+  const clockRafRef = useRef<number | null>(null);
   const flickerTimersRef = useRef<number[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const spectrumRef = useRef<AudioElementSpectrum | null>(null);
@@ -106,6 +99,10 @@ export function useFlowchartFlowIt({
 
   const cleanupMedia = useCallback(() => {
     clearBranchFlickerTimers();
+    if (clockRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(clockRafRef.current);
+      clockRafRef.current = null;
+    }
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -116,6 +113,9 @@ export function useFlowchartFlowIt({
     }
     const audio = audioRef.current;
     if (audio) {
+      audio.onplaying = null;
+      audio.oncanplay = null;
+      audio.ontimeupdate = null;
       audio.onended = null;
       audio.onerror = null;
       audio.pause();
@@ -123,6 +123,7 @@ export function useFlowchartFlowIt({
       audio.load();
       audioRef.current = null;
     }
+    setAudioCurrentTimeSec(0);
   }, [clearBranchFlickerTimers]);
 
   const stopFlowIt = useCallback(() => {
@@ -207,43 +208,8 @@ export function useFlowchartFlowIt({
   );
 
   const resolveNextActiveTarget = useCallback(
-    (
-      rawTargetId: string,
-      currentDraft: InterviewBuilderDraft,
-    ): { resolvedId: string; skippedEdgeKeys: string[]; skippedNodeIds: string[] } => {
-      const def = builderDraftToDefinition(currentDraft);
-      const byDomainId = new Map<string, Question>(def.questions.map((q) => [q.id, q] as const));
-      const builderById = new Map(currentDraft.questions.map((q) => [q.id, q] as const));
-      const resolvedEndId = currentDraft.endId || END_NODE_ID;
-
-      const visited = new Set<string>();
-      const skippedEdgeKeys: string[] = [];
-      const skippedNodeIds: string[] = [];
-      let cursor = rawTargetId;
-
-      while (!visited.has(cursor)) {
-        visited.add(cursor);
-        if (cursor === resolvedEndId || cursor === END_NODE_ID) {
-          return { resolvedId: resolvedEndId, skippedEdgeKeys, skippedNodeIds };
-        }
-        const bQuestion = builderById.get(cursor);
-        const domainQuestion = byDomainId.get(cursor);
-        if (!bQuestion || !domainQuestion) {
-          return { resolvedId: cursor, skippedEdgeKeys, skippedNodeIds };
-        }
-        if (!bQuestion.disabled) {
-          return { resolvedId: cursor, skippedEdgeKeys, skippedNodeIds };
-        }
-        skippedNodeIds.push(bQuestion.id);
-        const skippedNext = advanceDisabledQuestion(domainQuestion);
-        const handle: 'next' | 'negativeNext' =
-          bQuestion.type === 'binary' ? 'negativeNext' : 'next';
-        skippedEdgeKeys.push(makeFlowEdgeKey(bQuestion.id, handle, skippedNext));
-        cursor = skippedNext;
-      }
-
-      return { resolvedId: cursor, skippedEdgeKeys, skippedNodeIds };
-    },
+    (rawTargetId: string, currentDraft: InterviewBuilderDraft) =>
+      resolveNextFlowItTarget(rawTargetId, currentDraft),
     [],
   );
 
@@ -360,8 +326,26 @@ export function useFlowchartFlowIt({
         audioError: null,
       }));
 
+      const syncAudioClock = () => {
+        if (runTokenRef.current !== token) return;
+        const t = Number(audio.currentTime);
+        if (Number.isFinite(t)) setAudioCurrentTimeSec(t);
+      };
+      const tickClock = () => {
+        if (runTokenRef.current !== token || audioRef.current !== audio || audio.paused) {
+          clockRafRef.current = null;
+          return;
+        }
+        syncAudioClock();
+        clockRafRef.current =
+          typeof requestAnimationFrame === 'function' ? requestAnimationFrame(tickClock) : null;
+      };
       const markAudioPlaying = () => {
         if (runTokenRef.current !== token) return;
+        syncAudioClock();
+        if (clockRafRef.current === null && typeof requestAnimationFrame === 'function') {
+          clockRafRef.current = requestAnimationFrame(tickClock);
+        }
         setState((prev) =>
           prev.phase === 'loading_audio' ? { ...prev, phase: 'playing_audio' } : prev,
         );
@@ -369,6 +353,7 @@ export function useFlowchartFlowIt({
 
       audio.onplaying = markAudioPlaying;
       audio.oncanplay = markAudioPlaying;
+      audio.ontimeupdate = syncAudioClock;
 
       audio.onended = () => {
         if (runTokenRef.current !== token) return;
@@ -483,9 +468,19 @@ export function useFlowchartFlowIt({
     [clearBranchFlickerTimers, enterNode],
   );
 
+  const mediaFrame = useMemo<FlowItMediaFrame>(
+    () => ({
+      bars: spectrumBars,
+      currentTimeSec: audioCurrentTimeSec,
+      voiceLevel: computeMeanAudioLevel(spectrumBars),
+    }),
+    [audioCurrentTimeSec, spectrumBars],
+  );
+
   return {
     state,
     spectrumBars,
+    mediaFrame,
     isPlaying: state.phase !== 'idle',
     startFlowIt,
     stopFlowIt,

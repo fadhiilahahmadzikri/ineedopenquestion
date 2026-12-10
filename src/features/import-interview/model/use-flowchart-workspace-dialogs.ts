@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import type { Connection } from '@xyflow/react';
 import { toast } from 'sonner';
 import { triggerJsonDownload } from '@/shared/lib/utils';
 import {
@@ -28,6 +29,7 @@ import { findQuestionEntryById } from './flowchart-workspace-decorations';
 import type { FlowchartSourceHandle } from './interview-flowchart';
 import {
   applyFlowchartEdgeChange,
+  validateFlowchartConnection,
   type PendingEdgeChange,
 } from './interview-flowchart-mutations';
 import type { FlowchartPositionTransitionMode } from './use-flowchart-position-tween';
@@ -357,6 +359,24 @@ export function useFlowchartWorkspaceDialogs({
     [commitSnapshot, editingQuestionId],
   );
 
+  const handleConnectionAttempt = useCallback(
+    (
+      connection: Connection,
+      options: { locked: boolean; clearContextMenu: () => void },
+    ) => {
+      if (options.locked) return;
+      const check = validateFlowchartConnection(activeDraft, connection);
+      if (!check.ok) {
+        toast.error(check.reason);
+        return;
+      }
+      clearSwapMenu();
+      options.clearContextMenu();
+      setPendingEdgeConfirm({ change: check.change, description: check.description });
+    },
+    [activeDraft, clearSwapMenu],
+  );
+
   const handleApplyPumlDraft = useCallback(
     (nextDraft: InterviewBuilderDraft) => {
       resetDragMenuState();
@@ -434,6 +454,7 @@ export function useFlowchartWorkspaceDialogs({
     handleBatchDetachEdges,
     handleMoveBoundaryNode,
     handlePatchEditingQuestion,
+    handleConnectionAttempt,
     handleApplyPumlDraft,
   };
 }

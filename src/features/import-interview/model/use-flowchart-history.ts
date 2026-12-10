@@ -43,6 +43,8 @@ function toDefaultSnapshot(draft: InterviewBuilderDraft): FlowchartWorkspaceSnap
     arrowStyle: draft.flowchartArrowStyle ?? 'orthogonal',
     edgePattern: draft.flowchartEdgePattern ?? 'dashed',
     animateEdges: draft.flowchartAnimateEdges ?? true,
+    highlightWidth:
+      draft.flowchartHighlightWidth ?? FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_DEFAULT_PX,
   };
 }
 

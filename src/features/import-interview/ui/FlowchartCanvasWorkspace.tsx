@@ -8,7 +8,7 @@ import {
   ReactFlow,
   SelectionMode,
 } from '@xyflow/react';
-import { HandIcon, MousePointer2Icon, Trash2Icon, XIcon } from 'lucide-react';
+import { ArrowLeftRightIcon, HandIcon, MousePointer2Icon, Trash2Icon, XIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { BentoWorkspaceCanvas, BentoWorkspaceShell } from '@/shared/ui/bento-workspace-shell';
 import { Button } from '@/shared/ui/button';
@@ -100,13 +100,15 @@ export function FlowchartCanvasWorkspace({
   };
 
   return (
-    <FlowItSpectrumProvider value={ws.flowIt.spectrumBars}>
+    <FlowItSpectrumProvider value={ws.flowIt.mediaFrame}>
       {!isCleanView ? (
         <FlowchartHeaderBar
           toolsOpen={toolsOpen}
           onToggleTools={() => setToolsOpen((prev) => !prev)}
           historySidebarOpen={historySidebarOpen}
           onToggleHistorySidebar={() => setHistorySidebarOpen((prev) => !prev)}
+          isFlowPlaying={ws.flowIt.isPlaying}
+          onToggleFlowIt={ws.handleToggleFlowIt}
           exportingPng={ws.exportingPng}
           onDownloadPng={() => ws.handleDownloadPng()}
           onDownloadSvg={ws.handleDownloadSvg}
@@ -126,6 +128,8 @@ export function FlowchartCanvasWorkspace({
             onChangeEdgePattern={ws.handleChangeEdgePattern}
             animateEdges={ws.activeSnapshot.animateEdges}
             onToggleAnimateEdges={ws.handleToggleAnimateEdges}
+            highlightWidth={ws.activeSnapshot.highlightWidth}
+            onChangeHighlightWidth={ws.handleChangeHighlightWidth}
             edgeColorsOpen={ws.edgeColorsOpen}
             onToggleEdgeColors={ws.toggleEdgeColors}
             nodeViewMode={ws.viewModes.nodeViewMode}
@@ -182,9 +186,7 @@ export function FlowchartCanvasWorkspace({
             onEdgeContextMenu={ws.handleEdgeContextMenu}
             onNodeContextMenu={ws.handleNodeContextMenu}
             onPaneContextMenu={ws.handlePaneContextMenu}
-            onSelectionContextMenu={(e) => {
-              e.preventDefault();
-            }}
+            onSelectionContextMenu={ws.handleSelectionContextMenu}
             onBeforeDelete={ws.handleBeforeDeleteElements}
             onNodeDragStart={(event, node, nodesList) => {
               dismissMenus();
@@ -234,6 +236,24 @@ export function FlowchartCanvasWorkspace({
                   <span className="font-semibold tabular-nums text-foreground">
                     {multiSelectedCount} dipilih
                   </span>
+                  {multiSelectedCount === 2 ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="xs"
+                      disabled={interactionsLocked}
+                      onClick={() =>
+                        ws.swapQuestionNodesById(
+                          ws.selectedQuestionIds[0]!,
+                          ws.selectedQuestionIds[1]!,
+                        )
+                      }
+                      aria-label="Tukar urutan dan posisi node terpilih"
+                    >
+                      <ArrowLeftRightIcon data-icon="inline-start" aria-hidden="true" />
+                      Tukar
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="destructive"
@@ -338,6 +358,7 @@ export function FlowchartCanvasWorkspace({
             onCloseGuide={ws.closeGuide}
             flowItState={ws.flowIt.state}
             flowItNodeLabel={ws.flowItNodeLabel}
+            activeFlowQuestion={ws.activeFlowQuestion}
             onStopFlowIt={ws.flowIt.stopFlowIt}
             colorQuestion={ws.colorQuestion}
             colorOrderNumber={ws.colorIndex + 1}
@@ -367,6 +388,8 @@ export function FlowchartCanvasWorkspace({
             onEditQuestion={ws.handleEditQuestion}
             onOpenColorPicker={ws.handleOpenColorPicker}
             onDeleteQuestion={ws.handleDeleteQuestion}
+            onSwapSelectedNodes={ws.swapQuestionNodesById}
+            onDeleteSelectedNodes={ws.handleDeleteSelectedNodes}
             onToggleFlowIt={ws.handleToggleFlowIt}
             onSpawnNodeAtPoint={ws.spawnAndOpenNodeDrawer}
             onToggleSimpleView={ws.viewModes.toggleSimpleView}

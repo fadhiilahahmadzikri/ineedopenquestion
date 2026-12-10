@@ -115,9 +115,11 @@ describe('interview visual builder model', () => {
     edgeStyleDraft.title = 'Edge Style Test';
     edgeStyleDraft.flowchartEdgePattern = 'solid';
     edgeStyleDraft.flowchartAnimateEdges = false;
+    edgeStyleDraft.flowchartHighlightWidth = 4.5;
     const roundTripped = definitionToBuilderDraft(builderDraftToDefinition(edgeStyleDraft));
     expect(roundTripped.flowchartEdgePattern).toBe('solid');
     expect(roundTripped.flowchartAnimateEdges).toBe(false);
+    expect(roundTripped.flowchartHighlightWidth).toBe(4.5);
   });
 
   it('picks non-colliding question IDs', () => {

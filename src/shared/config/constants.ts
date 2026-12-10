@@ -326,6 +326,10 @@ export const FLOWCHART_SIMULATION_CONFIG = {
   SIMPLE_CARD_MIN_HEIGHT_PX: 58,
   SIMPLE_CARD_CHARS_PER_LINE: 28,
   SIMPLE_CARD_LINE_HEIGHT_PX: 17,
+  HIGHLIGHT_WIDTH_DEFAULT_PX: 2,
+  HIGHLIGHT_WIDTH_MIN_PX: 1,
+  HIGHLIGHT_WIDTH_MAX_PX: 8,
+  HIGHLIGHT_WIDTH_STEP_PX: 0.5,
 } as const;
 
 export const HOTKEYS_CONFIG = {
@@ -333,6 +337,39 @@ export const HOTKEYS_CONFIG = {
   SUSPEND_CHARACTER_KEYS_STORAGE_KEY: 'oq_hotkeys_suspend_char_v1',
   SEQUENCE_TIMEOUT_MS: 800,
   MAX_STORAGE_BYTES: 32_000,
+} as const;
+
+export const EMAIL_SOCIAL_PNG_LOGOS = {
+  instagram: '/images/email/social/instagram.png',
+  x: '/images/email/social/x.png',
+  facebook: '/images/email/social/facebook.png',
+  youtube: '/images/email/social/youtube.png',
+  tiktok: '/images/email/social/tiktok.png',
+  linkedin: '/images/email/social/linkedin.png',
+  telegram: '/images/email/social/telegram.png',
+  discord: '/images/email/social/discord.png',
+  github: '/images/email/social/github.png',
+  whatsapp: '/images/email/social/whatsapp.png',
+  threads: '/images/email/social/threads.png',
+  website: '/images/email/social/website.png',
+} as const;
+
+export const EMAIL_THEME_TOKENS = {
+  FONT_STACK: 'Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' as const,
+  BG_OUTER: '#060911' as const,
+  BG_CARD: '#12151f' as const,
+  BORDER_STROKE: '#232836' as const,
+  FG_PRIMARY: '#fafafa' as const,
+  FG_SECONDARY: '#d4d4d8' as const,
+  FG_MUTED: '#a1a1aa' as const,
+  FG_CAPTION: '#71717a' as const,
+  ACCENT_LINK: '#93c5fd' as const,
+  CONTAINER_MAX_WIDTH_PX: 640,
+  HERO_WIDTH_PX: 592,
+  HERO_HEIGHT_PX: 333,
+  LOGO_SIZE_PX: 32,
+  SOCIAL_ICON_DISPLAY_PX: 20,
+  SOCIAL_ICON_RASTER_PX: 40,
 } as const;
 
 export const PREVIOUSLY_ANSWERED_CAPTURE_REASON = 'answered_previously' as const;

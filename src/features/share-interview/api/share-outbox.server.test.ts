@@ -7,8 +7,13 @@ vi.mock('next/server', () => ({
 
 const executeMock = vi.fn();
 const quotaSelectWhereMock = vi.fn();
+const listActiveSocialLinksMock = vi.fn();
 const updateWhereMock = vi.fn().mockResolvedValue(undefined);
 const updateSetMock = vi.fn(() => ({ where: updateWhereMock }));
+
+vi.mock('@/entities/social-link/server', () => ({
+  listActiveSocialLinks: (...args: unknown[]) => listActiveSocialLinksMock(...args),
+}));
 
 vi.mock('@/shared/lib/db', () => ({
   emailOutbox: { id: 'o.id', status: 'o.status', sentAt: 'o.sentAt' },
@@ -50,9 +55,10 @@ import { processPendingOutboxUseCase } from './share-outbox.server';
 describe('processPendingOutboxUseCase Resend quota, skip, and retry logic', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    listActiveSocialLinksMock.mockResolvedValue([]);
   });
 
-  it('defers deliveries cleanly when global 90/day Resend quota is exhausted', async () => {
+  it('defers deliveries cleanly without querying social links when global 90/day Resend quota is exhausted', async () => {
     executeMock.mockResolvedValueOnce([
       {
         id: 11,
@@ -67,6 +73,7 @@ describe('processPendingOutboxUseCase Resend quota, skip, and retry logic', () =
         interviewSlug: 'demo',
         interviewStatus: 'published',
         interviewVisibility: 'private',
+        organizerName: 'Klinik Sentosa',
       },
     ]);
     quotaSelectWhereMock.mockResolvedValueOnce([{ count: 90 }]);
@@ -85,6 +92,7 @@ describe('processPendingOutboxUseCase Resend quota, skip, and retry logic', () =
       deferredQuota: 1,
     });
     expect(sendMock).not.toHaveBeenCalled();
+    expect(listActiveSocialLinksMock).not.toHaveBeenCalled();
     expect(updateSetMock).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 'failed',
@@ -93,7 +101,22 @@ describe('processPendingOutboxUseCase Resend quota, skip, and retry logic', () =
     );
   });
 
-  it('skips revoked shares, sends valid items with idempotency key, and applies exponential backoff on transient failures', async () => {
+  it('skips revoked shares, batches workspace social links cleanly, and applies backoff on transient failures', async () => {
+    const activeLinks = [
+      {
+        id: 'soc_1',
+        title: 'Instagram',
+        subtitle: '@kliniksentosa',
+        url: 'https://instagram.com/kliniksentosa',
+        platformKey: 'instagram' as const,
+        sortOrder: 0,
+        isEnabled: true,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      },
+    ];
+    listActiveSocialLinksMock.mockResolvedValueOnce(activeLinks);
+
     executeMock.mockResolvedValueOnce([
       {
         id: 1,
@@ -108,6 +131,7 @@ describe('processPendingOutboxUseCase Resend quota, skip, and retry logic', () =
         interviewSlug: 'demo',
         interviewStatus: 'published',
         interviewVisibility: 'private',
+        organizerName: 'Klinik Sentosa',
       },
       {
         id: 2,
@@ -122,6 +146,7 @@ describe('processPendingOutboxUseCase Resend quota, skip, and retry logic', () =
         interviewSlug: 'demo',
         interviewStatus: 'published',
         interviewVisibility: 'private',
+        organizerName: 'Klinik Sentosa',
       },
       {
         id: 3,
@@ -136,6 +161,7 @@ describe('processPendingOutboxUseCase Resend quota, skip, and retry logic', () =
         interviewSlug: 'demo',
         interviewStatus: 'published',
         interviewVisibility: 'private',
+        organizerName: 'Klinik Sentosa',
       },
     ]);
     quotaSelectWhereMock.mockResolvedValueOnce([{ count: 10 }]);
@@ -168,11 +194,16 @@ describe('processPendingOutboxUseCase Resend quota, skip, and retry logic', () =
       skipped: 1,
       deferredQuota: 0,
     });
+    expect(listActiveSocialLinksMock).toHaveBeenCalledTimes(1);
+    expect(listActiveSocialLinksMock).toHaveBeenCalledWith('org_1');
     expect(sendMock).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
         idempotencyKey: 'share:share_ok:round:1',
         kind: 'clerk_invitation',
+        appOrigin: 'https://openquestion.my.id',
+        organizerName: 'Klinik Sentosa',
+        socialLinks: activeLinks,
       }),
     );
     expect(updateSetMock).toHaveBeenCalledWith(

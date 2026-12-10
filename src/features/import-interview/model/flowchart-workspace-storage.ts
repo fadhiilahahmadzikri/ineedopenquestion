@@ -21,6 +21,7 @@ export interface PersistedFlowchartWorkspaceState {
   arrowStyle: FlowchartArrowStyle;
   edgePattern: FlowchartEdgePattern;
   animatedEdges: boolean;
+  highlightWidth?: number;
   positions: FlowchartNodePositions;
   nodeViewMode?: FlowchartNodeViewMode;
   canvasChromeMode?: FlowchartCanvasChromeMode;
@@ -39,6 +40,18 @@ const VALID_CANVAS_CHROME_MODES = new Set<string>(['full', 'clean']);
 export function buildFlowchartStorageKey(interviewId?: string): string {
   const scope = interviewId?.trim() || 'new';
   return `${FLOWCHART_SIMULATION_CONFIG.WORKSPACE_STORAGE_KEY_PREFIX}${scope}`;
+}
+
+/**
+ * Clamps and snaps an arbitrary edge highlight thickness into configured global bounds.
+ */
+export function normalizeFlowchartHighlightWidth(raw: unknown): number {
+  const fallback = FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_DEFAULT_PX;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
+  const { HIGHLIGHT_WIDTH_MIN_PX, HIGHLIGHT_WIDTH_MAX_PX, HIGHLIGHT_WIDTH_STEP_PX } =
+    FLOWCHART_SIMULATION_CONFIG;
+  const clamped = Math.max(HIGHLIGHT_WIDTH_MIN_PX, Math.min(HIGHLIGHT_WIDTH_MAX_PX, raw));
+  return Math.round(clamped / HIGHLIGHT_WIDTH_STEP_PX) * HIGHLIGHT_WIDTH_STEP_PX;
 }
 
 export function sanitizePositionsRecord(raw: unknown): FlowchartNodePositions {
@@ -66,6 +79,7 @@ export function computeDraftFingerprint(draft: InterviewBuilderDraft): string {
     startId: draft.startId,
     endId: draft.endId,
     flowchartEdgeColors: draft.flowchartEdgeColors ?? null,
+    flowchartHighlightWidth: draft.flowchartHighlightWidth ?? null,
     questions: draft.questions.map((q) => ({
       id: q.id,
       type: q.type,
@@ -141,6 +155,7 @@ export function loadFlowchartWorkspaceFromStorage(
         ? (parsed.canvasChromeMode as FlowchartCanvasChromeMode)
         : 'full';
     const minimapOpen = typeof parsed.minimapOpen === 'boolean' ? parsed.minimapOpen : true;
+    const highlightWidth = normalizeFlowchartHighlightWidth(parsed.highlightWidth);
 
     return {
       version: 1,
@@ -149,6 +164,7 @@ export function loadFlowchartWorkspaceFromStorage(
       arrowStyle,
       edgePattern,
       animatedEdges: typeof parsed.animatedEdges === 'boolean' ? parsed.animatedEdges : true,
+      highlightWidth,
       positions: sanitizePositionsRecord(parsed.positions),
       nodeViewMode,
       canvasChromeMode,
@@ -171,6 +187,7 @@ export function saveFlowchartWorkspaceToStorage(
     arrowStyle: FlowchartArrowStyle;
     edgePattern?: FlowchartEdgePattern;
     animatedEdges: boolean;
+    highlightWidth?: number;
     positions: FlowchartNodePositions;
     nodeViewMode?: FlowchartNodeViewMode;
     canvasChromeMode?: FlowchartCanvasChromeMode;
@@ -189,6 +206,7 @@ export function saveFlowchartWorkspaceToStorage(
       arrowStyle: payload.arrowStyle,
       edgePattern: payload.edgePattern ?? 'dashed',
       animatedEdges: payload.animatedEdges,
+      highlightWidth: normalizeFlowchartHighlightWidth(payload.highlightWidth),
       positions: sanitizePositionsRecord(payload.positions),
       ...(payload.nodeViewMode ? { nodeViewMode: payload.nodeViewMode } : {}),
       ...(payload.canvasChromeMode ? { canvasChromeMode: payload.canvasChromeMode } : {}),
@@ -225,7 +243,8 @@ export function markFlowchartStorageSynced(
     !syncedDraft.flowchartOrientation &&
     !syncedDraft.flowchartArrowStyle &&
     !syncedDraft.flowchartEdgePattern &&
-    syncedDraft.flowchartAnimateEdges === undefined
+    syncedDraft.flowchartAnimateEdges === undefined &&
+    syncedDraft.flowchartHighlightWidth === undefined
   ) {
     return;
   }
@@ -234,6 +253,9 @@ export function markFlowchartStorageSynced(
     arrowStyle: syncedDraft.flowchartArrowStyle ?? existing?.arrowStyle ?? 'orthogonal',
     edgePattern: syncedDraft.flowchartEdgePattern ?? existing?.edgePattern ?? 'dashed',
     animatedEdges: syncedDraft.flowchartAnimateEdges ?? existing?.animatedEdges ?? true,
+    highlightWidth: normalizeFlowchartHighlightWidth(
+      syncedDraft.flowchartHighlightWidth ?? existing?.highlightWidth,
+    ),
     positions: syncedDraft.flowchartPositions ?? existing?.positions ?? {},
     nodeViewMode: existing?.nodeViewMode ?? 'standard',
     canvasChromeMode: existing?.canvasChromeMode ?? 'full',
@@ -252,6 +274,7 @@ export function hydrateInitialFlowchartWorkspace(params: {
   arrowStyle: FlowchartArrowStyle;
   edgePattern: FlowchartEdgePattern;
   animatedEdges: boolean;
+  highlightWidth: number;
   nodeViewMode: FlowchartNodeViewMode;
   canvasChromeMode: FlowchartCanvasChromeMode;
   minimapOpen: boolean;
@@ -265,6 +288,7 @@ export function hydrateInitialFlowchartWorkspace(params: {
   const dbArrowStyle = initialDraft.flowchartArrowStyle ?? 'orthogonal';
   const dbEdgePattern = initialDraft.flowchartEdgePattern ?? 'dashed';
   const dbAnimateEdges = initialDraft.flowchartAnimateEdges ?? true;
+  const dbHighlightWidth = normalizeFlowchartHighlightWidth(initialDraft.flowchartHighlightWidth);
   const dbPositions = sanitizePositionsRecord(initialDraft.flowchartPositions);
 
   if (!stored) {
@@ -275,6 +299,7 @@ export function hydrateInitialFlowchartWorkspace(params: {
       arrowStyle: dbArrowStyle,
       edgePattern: dbEdgePattern,
       animatedEdges: dbAnimateEdges,
+      highlightWidth: dbHighlightWidth,
       nodeViewMode: 'standard',
       canvasChromeMode: 'full',
       minimapOpen: true,
@@ -290,6 +315,9 @@ export function hydrateInitialFlowchartWorkspace(params: {
   const resolvedDraft = shouldRestoreDraft ? stored.draft! : initialDraft;
   const resolvedPositions =
     Object.keys(stored.positions).length > 0 ? stored.positions : dbPositions;
+  const resolvedHighlightWidth = normalizeFlowchartHighlightWidth(
+    stored.highlightWidth ?? initialDraft.flowchartHighlightWidth,
+  );
 
   return {
     draft: {
@@ -298,6 +326,7 @@ export function hydrateInitialFlowchartWorkspace(params: {
       flowchartArrowStyle: stored.arrowStyle,
       flowchartEdgePattern: stored.edgePattern,
       flowchartAnimateEdges: stored.animatedEdges,
+      flowchartHighlightWidth: resolvedHighlightWidth,
       ...(Object.keys(resolvedPositions).length > 0
         ? { flowchartPositions: resolvedPositions }
         : {}),
@@ -307,6 +336,7 @@ export function hydrateInitialFlowchartWorkspace(params: {
     arrowStyle: stored.arrowStyle,
     edgePattern: stored.edgePattern,
     animatedEdges: stored.animatedEdges,
+    highlightWidth: resolvedHighlightWidth,
     nodeViewMode: stored.nodeViewMode ?? 'standard',
     canvasChromeMode: stored.canvasChromeMode ?? 'full',
     minimapOpen: stored.minimapOpen ?? true,

@@ -31,13 +31,13 @@ import type {
 function NodeCardInlineSpectrum() {
   const levels = useFlowItSpectrum();
   return (
-    <div
+    <AudioWaveform
       data-slot="node-inline-spectrum"
-      aria-label="Spektrum audio pertanyaan aktif"
-      className="inline-flex h-4 items-center rounded bg-[#0b1220] px-1.5 ring-1 ring-white/10"
-    >
-      <AudioWaveform variant="compact" colorVariant="white" levels={levels} />
-    </div>
+      ariaLabel="Spektrum audio pertanyaan aktif"
+      variant="compact"
+      colorVariant="white"
+      levels={levels}
+    />
   );
 }
 

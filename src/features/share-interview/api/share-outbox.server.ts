@@ -1,6 +1,7 @@
 import 'server-only';
 import { after } from 'next/server';
 import { and, eq, gte, sql } from 'drizzle-orm';
+import { listActiveSocialLinks } from '@/entities/social-link/server';
 import {
   OUTBOX_BACKOFF_MINUTES,
   PAGE_ROUTES,
@@ -34,6 +35,7 @@ interface ClaimedOutboxRow {
   interviewSlug: string;
   interviewStatus: 'draft' | 'published' | 'archived';
   interviewVisibility: 'public' | 'private';
+  organizerName: string;
 }
 
 export interface ProcessOutboxOptions {
@@ -105,10 +107,11 @@ async function claimDueOutboxRows(options: ProcessOutboxOptions): Promise<Claime
       set
         status = 'sending',
         updated_at = now()
-      from due, public.interview_shares s, public.interviews i
+      from due, public.interview_shares s, public.interviews i, public.workspaces w
       where o.id = due.id
         and s.id = o.interview_share_id
         and i.id = s.interview_id
+        and w.id = i.tenant_id
       returning
         o.id,
         o.tenant_id as "tenantId",
@@ -121,7 +124,8 @@ async function claimDueOutboxRows(options: ProcessOutboxOptions): Promise<Claime
         s.clerk_invitation_id as "clerkInvitationId",
         i.slug as "interviewSlug",
         i.status as "interviewStatus",
-        i.visibility as "interviewVisibility"
+        i.visibility as "interviewVisibility",
+        w.name as "organizerName"
     `);
 
     return (Array.isArray(result) ? result : []) as unknown as ClaimedOutboxRow[];
@@ -152,6 +156,27 @@ export async function processPendingOutboxUseCase(
   const expiresInDays = getShareExpiresDays();
 
   let remainingDailyQuota = await countRemainingDailyResendQuota();
+  const batchTimestamp = new Date();
+  const distinctEligibleTenantIds =
+    remainingDailyQuota > 0
+      ? [
+          ...new Set(
+            claimed
+              .filter((row) => isShareEligibleForDelivery(row, batchTimestamp))
+              .map((row) => row.tenantId),
+          ),
+        ]
+      : [];
+  const socialLinkEntries =
+    distinctEligibleTenantIds.length > 0
+      ? await Promise.all(
+          distinctEligibleTenantIds.map(
+            async (tenantId) => [tenantId, await listActiveSocialLinks(tenantId)] as const,
+          ),
+        )
+      : [];
+  const socialLinksByTenant = new Map(socialLinkEntries);
+
   let sent = 0;
   let failed = 0;
   let skipped = 0;
@@ -239,6 +264,9 @@ export async function processPendingOutboxUseCase(
       sharedHubUrl,
       expiresInDays,
       idempotencyKey: `share:${row.interviewShareId}:round:${row.dispatchRound}`,
+      appOrigin: normalizedOrigin,
+      organizerName: row.organizerName,
+      socialLinks: socialLinksByTenant.get(row.tenantId) ?? [],
     });
 
     if (delivery.ok) {

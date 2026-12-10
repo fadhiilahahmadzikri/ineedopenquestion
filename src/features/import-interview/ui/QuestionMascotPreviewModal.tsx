@@ -4,15 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PauseIcon, PlayIcon, RotateCcwIcon } from 'lucide-react';
 import { validateQuestionAudioUrl } from '@/entities/interview';
 import { API_ROUTES } from '@/shared/config';
-import {
-  deriveCueWordsWithTimings,
-  findActiveSrtCue,
-  parseSrtCues,
-} from '@/shared/lib/stt';
+import { parseSrtCues } from '@/shared/lib/stt';
 import { ambientAudioSource, attachAudioElementAnalyser } from '@/shared/lib/voice';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
-import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
+import { buildGhostExternalBubble, RetroGhostMascot } from '@/shared/ui/retro-ghost';
 
 interface QuestionMascotPreviewModalProps {
   open: boolean;
@@ -152,25 +148,17 @@ function ActivePreviewStage({
 
   const isAudiblePlaying = isPlaying && currentTimeSec > 0;
 
-  const activeCue = useMemo(() => {
-    if (!isAudiblePlaying) return null;
-
-    if (cues.length > 0) {
-      const cue = findActiveSrtCue(cues, currentTimeSec);
-      if (!cue) return null;
-      return {
-        id: cue.index,
-        text: cue.text,
-        cueStartSec: cue.startSec,
-        cueEndSec: cue.endSec,
-        words: deriveCueWordsWithTimings(cue),
+  const activeCue = useMemo(
+    () =>
+      buildGhostExternalBubble({
+        cues,
         currentTimeSec,
-      };
-    }
-
-    const cleanFallback = fallbackPrompt.trim();
-    return cleanFallback ? { id: 'fallback', text: cleanFallback } : null;
-  }, [cues, currentTimeSec, fallbackPrompt, isAudiblePlaying]);
+        fallbackText: fallbackPrompt,
+        isPlaying,
+        requirePositiveClock: true,
+      }),
+    [cues, currentTimeSec, fallbackPrompt, isPlaying],
+  );
 
   const displayedError = !validUrlResult.ok ? validUrlResult.error.message : playbackError;
 

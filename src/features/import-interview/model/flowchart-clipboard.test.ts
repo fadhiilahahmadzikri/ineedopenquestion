@@ -61,6 +61,7 @@ function createSampleSnapshot(): FlowchartWorkspaceSnapshot {
     arrowStyle: 'orthogonal',
     edgePattern: 'dashed',
     animateEdges: true,
+    highlightWidth: 2,
   };
 }
 

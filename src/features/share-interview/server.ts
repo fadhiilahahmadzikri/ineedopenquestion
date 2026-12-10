@@ -25,3 +25,9 @@ export {
   type ShareNotificationResult,
   type ShareNotifier,
 } from './api/share-notifier.server';
+export type { ShareNotificationSocialLink } from './model/contracts';
+export {
+  buildShareInvitationCopy,
+  ShareInvitationEmail,
+  type ShareInvitationEmailProps,
+} from './ui/ShareInvitationEmail';

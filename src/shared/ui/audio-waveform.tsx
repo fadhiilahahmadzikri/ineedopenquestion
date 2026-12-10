@@ -10,6 +10,8 @@ interface AudioWaveformProps {
   colorVariant?: 'white' | 'gradient';
   variant?: 'default' | 'compact';
   className?: string;
+  'data-slot'?: string;
+  ariaLabel?: string;
 }
 
 const IDLE_BARS = Array.from({ length: SPECTRUM_BAR_COUNT }, () => 0.08);
@@ -20,6 +22,8 @@ export function AudioWaveform({
   colorVariant = 'white',
   variant = 'default',
   className,
+  'data-slot': dataSlot,
+  ariaLabel,
 }: AudioWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const targetLevelsRef = useRef<number[]>(IDLE_BARS);
@@ -140,7 +144,9 @@ export function AudioWaveform({
   return (
     <canvas
       ref={canvasRef}
-      aria-hidden="true"
+      data-slot={dataSlot}
+      aria-label={ariaLabel}
+      aria-hidden={ariaLabel ? undefined : true}
       className={cn(variant === 'compact' ? 'h-3.5 w-16' : 'h-11 w-full', className)}
     />
   );

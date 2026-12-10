@@ -49,6 +49,8 @@ interface FlowchartCanvasContextMenuProps {
   onEditQuestion: (questionId: string) => void;
   onOpenColorPicker: (questionId: string) => void;
   onDeleteQuestion: (questionId: string) => void;
+  onSwapSelectedNodes?: (firstId: string, secondId: string) => void;
+  onDeleteSelectedNodes?: () => void;
   onToggleFlowIt: () => void;
   onSpawnNodeAtPoint?: (centerPoint: { x: number; y: number }) => void;
   onToggleSimpleView?: () => void;
@@ -78,6 +80,8 @@ export function FlowchartCanvasContextMenu({
   onEditQuestion,
   onOpenColorPicker,
   onDeleteQuestion,
+  onSwapSelectedNodes,
+  onDeleteSelectedNodes,
   onToggleFlowIt,
   onSpawnNodeAtPoint,
   onToggleSimpleView,
@@ -138,6 +142,74 @@ export function FlowchartCanvasContextMenu({
           <FloatingContextMenuItem
             icon={<Minimize2Icon className="size-3.5" aria-hidden="true" />}
             label="Keluar Mode Clean"
+            onSelect={() => {
+              onToggleCleanView?.();
+              onDismissContext();
+            }}
+          />
+        ) : null}
+      </FloatingContextMenu>
+    );
+  }
+
+  if (contextMenu.kind === 'selection') {
+    const canSwapExactTwo =
+      contextMenu.questionIds.length === 2 && Boolean(onSwapSelectedNodes);
+    const firstOrder = contextMenu.orderNumbers[0] ?? 1;
+    const secondOrder = contextMenu.orderNumbers[1] ?? 2;
+    const orderSummary = contextMenu.orderNumbers.map((num) => `#${num}`).join(' & ');
+
+    return (
+      <FloatingContextMenu
+        open
+        x={contextMenu.x}
+        y={contextMenu.y}
+        title={`${contextMenu.questionIds.length} Node Terpilih`}
+        subtitle={`Pertanyaan ${orderSummary}`}
+        ariaLabel="Menu seleksi node flowchart"
+        onDismiss={onDismissContext}
+      >
+        {canSwapExactTwo ? (
+          <FloatingContextMenuItem
+            autoFocus
+            icon={<ArrowLeftRightIcon className="size-3.5 text-sky-400" aria-hidden="true" />}
+            label={`Tukar Urutan & Posisi (#${firstOrder} & #${secondOrder})`}
+            description="Tukar nomor, alur jalur, dan koordinat kedua node"
+            onSelect={() => {
+              onSwapSelectedNodes?.(contextMenu.questionIds[0]!, contextMenu.questionIds[1]!);
+              onDismissContext();
+            }}
+          />
+        ) : (
+          <FloatingContextMenuItem
+            disabled
+            icon={<ArrowLeftRightIcon className="size-3.5" aria-hidden="true" />}
+            label="Tukar Urutan (Pilih 2 node)"
+            description="Seleksi tepat 2 pertanyaan untuk swap"
+            onSelect={onDismissContext}
+          />
+        )}
+        {onDeleteSelectedNodes ? (
+          <FloatingContextMenuItem
+            tone="destructive"
+            disabled={!contextMenu.canDelete}
+            icon={<Trash2Icon className="size-3.5" aria-hidden="true" />}
+            label={`Hapus ${contextMenu.questionIds.length} Pertanyaan`}
+            description={
+              contextMenu.canDelete
+                ? 'Hapus seluruh node terpilih tanpa menyambung otomatis'
+                : 'Minimal harus menyisakan 1 pertanyaan'
+            }
+            onSelect={() => {
+              onDeleteSelectedNodes();
+              onDismissContext();
+            }}
+          />
+        ) : null}
+        {canvasChromeMode === 'clean' ? (
+          <FloatingContextMenuItem
+            icon={<Minimize2Icon className="size-3.5" aria-hidden="true" />}
+            label="Keluar dari Mode Clean"
             onSelect={() => {
               onToggleCleanView?.();
               onDismissContext();

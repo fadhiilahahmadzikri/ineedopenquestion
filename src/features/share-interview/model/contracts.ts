@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SocialPlatformKey } from '@/entities/social-link';
 import {
   INTERVIEW_VISIBILITIES,
   SHARE_LIMITS,
@@ -123,6 +124,12 @@ export interface InterviewShareListItem {
   resendAvailableAt: string | null;
 }
 
+export interface ShareNotificationSocialLink {
+  title: string;
+  url: string;
+  platformKey: SocialPlatformKey;
+}
+
 export interface InterviewSharingOverview {
   interviewId: string;
   slug: string;
@@ -161,6 +168,12 @@ export interface SentInvitationListItem {
   outboxStatus: EmailOutboxStatus | null;
   outboxErrorCode: string | null;
   resendAvailableAt: string | null;
+}
+
+export interface ShareNotificationSocialLink {
+  title: string;
+  url: string;
+  platformKey: SocialPlatformKey;
 }
 
 export interface SentInvitationsOverview {

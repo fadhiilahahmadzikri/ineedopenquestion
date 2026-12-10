@@ -217,6 +217,7 @@ export function decorateFlowchartEdges(
   options: {
     animatedEdges: boolean;
     edgePattern: FlowchartEdgePattern;
+    highlightWidth: number;
     hoveredEdgeId: string | null;
     isPlaying: boolean;
     isPreviewing: boolean;
@@ -231,6 +232,7 @@ export function decorateFlowchartEdges(
   const {
     animatedEdges,
     edgePattern,
+    highlightWidth,
     hoveredEdgeId,
     isPlaying,
     isPreviewing,
@@ -283,6 +285,7 @@ export function decorateFlowchartEdges(
       edge.animated === animateThisEdge &&
       edge.data?.edgePattern === edgePattern &&
       edge.data?.animateEdges === animateThisEdge &&
+      edge.data?.highlightWidth === highlightWidth &&
       edge.data?.isHovered === isHovered &&
       edge.data?.isDimmed === isDimmed &&
       edge.data?.isFlowDimmed === isFlowDimmed &&
@@ -308,6 +311,7 @@ export function decorateFlowchartEdges(
         ...edge.data!,
         edgePattern,
         animateEdges: animateThisEdge,
+        highlightWidth,
         isHovered,
         isDimmed,
         isFlowDimmed,

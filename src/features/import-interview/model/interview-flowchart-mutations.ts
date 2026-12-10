@@ -1,18 +1,24 @@
 import type { Connection } from '@xyflow/react';
 import type { FlowchartOrientation } from '@/entities/interview';
-import { END_NODE_ID, type BuilderQuestion, type InterviewBuilderDraft } from './builder';
+import { END_NODE_ID, type InterviewBuilderDraft } from './builder';
 import {
   FLOWCHART_BOUNDARY_HEIGHT,
   FLOWCHART_BOUNDARY_WIDTH,
   FLOWCHART_QUESTION_HEIGHT,
   FLOWCHART_QUESTION_WIDTH,
   FLOWCHART_START_NODE_ID,
-  outgoingTargetIds,
   truncateLabel,
   type FlowchartNode,
   type FlowchartQuestionNode,
   type FlowchartSourceHandle,
 } from './interview-flowchart';
+import {
+  swapFlowchartQuestionsGraph,
+  swapQuestionsOrder,
+  wouldDraftCreateCycle,
+} from './interview-flowchart-swap';
+
+export { swapFlowchartQuestionsGraph, swapQuestionsOrder };
 
 export interface PendingEdgeChange {
   sourceId: string;
@@ -127,27 +133,12 @@ export function validateFlowchartConnection(
   };
 
   if (source !== FLOWCHART_START_NODE_ID && target !== END_NODE_ID) {
-    const nextDraft = applyFlowchartEdgeChange(draft, candidateChange);
-    const byId = new Map(nextDraft.questions.map((q) => [q.id, q] as const));
-    const visited = new Set<string>();
-    const stack: string[] = [target];
-    while (stack.length > 0) {
-      const cur = stack.pop()!;
-      if (cur === source) {
-        return {
-          ok: false,
-          reason: 'Koneksi ditolak: alur wawancara tidak boleh membentuk lingkaran (cycle).',
-        };
-      }
-      if (visited.has(cur)) continue;
-      visited.add(cur);
-      const q = byId.get(cur);
-      if (!q) continue;
-      for (const nextId of outgoingTargetIds(q)) {
-        if (nextId !== END_NODE_ID && !visited.has(nextId)) {
-          stack.push(nextId);
-        }
-      }
+    const candidateDraft = applyFlowchartEdgeChange(draft, candidateChange);
+    if (wouldDraftCreateCycle(candidateDraft)) {
+      return {
+        ok: false,
+        reason: 'Koneksi ditolak: alur wawancara tidak boleh membentuk lingkaran (cycle).',
+      };
     }
   }
 
@@ -189,28 +180,6 @@ export function applyFlowchartEdgeChange(
       return { ...q, negativeNext: change.targetId };
     }),
   };
-}
-
-/**
- * Swaps two questions' positions in `questions` while preserving IDs and routing targets.
- */
-export function swapQuestionsOrder(
-  questions: readonly BuilderQuestion[],
-  sourceId: string,
-  targetId: string,
-): BuilderQuestion[] {
-  const sourceIdx = questions.findIndex((q) => q.id === sourceId);
-  const targetIdx = questions.findIndex((q) => q.id === targetId);
-  if (sourceIdx === -1 || targetIdx === -1 || sourceIdx === targetIdx) {
-    return [...questions];
-  }
-
-  const next = [...questions];
-  const a = next[sourceIdx]!;
-  const b = next[targetIdx]!;
-  next[sourceIdx] = b;
-  next[targetIdx] = a;
-  return next;
 }
 
 /**

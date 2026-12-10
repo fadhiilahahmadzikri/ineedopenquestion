@@ -105,6 +105,7 @@ export interface InterviewBuilderDraft {
   flowchartArrowStyle?: FlowchartArrowStyle;
   flowchartEdgePattern?: FlowchartEdgePattern;
   flowchartAnimateEdges?: boolean;
+  flowchartHighlightWidth?: number;
   flowchartPositions?: FlowchartNodePositions;
   startId?: string;
   endId: string;
@@ -234,6 +235,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
   const flowchartArrowStyle = def.settings.flowchart?.arrowStyle;
   const flowchartEdgePattern = def.settings.flowchart?.edgePattern;
   const flowchartAnimateEdges = def.settings.flowchart?.animateEdges;
+  const flowchartHighlightWidth = def.settings.flowchart?.edgeHighlightWidth;
   const flowchartPositions = normalizeFlowchartPositions(def.settings.flowchart?.positions);
 
   return {
@@ -261,6 +263,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     ...(flowchartArrowStyle ? { flowchartArrowStyle } : {}),
     ...(flowchartEdgePattern ? { flowchartEdgePattern } : {}),
     ...(flowchartAnimateEdges !== undefined ? { flowchartAnimateEdges } : {}),
+    ...(flowchartHighlightWidth !== undefined ? { flowchartHighlightWidth } : {}),
     ...(flowchartPositions ? { flowchartPositions } : {}),
     startId: def.start,
     endId,
@@ -375,6 +378,9 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     ...(draft.flowchartEdgePattern ? { edgePattern: draft.flowchartEdgePattern } : {}),
     ...(draft.flowchartAnimateEdges !== undefined
       ? { animateEdges: draft.flowchartAnimateEdges }
+      : {}),
+    ...(draft.flowchartHighlightWidth !== undefined
+      ? { edgeHighlightWidth: draft.flowchartHighlightWidth }
       : {}),
     ...(normalizedPositions ? { positions: normalizedPositions } : {}),
   };

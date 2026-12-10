@@ -1,4 +1,5 @@
 import type { FlowchartNodeShape, FlowchartOrientation } from '@/entities/interview';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import type { FlowchartNodeViewMode } from '@/shared/hotkeys';
 import {
   createEmptyBuilderDraft,
@@ -18,6 +19,7 @@ import {
   resolveNonOverlappingPosition,
 } from './flowchart-layout-engine';
 import { FLOWCHART_START_NODE_ID, type FlowchartSourceHandle } from './interview-flowchart';
+import { swapFlowchartQuestionsGraph } from './interview-flowchart-mutations';
 
 export interface CreateVisualNodeInput {
   prompt: string;
@@ -50,6 +52,7 @@ export class CreateBlankWorkspaceUseCase {
       arrowStyle: 'orthogonal',
       edgePattern: 'dashed',
       animateEdges: true,
+      highlightWidth: FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_DEFAULT_PX,
     };
   }
 }
@@ -356,6 +359,40 @@ export class PatchFlowchartQuestionUseCase {
       draft: {
         ...current.draft,
         questions: patchBuilderQuestionAtIndex(current.draft.questions, idx, patch),
+      },
+    };
+  }
+}
+
+/**
+ * Use case swapping two selected question nodes across sequence numbering, entry point,
+ * DAG incoming/outgoing connections, and manual canvas coordinates without wiping other positions.
+ */
+export class SwapFlowchartQuestionsUseCase {
+  execute(
+    current: FlowchartWorkspaceSnapshot,
+    firstId: string,
+    secondId: string,
+    fallbackPositions?: Readonly<Record<string, { x: number; y: number }>>,
+  ): { ok: true; snapshot: FlowchartWorkspaceSnapshot } | { ok: false; reason: string } {
+    const swapped = swapFlowchartQuestionsGraph(current.draft, firstId, secondId);
+    if (!swapped.ok) return swapped;
+
+    const hasLockedPositions = Object.keys(current.positions).length > 0;
+    const posA = current.positions[firstId] ?? fallbackPositions?.[firstId];
+    const posB = current.positions[secondId] ?? fallbackPositions?.[secondId];
+    const nextPositions = { ...current.positions };
+    if (hasLockedPositions && posA && posB) {
+      nextPositions[firstId] = posB;
+      nextPositions[secondId] = posA;
+    }
+
+    return {
+      ok: true,
+      snapshot: {
+        ...current,
+        positions: nextPositions,
+        draft: swapped.draft,
       },
     };
   }

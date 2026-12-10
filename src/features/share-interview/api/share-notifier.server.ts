@@ -1,7 +1,18 @@
 import 'server-only';
+import { createElement } from 'react';
+import { render, toPlainText } from '@react-email/render';
 import { Resend } from 'resend';
-import { SHARE_LIMITS, type EmailOutboxKind } from '@/shared/config';
+import {
+  APP_PUBLIC_INFO,
+  SHARE_LIMITS,
+  type EmailOutboxKind,
+} from '@/shared/config';
 import { getServerEnv } from '@/shared/lib/env-server';
+import type { ShareNotificationSocialLink } from '../model/contracts';
+import {
+  buildShareInvitationCopy,
+  ShareInvitationEmail,
+} from '../ui/ShareInvitationEmail';
 
 export interface ShareNotificationPayload {
   toEmail: string;
@@ -10,6 +21,9 @@ export interface ShareNotificationPayload {
   sharedHubUrl: string;
   expiresInDays: number;
   idempotencyKey: string;
+  appOrigin?: string;
+  organizerName?: string;
+  socialLinks?: readonly ShareNotificationSocialLink[];
 }
 
 export type ShareNotificationResult =
@@ -20,69 +34,34 @@ export interface ShareNotifier {
   send(payload: ShareNotificationPayload): Promise<ShareNotificationResult>;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
 /**
- * Generates neutral Indonesian share email copy with zero interview title or owner identity leak.
+ * Renders the React Email invitation template with neutral interview-title privacy,
+ * organizer workspace branding, and conditional workspace social links.
  */
-export function buildShareNotificationEmail(payload: ShareNotificationPayload): {
+export async function buildShareNotificationEmail(payload: ShareNotificationPayload): Promise<{
   subject: string;
   html: string;
   text: string;
-} {
-  const isNewAccountInvite = payload.kind === 'clerk_invitation';
-  const subject = isNewAccountInvite
-    ? 'Undangan Wawancara Privat - open-question'
-    : 'Akses Wawancara Privat Baru - open-question';
+}> {
+  const { subject } = buildShareInvitationCopy({
+    kind: payload.kind,
+    expiresInDays: payload.expiresInDays,
+    organizerName: payload.organizerName,
+  });
 
-  const ctaLabel = isNewAccountInvite ? 'Buat Akun & Buka Wawancara' : 'Buka Wawancara';
-  const safeCtaLabel = escapeHtml(ctaLabel);
-  const safeActionUrl = escapeHtml(payload.actionUrl);
-  const safeHubUrl = escapeHtml(payload.sharedHubUrl);
+  const html = await render(
+    createElement(ShareInvitationEmail, {
+      kind: payload.kind,
+      actionUrl: payload.actionUrl,
+      sharedHubUrl: payload.sharedHubUrl,
+      expiresInDays: payload.expiresInDays,
+      appOrigin: payload.appOrigin ?? APP_PUBLIC_INFO.CANONICAL_ORIGIN,
+      organizerName: payload.organizerName,
+      socialLinks: payload.socialLinks,
+    }),
+  );
 
-  const introText = isNewAccountInvite
-    ? 'Anda diundang untuk mengikuti sesi wawancara suara privat di open-question. Masuk atau daftar menggunakan alamat email ini (bisa langsung dengan Google) untuk membuka tautan wawancara, tanpa perlu membuat workspace.'
-    : 'Akun email Anda baru saja diberi akses ke sesi wawancara suara privat di open-question. Masuk dengan alamat email ini untuk memulai wawancara.';
-
-  const expiryText = `Akses undangan berlaku selama ${payload.expiresInDays} hari sejak dikirim, kecuali dicabut lebih awal oleh penyelenggara.`;
-
-  const html = [
-    '<!doctype html>',
-    '<html lang="id">',
-    '<body style="margin:0;padding:24px;background:#0b0e14;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;">',
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background:#131722;border:1px solid #232836;border-radius:14px;padding:28px;">',
-    '<tr><td>',
-    '<p style="margin:0 0 12px;font-size:13px;font-weight:600;color:#93c5fd;">open-question</p>',
-    '<h1 style="margin:0 0 14px;font-size:20px;line-height:1.35;color:#ffffff;">Undangan Wawancara Privat</h1>',
-    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#d4d4d8;">${introText}</p>`,
-    '<p style="margin:22px 0;">',
-    `<a href="${safeActionUrl}" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#ffffff;color:#09090b;font-size:14px;font-weight:600;text-decoration:none;">${safeCtaLabel}</a>`,
-    '</p>',
-    `<p style="margin:0 0 10px;font-size:13px;line-height:1.5;color:#a1a1aa;">Jika Anda sudah masuk ke akun open-question, Anda juga dapat melihat daftar wawancara yang dibagikan di <a href="${safeHubUrl}" style="color:#93c5fd;text-decoration:underline;">Halaman Dibagikan</a>.</p>`,
-    `<p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#71717a;">${expiryText}</p>`,
-    '</td></tr>',
-    '</table>',
-    '</body>',
-    '</html>',
-  ].join('');
-
-  const text = [
-    'open-question - Undangan Wawancara Privat',
-    '',
-    introText,
-    '',
-    `${ctaLabel}: ${payload.actionUrl}`,
-    `Daftar wawancara dibagikan: ${payload.sharedHubUrl}`,
-    '',
-    expiryText,
-  ].join('\n');
+  const text = toPlainText(html);
 
   return { subject, html, text };
 }
@@ -99,14 +78,19 @@ class NoopShareNotifier implements ShareNotifier {
 class ResendShareNotifier implements ShareNotifier {
   private readonly client: Resend;
   private readonly fromAddress: string;
+  private readonly defaultAppOrigin: string;
 
-  constructor(apiKey: string, fromAddress: string) {
+  constructor(apiKey: string, fromAddress: string, defaultAppOrigin: string) {
     this.client = new Resend(apiKey);
     this.fromAddress = fromAddress;
+    this.defaultAppOrigin = defaultAppOrigin;
   }
 
   async send(payload: ShareNotificationPayload): Promise<ShareNotificationResult> {
-    const emailContent = buildShareNotificationEmail(payload);
+    const emailContent = await buildShareNotificationEmail({
+      ...payload,
+      appOrigin: payload.appOrigin ?? this.defaultAppOrigin,
+    });
     try {
       const { data, error } = await this.client.emails.send(
         {
@@ -154,7 +138,7 @@ export function createShareNotifierFromEnv(overrideMode?: 'provider' | 'noop'): 
   if (mode === 'noop' || !env.EMAIL_PROVIDER_API_KEY) {
     return new NoopShareNotifier();
   }
-  return new ResendShareNotifier(env.EMAIL_PROVIDER_API_KEY, env.EMAIL_FROM);
+  return new ResendShareNotifier(env.EMAIL_PROVIDER_API_KEY, env.EMAIL_FROM, env.APP_ORIGIN);
 }
 
 export function getShareExpiresDays(): number {

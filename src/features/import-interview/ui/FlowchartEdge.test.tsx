@@ -183,4 +183,68 @@ describe('FlowchartEdge rail patterns and animation + edge context menu', () => 
     fireEvent.click(negHitPath!);
     expect(onChooseBranch).toHaveBeenCalledWith('q_bin', 'negative');
   });
+
+  it('renders razor-thin default highlight halo and scales halo stroke cleanly with global highlightWidth', () => {
+    const defaultHover = render(
+      <ReactFlowProvider>
+        <svg>
+          <FlowchartQuestionEdge
+            id="edge:q1:next"
+            source="q1"
+            target="q2"
+            sourceX={0}
+            sourceY={40}
+            targetX={220}
+            targetY={40}
+            sourcePosition={Position.Right}
+            targetPosition={Position.Left}
+            animated={false}
+            data={{
+              sourceHandleKind: 'next',
+              strokeColor: '#38bdf8',
+              orientation: 'horizontal',
+              arrowStyle: 'orthogonal',
+              edgePattern: 'solid',
+              isHovered: true,
+            }}
+          />
+        </svg>
+      </ReactFlowProvider>,
+    );
+
+    const thinHalo = defaultHover.container.querySelector('.oq-edge-halo');
+    expect(thinHalo).toHaveAttribute('stroke-width', '3.6');
+    defaultHover.unmount();
+
+    const thickHover = render(
+      <ReactFlowProvider>
+        <svg>
+          <FlowchartQuestionEdge
+            id="edge:q1:next"
+            source="q1"
+            target="q2"
+            sourceX={0}
+            sourceY={40}
+            targetX={220}
+            targetY={40}
+            sourcePosition={Position.Right}
+            targetPosition={Position.Left}
+            animated={false}
+            data={{
+              sourceHandleKind: 'next',
+              strokeColor: '#38bdf8',
+              orientation: 'horizontal',
+              arrowStyle: 'orthogonal',
+              edgePattern: 'solid',
+              highlightWidth: 6,
+              isHovered: true,
+            }}
+          />
+        </svg>
+      </ReactFlowProvider>,
+    );
+
+    const wideHalo = thickHover.container.querySelector('.oq-edge-halo');
+    expect(wideHalo).toHaveAttribute('stroke-width', '6.8');
+  });
 });

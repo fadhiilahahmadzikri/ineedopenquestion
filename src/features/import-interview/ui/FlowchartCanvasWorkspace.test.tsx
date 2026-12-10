@@ -233,8 +233,11 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     vi.useFakeTimers();
 
     const createdAudios: Array<{
+      paused: boolean;
+      currentTime: number;
       onplaying: (() => void) | null;
       oncanplay: (() => void) | null;
+      ontimeupdate: (() => void) | null;
       onended: (() => void) | null;
       play: ReturnType<typeof vi.fn>;
       pause: ReturnType<typeof vi.fn>;
@@ -245,12 +248,17 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     class MockAudio {
       src: string;
       crossOrigin: string | null = null;
+      paused = false;
+      currentTime = 0;
       onplaying: (() => void) | null = null;
       oncanplay: (() => void) | null = null;
+      ontimeupdate: (() => void) | null = null;
       onended: (() => void) | null = null;
       onerror: (() => void) | null = null;
       play = vi.fn().mockResolvedValue(undefined);
-      pause = vi.fn();
+      pause = vi.fn(() => {
+        this.paused = true;
+      });
       load = vi.fn();
       removeAttribute = vi.fn();
       constructor(src: string) {
@@ -269,6 +277,7 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
         prompt: 'Pertanyaan dengan audio',
         helper: '',
         promptAudioUrl: 'https://drive.google.com/file/d/abc123def456/view',
+        promptAudioSrt: '1\n00:00:00,000 --> 00:00:03,000\nHalo pasien Indonesia',
         optional: false,
         maxAnswerSeconds: 60,
         next: 'q_branch',
@@ -295,23 +304,34 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Putar simulasi alur (Flow It)' }));
+    // Start Flow It directly via Header Navbar Play button
+    fireEvent.click(screen.getByRole('button', { name: 'Putar Flow It dari navbar' }));
+    expect(screen.getByRole('button', { name: 'Hentikan Flow It dari navbar' })).toBeInTheDocument();
 
-    // While loading_audio: top-right drawer + node card display "Memproses audio..." + shimmer
+    // While loading_audio: top-right drawer opens with Mascot stage + unwrapped canvas spectrum + "Memproses audio..."
     expect(screen.getAllByText('Memproses audio...').length).toBeGreaterThanOrEqual(2);
     const audioNodeCard = baseElement.querySelector(
       '[data-testid="flowchart-node-q_audio"]',
     ) as HTMLElement;
     expect(audioNodeCard.querySelector('.skeleton-shimmer')).not.toBeNull();
+    expect(baseElement.querySelector('[data-slot="retro-ghost-stage"]')).not.toBeNull();
+    const topSpectrum = baseElement.querySelector('[data-slot="flow-it-top-spectrum"]') as HTMLElement;
+    expect(topSpectrum).not.toBeNull();
+    expect(topSpectrum.tagName).toBe('CANVAS');
+    expect(topSpectrum.parentElement?.className).not.toContain('bg-[#0b1220]');
 
-    // When audio starts playing: active card replaces static "Suara" with inline AudioWaveform
+    // When audio starts playing: active card replaces static "Suara" with bare white spectrum canvas & Mascot speaks SRT
     act(() => {
+      createdAudios[0]!.currentTime = 0.25;
       createdAudios[0]!.onplaying?.();
+      createdAudios[0]!.ontimeupdate?.();
     });
     expect(screen.getByText('Memutar audio pertanyaan...')).toBeInTheDocument();
-    expect(
-      audioNodeCard.querySelector('[data-slot="node-inline-spectrum"]'),
-    ).not.toBeNull();
+    expect(screen.getByText('Halo')).toBeInTheDocument();
+    const inlineSpectrum = audioNodeCard.querySelector('[data-slot="node-inline-spectrum"]') as HTMLElement;
+    expect(inlineSpectrum).not.toBeNull();
+    expect(inlineSpectrum.tagName).toBe('CANVAS');
+    expect(inlineSpectrum.parentElement?.className).not.toContain('bg-[#0b1220]');
 
     // Advance into silent binary branch -> hides top-right spectrum drawer and shows "Pilih salah satu."
     act(() => {
@@ -394,6 +414,62 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     await user.click(screen.getByRole('button', { name: 'Urungkan' }));
     await waitFor(() => {
       expect(baseElement.querySelectorAll('.react-flow__node-question').length).toBe(5);
+    });
+  }, 30_000);
+
+  it('swaps 2 Shift-selected question nodes via Right-Click menu & top bar button with Undo recovery and adjusts global highlight thickness', async () => {
+    const user = userEvent.setup();
+    const swapDraft = createEmptyBuilderDraft();
+    swapDraft.title = 'Shift Swap Test';
+    swapDraft.startId = 'q1';
+    swapDraft.questions = [
+      { id: 'q1', type: 'open', prompt: 'Pertanyaan Awal', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'q2' },
+      { id: 'q2', type: 'open', prompt: 'Pertanyaan Tengah', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'q3' },
+      { id: 'q3', type: 'open', prompt: 'Pertanyaan Akhir', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: END_NODE_ID },
+    ];
+
+    const { baseElement } = render(
+      <InterviewFlowchartDialog
+        open
+        onOpenChange={vi.fn()}
+        interviewId="int_shift_swap_test"
+        draft={swapDraft}
+        onApplyDraft={vi.fn()}
+      />,
+    );
+
+    const q1Wrapper = baseElement.querySelector('.react-flow__node[data-id="q1"]') as HTMLElement;
+    const q3Wrapper = baseElement.querySelector('.react-flow__node[data-id="q3"]') as HTMLElement;
+    fireEvent.keyDown(window, { key: 'Shift', code: 'ShiftLeft', shiftKey: true });
+    fireEvent.click(q1Wrapper, { shiftKey: true });
+    fireEvent.click(q3Wrapper, { shiftKey: true });
+    fireEvent.keyUp(window, { key: 'Shift', code: 'ShiftLeft' });
+
+    const twoSelectedRegion = await screen.findByRole('region', { name: '2 node terpilih' });
+    expect(within(twoSelectedRegion).getByRole('button', { name: 'Tukar urutan dan posisi node terpilih' })).toBeInTheDocument();
+
+    // Right-clicking either selected card opens unified selection menu with SWAP
+    fireEvent.contextMenu(q3Wrapper, { clientX: 280, clientY: 200 });
+    const selectionMenu = await screen.findByRole('menu', { name: 'Menu seleksi node flowchart' });
+    await user.click(within(selectionMenu).getByRole('menuitem', { name: /Tukar Urutan & Posisi/i }));
+
+    await waitFor(() => {
+      const q3Card = baseElement.querySelector('[data-testid="flowchart-node-q3"]') as HTMLElement;
+      expect(within(q3Card).getByText('1')).toBeInTheDocument();
+    });
+
+    // Global highlight thickness slider updates setting + marks dirty
+    const highlightSlider = screen.getByLabelText('Ketebalan highlight panah');
+    fireEvent.change(highlightSlider, { target: { value: '6' } });
+    expect(screen.getByText('6 px')).toBeInTheDocument();
+
+    // Undo restores previous highlight + original node order step by step
+    await user.click(screen.getByRole('button', { name: 'Urungkan' }));
+    expect(screen.getByText('2 px')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Urungkan' }));
+    await waitFor(() => {
+      const q1Card = baseElement.querySelector('[data-testid="flowchart-node-q1"]') as HTMLElement;
+      expect(within(q1Card).getByText('1')).toBeInTheDocument();
     });
   }, 30_000);
 });

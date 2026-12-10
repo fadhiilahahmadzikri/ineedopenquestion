@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { downloadFlowchartPng, downloadFlowchartSvg } from '../lib/export-flowchart-image';
 import type { InterviewBuilderDraft } from './builder';
 import type { FlowchartWorkspaceSnapshot } from './flowchart-diff';
@@ -10,6 +11,7 @@ import {
   computeDraftFingerprint,
   hydrateInitialFlowchartWorkspace,
   markFlowchartStorageSynced,
+  normalizeFlowchartHighlightWidth,
   saveFlowchartWorkspaceToStorage,
 } from './flowchart-workspace-storage';
 import type { FlowchartEdge, FlowchartNode } from './interview-flowchart';
@@ -34,6 +36,8 @@ export function resolveInitialWorkspaceSeeds(params: {
     arrowStyle: initialDraft.flowchartArrowStyle ?? 'orthogonal',
     edgePattern: initialDraft.flowchartEdgePattern ?? 'dashed',
     animateEdges: initialDraft.flowchartAnimateEdges ?? true,
+    highlightWidth:
+      initialDraft.flowchartHighlightWidth ?? FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_DEFAULT_PX,
   };
 
   const seedArranged = computeArrangedFlowchartLayout(hydrated.draft, hydrated.orientation);
@@ -45,6 +49,7 @@ export function resolveInitialWorkspaceSeeds(params: {
     arrowStyle: hydrated.arrowStyle,
     edgePattern: hydrated.edgePattern,
     animateEdges: hydrated.animatedEdges,
+    highlightWidth: hydrated.highlightWidth,
   };
 
   const restoredDirtyOnInit =
@@ -54,7 +59,8 @@ export function resolveInitialWorkspaceSeeds(params: {
     initialSeedSnapshot.orientation !== initialBaselineSnapshot.orientation ||
     initialSeedSnapshot.arrowStyle !== initialBaselineSnapshot.arrowStyle ||
     initialSeedSnapshot.edgePattern !== initialBaselineSnapshot.edgePattern ||
-    initialSeedSnapshot.animateEdges !== initialBaselineSnapshot.animateEdges;
+    initialSeedSnapshot.animateEdges !== initialBaselineSnapshot.animateEdges ||
+    initialSeedSnapshot.highlightWidth !== initialBaselineSnapshot.highlightWidth;
 
   return {
     hydrated,
@@ -103,6 +109,7 @@ export function useFlowchartWorkspaceIo(params: {
       arrowStyle: activeSnapshot.arrowStyle,
       edgePattern: activeSnapshot.edgePattern,
       animatedEdges: activeSnapshot.animateEdges,
+      highlightWidth: normalizeFlowchartHighlightWidth(activeSnapshot.highlightWidth),
       positions: activeSnapshot.positions,
       nodeViewMode: viewPreferences?.nodeViewMode,
       canvasChromeMode: viewPreferences?.canvasChromeMode,
@@ -119,6 +126,7 @@ export function useFlowchartWorkspaceIo(params: {
       flowchartArrowStyle: activeSnapshot.arrowStyle,
       flowchartEdgePattern: activeSnapshot.edgePattern,
       flowchartAnimateEdges: activeSnapshot.animateEdges,
+      flowchartHighlightWidth: normalizeFlowchartHighlightWidth(activeSnapshot.highlightWidth),
       flowchartPositions: activeSnapshot.positions,
     };
     onCommitDraftToForm(syncedDraft);

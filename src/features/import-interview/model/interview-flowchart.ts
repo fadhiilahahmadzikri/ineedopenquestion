@@ -99,6 +99,7 @@ interface FlowchartEdgeData extends Record<string, unknown> {
   arrowStyle?: FlowchartArrowStyle;
   edgePattern?: FlowchartEdgePattern;
   animateEdges?: boolean;
+  highlightWidth?: number;
   disabled?: boolean;
   targetSlotIndex?: number;
   targetSlotCount?: number;

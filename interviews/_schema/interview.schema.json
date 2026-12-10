@@ -161,6 +161,11 @@
             "animateEdges": {
               "type": "boolean"
             },
+            "edgeHighlightWidth": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 8
+            },
             "positions": {
               "type": "object",
               "propertyNames": {

@@ -81,6 +81,7 @@ describe('flowchart-workspace-storage', () => {
     draft.flowchartArrowStyle = 'curved';
     draft.flowchartEdgePattern = 'solid';
     draft.flowchartAnimateEdges = false;
+    draft.flowchartHighlightWidth = 5;
     draft.flowchartPositions = { q1: { x: 50, y: 80 } };
 
     saveFlowchartWorkspaceToStorage(interviewId, {
@@ -88,6 +89,7 @@ describe('flowchart-workspace-storage', () => {
       arrowStyle: 'curved',
       edgePattern: 'solid',
       animatedEdges: false,
+      highlightWidth: 5,
       positions: { q1: { x: 50, y: 80 } },
       baselineFingerprint: computeDraftFingerprint(draft),
       draft: { ...draft, title: 'Diedit' },
@@ -99,6 +101,7 @@ describe('flowchart-workspace-storage', () => {
     expect(loaded?.orientation).toBe('vertical');
     expect(loaded?.edgePattern).toBe('solid');
     expect(loaded?.animatedEdges).toBe(false);
+    expect(loaded?.highlightWidth).toBe(5);
     expect(loaded?.positions).toEqual({ q1: { x: 50, y: 80 } });
 
     window.localStorage.setItem(buildFlowchartStorageKey('corrupt'), '{bad json');
