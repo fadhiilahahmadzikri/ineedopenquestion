@@ -33,6 +33,7 @@ interface ClaimedOutboxRow {
   expiresAt: Date | null;
   clerkInvitationId: string | null;
   interviewSlug: string;
+  interviewTitle: string;
   interviewStatus: 'draft' | 'published' | 'archived';
   interviewVisibility: 'public' | 'private';
   organizerName: string;
@@ -123,6 +124,7 @@ async function claimDueOutboxRows(options: ProcessOutboxOptions): Promise<Claime
         s.expires_at as "expiresAt",
         s.clerk_invitation_id as "clerkInvitationId",
         i.slug as "interviewSlug",
+        i.title as "interviewTitle",
         i.status as "interviewStatus",
         i.visibility as "interviewVisibility",
         w.name as "organizerName"
@@ -265,6 +267,7 @@ export async function processPendingOutboxUseCase(
       expiresInDays,
       idempotencyKey: `share:${row.interviewShareId}:round:${row.dispatchRound}`,
       appOrigin: normalizedOrigin,
+      interviewTitle: row.interviewTitle,
       organizerName: row.organizerName,
       socialLinks: socialLinksByTenant.get(row.tenantId) ?? [],
     });

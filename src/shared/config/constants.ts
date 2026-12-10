@@ -356,6 +356,7 @@ export const EMAIL_SOCIAL_PNG_LOGOS = {
 
 export const EMAIL_THEME_TOKENS = {
   FONT_STACK: 'Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' as const,
+  HERO_IMAGE_PATH: '/images/email/hero.jpg' as const,
   BG_OUTER: '#060911' as const,
   BG_CARD: '#12151f' as const,
   BORDER_STROKE: '#232836' as const,
@@ -364,6 +365,9 @@ export const EMAIL_THEME_TOKENS = {
   FG_MUTED: '#a1a1aa' as const,
   FG_CAPTION: '#71717a' as const,
   ACCENT_LINK: '#93c5fd' as const,
+  CTA_BG: '#2563eb' as const,
+  CTA_FG: '#ffffff' as const,
+  CTA_BORDER: '#3b82f6' as const,
   CONTAINER_MAX_WIDTH_PX: 640,
   HERO_WIDTH_PX: 592,
   HERO_HEIGHT_PX: 333,

@@ -227,4 +227,38 @@ describe('share-manage server use cases', () => {
     expect(invalidateLiveSessionCacheMock).toHaveBeenCalledWith('sess_active');
     expect(revokeClerkInvBestEffortMock).toHaveBeenCalledWith('inv_1');
   });
+
+  it('rejects resending private invitation when interview visibility is public', async () => {
+    getInterviewAccessTargetByIdMock.mockResolvedValueOnce({
+      id: 'int_1',
+      tenantId: 'org_1',
+      slug: 'survey',
+      title: 'Survey',
+      status: 'published',
+      visibility: 'public',
+    });
+    selectWhereLimitMock.mockResolvedValueOnce([
+      {
+        id: 'share_a',
+        email: 'baru@klinik.id',
+        status: 'invited',
+        lastNotifiedAt: null,
+      },
+    ]);
+
+    const res = await resendInterviewShareUseCase({
+      tenantScope: 'org_1',
+      actorUserId: 'user_owner',
+      interviewId: 'int_1',
+      shareId: 'share_a',
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.status).toBe(409);
+      expect(res.error.message).toContain('Publik');
+    }
+    expect(insertValuesMock).not.toHaveBeenCalled();
+    expect(scheduleOutboxDrainMock).not.toHaveBeenCalled();
+  });
 });

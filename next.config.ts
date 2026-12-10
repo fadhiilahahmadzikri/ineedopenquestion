@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/sessions/*/transcribe': ['./node_modules/ffmpeg-static/**/*'],
     '/api/admin/media/question-audio/srt': ['./node_modules/ffmpeg-static/**/*'],
+    '/api/cron/retention': ['./public/images/brand-icon.png', './public/images/email/**/*'],
+    '/api/admin/interviews/**': ['./public/images/brand-icon.png', './public/images/email/**/*'],
   },
   turbopack: {
     rules: {

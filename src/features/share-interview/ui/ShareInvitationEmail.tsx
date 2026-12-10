@@ -25,14 +25,22 @@ import {
 } from '@/shared/config';
 import type { ShareNotificationSocialLink } from '../model/contracts';
 
+export interface ShareInvitationEmailImageSrcs {
+  brandIconSrc?: string;
+  heroImageSrc?: string;
+  socialSrcByKey?: Partial<Record<SocialPlatformKey, string>>;
+}
+
 export interface ShareInvitationEmailProps {
   kind: EmailOutboxKind;
   actionUrl: string;
   sharedHubUrl: string;
   expiresInDays: number;
   appOrigin?: string;
+  interviewTitle?: string;
   organizerName?: string;
   socialLinks?: readonly ShareNotificationSocialLink[];
+  imageSrcs?: ShareInvitationEmailImageSrcs;
 }
 
 const SOCIAL_ROW_CHUNK_SIZE = 6;
@@ -50,6 +58,9 @@ const emailTailwindConfig: TailwindConfig = {
         'fg-muted': EMAIL_THEME_TOKENS.FG_MUTED,
         'fg-caption': EMAIL_THEME_TOKENS.FG_CAPTION,
         'accent-link': EMAIL_THEME_TOKENS.ACCENT_LINK,
+        'cta-bg': EMAIL_THEME_TOKENS.CTA_BG,
+        'cta-fg': EMAIL_THEME_TOKENS.CTA_FG,
+        'cta-border': EMAIL_THEME_TOKENS.CTA_BORDER,
       },
       fontFamily: {
         sans: ['Geist', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
@@ -100,56 +111,60 @@ function chunkSocialLinks<T>(items: readonly T[], chunkSize: number): T[][] {
 }
 
 /**
- * Resolves static localized subject and narrative copy for private interview share notifications
- * without exposing private interview titles or question prompts.
+ * Resolves concise Indonesian copy focused on the interview title and organizer context.
  */
 export function buildShareInvitationCopy(params: {
   kind: EmailOutboxKind;
   expiresInDays: number;
+  interviewTitle?: string;
   organizerName?: string;
 }) {
   const isNewAccountInvite = params.kind === 'clerk_invitation';
+  const cleanTitle = params.interviewTitle?.trim() || undefined;
   const cleanOrganizer = params.organizerName?.trim() || undefined;
-  const subject = isNewAccountInvite
-    ? `Undangan Wawancara Privat - ${APP_PUBLIC_INFO.APP_NAME}`
-    : `Akses Wawancara Privat Baru - ${APP_PUBLIC_INFO.APP_NAME}`;
 
-  const previewText = cleanOrganizer
-    ? `${cleanOrganizer} mengundang Anda untuk mengikuti sesi wawancara suara privat di ${APP_PUBLIC_INFO.APP_NAME}.`
-    : `Anda diundang untuk mengikuti sesi wawancara suara privat di ${APP_PUBLIC_INFO.APP_NAME}.`;
+  const subject = cleanTitle
+    ? `${cleanTitle} - ${APP_PUBLIC_INFO.APP_NAME}`
+    : isNewAccountInvite
+      ? `Undangan Wawancara - ${APP_PUBLIC_INFO.APP_NAME}`
+      : `Akses Wawancara Privat - ${APP_PUBLIC_INFO.APP_NAME}`;
 
-  const headline = isNewAccountInvite ? 'UNDANGAN WAWANCARA' : 'AKSES WAWANCARA BARU';
+  const headline = cleanTitle ?? 'Undangan Wawancara';
+  const previewText =
+    cleanOrganizer && cleanTitle
+      ? `${cleanOrganizer} mengundang Anda ke ${cleanTitle}.`
+      : cleanTitle
+        ? `Undangan wawancara ${cleanTitle} di ${APP_PUBLIC_INFO.APP_NAME}.`
+        : cleanOrganizer
+          ? `${cleanOrganizer} mengundang Anda untuk mengikuti wawancara di ${APP_PUBLIC_INFO.APP_NAME}.`
+          : `Undangan mengikuti sesi wawancara suara di ${APP_PUBLIC_INFO.APP_NAME}.`;
+
   const ctaLabel = isNewAccountInvite ? 'Buat Akun & Buka Wawancara' : 'Buka Wawancara';
 
-  const introPrimary = isNewAccountInvite
-    ? cleanOrganizer
-      ? `${cleanOrganizer} mengundang Anda untuk mengikuti sesi wawancara suara privat di ${APP_PUBLIC_INFO.APP_NAME}. Masuk atau daftar menggunakan alamat email ini (bisa langsung dengan Google) untuk membuka tautan wawancara, tanpa perlu membuat workspace.`
-      : `Anda diundang untuk mengikuti sesi wawancara suara privat di ${APP_PUBLIC_INFO.APP_NAME}. Masuk atau daftar menggunakan alamat email ini (bisa langsung dengan Google) untuk membuka tautan wawancara, tanpa perlu membuat workspace.`
-    : cleanOrganizer
-      ? `${cleanOrganizer} baru saja memberi Anda akses ke sesi wawancara suara privat di ${APP_PUBLIC_INFO.APP_NAME}. Masuk dengan alamat email ini untuk memulai wawancara.`
-      : `Akun email Anda baru saja diberi akses ke sesi wawancara suara privat di ${APP_PUBLIC_INFO.APP_NAME}. Masuk dengan alamat email ini untuk memulai wawancara.`;
+  const leadInvite = cleanOrganizer
+    ? `${cleanOrganizer} mengundang Anda untuk mengikuti sesi wawancara ini.`
+    : 'Anda diundang untuk mengikuti sesi wawancara ini.';
 
-  const ignoreNotice =
-    'Jika Anda tidak merasa mengenal undangan ini, Anda dapat mengabaikan email ini dengan aman.';
-  const expiryText = `Akses undangan berlaku selama ${params.expiresInDays} hari sejak dikirim, kecuali dicabut lebih awal oleh penyelenggara.`;
-  const productSummary = `${APP_PUBLIC_INFO.APP_NAME} adalah platform wawancara suara untuk penelitian dan dokumentasi terstruktur dengan transkripsi otomatis dan arsip aman.`;
+  const leadInstruction = isNewAccountInvite
+    ? 'Masuk atau daftar dengan email ini (termasuk Google) tanpa perlu membuat workspace.'
+    : 'Masuk dengan email ini untuk memulai wawancara.';
+
+  const productSummary = `${APP_PUBLIC_INFO.APP_NAME}, platform wawancara suara terstruktur.`;
 
   return {
     subject,
     previewText,
     headline,
     ctaLabel,
-    cleanOrganizer,
-    introPrimary,
-    ignoreNotice,
-    expiryText,
+    introSummary: `${leadInvite} ${leadInstruction}`,
     productSummary,
+    expiresInDays: params.expiresInDays,
   };
 }
 
 /**
- * React Email invitation template modeled after the Dither editorial structure,
- * themed in open-question dark obsidian palette with conditional workspace social links.
+ * Minimal React Email invitation component modeled after the Dither layout
+ * with dark obsidian palette tokens, interview title header, and conditional social links.
  */
 export function ShareInvitationEmail({
   kind,
@@ -157,16 +172,24 @@ export function ShareInvitationEmail({
   sharedHubUrl,
   expiresInDays,
   appOrigin,
+  interviewTitle,
   organizerName,
   socialLinks = [],
+  imageSrcs,
 }: ShareInvitationEmailProps) {
   const origin = normalizeHttpOrigin(appOrigin);
-  const brandIconSrc = `${origin}${APP_PUBLIC_INFO.BRAND_ICON_PATH}`;
-  const heroImageSrc = `${origin}${APP_PUBLIC_INFO.OG_IMAGE_PATH}`;
+  const brandIconSrc = imageSrcs?.brandIconSrc ?? `${origin}${APP_PUBLIC_INFO.BRAND_ICON_PATH}`;
+  const heroImageSrc = imageSrcs?.heroImageSrc ?? `${origin}${EMAIL_THEME_TOKENS.HERO_IMAGE_PATH}`;
   const privacyUrl = `${origin}${PAGE_ROUTES.PRIVACY}`;
   const termsUrl = `${origin}${PAGE_ROUTES.TERMS}`;
 
-  const copy = buildShareInvitationCopy({ kind, expiresInDays, organizerName });
+  const copy = buildShareInvitationCopy({
+    kind,
+    expiresInDays,
+    interviewTitle,
+    organizerName,
+  });
+
   const validSocialLinks = socialLinks
     .map((item) => {
       const safeUrl = resolveSafeHttpUrl(item.url);
@@ -184,8 +207,8 @@ export function ShareInvitationEmail({
     <Tailwind config={emailTailwindConfig}>
       <Html lang="id" dir="ltr">
         <Head>
-          <meta name="color-scheme" content="dark" />
-          <meta name="supported-color-schemes" content="dark" />
+          <meta name="color-scheme" content="light dark" />
+          <meta name="supported-color-schemes" content="light dark" />
           <title>{copy.subject}</title>
         </Head>
 
@@ -198,7 +221,10 @@ export function ShareInvitationEmail({
             fontFamily: EMAIL_THEME_TOKENS.FONT_STACK,
           }}
         >
-          <Section className="bg-outer px-3 py-6" style={{ backgroundColor: EMAIL_THEME_TOKENS.BG_OUTER }}>
+          <Section
+            className="bg-outer px-3 py-6"
+            style={{ backgroundColor: EMAIL_THEME_TOKENS.BG_OUTER }}
+          >
             <Container
               className="bg-card mx-auto max-w-[640px] rounded-xl border border-stroke"
               style={{
@@ -207,7 +233,7 @@ export function ShareInvitationEmail({
                 maxWidth: `${EMAIL_THEME_TOKENS.CONTAINER_MAX_WIDTH_PX}px`,
               }}
             >
-              {/* Brand Mark Header */}
+              {/* Brand Mark */}
               <Section className="px-5 py-6">
                 <Row align="left">
                   <Column className="w-[32px] align-middle">
@@ -220,74 +246,61 @@ export function ShareInvitationEmail({
                     />
                   </Column>
                   <Column className="pl-3 align-middle">
-                    <Text className="m-0 text-[14px] font-semibold tracking-tight text-fg-primary font-sans">
+                    <Text className="m-0 font-sans text-[14px] font-semibold tracking-tight text-fg-primary">
                       {APP_PUBLIC_INFO.APP_NAME}
                     </Text>
                   </Column>
                 </Row>
               </Section>
 
-              {/* Editorial Hero Visual */}
+              {/* Compact Hero Visual */}
               <Section className="px-5">
                 <Img
                   src={heroImageSrc}
-                  alt={APP_PUBLIC_INFO.OG_IMAGE_ALT}
+                  alt={APP_PUBLIC_INFO.APP_NAME}
                   width={EMAIL_THEME_TOKENS.HERO_WIDTH_PX}
                   height={EMAIL_THEME_TOKENS.HERO_HEIGHT_PX}
                   className="block h-auto w-full max-w-[592px] rounded-lg"
                 />
               </Section>
 
-              {/* Core Invitation Copy & CTA */}
+              {/* Core Interview Title Header & Essentials */}
               <Section className="px-5 py-10">
-                <Section className="mb-8">
-                  <Text
-                    className="m-0 font-sans text-[30px] leading-[1.12] font-bold uppercase tracking-tight text-fg-primary"
-                    style={{ color: EMAIL_THEME_TOKENS.FG_PRIMARY }}
-                  >
-                    {copy.headline}
-                  </Text>
-
-                  {copy.cleanOrganizer ? (
-                    <Text
-                      className="m-0 mt-3 font-sans text-[13px] font-medium text-accent-link"
-                      style={{ color: EMAIL_THEME_TOKENS.ACCENT_LINK }}
-                    >
-                      {`Penyelenggara: ${copy.cleanOrganizer}`}
-                    </Text>
-                  ) : null}
-
-                  <Text
-                    className="m-0 mt-4 font-sans text-[14px] leading-[22px] text-fg-secondary"
-                    style={{ color: EMAIL_THEME_TOKENS.FG_SECONDARY }}
-                  >
-                    {copy.introPrimary}
-                  </Text>
-
-                  <Text
-                    className="m-0 mt-4 font-sans text-[13px] leading-[20px] text-fg-caption"
-                    style={{ color: EMAIL_THEME_TOKENS.FG_CAPTION }}
-                  >
-                    {copy.ignoreNotice}
-                  </Text>
-                </Section>
-
-                <Button
-                  href={actionUrl}
-                  className="bg-fg-primary text-outer inline-block rounded-lg px-5 py-3.5 text-center font-sans text-[15px] font-semibold no-underline"
-                  style={{
-                    backgroundColor: EMAIL_THEME_TOKENS.FG_PRIMARY,
-                    color: EMAIL_THEME_TOKENS.BG_OUTER,
-                  }}
+                <Text
+                  className="m-0 font-sans text-[28px] leading-[1.18] font-bold tracking-tight text-fg-primary"
+                  style={{ color: EMAIL_THEME_TOKENS.FG_PRIMARY }}
                 >
-                  {copy.ctaLabel}
-                </Button>
+                  {copy.headline}
+                </Text>
 
                 <Text
-                  className="m-0 mt-7 font-sans text-[13px] leading-[20px] text-fg-muted"
+                  className="m-0 mt-4 font-sans text-[14px] leading-[22px] text-fg-secondary"
+                  style={{ color: EMAIL_THEME_TOKENS.FG_SECONDARY }}
+                >
+                  {copy.introSummary}
+                </Text>
+
+                <Section className="mt-7">
+                  <Button
+                    href={actionUrl}
+                    className="bg-cta-bg text-cta-fg border border-cta-border inline-block rounded-lg px-5 py-3.5 text-center font-sans text-[15px] font-semibold no-underline"
+                    style={{
+                      backgroundColor: EMAIL_THEME_TOKENS.CTA_BG,
+                      borderColor: EMAIL_THEME_TOKENS.CTA_BORDER,
+                      borderStyle: 'solid',
+                      borderWidth: '1px',
+                      color: EMAIL_THEME_TOKENS.CTA_FG,
+                    }}
+                  >
+                    {copy.ctaLabel}
+                  </Button>
+                </Section>
+
+                <Text
+                  className="m-0 mt-6 font-sans text-[12px] leading-[18px] text-fg-muted"
                   style={{ color: EMAIL_THEME_TOKENS.FG_MUTED }}
                 >
-                  {`Jika Anda sudah masuk ke akun ${APP_PUBLIC_INFO.APP_NAME}, Anda juga dapat melihat daftar wawancara yang dibagikan di `}
+                  {'Atau buka lewat '}
                   <Link
                     href={sharedHubUrl}
                     className="text-accent-link underline"
@@ -295,33 +308,30 @@ export function ShareInvitationEmail({
                   >
                     Halaman Dibagikan
                   </Link>
-                  .
-                </Text>
-
-                <Text
-                  className="m-0 mt-3 font-sans text-[12px] leading-[18px] text-fg-caption"
-                  style={{ color: EMAIL_THEME_TOKENS.FG_CAPTION }}
-                >
-                  {copy.expiryText}
+                  {` · Berlaku ${copy.expiresInDays} hari.`}
                 </Text>
               </Section>
 
               {/* Footer & Conditional Workspace Social Links */}
               <Section
-                className="border-t border-stroke px-5 py-10"
+                className="border-t border-stroke px-5 py-8"
                 style={{ borderColor: EMAIL_THEME_TOKENS.BORDER_STROKE }}
               >
                 <Text
-                  className="m-0 max-w-[440px] font-sans text-[13px] leading-[20px] text-fg-secondary"
+                  className="m-0 font-sans text-[13px] leading-[20px] text-fg-secondary"
                   style={{ color: EMAIL_THEME_TOKENS.FG_SECONDARY }}
                 >
                   {copy.productSummary}
                 </Text>
 
                 {socialRows.length > 0 ? (
-                  <Section align="left" className="mt-6">
+                  <Section align="left" className="mt-5">
                     {socialRows.map((rowItems, rowIndex) => (
-                      <Row key={`social-row-${rowIndex}`} align="left" className={rowIndex > 0 ? 'mt-3' : undefined}>
+                      <Row
+                        key={`social-row-${rowIndex}`}
+                        align="left"
+                        className={rowIndex > 0 ? 'mt-3' : undefined}
+                      >
                         {rowItems.map((item, colIndex) => (
                           <Column
                             key={`${item.platformKey}-${colIndex}`}
@@ -333,7 +343,10 @@ export function ShareInvitationEmail({
                               className="inline-block no-underline"
                             >
                               <Img
-                                src={resolveSocialPngSrc(origin, item.platformKey)}
+                                src={
+                                  imageSrcs?.socialSrcByKey?.[item.platformKey] ??
+                                  resolveSocialPngSrc(origin, item.platformKey)
+                                }
                                 alt={item.title}
                                 width={EMAIL_THEME_TOKENS.SOCIAL_ICON_DISPLAY_PX}
                                 height={EMAIL_THEME_TOKENS.SOCIAL_ICON_DISPLAY_PX}
@@ -348,7 +361,7 @@ export function ShareInvitationEmail({
                 ) : null}
 
                 <Row align="left">
-                  <Column className="w-full pt-6 align-top">
+                  <Column className="w-full pt-5 align-top">
                     <Text
                       className="m-0 font-sans text-[11px] leading-[18px] text-fg-muted"
                       style={{ color: EMAIL_THEME_TOKENS.FG_MUTED }}
@@ -361,30 +374,21 @@ export function ShareInvitationEmail({
                       >
                         {APP_PUBLIC_INFO.SUPPORT_EMAIL}
                       </Link>
-                    </Text>
-                  </Column>
-                </Row>
-
-                <Row align="left">
-                  <Column className="w-full pt-3 align-top">
-                    <Text
-                      className="m-0 font-sans text-[11px] leading-[18px] text-fg-caption"
-                      style={{ color: EMAIL_THEME_TOKENS.FG_CAPTION }}
-                    >
+                      {' · '}
                       <Link
                         href={privacyUrl}
                         className="text-fg-caption underline"
                         style={{ color: EMAIL_THEME_TOKENS.FG_CAPTION }}
                       >
-                        Kebijakan Privasi
+                        Privasi
                       </Link>
-                      {'  ·  '}
+                      {' · '}
                       <Link
                         href={termsUrl}
                         className="text-fg-caption underline"
                         style={{ color: EMAIL_THEME_TOKENS.FG_CAPTION }}
                       >
-                        Ketentuan Layanan
+                        Ketentuan
                       </Link>
                     </Text>
                   </Column>
@@ -404,6 +408,7 @@ ShareInvitationEmail.PreviewProps = {
   sharedHubUrl: `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}${PAGE_ROUTES.SHARED}`,
   expiresInDays: 14,
   appOrigin: APP_PUBLIC_INFO.CANONICAL_ORIGIN,
+  interviewTitle: 'Just Asking About Healthcare Experiences',
   organizerName: 'Klinik Sentosa',
   socialLinks: [
     {

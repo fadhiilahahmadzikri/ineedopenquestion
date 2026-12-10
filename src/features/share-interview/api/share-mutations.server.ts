@@ -277,6 +277,24 @@ export async function resendInterviewShareUseCase(input: {
       ),
     );
   }
+  if (target.status !== 'published') {
+    return err(
+      appError(
+        ERROR_CODES.CONFLICT,
+        'Wawancara belum berstatus Terbit. Terbitkan wawancara untuk mengirim ulang undangan privat.',
+        409,
+      ),
+    );
+  }
+  if (target.visibility !== 'private') {
+    return err(
+      appError(
+        ERROR_CODES.CONFLICT,
+        'Wawancara sedang berstatus Publik. Ubah visibilitas ke Privat terlebih dahulu untuk mengirim ulang undangan.',
+        409,
+      ),
+    );
+  }
 
   const now = new Date();
   if (
@@ -343,9 +361,7 @@ export async function resendInterviewShareUseCase(input: {
     });
   });
 
-  if (target.visibility === 'private' && target.status === 'published') {
-    scheduleOutboxDrain({ shareIds: [share.id] });
-  }
+  scheduleOutboxDrain({ shareIds: [share.id] });
 
   return ok({
     queued: true,

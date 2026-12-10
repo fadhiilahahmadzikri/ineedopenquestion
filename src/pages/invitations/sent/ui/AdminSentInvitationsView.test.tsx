@@ -118,4 +118,28 @@ describe('AdminSentInvitationsView', () => {
       expect(revokeMock).toHaveBeenCalledWith('int_1', 'share_1');
     });
   });
+
+  it('disables resending on public interviews so emails are not queued silently', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <AdminSentInvitationsView
+          overview={{
+            ...sampleOverview,
+            items: [{ ...sampleOverview.items[0]!, interviewVisibility: 'public' }],
+          }}
+          interviews={[{ id: 'int_1', title: 'Evaluasi Pasien Rawat Jalan' }]}
+          initialFilters={{ tenantId: 'org_1' }}
+          showTenantColumn={false}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Aksi untuk budi@contoh.id' }));
+    const resendItem = await screen.findByRole('menuitem', {
+      name: 'Kirim ulang (khusus mode Privat)',
+    });
+    expect(resendItem).toHaveAttribute('aria-disabled', 'true');
+    expect(resendMock).not.toHaveBeenCalled();
+  });
 });

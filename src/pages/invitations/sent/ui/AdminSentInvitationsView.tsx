@@ -204,7 +204,12 @@ export function AdminSentInvitationsView({
     (tenants && tenants.length > 0 && tenantValue !== ALL_VALUE ? 1 : 0);
 
   const hasAnyFilter = Boolean(queryText.trim()) || activeFacetCount > 0;
-  const hasActivePendingShares = overview.items.some((i) => i.status !== 'revoked');
+  const hasActivePendingShares = overview.items.some(
+    (i) =>
+      i.status !== 'revoked' &&
+      i.interviewVisibility === 'private' &&
+      i.interviewStatus === 'published',
+  );
   const resendQuotaExhausted = overview.dailyResendRemaining <= 0 && hasActivePendingShares;
   const currentSearchParams = new URLSearchParams(searchParams?.toString() ?? '');
 

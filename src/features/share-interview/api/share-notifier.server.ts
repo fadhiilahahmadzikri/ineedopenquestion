@@ -1,9 +1,14 @@
 import 'server-only';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createElement } from 'react';
 import { render, toPlainText } from '@react-email/render';
-import { Resend } from 'resend';
+import { Resend, type Attachment } from 'resend';
+import type { SocialPlatformKey } from '@/entities/social-link';
 import {
   APP_PUBLIC_INFO,
+  EMAIL_SOCIAL_PNG_LOGOS,
+  EMAIL_THEME_TOKENS,
   SHARE_LIMITS,
   type EmailOutboxKind,
 } from '@/shared/config';
@@ -12,6 +17,7 @@ import type { ShareNotificationSocialLink } from '../model/contracts';
 import {
   buildShareInvitationCopy,
   ShareInvitationEmail,
+  type ShareInvitationEmailImageSrcs,
 } from '../ui/ShareInvitationEmail';
 
 export interface ShareNotificationPayload {
@@ -22,8 +28,10 @@ export interface ShareNotificationPayload {
   expiresInDays: number;
   idempotencyKey: string;
   appOrigin?: string;
+  interviewTitle?: string;
   organizerName?: string;
   socialLinks?: readonly ShareNotificationSocialLink[];
+  inlineImages?: boolean;
 }
 
 export type ShareNotificationResult =
@@ -34,20 +42,113 @@ export interface ShareNotifier {
   send(payload: ShareNotificationPayload): Promise<ShareNotificationResult>;
 }
 
+const publicAssetBufferCache = new Map<string, Buffer | null>();
+
+function readPublicAssetCached(publicRelativePath: string): Buffer | null {
+  const normalized = publicRelativePath.replace(/^\//, '');
+  if (publicAssetBufferCache.has(normalized)) {
+    return publicAssetBufferCache.get(normalized) ?? null;
+  }
+  const absPath = path.resolve(process.cwd(), 'public', normalized);
+  try {
+    const data = fs.readFileSync(absPath);
+    publicAssetBufferCache.set(normalized, data);
+    return data;
+  } catch {
+    publicAssetBufferCache.set(normalized, null);
+    return null;
+  }
+}
+
+function buildInlineMedia(socialLinks: readonly ShareNotificationSocialLink[] | undefined): {
+  imageSrcs: ShareInvitationEmailImageSrcs;
+  attachments: Attachment[];
+} {
+  const imageSrcs: ShareInvitationEmailImageSrcs = {};
+  const attachments: Attachment[] = [];
+
+  const brandBuf = readPublicAssetCached(APP_PUBLIC_INFO.BRAND_ICON_PATH);
+  if (brandBuf) {
+    const contentId = 'oq-brand-icon';
+    imageSrcs.brandIconSrc = `cid:${contentId}`;
+    attachments.push({
+      content: brandBuf,
+      filename: 'brand-icon.png',
+      contentType: 'image/png',
+      contentId,
+    });
+  }
+
+  const heroBuf = readPublicAssetCached(EMAIL_THEME_TOKENS.HERO_IMAGE_PATH);
+  if (heroBuf) {
+    const contentId = 'oq-hero-banner';
+    imageSrcs.heroImageSrc = `cid:${contentId}`;
+    attachments.push({
+      content: heroBuf,
+      filename: 'hero.jpg',
+      contentType: 'image/jpeg',
+      contentId,
+    });
+  }
+
+  if (socialLinks && socialLinks.length > 0) {
+    const socialSrcByKey: Partial<Record<SocialPlatformKey, string>> = {};
+    const seenKeys = new Set<SocialPlatformKey>();
+    for (const item of socialLinks) {
+      if (seenKeys.has(item.platformKey)) continue;
+      let isSafeHttp = false;
+      try {
+        const parsed = new URL(item.url.trim());
+        isSafeHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch {
+        isSafeHttp = false;
+      }
+      if (!isSafeHttp) continue;
+      seenKeys.add(item.platformKey);
+
+      const relPath =
+        EMAIL_SOCIAL_PNG_LOGOS[item.platformKey] ?? EMAIL_SOCIAL_PNG_LOGOS.website;
+      const socialBuf = readPublicAssetCached(relPath);
+      if (!socialBuf) continue;
+
+      const contentId = `oq-social-${item.platformKey}`;
+      socialSrcByKey[item.platformKey] = `cid:${contentId}`;
+      attachments.push({
+        content: socialBuf,
+        filename: `${item.platformKey}.png`,
+        contentType: 'image/png',
+        contentId,
+      });
+    }
+    if (Object.keys(socialSrcByKey).length > 0) {
+      imageSrcs.socialSrcByKey = socialSrcByKey;
+    }
+  }
+
+  return { imageSrcs, attachments };
+}
+
 /**
- * Renders the React Email invitation template with neutral interview-title privacy,
- * organizer workspace branding, and conditional workspace social links.
+ * Renders the React Email invitation template with interview-title header,
+ * inline CID attachments (so Gmail renders images immediately), and conditional DB socials.
  */
 export async function buildShareNotificationEmail(payload: ShareNotificationPayload): Promise<{
   subject: string;
   html: string;
   text: string;
+  attachments: Attachment[];
 }> {
   const { subject } = buildShareInvitationCopy({
     kind: payload.kind,
     expiresInDays: payload.expiresInDays,
+    interviewTitle: payload.interviewTitle,
     organizerName: payload.organizerName,
   });
+
+  const useInlineCid = payload.inlineImages !== false;
+  const media = useInlineCid
+    ? buildInlineMedia(payload.socialLinks)
+    : { imageSrcs: undefined, attachments: [] };
 
   const html = await render(
     createElement(ShareInvitationEmail, {
@@ -56,14 +157,16 @@ export async function buildShareNotificationEmail(payload: ShareNotificationPayl
       sharedHubUrl: payload.sharedHubUrl,
       expiresInDays: payload.expiresInDays,
       appOrigin: payload.appOrigin ?? APP_PUBLIC_INFO.CANONICAL_ORIGIN,
+      interviewTitle: payload.interviewTitle,
       organizerName: payload.organizerName,
       socialLinks: payload.socialLinks,
+      imageSrcs: media.imageSrcs,
     }),
   );
 
   const text = toPlainText(html);
 
-  return { subject, html, text };
+  return { subject, html, text, attachments: media.attachments };
 }
 
 class NoopShareNotifier implements ShareNotifier {
@@ -90,6 +193,7 @@ class ResendShareNotifier implements ShareNotifier {
     const emailContent = await buildShareNotificationEmail({
       ...payload,
       appOrigin: payload.appOrigin ?? this.defaultAppOrigin,
+      inlineImages: payload.inlineImages ?? true,
     });
     try {
       const { data, error } = await this.client.emails.send(
@@ -99,6 +203,9 @@ class ResendShareNotifier implements ShareNotifier {
           subject: emailContent.subject,
           html: emailContent.html,
           text: emailContent.text,
+          ...(emailContent.attachments.length > 0
+            ? { attachments: emailContent.attachments }
+            : {}),
         },
         { idempotencyKey: payload.idempotencyKey },
       );

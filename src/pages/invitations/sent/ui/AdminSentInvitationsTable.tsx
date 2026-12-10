@@ -8,7 +8,7 @@ import {
   RefreshCwIcon,
 } from 'lucide-react';
 import {
-  getResendCooldownLabel,
+  getSentInvitationResendState,
   resolveShareDisplayStatus,
   type SentInvitationListItem,
   type SentInvitationsOverview,
@@ -107,13 +107,15 @@ export function AdminSentInvitationsTable({
         <TableBody>
           {overview.items.map((item) => {
             const statusBadge = resolveShareDisplayStatus(item);
-            const cooldown = getResendCooldownLabel(item.resendAvailableAt);
             const canMutate = item.status !== 'revoked';
-            const canResend =
-              canMutate &&
-              overview.dailyResendRemaining > 0 &&
-              !cooldown.onCooldown &&
-              resendingShareId !== item.shareId;
+            const resendState = getSentInvitationResendState({
+              status: item.status,
+              interviewStatus: item.interviewStatus,
+              interviewVisibility: item.interviewVisibility,
+              resendAvailableAt: item.resendAvailableAt,
+              dailyResendRemaining: overview.dailyResendRemaining,
+              isResending: resendingShareId === item.shareId,
+            });
 
             return (
               <TableRow key={item.shareId} className="group/table-row">
@@ -202,11 +204,11 @@ export function AdminSentInvitationsTable({
                         <>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            disabled={!canResend}
+                            disabled={!resendState.canResend}
                             icon={<RefreshCwIcon aria-hidden="true" />}
                             onAsyncClick={() => onResend(item)}
                           >
-                            {cooldown.label}
+                            {resendState.label}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             variant="destructive"

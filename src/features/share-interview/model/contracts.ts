@@ -221,3 +221,36 @@ export function getResendCooldownLabel(resendAvailableAt: string | null): {
   const minutesLeft = Math.max(1, Math.ceil(diffMs / 60_000));
   return { onCooldown: true, label: `Kirim ulang (tunggu ${minutesLeft} mnt)` };
 }
+
+export function getSentInvitationResendState(input: {
+  status: InterviewShareStatus;
+  interviewStatus: 'draft' | 'published' | 'archived';
+  interviewVisibility: InterviewVisibility;
+  resendAvailableAt: string | null;
+  dailyResendRemaining: number;
+  isResending: boolean;
+}): {
+  canResend: boolean;
+  label: string;
+} {
+  if (input.status === 'revoked') {
+    return { canResend: false, label: 'Akses dicabut' };
+  }
+  if (input.interviewStatus !== 'published') {
+    return { canResend: false, label: 'Kirim ulang (wawancara belum Terbit)' };
+  }
+  if (input.interviewVisibility !== 'private') {
+    return { canResend: false, label: 'Kirim ulang (khusus mode Privat)' };
+  }
+  if (input.dailyResendRemaining <= 0) {
+    return { canResend: false, label: 'Kirim ulang (kuota harian penuh)' };
+  }
+  const cooldown = getResendCooldownLabel(input.resendAvailableAt);
+  if (cooldown.onCooldown) {
+    return { canResend: false, label: cooldown.label };
+  }
+  return {
+    canResend: !input.isResending,
+    label: cooldown.label,
+  };
+}
