@@ -458,14 +458,20 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       expect(within(q3Card).getByText('1')).toBeInTheDocument();
     });
 
-    // Global highlight thickness slider updates setting + marks dirty
-    const highlightSlider = screen.getByLabelText('Ketebalan highlight panah');
-    fireEvent.change(highlightSlider, { target: { value: '6' } });
-    expect(screen.getByText('6 px')).toBeInTheDocument();
+    // Global highlight thickness ScrubField updates setting + marks dirty
+    const highlightInput = screen.getByRole('spinbutton', { name: 'Ketebalan highlight' });
+    await user.click(highlightInput);
+    await user.clear(highlightInput);
+    await user.type(highlightInput, '6{Enter}');
+    await waitFor(() => {
+      expect(highlightInput).toHaveValue('6.0');
+    });
 
     // Undo restores previous highlight + original node order step by step
     await user.click(screen.getByRole('button', { name: 'Urungkan' }));
-    expect(screen.getByText('2 px')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(highlightInput).toHaveValue('2.0');
+    });
     await user.click(screen.getByRole('button', { name: 'Urungkan' }));
     await waitFor(() => {
       const q1Card = baseElement.querySelector('[data-testid="flowchart-node-q1"]') as HTMLElement;

@@ -1,35 +1,29 @@
 'use client';
 
-import { useMemo } from 'react';
 import {
   InfoIcon,
   Redo2Icon,
   RotateCcwIcon,
   SaveIcon,
-  SquareIcon,
   Undo2Icon,
 } from 'lucide-react';
 import type { FlowchartEdgeColorKey, FlowchartEdgeColorsConfig } from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { APP_HOTKEYS } from '@/shared/hotkeys';
-import { parseSrtCues } from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
 import { useHotkeyCheatSheetControl } from '@/shared/ui/app-hotkeys-provider';
-import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
 import { FloatingDrawer } from '@/shared/ui/floating-drawer';
-import { buildGhostExternalBubble, RetroGhostMascot } from '@/shared/ui/retro-ghost';
 import { ShortcutHint } from '@/shared/ui/shortcut-hint';
-import { Spinner } from '@/shared/ui/spinner';
 import type { BuilderQuestion } from '../model/builder';
 import type { FlowchartDiffResult } from '../model/flowchart-diff';
-import { useFlowItMediaFrame } from '../model/flow-it-spectrum-context';
 import {
   FLOWCHART_EDGE_COLOR_OPTIONS,
   resolveFlowchartEdgeColors,
 } from '../model/interview-flowchart';
 import type { FlowItState } from '../model/use-flowchart-flow-it';
 import type { FlowchartHistoryEntry } from '../model/use-flowchart-history';
+import { FlowchartFlowItDrawer } from './FlowchartFlowItDrawer';
 import { FlowchartHistoryDock } from './FlowchartHistoryDock';
 
 interface FlowchartOverlaysProps {
@@ -67,79 +61,9 @@ interface FlowchartOverlaysProps {
   cleanViewActive?: boolean;
 }
 
-function resolveFlowItStatusText(state: FlowItState): string {
-  if (state.audioError) return state.audioError;
-  switch (state.phase) {
-    case 'loading_audio':
-      return 'Memproses audio...';
-    case 'playing_audio':
-      return 'Memutar audio pertanyaan...';
-    case 'holding':
-      return 'Berpindah ke pertanyaan berikutnya...';
-    case 'awaiting_branch':
-      return 'Pilih salah satu.';
-    case 'completed':
-      return 'Simulasi alur selesai.';
-    default:
-      return '';
-  }
-}
-
-function FlowItMascotStage({
-  isPlayingAudio,
-  activeQuestion,
-}: {
-  isPlayingAudio: boolean;
-  activeQuestion: BuilderQuestion | null;
-}) {
-  const { currentTimeSec, voiceLevel } = useFlowItMediaFrame();
-  const srtRaw = activeQuestion?.promptAudioSrt ?? '';
-  const cues = useMemo(() => parseSrtCues(srtRaw), [srtRaw]);
-  const externalBubble = useMemo(
-    () =>
-      buildGhostExternalBubble({
-        cues,
-        currentTimeSec,
-        fallbackText: activeQuestion?.prompt ?? '',
-        isPlaying: isPlayingAudio,
-      }),
-    [activeQuestion?.prompt, cues, currentTimeSec, isPlayingAudio],
-  );
-
-  return (
-    <RetroGhostMascot
-      positioning="container"
-      className="h-44 w-full"
-      confinement="strip"
-      decoyEnabled={false}
-      wanderEnabled={false}
-      enableBubble
-      externalBubble={externalBubble}
-      voiceReactive={isPlayingAudio}
-      voiceLevel={voiceLevel}
-      fogColorHex="#060911"
-      size={{ mobile: 112, desktop: 124 }}
-      ariaLabel="Maskot pemutar pertanyaan Flow It"
-    />
-  );
-}
-
-function FlowItBareSpectrum() {
-  const { bars } = useFlowItMediaFrame();
-  return (
-    <AudioWaveform
-      data-slot="flow-it-top-spectrum"
-      ariaLabel="Spektrum audio Flow It"
-      levels={bars}
-      colorVariant="white"
-      className="mt-1 h-9"
-    />
-  );
-}
-
 /**
  * Renders Flowchart Studio sliding drawers & bottom toolbars: top-center shortcut / branch
- * announcement drawer, top-right Flow It audio spectrum, bottom-center history diff dock,
+ * announcement drawer, top-right Flow It stage, bottom-center history diff dock,
  * bottom-right Undo/Redo/Save bar, and vertical-sliding color pickers.
  */
 export function FlowchartOverlays({
@@ -247,44 +171,12 @@ export function FlowchartOverlays({
         )}
       </FloatingDrawer>
 
-      <FloatingDrawer
-        open={flowItState.phase === 'loading_audio' || flowItState.phase === 'playing_audio'}
-        onClose={onStopFlowIt}
-        direction="top"
-        anchor="top-right"
-        contained
-        showHandle
-        showCloseButton={false}
-        title={flowItNodeLabel}
-        description={undefined}
-        headerExtra={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={onStopFlowIt}
-            aria-label="Hentikan simulasi alur"
-            title="Hentikan simulasi"
-            className="text-rose-700 hover:bg-rose-500/15 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300"
-          >
-            <SquareIcon className="size-3 fill-current" aria-hidden="true" />
-          </Button>
-        }
-        className="w-72 sm:w-80"
-        contentClassName="bg-[#060911] p-3 text-slate-100 ring-white/10"
-      >
-        <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-300">
-          {flowItState.phase === 'loading_audio' ? (
-            <Spinner className="size-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-          ) : null}
-          <span className="truncate">{resolveFlowItStatusText(flowItState)}</span>
-        </div>
-        <FlowItMascotStage
-          isPlayingAudio={flowItState.phase === 'playing_audio'}
-          activeQuestion={activeFlowQuestion}
-        />
-        <FlowItBareSpectrum />
-      </FloatingDrawer>
+      <FlowchartFlowItDrawer
+        flowItState={flowItState}
+        flowItNodeLabel={flowItNodeLabel}
+        activeFlowQuestion={activeFlowQuestion}
+        onStopFlowIt={onStopFlowIt}
+      />
 
       <FloatingDrawer
         open={colorQuestion !== null && !isPlaying}

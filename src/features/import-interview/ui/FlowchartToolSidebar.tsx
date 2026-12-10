@@ -29,6 +29,7 @@ import type {
 import { cn } from '@/shared/lib/utils';
 import { BentoWorkspaceSidebar } from '@/shared/ui/bento-workspace-shell';
 import { Button } from '@/shared/ui/button';
+import { ScrubField } from '@/shared/ui/scrub-field';
 import { Switch } from '@/shared/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
@@ -357,30 +358,23 @@ export function FlowchartToolSidebar({
             />
           </div>
 
-          <div className="space-y-1.5 rounded-lg bg-card px-2.5 py-2 ring-1 ring-border/75">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="flowchart-highlight-width-range"
-                className="text-[11px] font-medium text-foreground"
-              >
-                Ketebalan Highlight
-              </label>
-              <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
-                {highlightWidth} px
-              </span>
-            </div>
-            <input
-              id="flowchart-highlight-width-range"
-              type="range"
-              min={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MIN_PX}
-              max={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MAX_PX}
-              step={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_STEP_PX}
-              value={highlightWidth}
-              onChange={(event) => onChangeHighlightWidth(Number(event.target.value))}
-              aria-label="Ketebalan highlight panah"
-              className="h-1.5 w-full cursor-pointer accent-primary"
-            />
-          </div>
+          <ScrubField
+            id="flowchart-highlight-width-scrub"
+            label="Ketebalan highlight"
+            suffix="px"
+            size="md"
+            value={highlightWidth}
+            defaultValue={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_DEFAULT_PX}
+            min={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MIN_PX}
+            max={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MAX_PX}
+            step={FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_STEP_PX}
+            fineMultiplier={1}
+            coarseMultiplier={2}
+            sensitivity={10}
+            showDirty
+            onCommit={onChangeHighlightWidth}
+            className="w-full"
+          />
         </section>
 
         <section className="space-y-1.5 rounded-xl bg-surface-tray/75 p-2 ring-1 ring-border/60">
