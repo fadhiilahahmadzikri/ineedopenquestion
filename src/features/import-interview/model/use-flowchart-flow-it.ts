@@ -17,7 +17,13 @@ import {
 } from './builder';
 import { FLOWCHART_START_NODE_ID } from './interview-flowchart';
 
-export type FlowItPhase = 'idle' | 'playing_audio' | 'holding' | 'awaiting_branch' | 'completed';
+export type FlowItPhase =
+  | 'idle'
+  | 'loading_audio'
+  | 'playing_audio'
+  | 'holding'
+  | 'awaiting_branch'
+  | 'completed';
 export type BranchFlickerPolarity = 'positive' | 'negative' | null;
 
 export interface FlowItState {
@@ -27,7 +33,6 @@ export interface FlowItState {
   visitedEdgeKeys: ReadonlySet<string>;
   pendingBinaryNodeId: string | null;
   branchFlickerPolarity: BranchFlickerPolarity;
-  spectrumBars: number[];
   audioError: string | null;
 }
 
@@ -38,7 +43,6 @@ const INITIAL_FLOW_IT_STATE: FlowItState = {
   visitedEdgeKeys: new Set<string>(),
   pendingBinaryNodeId: null,
   branchFlickerPolarity: null,
-  spectrumBars: [],
   audioError: null,
 };
 
@@ -57,6 +61,7 @@ export interface UseFlowchartFlowItOptions {
 
 export interface FlowchartFlowItController {
   state: FlowItState;
+  spectrumBars: number[];
   isPlaying: boolean;
   startFlowIt: () => void;
   stopFlowIt: () => void;
@@ -64,14 +69,15 @@ export interface FlowchartFlowItController {
 }
 
 /**
- * Drives sequential Flow It canvas traversal with proxied prompt audio spectrum playback,
- * timed silent-question holds, disabled-question skips, and interactive binary branch pauses.
+ * Drives sequential Flow It canvas traversal with explicit audio initialization feedback
+ * (`loading_audio`), proxied audio spectrum updates, timed holds, and branch pauses.
  */
 export function useFlowchartFlowIt({
   draft,
   onFocusNode,
 }: UseFlowchartFlowItOptions): FlowchartFlowItController {
   const [state, setState] = useState<FlowItState>(INITIAL_FLOW_IT_STATE);
+  const [spectrumBars, setSpectrumBars] = useState<number[]>([]);
 
   const draftRef = useRef(draft);
   const focusRef = useRef(onFocusNode);
@@ -118,6 +124,7 @@ export function useFlowchartFlowIt({
   const stopFlowIt = useCallback(() => {
     runTokenRef.current += 1;
     cleanupMedia();
+    setSpectrumBars([]);
     setState(INITIAL_FLOW_IT_STATE);
   }, [cleanupMedia]);
 
@@ -131,13 +138,13 @@ export function useFlowchartFlowIt({
 
       if (question.type === 'open') {
         const edgeKey = makeFlowEdgeKey(question.id, 'next', question.next);
+        setSpectrumBars([]);
         setState((prev) => {
           const nextEdges = new Set(prev.visitedEdgeKeys);
           nextEdges.add(edgeKey);
           return {
             ...prev,
             visitedEdgeKeys: nextEdges,
-            spectrumBars: [],
           };
         });
         enterNodeRef.current(question.next, token);
@@ -151,12 +158,12 @@ export function useFlowchartFlowIt({
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+      setSpectrumBars([]);
       setState((prev) => ({
         ...prev,
         phase: 'awaiting_branch',
         pendingBinaryNodeId: question.id,
         branchFlickerPolarity: reducedMotion ? null : 'positive',
-        spectrumBars: [],
         audioError: null,
       }));
 
@@ -252,7 +259,8 @@ export function useFlowchartFlowIt({
         currentDraft,
       );
 
-      if (resolvedId === resolvedEndId || resolvedId === END_NODE_ID) {
+      if (resolvedId === resolvedEndId || resolvedId === END_NODE_ID || !resolvedId) {
+        setSpectrumBars([]);
         setState((prev) => {
           const nextNodes = new Set(prev.visitedNodeIds);
           skippedNodeIds.forEach((id) => nextNodes.add(id));
@@ -266,7 +274,6 @@ export function useFlowchartFlowIt({
             visitedNodeIds: nextNodes,
             visitedEdgeKeys: nextEdges,
             pendingBinaryNodeId: null,
-            spectrumBars: [],
             audioError: null,
           };
         });
@@ -308,10 +315,10 @@ export function useFlowchartFlowIt({
 
       const audioTrimmed = question.promptAudioUrl.trim();
       if (!audioTrimmed) {
+        setSpectrumBars([]);
         setState((prev) => ({
           ...prev,
           phase: 'holding',
-          spectrumBars: [],
           audioError: null,
         }));
         scheduleTimedHold(
@@ -324,10 +331,10 @@ export function useFlowchartFlowIt({
 
       const validUrlRes = validateQuestionAudioUrl(audioTrimmed);
       if (!validUrlRes.ok) {
+        setSpectrumBars([]);
         setState((prev) => ({
           ...prev,
           phase: 'holding',
-          spectrumBars: [],
           audioError: validUrlRes.error.message,
         }));
         scheduleTimedHold(
@@ -346,26 +353,37 @@ export function useFlowchartFlowIt({
       const spectrum = new AudioElementSpectrum();
       spectrumRef.current = spectrum;
 
+      setSpectrumBars([]);
       setState((prev) => ({
         ...prev,
-        phase: 'playing_audio',
-        spectrumBars: [],
+        phase: 'loading_audio',
         audioError: null,
       }));
+
+      const markAudioPlaying = () => {
+        if (runTokenRef.current !== token) return;
+        setState((prev) =>
+          prev.phase === 'loading_audio' ? { ...prev, phase: 'playing_audio' } : prev,
+        );
+      };
+
+      audio.onplaying = markAudioPlaying;
+      audio.oncanplay = markAudioPlaying;
 
       audio.onended = () => {
         if (runTokenRef.current !== token) return;
         spectrum.stop();
+        setSpectrumBars([]);
         completeQuestionStep(question, token);
       };
 
       audio.onerror = () => {
         if (runTokenRef.current !== token) return;
         spectrum.stop();
+        setSpectrumBars([]);
         setState((prev) => ({
           ...prev,
           phase: 'holding',
-          spectrumBars: [],
           audioError: 'Audio tidak dapat diputar, melanjutkan alur.',
         }));
         scheduleTimedHold(
@@ -377,7 +395,7 @@ export function useFlowchartFlowIt({
 
       spectrum.start(audio, ({ bars }) => {
         if (runTokenRef.current !== token) return;
-        setState((prev) => ({ ...prev, spectrumBars: bars }));
+        setSpectrumBars(bars);
       });
 
       const playPromise = audio.play();
@@ -385,10 +403,10 @@ export function useFlowchartFlowIt({
         playPromise.catch(() => {
           if (runTokenRef.current !== token) return;
           spectrum.stop();
+          setSpectrumBars([]);
           setState((prev) => ({
             ...prev,
             phase: 'holding',
-            spectrumBars: [],
             audioError: 'Pemutaran audio ditahan browser, melanjutkan alur.',
           }));
           scheduleTimedHold(
@@ -422,6 +440,7 @@ export function useFlowchartFlowIt({
     runTokenRef.current = token;
 
     const startEdgeKey = makeFlowEdgeKey(FLOWCHART_START_NODE_ID, 'start', startId);
+    setSpectrumBars([]);
     setState({
       phase: 'holding',
       currentNodeId: FLOWCHART_START_NODE_ID,
@@ -429,7 +448,6 @@ export function useFlowchartFlowIt({
       visitedEdgeKeys: new Set<string>([startEdgeKey]),
       pendingBinaryNodeId: null,
       branchFlickerPolarity: null,
-      spectrumBars: [],
       audioError: null,
     });
 
@@ -472,6 +490,7 @@ export function useFlowchartFlowIt({
 
   return {
     state,
+    spectrumBars,
     isPlaying: state.phase !== 'idle',
     startFlowIt,
     stopFlowIt,

@@ -1,6 +1,7 @@
 'use client';
 
 import { DownloadIcon, PauseIcon, PlayIcon, RotateCwIcon } from 'lucide-react';
+import { isPreviouslyAnsweredRecord } from '@/entities/answer';
 import type { SessionAnswerItem } from '@/features/export-responses';
 import {
   formatInputMethodLabel,
@@ -76,7 +77,7 @@ export function AnswerDetailModal({
           </div>
           <DialogTitle className="pt-1 text-base leading-snug">{item.questionPrompt}</DialogTitle>
           <DialogDescription>
-            {formatInputMethodLabel(item.inputMethod)} ·{' '}
+            {formatInputMethodLabel(item.inputMethod, item.degradedReason)} ·{' '}
             {formatTranscriptSourceLabel(item.transcriptSource)} ·{' '}
             {formatTranscriptStatusLabel(item.transcriptStatus)}
           </DialogDescription>
@@ -95,6 +96,10 @@ export function AnswerDetailModal({
               ) : item.transcriptStatus === 'failed' ? (
                 <span className="text-amber-400">
                   Transkripsi gagal ({item.transcriptError ?? 'stt_failed'}). Rekaman audio tetap tersimpan.
+                </span>
+              ) : isPreviouslyAnsweredRecord(item) ? (
+                <span className="text-muted-foreground">
+                  Sudah dijawab pada pertanyaan sebelumnya.
                 </span>
               ) : (
                 <span className="text-muted-foreground">(Belum ada transkrip teks)</span>

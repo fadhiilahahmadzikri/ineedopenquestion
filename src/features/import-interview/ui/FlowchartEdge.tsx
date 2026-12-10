@@ -12,7 +12,12 @@ import {
   type EdgeProps,
 } from '@xyflow/react';
 import { GripVerticalIcon } from 'lucide-react';
-import type { FlowchartArrowStyle, FlowchartOrientation } from '@/entities/interview';
+import type {
+  FlowchartArrowStyle,
+  FlowchartEdgePattern,
+  FlowchartOrientation,
+} from '@/entities/interview';
+import { cn } from '@/shared/lib/utils';
 import { resolveEdgePillColors } from '../lib/node-color';
 import {
   computeConvergingTargetOffset,
@@ -86,6 +91,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
 
   const orientation: FlowchartOrientation = data?.orientation ?? 'horizontal';
   const arrowStyle: FlowchartArrowStyle = data?.arrowStyle ?? 'orthogonal';
+  const edgePattern: FlowchartEdgePattern = data?.edgePattern ?? 'dashed';
   const { targetOffsetX, targetOffsetY, stepOffset } = computeConvergingTargetOffset(
     data?.targetSlotIndex,
     data?.targetSlotCount,
@@ -118,6 +124,13 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
   const highlighted =
     isHovered || Boolean(selected) || isFlowHighlighted || isBranchHighlighted || isFlickerActive || isDiffHighlighted;
   const isDisabled = Boolean(data?.disabled);
+  const animateRail = Boolean(data?.animateEdges ?? animated) && !isDiffHighlighted;
+  const useDashedPath = isDisabled || edgePattern === 'dashed';
+  const basePathClassName = useDashedPath
+    ? animateRail
+      ? 'oq-edge-dash-animate'
+      : 'oq-edge-pattern-dashed'
+    : undefined;
   const strokeColor =
     typeof style?.stroke === 'string'
       ? style.stroke
@@ -187,27 +200,34 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         path={edgePath}
         markerEnd={markerEnd}
         interactionWidth={interactionWidth}
+        className={basePathClassName}
         style={{
           ...style,
           stroke: isDiffHighlighted ? '#fbbf24' : strokeColor,
           strokeWidth: highlighted ? 3 : 2,
-          ...(isDisabled
-            ? { strokeDasharray: '4 4' }
-            : animated
-              ? {
-                  strokeDasharray: '6 5',
-                  animation: 'oqEdgeDashDraw 0.65s linear infinite',
-                }
-              : { strokeDasharray: undefined }),
+          strokeDasharray: undefined,
         }}
       />
+
+      {animateRail ? (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke="#ffffff"
+          strokeOpacity={edgePattern === 'solid' ? 0.72 : 0.45}
+          strokeWidth={highlighted ? 2.8 : 2}
+          strokeLinecap="round"
+          pointerEvents="none"
+          className="oq-edge-rail-pulse"
+        />
+      ) : null}
 
       <path
         d={edgePath}
         fill="none"
         stroke="transparent"
         strokeWidth={interactionWidth}
-        className="nopan cursor-grab active:cursor-grabbing"
+        className={cn('nopan cursor-grab active:cursor-grabbing')}
         onMouseEnter={() => data?.onHoverBranch?.(id)}
         onMouseLeave={() => data?.onHoverBranch?.(null)}
         onMouseDown={(e) => {

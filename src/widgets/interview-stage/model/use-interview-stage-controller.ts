@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActiveAnswerRecord, TranscriptSource, TranscriptStatus } from '@/entities/answer';
 import {
+  isQuestionSkepticismActive,
   offPathAnswerIds,
   type ActiveAnswer,
   type InterviewDefinition,
@@ -14,12 +15,19 @@ import {
   enqueueOutboxAnswer,
   sendSessionEventsBeacon,
   transcribeLiveAudioChunk,
-  type CommitAnswerRequest,
 } from '@/features/submit-answer';
-import { isLiveSttEnabled, RECORDING_PROGRESS_CONFIG } from '@/shared/config';
+import {
+  isLiveSttEnabled,
+  PREVIOUSLY_ANSWERED_CAPTURE_REASON,
+  RECORDING_PROGRESS_CONFIG,
+} from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { staggeredToast } from '@/shared/lib/toast';
 import { computeSpectrumEnergy } from '@/shared/lib/voice';
+import {
+  buildDraftCommitArtifacts,
+  buildSkipCommitArtifacts,
+} from './answer-record-builder';
 import type { PendingDraft, PostRecordMode } from './types';
 import { useStageAudioUrls } from './use-stage-audio-urls';
 
@@ -62,13 +70,21 @@ export function useInterviewStageController({
   }
 
   const targetRef = useRef(targetQuestion);
+  const definitionRef = useRef(definition);
+  const activeForFlowRef = useRef(activeForFlow);
   const hasExistingRef = useRef(Boolean(existingAnswer));
+  const skepticismDeclinedQidRef = useRef<string | null>(null);
   const resetRecordRef = useRef<(() => void) | null>(null);
   const pendingCompletionDraftRef = useRef<PendingDraft | null>(null);
   const choreoTimersRef = useRef<number[]>([]);
   useEffect(() => {
     targetRef.current = targetQuestion;
+    definitionRef.current = definition;
+    activeForFlowRef.current = activeForFlow;
     hasExistingRef.current = Boolean(existingAnswer);
+    if (skepticismDeclinedQidRef.current && skepticismDeclinedQidRef.current !== targetQuestion.id) {
+      skepticismDeclinedQidRef.current = null;
+    }
   });
 
   const clearChoreoTimers = useCallback(() => {
@@ -90,62 +106,27 @@ export function useInterviewStageController({
   const openAfterPromptAudio = useCallback(() => {
     if (hasExistingRef.current) return;
     const current = targetRef.current;
+    const priorAnsweredCount = activeForFlowRef.current.filter(
+      (a) => a.questionId !== current.id,
+    ).length;
+    const shouldCheckSkepticism =
+      skepticismDeclinedQidRef.current !== current.id &&
+      isQuestionSkepticismActive(definitionRef.current, current, priorAnsweredCount);
     setPostRecordMode((prev) => {
       if (prev !== 'closed') return prev;
-      return current.type === 'binary' ? 'picking' : 'ready';
+      if (current.type === 'binary') return 'picking';
+      return shouldCheckSkepticism ? 'skepticism_check' : 'ready';
     });
   }, []);
 
   const commitDraftOptimistically = useCallback(
     async (pending: PendingDraft) => {
-      const payload: CommitAnswerRequest = {
-        answerId: pending.answerId,
-        questionId: pending.questionId,
-        inputMethod: pending.blob ? 'voice' : 'tap',
-        polarity: pending.polarity,
-        transcript: pending.transcript,
-        transcriptSource: pending.transcriptSource,
-        transcriptConfidence: pending.confidence,
-        audio:
-          pending.audioPath && pending.audioStorageProvider
-            ? {
-                provider: pending.audioStorageProvider,
-                path: pending.audioPath,
-                mime: pending.mime,
-                durationMs: pending.durationMs,
-                sizeBytes: pending.audioSizeBytes ?? pending.blob?.size ?? 0,
-              }
-            : null,
-        capture: {
-          strategy: pending.strategy,
-          degradedReason: pending.degradedReason,
-        },
-      };
-
+      const { payload, nextRecord } = buildDraftCommitArtifacts(pending);
       const candidateActive: ActiveAnswer[] = [
         ...activeForFlow.filter((a) => a.questionId !== pending.questionId),
         { questionId: pending.questionId, polarity: pending.polarity },
       ];
       const droppedIds = new Set(offPathAnswerIds(definition, candidateActive));
-
-      const nextRecord: ActiveAnswerRecord = {
-        id: pending.answerId,
-        questionId: pending.questionId,
-        inputMethod: payload.inputMethod,
-        polarity: pending.polarity,
-        transcript: pending.transcript,
-        transcriptSource: pending.transcriptSource,
-        transcriptStatus: pending.transcriptStatus,
-        transcriptError: null,
-        transcriptConfidence: pending.confidence,
-        audioPath: pending.audioPath,
-        audioStorageProvider: pending.audioStorageProvider,
-        audioMime: pending.mime || null,
-        audioDurationMs: pending.durationMs,
-        audioSizeBytes: pending.audioSizeBytes ?? pending.blob?.size ?? null,
-        audioArchivedAt: null,
-        createdAt: new Date().toISOString(),
-      };
 
       onCommitAnswer(nextRecord, droppedIds);
       setDraft(null);
@@ -360,47 +341,38 @@ export function useInterviewStageController({
     void recorder.tapMic();
   }
 
-  async function handleSkipOptional() {
-    if (targetQuestion.type !== 'open' || !targetQuestion.optional) return;
+  async function commitNonVoiceSkip(degradedReason: string | null) {
+    if (targetQuestion.type !== 'open') return;
+    if (degradedReason === null && !targetQuestion.optional) return;
     onStopPromptAudio();
-    const answerId = crypto.randomUUID();
-    const nextRecord: ActiveAnswerRecord = {
-      id: answerId,
-      questionId: targetQuestion.id,
-      inputMethod: 'skip',
-      polarity: null,
-      transcript: null,
-      transcriptSource: 'none',
-      transcriptStatus: 'none',
-      transcriptError: null,
-      transcriptConfidence: null,
-      audioPath: null,
-      audioStorageProvider: null,
-      audioMime: null,
-      audioDurationMs: null,
-      audioSizeBytes: null,
-      audioArchivedAt: null,
-      createdAt: new Date().toISOString(),
-    };
+    setDraft(null);
+    setReviewingSaved(false);
+    setPostRecordMode('closed');
+    const { payload, nextRecord } = buildSkipCommitArtifacts(targetQuestion.id, degradedReason);
     onCommitAnswer(nextRecord, new Set());
     resetRecordRef.current?.();
     await enqueueOutboxAnswer({
       sessionId,
-      payload: {
-        answerId,
-        questionId: targetQuestion.id,
-        inputMethod: 'skip',
-        polarity: null,
-        transcript: null,
-        transcriptSource: 'none',
-        transcriptConfidence: null,
-        audio: null,
-        capture: { strategy: 'tap_only', degradedReason: null },
-      },
+      payload,
       audioBlob: null,
       audioMime: '',
       audioUploaded: true,
     });
+  }
+
+  async function handleSkipOptional() {
+    await commitNonVoiceSkip(null);
+  }
+
+  async function handleConfirmPreviouslyAnswered() {
+    await commitNonVoiceSkip(PREVIOUSLY_ANSWERED_CAPTURE_REASON);
+  }
+
+  function handleDeclinePreviouslyAnswered() {
+    skepticismDeclinedQidRef.current = targetQuestion.id;
+    onStopPromptAudio();
+    setPostRecordMode('closed');
+    void recorder.tapMic();
   }
 
   function handleSelectBinaryChoice(polarity: Polarity) {
@@ -447,6 +419,8 @@ export function useInterviewStageController({
     handleDismissDrawer,
     handleChangeDraft,
     handleSkipOptional,
+    handleConfirmPreviouslyAnswered,
+    handleDeclinePreviouslyAnswered,
     handleSelectBinaryChoice,
     startBinaryPicker: () => {
       onStopPromptAudio();

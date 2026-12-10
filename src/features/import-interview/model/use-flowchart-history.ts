@@ -41,6 +41,8 @@ function toDefaultSnapshot(draft: InterviewBuilderDraft): FlowchartWorkspaceSnap
     positions: draft.flowchartPositions ?? {},
     orientation: draft.flowchartOrientation ?? 'horizontal',
     arrowStyle: draft.flowchartArrowStyle ?? 'orthogonal',
+    edgePattern: draft.flowchartEdgePattern ?? 'dashed',
+    animateEdges: draft.flowchartAnimateEdges ?? true,
   };
 }
 

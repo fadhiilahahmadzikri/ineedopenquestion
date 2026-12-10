@@ -6,6 +6,7 @@ import {
 } from '@xyflow/react';
 import type {
   FlowchartArrowStyle,
+  FlowchartEdgePattern,
   FlowchartNodePositions,
   FlowchartOrientation,
 } from '@/entities/interview';
@@ -52,11 +53,14 @@ interface FlowchartQuestionNodeData extends Record<string, unknown> {
   promptPreview: string;
   targetSummary: string;
   unreachable: boolean;
+  hasDetachedOutgoing?: boolean;
   orientation?: FlowchartOrientation;
   isDropTarget?: boolean;
   isConnectTarget?: boolean;
   isFlowDimmed?: boolean;
   isFlowActive?: boolean;
+  isFlowLoadingAudio?: boolean;
+  isFlowPlayingAudio?: boolean;
   isBranchDimmed?: boolean;
   isBranchHighlighted?: boolean;
   diffBadge?: string;
@@ -89,6 +93,8 @@ interface FlowchartEdgeData extends Record<string, unknown> {
   strokeColor: string;
   orientation?: FlowchartOrientation;
   arrowStyle?: FlowchartArrowStyle;
+  edgePattern?: FlowchartEdgePattern;
+  animateEdges?: boolean;
   disabled?: boolean;
   targetSlotIndex?: number;
   targetSlotCount?: number;
@@ -138,9 +144,10 @@ function resolveTargetDisplay(
   targetId: string,
   indexById: ReadonlyMap<string, number>,
 ): string {
+  if (!targetId.trim()) return 'Belum terhubung';
   if (targetId === END_NODE_ID) return 'Selesai';
   const idx = indexById.get(targetId);
-  if (idx === undefined) return 'Target belum ditentukan';
+  if (idx === undefined) return 'Belum terhubung';
   return `Pertanyaan #${idx + 1}`;
 }
 
@@ -169,6 +176,7 @@ function makeEdge(params: {
   strokeColor: string;
   orientation: FlowchartOrientation;
   arrowStyle: FlowchartArrowStyle;
+  edgePattern: FlowchartEdgePattern;
   label?: string;
   animated?: boolean;
   disabled?: boolean;
@@ -212,6 +220,8 @@ function makeEdge(params: {
       strokeColor: params.strokeColor,
       orientation: params.orientation,
       arrowStyle: params.arrowStyle,
+      edgePattern: params.edgePattern,
+      animateEdges: params.animated ?? true,
       disabled: params.disabled,
     },
   };
@@ -242,6 +252,7 @@ export function buildFlowchartGraph(
     | FlowchartNodePositions,
   options?: {
     animatedEdges?: boolean;
+    edgePattern?: FlowchartEdgePattern;
     orientation?: FlowchartOrientation;
     arrowStyle?: FlowchartArrowStyle;
   },
@@ -250,7 +261,9 @@ export function buildFlowchartGraph(
   edges: FlowchartEdge[];
   rankById: Map<string, number>;
 } {
-  const animatedEdges = options?.animatedEdges ?? true;
+  const animatedEdges = options?.animatedEdges ?? draft.flowchartAnimateEdges ?? true;
+  const edgePattern: FlowchartEdgePattern =
+    options?.edgePattern ?? draft.flowchartEdgePattern ?? 'dashed';
   const orientation: FlowchartOrientation =
     options?.orientation ?? draft.flowchartOrientation ?? 'horizontal';
   const arrowStyle: FlowchartArrowStyle =
@@ -294,6 +307,8 @@ export function buildFlowchartGraph(
   ];
 
   draft.questions.forEach((q, idx) => {
+    const hasDetachedOutgoing =
+      q.type === 'open' ? !q.next.trim() : !q.positiveNext.trim() || !q.negativeNext.trim();
     nodes.push({
       id: q.id,
       type: 'question',
@@ -309,6 +324,7 @@ export function buildFlowchartGraph(
         promptPreview: truncateLabel(q.prompt),
         targetSummary: buildTargetSummary(q, indexById),
         unreachable: !reachable.has(q.id),
+        hasDetachedOutgoing,
         orientation,
       },
     });
@@ -346,6 +362,7 @@ export function buildFlowchartGraph(
         strokeColor: edgeColors.start,
         orientation,
         arrowStyle,
+        edgePattern,
         animated: animatedEdges,
       }),
     );
@@ -364,6 +381,7 @@ export function buildFlowchartGraph(
             strokeColor: q.disabled ? edgeColors.disabled : edgeColors.next,
             orientation,
             arrowStyle,
+            edgePattern,
             animated: edgeAnimated,
             disabled: Boolean(q.disabled),
           }),
@@ -383,6 +401,7 @@ export function buildFlowchartGraph(
           strokeColor: q.disabled ? edgeColors.disabled : edgeColors.positiveNext,
           orientation,
           arrowStyle,
+          edgePattern,
           animated: edgeAnimated,
           disabled: Boolean(q.disabled),
         }),
@@ -400,6 +419,7 @@ export function buildFlowchartGraph(
           strokeColor: q.disabled ? edgeColors.disabled : edgeColors.negativeNext,
           orientation,
           arrowStyle,
+          edgePattern,
           animated: edgeAnimated,
           disabled: Boolean(q.disabled),
         }),

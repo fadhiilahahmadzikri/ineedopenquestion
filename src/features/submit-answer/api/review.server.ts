@@ -63,6 +63,7 @@ export async function getSessionReviewUseCase(
       prompt: question.prompt,
       type: question.type,
       inputMethod: answer.inputMethod,
+      degradedReason: answer.degradedReason ?? null,
       polarity: answer.polarity,
       polarityLabel,
       transcript: answer.transcript,

@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { FileTextIcon, RotateCcwIcon, Volume2Icon } from 'lucide-react';
-import type { ActiveAnswerRecord } from '@/entities/answer';
+import { isPreviouslyAnsweredRecord, type ActiveAnswerRecord } from '@/entities/answer';
 import type { ActiveAnswer, InterviewDefinition, Question } from '@/entities/interview';
 import { QuestionCard } from '@/entities/question';
 import {
@@ -149,7 +149,9 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
         : 'none';
     const confirmEmptyTranscriptText =
       ctrl.reviewingSaved && existingAnswer?.inputMethod === 'skip'
-        ? t.skippedAnswerNote
+        ? isPreviouslyAnsweredRecord(existingAnswer)
+          ? t.previouslyAnsweredNote
+          : t.skippedAnswerNote
         : undefined;
     const confirmPolarity = ctrl.draft
       ? ctrl.draft.polarity
@@ -417,6 +419,8 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           onSelectBinary={ctrl.handleSelectBinaryChoice}
           onKeepDraft={ctrl.handleKeepConfirmed}
           onChangeDraft={ctrl.handleChangeDraft}
+          onConfirmPreviouslyAnswered={() => void ctrl.handleConfirmPreviouslyAnswered()}
+          onDeclinePreviouslyAnswered={ctrl.handleDeclinePreviouslyAnswered}
           onCancelBranchChange={ctrl.cancelBranchChange}
           onConfirmBranchChange={ctrl.confirmBranchChange}
         />

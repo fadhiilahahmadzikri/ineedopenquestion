@@ -64,6 +64,10 @@ export const idDictionary: TranslationDictionary = {
   savedAnswerBadge: 'Jawaban tersimpan',
   reviewSavedAnswer: 'Periksa jawaban tersimpan',
   skippedAnswerNote: 'Pertanyaan ini sebelumnya dilewati.',
+  previouslyAnsweredNote: 'Sudah dijawab pada pertanyaan sebelumnya.',
+  skepticismQuestionPrompt: 'Apakah pertanyaan ini sudah Anda jawab sebelumnya?',
+  skepticismYes: 'Ya',
+  skepticismNo: 'Tidak',
   audioPlaybackError: 'Rekaman suara belum dapat diputar.',
   keepIt: 'Ya, sudah benar',
   changeIt: 'Ganti jawaban',
@@ -165,6 +169,12 @@ export const idDictionary: TranslationDictionary = {
   doneDefaultMessage: 'Semua jawaban Anda sudah tersimpan dengan aman.',
   doneLeavePageHint: 'Anda sekarang dapat menutup atau meninggalkan halaman ini.',
   doneSocialLinksHeading: 'Kunjungi Tautan Kami',
+  createOwnInterviewCta: 'Buat wawancara mu sendiri',
+  createOwnInterviewTitle: 'Buat wawancara mu sendiri',
+  createOwnInterviewBody:
+    'Buat akun untuk menyusun pertanyaan suara dan membagikan tautan wawancara Anda sendiri.',
+  createAccountCta: 'Buat akun',
+  alreadyHaveAccountCta: 'Sudah punya akun? Masuk',
   errors: {
     interview_not_found: 'Wawancara tidak ditemukan atau belum dipublikasikan.',
     consent_required: 'Persetujuan diperlukan sebelum memulai wawancara.',

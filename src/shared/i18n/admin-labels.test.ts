@@ -35,6 +35,8 @@ describe('admin Indonesian label formatters', () => {
 
     expect(formatInputMethodLabel('voice')).toBe('Rekaman suara');
     expect(formatInputMethodLabel('tap')).toBe('Pilihan tombol');
+    expect(formatInputMethodLabel('skip')).toBe('Dilewati');
+    expect(formatInputMethodLabel('skip', 'answered_previously')).toBe('Dijawab sebelumnya');
 
     expect(formatTranscriptSourceLabel('web_speech')).toBe('Suara langsung');
     expect(formatTranscriptSourceLabel('server_stt')).toBe('Transkrip server');

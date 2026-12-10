@@ -34,18 +34,38 @@
   transform: scale(1.2);
 }
 
-@keyframes oqEdgeDashDraw {
-  from {
-    stroke-dashoffset: 0;
+@keyframes oqEdgeDashFlow {
+  0% {
+    stroke-dashoffset: 24px;
   }
-  to {
-    stroke-dashoffset: -22;
+  100% {
+    stroke-dashoffset: 0px;
   }
 }
 
-.oq-flowchart-canvas .react-flow__edge.animated path.react-flow__edge-path {
-  stroke-dasharray: 6 5;
-  animation: oqEdgeDashDraw 0.65s linear infinite;
+@keyframes oqEdgeRailPulse {
+  0% {
+    stroke-dashoffset: 44px;
+  }
+  100% {
+    stroke-dashoffset: 0px;
+  }
+}
+
+.oq-flowchart-canvas .oq-edge-pattern-dashed {
+  stroke-dasharray: 7 5;
+}
+
+.oq-flowchart-canvas .oq-edge-dash-animate {
+  stroke-dasharray: 7 5;
+  animation: oqEdgeDashFlow 0.72s linear infinite;
+  will-change: stroke-dashoffset;
+}
+
+.oq-flowchart-canvas .oq-edge-rail-pulse {
+  stroke-dasharray: 10 34;
+  animation: oqEdgeRailPulse 1.05s linear infinite;
+  will-change: stroke-dashoffset;
 }
 
 .oq-workflow-flow .react-flow__node {
@@ -129,7 +149,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .oq-flow-animated-dots,
-  .oq-flowchart-canvas .react-flow__edge.animated path.react-flow__edge-path,
+  .oq-flowchart-canvas .oq-edge-dash-animate,
+  .oq-flowchart-canvas .oq-edge-rail-pulse,
   .oq-workflow-flow .react-flow__controls,
   .oq-bottom-toolbar-slide-up,
   .oq-diff-flicker-node,

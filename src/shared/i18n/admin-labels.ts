@@ -1,8 +1,9 @@
-import type {
-  EmailOutboxStatus,
-  InterviewShareStatus,
-  InterviewVisibility,
-  SessionStatus,
+import {
+  PREVIOUSLY_ANSWERED_CAPTURE_REASON,
+  type EmailOutboxStatus,
+  type InterviewShareStatus,
+  type InterviewVisibility,
+  type SessionStatus,
 } from '@/shared/config';
 
 const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
@@ -135,7 +136,10 @@ export function formatOutboxStatusLabel(status: string): string {
   );
 }
 
-export function formatInputMethodLabel(method: string): string {
+export function formatInputMethodLabel(method: string, degradedReason?: string | null): string {
+  if (method === 'skip' && degradedReason === PREVIOUSLY_ANSWERED_CAPTURE_REASON) {
+    return 'Dijawab sebelumnya';
+  }
   return INPUT_METHOD_LABELS[method as keyof typeof INPUT_METHOD_LABELS] ?? method;
 }
 

@@ -9,12 +9,14 @@ import { Button } from '@/shared/ui/button';
 import { Field, FieldError } from '@/shared/ui/field';
 import { FloatingLabelInput } from '@/shared/ui/floating-label-input';
 import { Spinner } from '@/shared/ui/spinner';
+import { CreateOwnInterviewPrompt } from './CreateOwnInterviewPrompt';
 
 interface OnboardingActionDockProps {
   slug: string;
   locale: string;
   existingSessionState: 'none' | 'in_progress' | 'completed';
   showFreshStart: boolean;
+  isAuthenticated?: boolean;
   collectRespondentName: boolean;
   respondentName: string;
   respondentNameError?: string;
@@ -30,6 +32,7 @@ export function OnboardingActionDock({
   locale,
   existingSessionState,
   showFreshStart,
+  isAuthenticated = false,
   collectRespondentName,
   respondentName,
   respondentNameError,
@@ -122,6 +125,10 @@ export function OnboardingActionDock({
             {t.startFreshSession}
           </button>
         )}
+
+        {existingSessionState === 'completed' && !showFreshStart ? (
+          <CreateOwnInterviewPrompt locale={locale} isAuthenticated={isAuthenticated} />
+        ) : null}
       </div>
     </div>
   );

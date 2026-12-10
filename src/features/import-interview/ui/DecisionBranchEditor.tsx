@@ -29,6 +29,7 @@ interface DecisionBranchEditorProps {
   allQuestions: BuilderQuestion[];
   targetLabel: (targetId: string) => string;
   onPatch: (patch: Partial<BuilderBinaryQuestion>) => void;
+  showTargetSelectors?: boolean;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
 }
@@ -48,6 +49,7 @@ export function DecisionBranchEditor({
   allQuestions,
   targetLabel,
   onPatch,
+  showTargetSelectors = true,
   getError,
   onTouchField,
 }: DecisionBranchEditorProps) {
@@ -107,34 +109,36 @@ export function DecisionBranchEditor({
             />
             <FieldError errors={posLabelError ? [{ message: posLabelError }] : undefined} />
           </Field>
-          <Field data-invalid={Boolean(posNextError)}>
-            <FieldLabel>Setelah dipilih, lanjut ke</FieldLabel>
-            <Select
-              value={question.positiveNext}
-              onValueChange={(value) => {
-                if (value) {
-                  onPatch({ positiveNext: value });
-                  if (pathPrefix) onTouchField?.(`${pathPrefix}.positiveNext`);
-                }
-              }}
-            >
-              <SelectTrigger
-                className="w-full"
-                aria-invalid={Boolean(posNextError) || undefined}
+          {showTargetSelectors ? (
+            <Field data-invalid={Boolean(posNextError)}>
+              <FieldLabel>Setelah dipilih, lanjut ke</FieldLabel>
+              <Select
+                value={question.positiveNext}
+                onValueChange={(value) => {
+                  if (value) {
+                    onPatch({ positiveNext: value });
+                    if (pathPrefix) onTouchField?.(`${pathPrefix}.positiveNext`);
+                  }
+                }}
               >
-                <SelectValue>{targetLabel(question.positiveNext)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {otherQuestions.map((other) => (
-                  <SelectItem key={other.id} value={other.id}>
-                    {targetLabel(other.id)}
-                  </SelectItem>
-                ))}
-                <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
-              </SelectContent>
-            </Select>
-            <FieldError errors={posNextError ? [{ message: posNextError }] : undefined} />
-          </Field>
+                <SelectTrigger
+                  className="w-full"
+                  aria-invalid={Boolean(posNextError) || undefined}
+                >
+                  <SelectValue>{targetLabel(question.positiveNext)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {otherQuestions.map((other) => (
+                    <SelectItem key={other.id} value={other.id}>
+                      {targetLabel(other.id)}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FieldError errors={posNextError ? [{ message: posNextError }] : undefined} />
+            </Field>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-3 rounded-xl bg-muted/35 p-3.5">
@@ -151,34 +155,36 @@ export function DecisionBranchEditor({
             />
             <FieldError errors={negLabelError ? [{ message: negLabelError }] : undefined} />
           </Field>
-          <Field data-invalid={Boolean(negNextError)}>
-            <FieldLabel>Setelah dipilih, lanjut ke</FieldLabel>
-            <Select
-              value={question.negativeNext}
-              onValueChange={(value) => {
-                if (value) {
-                  onPatch({ negativeNext: value });
-                  if (pathPrefix) onTouchField?.(`${pathPrefix}.negativeNext`);
-                }
-              }}
-            >
-              <SelectTrigger
-                className="w-full"
-                aria-invalid={Boolean(negNextError) || undefined}
+          {showTargetSelectors ? (
+            <Field data-invalid={Boolean(negNextError)}>
+              <FieldLabel>Setelah dipilih, lanjut ke</FieldLabel>
+              <Select
+                value={question.negativeNext}
+                onValueChange={(value) => {
+                  if (value) {
+                    onPatch({ negativeNext: value });
+                    if (pathPrefix) onTouchField?.(`${pathPrefix}.negativeNext`);
+                  }
+                }}
               >
-                <SelectValue>{targetLabel(question.negativeNext)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {otherQuestions.map((other) => (
-                  <SelectItem key={other.id} value={other.id}>
-                    {targetLabel(other.id)}
-                  </SelectItem>
-                ))}
-                <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
-              </SelectContent>
-            </Select>
-            <FieldError errors={negNextError ? [{ message: negNextError }] : undefined} />
-          </Field>
+                <SelectTrigger
+                  className="w-full"
+                  aria-invalid={Boolean(negNextError) || undefined}
+                >
+                  <SelectValue>{targetLabel(question.negativeNext)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {otherQuestions.map((other) => (
+                    <SelectItem key={other.id} value={other.id}>
+                      {targetLabel(other.id)}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FieldError errors={negNextError ? [{ message: negNextError }] : undefined} />
+            </Field>
+          ) : null}
         </div>
       </div>
     </div>

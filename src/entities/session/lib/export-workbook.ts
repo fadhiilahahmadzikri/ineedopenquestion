@@ -121,7 +121,7 @@ export function buildExportWorkbookSheets(
         dataCell(ans.questionPrompt, { rowIndex: idx }),
         dataCell(ans.transcript?.trim() || '-', { rowIndex: idx }),
         dataCell(ans.polarityLabel ?? '-', { rowIndex: idx }),
-        dataCell(formatInputMethodLabel(ans.inputMethod), { rowIndex: idx }),
+        dataCell(formatInputMethodLabel(ans.inputMethod, ans.degradedReason), { rowIndex: idx }),
         dataCell(formatDurationHuman(ans.audioDurationMs), { rowIndex: idx }),
         dataCell(audioNote, { rowIndex: idx }),
         dataCell(formatLocalTimestamp(ans.createdAt), { rowIndex: idx }),

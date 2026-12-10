@@ -49,6 +49,15 @@
             "finalReview": {
               "default": true,
               "type": "boolean"
+            },
+            "skepticismMode": {
+              "default": "global",
+              "type": "string",
+              "enum": [
+                "off",
+                "global",
+                "per_question"
+              ]
             }
           },
           "required": [
@@ -200,6 +209,9 @@
                 "pattern": "^[a-z][a-z0-9_]*$"
               },
               "optional": {
+                "type": "boolean"
+              },
+              "skepticismEnabled": {
                 "type": "boolean"
               },
               "maxAnswerSeconds": {

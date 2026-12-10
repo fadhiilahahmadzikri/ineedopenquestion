@@ -5,23 +5,27 @@ import {
 } from '@/shared/config';
 import {
   estimateInterviewMinutes,
-  QUESTION_NODE_COLOR_REGEX,
+  resolveSkepticismMode,
   validateInterview,
   validateQuestionAudioUrl,
   type FlowchartArrowStyle,
   type FlowchartEdgeColorsConfig,
+  type FlowchartEdgePattern,
   type FlowchartNodePositions,
   type FlowchartOrientation,
   type InterviewDefinition,
   type Question,
   type SelfieAspectRatio,
   type SelfieMode,
+  type SkepticismMode,
 } from '@/entities/interview';
 import {
   END_NODE_ID,
   countInterviewBuilderUnsavedChanges,
   formatQuestionTargetLabel,
   nextAvailableQuestionId,
+  normalizeFlowchartEdgeColors,
+  normalizeFlowchartPositions,
   patchBuilderQuestionAtIndex,
   removeBuilderQuestionAtIndex,
   withQuestionActiveState,
@@ -48,6 +52,7 @@ export interface BuilderOpenQuestion {
   disabled?: boolean;
   nodeColor?: string;
   optional: boolean;
+  skepticismEnabled?: boolean;
   maxAnswerSeconds: number;
   next: string;
 }
@@ -85,6 +90,7 @@ export interface InterviewBuilderDraft {
   retentionDays: number;
   perAnswerConfirm: boolean;
   finalReview: boolean;
+  skepticismMode: SkepticismMode;
   selfieMode: SelfieMode;
   selfieAspectRatio: SelfieAspectRatio;
   selfieCustomWidth: number;
@@ -92,6 +98,8 @@ export interface InterviewBuilderDraft {
   flowchartEdgeColors?: FlowchartEdgeColorsConfig;
   flowchartOrientation?: FlowchartOrientation;
   flowchartArrowStyle?: FlowchartArrowStyle;
+  flowchartEdgePattern?: FlowchartEdgePattern;
+  flowchartAnimateEdges?: boolean;
   flowchartPositions?: FlowchartNodePositions;
   startId?: string;
   endId: string;
@@ -103,37 +111,6 @@ export interface InterviewBuilderDraft {
   endActionLabel: string;
   endActionUrl: string;
   questions: BuilderQuestion[];
-}
-
-function normalizeFlowchartEdgeColors(
-  raw?: FlowchartEdgeColorsConfig,
-): FlowchartEdgeColorsConfig | undefined {
-  if (!raw) return undefined;
-  const cleaned: FlowchartEdgeColorsConfig = {};
-  const keys = ['start', 'next', 'positiveNext', 'negativeNext', 'disabled'] as const;
-  for (const key of keys) {
-    const val = raw[key]?.trim().toLowerCase();
-    if (val && QUESTION_NODE_COLOR_REGEX.test(val)) {
-      cleaned[key] = val;
-    }
-  }
-  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
-}
-
-function normalizeFlowchartPositions(
-  raw?: FlowchartNodePositions,
-): FlowchartNodePositions | undefined {
-  if (!raw) return undefined;
-  const cleaned: FlowchartNodePositions = {};
-  for (const [id, pt] of Object.entries(raw)) {
-    const key = id.trim();
-    if (!key || !pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
-    cleaned[key] = {
-      x: Math.round(pt.x * 100) / 100,
-      y: Math.round(pt.y * 100) / 100,
-    };
-  }
-  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
 }
 
 export function sanitizeSlugTyping(raw: string): string {
@@ -169,6 +146,7 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
     retentionDays: DEFAULT_RETENTION_DAYS,
     perAnswerConfirm: true,
     finalReview: true,
+    skepticismMode: 'global',
     selfieMode: 'disabled',
     selfieAspectRatio: '1:1',
     selfieCustomWidth: 3,
@@ -222,6 +200,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
         ...(q.disabled ? { disabled: true } : {}),
         ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
         optional: Boolean(q.optional),
+        ...(q.skepticismEnabled ? { skepticismEnabled: true } : {}),
         maxAnswerSeconds: q.maxAnswerSeconds ?? def.settings.maxAnswerSeconds,
         next: q.next === endId ? END_NODE_ID : q.next,
       };
@@ -246,6 +225,8 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
   const flowchartEdgeColors = normalizeFlowchartEdgeColors(def.settings.flowchart?.edgeColors);
   const flowchartOrientation = def.settings.flowchart?.orientation;
   const flowchartArrowStyle = def.settings.flowchart?.arrowStyle;
+  const flowchartEdgePattern = def.settings.flowchart?.edgePattern;
+  const flowchartAnimateEdges = def.settings.flowchart?.animateEdges;
   const flowchartPositions = normalizeFlowchartPositions(def.settings.flowchart?.positions);
 
   return {
@@ -263,6 +244,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     retentionDays: def.settings.retentionDays,
     perAnswerConfirm: def.settings.review.perAnswerConfirm,
     finalReview: def.settings.review.finalReview,
+    skepticismMode: resolveSkepticismMode(def),
     selfieMode: def.settings.selfie?.mode ?? 'disabled',
     selfieAspectRatio: def.settings.selfie?.aspectRatio ?? '1:1',
     selfieCustomWidth: def.settings.selfie?.customAspectWidth ?? 3,
@@ -270,6 +252,8 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     ...(flowchartEdgeColors ? { flowchartEdgeColors } : {}),
     ...(flowchartOrientation ? { flowchartOrientation } : {}),
     ...(flowchartArrowStyle ? { flowchartArrowStyle } : {}),
+    ...(flowchartEdgePattern ? { flowchartEdgePattern } : {}),
+    ...(flowchartAnimateEdges !== undefined ? { flowchartAnimateEdges } : {}),
     ...(flowchartPositions ? { flowchartPositions } : {}),
     startId: def.start,
     endId,
@@ -290,6 +274,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
 export function resolveDraftStartId(
   draft: Pick<InterviewBuilderDraft, 'startId' | 'questions'>,
 ): string {
+  if (draft.startId === '') return '';
   const questionIds = new Set(draft.questions.map((q) => q.id));
   return draft.startId && questionIds.has(draft.startId)
     ? draft.startId
@@ -303,7 +288,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     draft.endId && /^[a-z][a-z0-9_]*$/.test(draft.endId) ? draft.endId : END_NODE_ID;
 
   const mapTarget = (target: string) => {
-    if (!target || target === END_NODE_ID) return resolvedEndId;
+    if (target === END_NODE_ID) return resolvedEndId;
     return target;
   };
 
@@ -324,6 +309,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         ...(q.disabled ? { disabled: true } : {}),
         ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
         ...(q.optional ? { optional: true } : {}),
+        ...(q.skepticismEnabled ? { skepticismEnabled: true } : {}),
         ...(q.maxAnswerSeconds !== draft.defaultMaxAnswerSeconds
           ? { maxAnswerSeconds: q.maxAnswerSeconds }
           : {}),
@@ -376,6 +362,10 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     ...(normalizedEdgeColors ? { edgeColors: normalizedEdgeColors } : {}),
     ...(draft.flowchartOrientation ? { orientation: draft.flowchartOrientation } : {}),
     ...(draft.flowchartArrowStyle ? { arrowStyle: draft.flowchartArrowStyle } : {}),
+    ...(draft.flowchartEdgePattern ? { edgePattern: draft.flowchartEdgePattern } : {}),
+    ...(draft.flowchartAnimateEdges !== undefined
+      ? { animateEdges: draft.flowchartAnimateEdges }
+      : {}),
     ...(normalizedPositions ? { positions: normalizedPositions } : {}),
   };
   const hasFlowchartSettings = Object.keys(flowchartSettings).length > 0;
@@ -391,6 +381,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       review: {
         perAnswerConfirm: draft.perAnswerConfirm,
         finalReview: draft.finalReview,
+        skepticismMode: draft.skepticismMode,
       },
       ...(draft.collectRespondentName ? { collectRespondentName: true } : {}),
       ...(draft.selfieMode !== 'disabled'
@@ -443,10 +434,19 @@ export function validateBuilderDraftHuman(draft: InterviewBuilderDraft): string 
   if (draft.questions.length === 0) {
     return 'Tambahkan minimal 1 pertanyaan.';
   }
+  if (!resolveDraftStartId(draft)) {
+    return 'Titik Mulai belum dihubungkan ke pertanyaan mana pun.';
+  }
   for (let i = 0; i < draft.questions.length; i += 1) {
     const q = draft.questions[i];
     if (!q?.prompt.trim()) {
       return `Teks pertanyaan ke-${i + 1} belum diisi.`;
+    }
+    if (q.type === 'open' && !q.next.trim()) {
+      return `Jalur keluar pertanyaan ke-${i + 1} belum terhubung.`;
+    }
+    if (q.type === 'binary' && (!q.positiveNext.trim() || !q.negativeNext.trim())) {
+      return `Cabang jawaban pertanyaan ke-${i + 1} belum seluruhnya terhubung.`;
     }
     if (q.promptAudioUrl.trim()) {
       const audioRes = validateQuestionAudioUrl(q.promptAudioUrl);

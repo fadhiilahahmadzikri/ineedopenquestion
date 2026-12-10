@@ -103,7 +103,7 @@ export function buildStructuredExportSql(
         '  audio_file, audio_archived_at, superseded_at, superseded_reason, created_at',
         ') VALUES (',
         `  ${sqlLiteral(ans.answerId)}::uuid, ${sqlLiteral(s.sessionId)}::uuid, ${sqlLiteral(ans.questionNumber)}, ${sqlLiteral(ans.questionId)}, ${sqlLiteral(ans.questionPrompt)},`,
-        `  ${sqlLiteral(ans.inputMethod)}, ${sqlLiteral(formatInputMethodLabel(ans.inputMethod))}, ${sqlLiteral(ans.polarity)}, ${sqlLiteral(ans.polarityLabel)},`,
+        `  ${sqlLiteral(ans.inputMethod)}, ${sqlLiteral(formatInputMethodLabel(ans.inputMethod, ans.degradedReason))}, ${sqlLiteral(ans.polarity)}, ${sqlLiteral(ans.polarityLabel)},`,
         `  ${sqlLiteral(ans.transcript)}, ${sqlLiteral(ans.transcriptSource)}, ${sqlLiteral(ans.transcriptStatus ?? 'none')}, ${sqlLiteral(ans.audioDurationMs)},`,
         `  ${sqlLiteral(ans.audioFile)}, ${sqlTimestamp(ans.audioArchivedAt)}, ${sqlTimestamp(ans.supersededAt)}, ${sqlLiteral(ans.supersededReason)}, ${sqlTimestamp(ans.createdAt)}`,
         ') ON CONFLICT (id) DO NOTHING;',

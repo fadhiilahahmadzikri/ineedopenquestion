@@ -4,6 +4,7 @@ import {
   INTERVIEW_QID_REGEX,
   INTERVIEW_SLUG_REGEX,
   QUESTION_NODE_COLOR_REGEX,
+  skepticismModeSchema,
   validateInterview,
   validateQuestionAudioUrl,
 } from '@/entities/interview';
@@ -72,6 +73,7 @@ const openQuestionDraftSchema = z.object({
     .regex(QUESTION_NODE_COLOR_REGEX, 'Warna node harus format hex #RRGGBB.')
     .optional(),
   optional: z.boolean(),
+  skepticismEnabled: z.boolean().optional(),
   maxAnswerSeconds: z
     .number()
     .int('Durasi jawaban harus bilangan bulat.')
@@ -230,6 +232,7 @@ export const interviewBuilderDraftSchema = z
       ),
     perAnswerConfirm: z.boolean(),
     finalReview: z.boolean(),
+    skepticismMode: skepticismModeSchema,
     selfieMode: z.enum(['disabled', 'optional', 'required']),
     selfieAspectRatio: z.enum(['1:1', '4:3', '16:9', 'custom']),
     selfieCustomWidth: z.number().int().min(1).max(100),
@@ -334,6 +337,9 @@ function formatDagIssueMessage(rule: string, message: string): string {
 }
 
 function validateInterviewFlowInvariant(draft: InterviewBuilderDraft): ExtraValidationIssue[] {
+  if (draft.startId === '') {
+    return [{ path: 'questions', message: 'Titik Mulai belum dihubungkan ke pertanyaan mana pun.' }];
+  }
   const res = validateInterview(builderDraftToDefinition(draft));
   if (res.ok) return [];
 

@@ -193,7 +193,7 @@ describe('ConsentForm', () => {
     expect(screen.getByRole('button', { name: 'Mulai' })).toBeInTheDocument();
   });
 
-  it('shows completion summary notice initially, and hides Lihat Halaman Selesai when starting a fresh session', async () => {
+  it('shows completion summary notice initially with Buat wawancara mu sendiri drawer, and hides them when starting fresh', async () => {
     const user = userEvent.setup();
     render(<ConsentForm {...baseProps} existingSessionState="completed" />);
 
@@ -202,12 +202,26 @@ describe('ConsentForm', () => {
       'href',
       '/i/riset-uji/done',
     );
+    const createOwnBtn = screen.getByRole('button', { name: 'Buat wawancara mu sendiri' });
+    expect(createOwnBtn).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mulai' })).not.toBeInTheDocument();
+
+    await user.click(createOwnBtn);
+    const createAccountLink = await screen.findByRole('button', { name: 'Buat akun' });
+    expect(createAccountLink).toHaveAttribute(
+      'href',
+      '/sign-up?redirect_url=%2Fadmin%2Finterviews%2Fnew',
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Buat akun' })).not.toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole('button', { name: 'Isi sesi baru dari awal' }));
 
     expect(screen.queryByText('Wawancara sudah diselesaikan')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lihat Halaman Selesai' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Buat wawancara mu sendiri' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mulai' })).toBeInTheDocument();
   });
 });

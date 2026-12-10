@@ -1,7 +1,9 @@
 import {
   FLOWCHART_ARROW_STYLES,
+  FLOWCHART_EDGE_PATTERNS,
   FLOWCHART_ORIENTATIONS,
   type FlowchartArrowStyle,
+  type FlowchartEdgePattern,
   type FlowchartNodePositions,
   type FlowchartOrientation,
 } from '@/entities/interview';
@@ -13,6 +15,7 @@ export interface PersistedFlowchartWorkspaceState {
   interviewKey: string;
   orientation: FlowchartOrientation;
   arrowStyle: FlowchartArrowStyle;
+  edgePattern: FlowchartEdgePattern;
   animatedEdges: boolean;
   positions: FlowchartNodePositions;
   baselineFingerprint?: string;
@@ -22,6 +25,7 @@ export interface PersistedFlowchartWorkspaceState {
 
 const VALID_ORIENTATIONS = new Set<string>(FLOWCHART_ORIENTATIONS);
 const VALID_ARROW_STYLES = new Set<string>(FLOWCHART_ARROW_STYLES);
+const VALID_EDGE_PATTERNS = new Set<string>(FLOWCHART_EDGE_PATTERNS);
 
 export function buildFlowchartStorageKey(interviewId?: string): string {
   const scope = interviewId?.trim() || 'new';
@@ -114,12 +118,17 @@ export function loadFlowchartWorkspaceFromStorage(
       typeof parsed.arrowStyle === 'string' && VALID_ARROW_STYLES.has(parsed.arrowStyle)
         ? (parsed.arrowStyle as FlowchartArrowStyle)
         : 'orthogonal';
+    const edgePattern: FlowchartEdgePattern =
+      typeof parsed.edgePattern === 'string' && VALID_EDGE_PATTERNS.has(parsed.edgePattern)
+        ? (parsed.edgePattern as FlowchartEdgePattern)
+        : 'dashed';
 
     return {
       version: 1,
       interviewKey: typeof parsed.interviewKey === 'string' ? parsed.interviewKey : interviewId?.trim() || 'new',
       orientation,
       arrowStyle,
+      edgePattern,
       animatedEdges: typeof parsed.animatedEdges === 'boolean' ? parsed.animatedEdges : true,
       positions: sanitizePositionsRecord(parsed.positions),
       ...(typeof parsed.baselineFingerprint === 'string'
@@ -138,6 +147,7 @@ export function saveFlowchartWorkspaceToStorage(
   payload: {
     orientation: FlowchartOrientation;
     arrowStyle: FlowchartArrowStyle;
+    edgePattern?: FlowchartEdgePattern;
     animatedEdges: boolean;
     positions: FlowchartNodePositions;
     baselineFingerprint?: string;
@@ -152,6 +162,7 @@ export function saveFlowchartWorkspaceToStorage(
       interviewKey: interviewId?.trim() || 'new',
       orientation: payload.orientation,
       arrowStyle: payload.arrowStyle,
+      edgePattern: payload.edgePattern ?? 'dashed',
       animatedEdges: payload.animatedEdges,
       positions: sanitizePositionsRecord(payload.positions),
       ...(payload.baselineFingerprint ? { baselineFingerprint: payload.baselineFingerprint } : {}),
@@ -180,13 +191,21 @@ export function markFlowchartStorageSynced(
   syncedDraft: InterviewBuilderDraft,
 ): void {
   const existing = loadFlowchartWorkspaceFromStorage(interviewId);
-  if (!existing && !syncedDraft.flowchartPositions && !syncedDraft.flowchartOrientation && !syncedDraft.flowchartArrowStyle) {
+  if (
+    !existing &&
+    !syncedDraft.flowchartPositions &&
+    !syncedDraft.flowchartOrientation &&
+    !syncedDraft.flowchartArrowStyle &&
+    !syncedDraft.flowchartEdgePattern &&
+    syncedDraft.flowchartAnimateEdges === undefined
+  ) {
     return;
   }
   saveFlowchartWorkspaceToStorage(interviewId, {
     orientation: syncedDraft.flowchartOrientation ?? existing?.orientation ?? 'horizontal',
     arrowStyle: syncedDraft.flowchartArrowStyle ?? existing?.arrowStyle ?? 'orthogonal',
-    animatedEdges: existing?.animatedEdges ?? true,
+    edgePattern: syncedDraft.flowchartEdgePattern ?? existing?.edgePattern ?? 'dashed',
+    animatedEdges: syncedDraft.flowchartAnimateEdges ?? existing?.animatedEdges ?? true,
     positions: syncedDraft.flowchartPositions ?? existing?.positions ?? {},
     baselineFingerprint: computeDraftFingerprint(syncedDraft),
   });
@@ -200,6 +219,7 @@ export function hydrateInitialFlowchartWorkspace(params: {
   positions: FlowchartNodePositions;
   orientation: FlowchartOrientation;
   arrowStyle: FlowchartArrowStyle;
+  edgePattern: FlowchartEdgePattern;
   animatedEdges: boolean;
   baselineFingerprint: string;
 } {
@@ -209,6 +229,8 @@ export function hydrateInitialFlowchartWorkspace(params: {
 
   const dbOrientation = initialDraft.flowchartOrientation ?? 'horizontal';
   const dbArrowStyle = initialDraft.flowchartArrowStyle ?? 'orthogonal';
+  const dbEdgePattern = initialDraft.flowchartEdgePattern ?? 'dashed';
+  const dbAnimateEdges = initialDraft.flowchartAnimateEdges ?? true;
   const dbPositions = sanitizePositionsRecord(initialDraft.flowchartPositions);
 
   if (!stored) {
@@ -217,7 +239,8 @@ export function hydrateInitialFlowchartWorkspace(params: {
       positions: dbPositions,
       orientation: dbOrientation,
       arrowStyle: dbArrowStyle,
-      animatedEdges: true,
+      edgePattern: dbEdgePattern,
+      animatedEdges: dbAnimateEdges,
       baselineFingerprint,
     };
   }
@@ -236,6 +259,8 @@ export function hydrateInitialFlowchartWorkspace(params: {
       ...resolvedDraft,
       flowchartOrientation: stored.orientation,
       flowchartArrowStyle: stored.arrowStyle,
+      flowchartEdgePattern: stored.edgePattern,
+      flowchartAnimateEdges: stored.animatedEdges,
       ...(Object.keys(resolvedPositions).length > 0
         ? { flowchartPositions: resolvedPositions }
         : {}),
@@ -243,6 +268,7 @@ export function hydrateInitialFlowchartWorkspace(params: {
     positions: resolvedPositions,
     orientation: stored.orientation,
     arrowStyle: stored.arrowStyle,
+    edgePattern: stored.edgePattern,
     animatedEdges: stored.animatedEdges,
     baselineFingerprint,
   };

@@ -29,6 +29,7 @@ describe('flowchart-workspace-storage', () => {
     saveFlowchartWorkspaceToStorage(interviewId, {
       orientation: 'vertical',
       arrowStyle: 'curved',
+      edgePattern: 'solid',
       animatedEdges: false,
       positions: { q1: { x: 140, y: 260 } },
       baselineFingerprint,
@@ -42,6 +43,7 @@ describe('flowchart-workspace-storage', () => {
 
     expect(hydrated.orientation).toBe('vertical');
     expect(hydrated.arrowStyle).toBe('curved');
+    expect(hydrated.edgePattern).toBe('solid');
     expect(hydrated.animatedEdges).toBe(false);
     expect(hydrated.positions).toEqual({ q1: { x: 140, y: 260 } });
     expect(hydrated.draft.title).toBe('Draft Belum Tersimpan');
@@ -77,12 +79,15 @@ describe('flowchart-workspace-storage', () => {
     const draft = createEmptyBuilderDraft();
     draft.flowchartOrientation = 'vertical';
     draft.flowchartArrowStyle = 'curved';
+    draft.flowchartEdgePattern = 'solid';
+    draft.flowchartAnimateEdges = false;
     draft.flowchartPositions = { q1: { x: 50, y: 80 } };
 
     saveFlowchartWorkspaceToStorage(interviewId, {
       orientation: 'vertical',
       arrowStyle: 'curved',
-      animatedEdges: true,
+      edgePattern: 'solid',
+      animatedEdges: false,
       positions: { q1: { x: 50, y: 80 } },
       baselineFingerprint: computeDraftFingerprint(draft),
       draft: { ...draft, title: 'Diedit' },
@@ -92,6 +97,8 @@ describe('flowchart-workspace-storage', () => {
     const loaded = loadFlowchartWorkspaceFromStorage(interviewId);
     expect(loaded?.draft).toBeUndefined();
     expect(loaded?.orientation).toBe('vertical');
+    expect(loaded?.edgePattern).toBe('solid');
+    expect(loaded?.animatedEdges).toBe(false);
     expect(loaded?.positions).toEqual({ q1: { x: 50, y: 80 } });
 
     window.localStorage.setItem(buildFlowchartStorageKey('corrupt'), '{bad json');

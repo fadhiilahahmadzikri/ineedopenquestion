@@ -318,3 +318,5 @@ export const FLOWCHART_SIMULATION_CONFIG = {
   BRANCH_FLICKER_CYCLES: 2,
   HISTORY_PREVIEW_FLICKER_MS: 900,
 } as const;
+
+export const PREVIOUSLY_ANSWERED_CAPTURE_REASON = 'answered_previously' as const;

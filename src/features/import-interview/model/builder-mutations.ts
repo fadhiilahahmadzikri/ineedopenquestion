@@ -1,5 +1,41 @@
+import {
+  QUESTION_NODE_COLOR_REGEX,
+  type FlowchartEdgeColorsConfig,
+  type FlowchartNodePositions,
+} from '@/entities/interview';
 import { countRecordFieldChanges } from '@/shared/model';
 import type { BuilderQuestion, InterviewBuilderDraft } from './builder';
+
+export function normalizeFlowchartEdgeColors(
+  raw?: FlowchartEdgeColorsConfig,
+): FlowchartEdgeColorsConfig | undefined {
+  if (!raw) return undefined;
+  const cleaned: FlowchartEdgeColorsConfig = {};
+  const keys = ['start', 'next', 'positiveNext', 'negativeNext', 'disabled'] as const;
+  for (const key of keys) {
+    const val = raw[key]?.trim().toLowerCase();
+    if (val && QUESTION_NODE_COLOR_REGEX.test(val)) {
+      cleaned[key] = val;
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
+export function normalizeFlowchartPositions(
+  raw?: FlowchartNodePositions,
+): FlowchartNodePositions | undefined {
+  if (!raw) return undefined;
+  const cleaned: FlowchartNodePositions = {};
+  for (const [id, pt] of Object.entries(raw)) {
+    const key = id.trim();
+    if (!key || !pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+    cleaned[key] = {
+      x: Math.round(pt.x * 100) / 100,
+      y: Math.round(pt.y * 100) / 100,
+    };
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
 
 export const END_NODE_ID = 'selesai';
 
@@ -19,9 +55,10 @@ export function formatQuestionTargetLabel(
   questions: readonly BuilderQuestion[],
   targetId: string,
 ): string {
+  if (!targetId.trim()) return 'Belum terhubung';
   if (targetId === END_NODE_ID) return 'Selesai (Halaman Terima Kasih)';
   const idx = questions.findIndex((q) => q.id === targetId);
-  if (idx === -1) return 'Selesai';
+  if (idx === -1) return 'Belum terhubung';
   const preview = questions[idx]?.prompt.trim() || '(Belum ditulis)';
   return `#${idx + 1}: ${preview.slice(0, 36)}${preview.length > 36 ? '…' : ''}`;
 }
@@ -42,11 +79,17 @@ export function patchBuilderQuestionAtIndex(
 
 export function removeBuilderQuestionAtIndex<
   T extends Pick<InterviewBuilderDraft, 'startId' | 'questions'>,
->(draft: T, index: number): T {
+>(
+  draft: T,
+  index: number,
+  options?: { relinkPolicy?: 'bridge' | 'detach' },
+): T {
   if (draft.questions.length <= 1) return draft;
   const removed = draft.questions[index];
   if (!removed) return draft;
-  const fallbackNext = draft.questions[index + 1]?.id ?? END_NODE_ID;
+  const policy = options?.relinkPolicy ?? 'bridge';
+  const fallbackNext =
+    policy === 'detach' ? '' : (draft.questions[index + 1]?.id ?? END_NODE_ID);
   const nextQuestions = draft.questions
     .filter((_, i) => i !== index)
     .map((q) => {
@@ -62,9 +105,11 @@ export function removeBuilderQuestionAtIndex<
 
   const nextStartId =
     draft.startId === removed.id
-      ? fallbackNext !== END_NODE_ID
-        ? fallbackNext
-        : nextQuestions[0]?.id
+      ? policy === 'detach'
+        ? ''
+        : fallbackNext !== END_NODE_ID
+          ? fallbackNext
+          : nextQuestions[0]?.id
       : draft.startId;
 
   return {

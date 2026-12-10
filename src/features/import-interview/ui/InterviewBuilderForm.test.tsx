@@ -80,15 +80,25 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(screen.getByRole('spinbutton', { name: 'Simpan data' })).toHaveValue('365');
     expect(screen.getByRole('heading', { name: 'Layar Persetujuan Awal' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Alur Jawaban' })).toBeInTheDocument();
+    const skepticismGroup = screen.getByRole('radiogroup', { name: 'Cek jawaban sebelumnya' });
+    expect(
+      within(skepticismGroup).getByRole('radio', { name: 'Semua pertanyaan' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await user.click(within(skepticismGroup).getByRole('radio', { name: 'Atur per pertanyaan' }));
+    expect(
+      screen.getByText(/Aktifkan per item melalui Pengaturan Tambahan di Daftar Pertanyaan/i),
+    ).toBeInTheDocument();
+    await user.click(within(skepticismGroup).getByRole('radio', { name: 'Semua pertanyaan' }));
     expect(screen.getByRole('heading', { name: 'Dokumentasi Foto Selfie' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Halaman Terima Kasih' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Suara Penutup' })).toBeInTheDocument();
     const endLabelInput = screen.getByLabelText(/Label Tombol Aksi Penutup/i);
     const endUrlInput = screen.getByLabelText(/URL Tombol Aksi Penutup/i);
     expect(endLabelInput.closest('.sm\\:grid-cols-2')).toContainElement(endUrlInput);
-    await user.click(screen.getByRole('radio', { name: 'Wajib' }));
+    const selfieGroup = screen.getByRole('radiogroup', { name: 'Kebutuhan Selfie' });
+    await user.click(within(selfieGroup).getByRole('radio', { name: 'Wajib' }));
     expect(screen.getByRole('button', { name: 'Atur rasio bingkai kamera' })).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'Nonaktif' }));
+    await user.click(within(selfieGroup).getByRole('radio', { name: 'Nonaktif' }));
     expect(screen.queryByRole('button', { name: 'Atur rasio bingkai kamera' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Kembali ke Daftar Pertanyaan/i }));
     await user.click(screen.getByRole('button', { name: /Kembali ke Informasi Umum/i }));
@@ -192,13 +202,17 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(screen.getByText('Atur alur dan urutan pertanyaan secara visual.')).toHaveClass(
       'truncate',
     );
-    const animToggle = screen.getByRole('button', { name: 'Tali: Animasi' });
-    expect(animToggle.parentElement?.className).toContain('shrink-0');
-    expect(animToggle.className).toContain('min-w-[122px]');
-    expect(animToggle).toHaveAttribute('aria-pressed', 'true');
-    await user.click(animToggle);
-    expect(screen.getByRole('button', { name: 'Tali: Solid' })).toHaveAttribute(
-      'aria-pressed',
+    const animSwitch = screen.getByRole('switch', { name: 'Hidupkan animasi garis' });
+    expect(animSwitch).toHaveAttribute('aria-checked', 'true');
+    const solidPatternBtn = screen.getByRole('button', { name: 'Solid' });
+    const dashedPatternBtn = screen.getByRole('button', { name: 'Putus-putus' });
+    expect(dashedPatternBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(solidPatternBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(solidPatternBtn);
+    expect(screen.getByRole('button', { name: 'Solid' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(animSwitch);
+    expect(screen.getByRole('switch', { name: 'Hidupkan animasi garis' })).toHaveAttribute(
+      'aria-checked',
       'false',
     );
     expect(screen.getByRole('button', { name: 'Rapikan' })).toBeInTheDocument();
@@ -375,7 +389,7 @@ p_ai --> [*]
       expect(screen.queryByRole('dialog', { name: 'Terbitkan & Simpan' })).not.toBeInTheDocument();
 
       fireEvent.blur(titleInput);
-      expect((await screen.findAllByText('1 perubahan belum disimpan')).length).toBeGreaterThanOrEqual(2);
+      expect(await screen.findAllByText('1 perubahan belum disimpan')).toHaveLength(1);
       expect(screen.getByRole('button', { name: 'Simpan' })).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Tutup panel terbitkan dan simpan' }));
@@ -385,7 +399,7 @@ p_ai --> [*]
       expect(document.querySelector('[data-slot="builder-mobile-dock"]')?.className).toContain(
         '4.75rem',
       );
-      expect(screen.getAllByText('1 perubahan belum disimpan').length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText('1 perubahan belum disimpan')).toHaveLength(1);
 
       unmount();
 
@@ -420,7 +434,6 @@ function TabsExample({ activeSection }: { activeSection: 'general' | 'questions'
       <InterviewStepperTabs
         activeSection={activeSection}
         questionCount={4}
-        unsavedChangesCount={0}
       />
     </Tabs>
   );

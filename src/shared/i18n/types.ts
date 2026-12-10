@@ -64,6 +64,10 @@ export interface TranslationDictionary {
   savedAnswerBadge: string;
   reviewSavedAnswer: string;
   skippedAnswerNote: string;
+  previouslyAnsweredNote: string;
+  skepticismQuestionPrompt: string;
+  skepticismYes: string;
+  skepticismNo: string;
   audioPlaybackError: string;
   keepIt: string;
   changeIt: string;
@@ -155,5 +159,10 @@ export interface TranslationDictionary {
   doneDefaultMessage: string;
   doneLeavePageHint: string;
   doneSocialLinksHeading: string;
+  createOwnInterviewCta: string;
+  createOwnInterviewTitle: string;
+  createOwnInterviewBody: string;
+  createAccountCta: string;
+  alreadyHaveAccountCta: string;
   errors: Record<string, string>;
 }

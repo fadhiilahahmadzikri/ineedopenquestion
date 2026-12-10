@@ -1,62 +1,15 @@
 'use client';
 
-import { ArrowLeftRightIcon, XIcon } from 'lucide-react';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   formatQuestionTargetLabel,
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from '../model/builder';
-import { FlowchartPumlDialog } from './FlowchartPumlDialog';
-import { FlowchartNodeDrawer } from './FlowchartNodeDrawer';
-import { QuestionEditorDialog } from './QuestionEditorDialog';
-
-import type { SwapMenuState } from '../model/flowchart-workspace-decorations';
 import type { CreateVisualNodeInput } from '../model/flowchart-workspace-actions';
-
-export function FlowchartSwapContextMenu({
-  swapMenu,
-  onConfirmSwap,
-  onDismiss,
-}: {
-  swapMenu: SwapMenuState | null;
-  onConfirmSwap: () => void;
-  onDismiss: () => void;
-}) {
-  if (!swapMenu) return null;
-
-  return (
-    <div
-      role="menu"
-      aria-label="Menu tukar urutan pertanyaan"
-      style={{ left: swapMenu.x, top: swapMenu.y }}
-      className="absolute z-30 w-56 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-border/90"
-    >
-      <p className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-        Switch Question
-      </p>
-      <button
-        type="button"
-        role="menuitem"
-        autoFocus
-        onClick={onConfirmSwap}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-      >
-        <ArrowLeftRightIcon className="size-3.5 text-sky-400" aria-hidden="true" />
-        Tukar urutan #{swapMenu.sourceOrder} &amp; #{swapMenu.targetOrder}
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        onClick={onDismiss}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:outline-none"
-      >
-        <XIcon className="size-3.5" aria-hidden="true" />
-        Batal
-      </button>
-    </div>
-  );
-}
+import { FlowchartNodeDrawer } from './FlowchartNodeDrawer';
+import { FlowchartPumlDialog } from './FlowchartPumlDialog';
+import { QuestionEditorDialog } from './QuestionEditorDialog';
 
 interface FlowchartSubdialogsProps {
   interviewId?: string;
@@ -72,12 +25,13 @@ interface FlowchartSubdialogsProps {
   editingIndex: number;
   onDismissEdit: () => void;
   onPatchEditingQuestion: (patch: Partial<BuilderQuestion>) => void;
+  drawerNodeQuestion: BuilderQuestion | null;
+  drawerNodeIndex: number;
+  onDismissNodeDrawer: () => void;
+  onSaveDrawerNode: (questionId: string, input: CreateVisualNodeInput) => void;
   pumlOpen: boolean;
   onPumlOpenChange: (open: boolean) => void;
   onApplyPumlDraft: (nextDraft: InterviewBuilderDraft) => void;
-  nodeCreatorOpen: boolean;
-  onNodeCreatorOpenChange: (open: boolean) => void;
-  onCreateVisualNode: (input: CreateVisualNodeInput) => void;
   newWorkspaceConfirmOpen: boolean;
   onNewWorkspaceConfirmOpenChange: (open: boolean) => void;
   onConfirmNewWorkspace: () => void;
@@ -86,7 +40,8 @@ interface FlowchartSubdialogsProps {
 }
 
 /**
- * Secondary confirmation, node editor, and PlantUML dialogs hosted inside Mode Flowchart.
+ * Secondary confirmation, node editor, bottom node drawer, and PlantUML dialogs
+ * hosted cleanly inside Mode Flowchart.
  */
 export function FlowchartSubdialogs({
   interviewId,
@@ -102,12 +57,13 @@ export function FlowchartSubdialogs({
   editingIndex,
   onDismissEdit,
   onPatchEditingQuestion,
+  drawerNodeQuestion,
+  drawerNodeIndex,
+  onDismissNodeDrawer,
+  onSaveDrawerNode,
   pumlOpen,
   onPumlOpenChange,
   onApplyPumlDraft,
-  nodeCreatorOpen,
-  onNodeCreatorOpenChange,
-  onCreateVisualNode,
   newWorkspaceConfirmOpen,
   onNewWorkspaceConfirmOpenChange,
   onConfirmNewWorkspace,
@@ -135,7 +91,7 @@ export function FlowchartSubdialogs({
         title="Hapus pertanyaan ini?"
         description={
           deleteQuestion
-            ? `Pertanyaan "${deleteQuestion.prompt.trim() || `#${deleteIndex + 1}`}" akan dihapus dan alur pertanyaan di sekitarnya otomatis disesuaikan.`
+            ? `Pertanyaan "${deleteQuestion.prompt.trim() || `#${deleteIndex + 1}`}" akan dihapus. Jalur panah yang mengarah ke pertanyaan ini akan dibiarkan terputus agar Anda bebas menyambungkannya ulang.`
             : undefined
         }
         confirmLabel="Hapus"
@@ -155,6 +111,7 @@ export function FlowchartSubdialogs({
         }}
         interviewId={interviewId}
         locale={draft.locale}
+        skepticismMode={draft.skepticismMode}
         question={editingQuestion}
         index={editingIndex}
         questions={draft.questions}
@@ -172,12 +129,15 @@ export function FlowchartSubdialogs({
       />
 
       <FlowchartNodeDrawer
-        open={nodeCreatorOpen}
-        onOpenChange={onNodeCreatorOpenChange}
+        key={drawerNodeQuestion?.id ?? 'flowchart-node-drawer-closed'}
+        question={drawerNodeQuestion}
+        orderNumber={drawerNodeIndex + 1}
+        onDismiss={onDismissNodeDrawer}
         interviewId={interviewId}
         locale={draft.locale}
+        skepticismMode={draft.skepticismMode}
         existingQuestions={draft.questions}
-        onCreateNode={onCreateVisualNode}
+        onSaveNode={onSaveDrawerNode}
       />
 
       <ConfirmActionDialog

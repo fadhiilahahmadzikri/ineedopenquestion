@@ -1,3 +1,4 @@
+export { isPreviouslyAnsweredRecord } from './model/types';
 export type {
   ActiveAnswerRecord,
   AnswerAttemptRecord,

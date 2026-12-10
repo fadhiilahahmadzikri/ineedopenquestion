@@ -162,4 +162,35 @@ describe('validateInterview (V1-V10)', () => {
       expect(allDisabledRes.error.some((e) => e.rule === 'V9')).toBe(true);
     }
   });
+
+  it('validates skepticismMode and per-question skepticismEnabled on open questions cleanly', () => {
+    const base = makeBaseInterview();
+    const withPerQuestion = {
+      ...base,
+      settings: {
+        ...base.settings,
+        review: { perAnswerConfirm: true, finalReview: true, skepticismMode: 'per_question' },
+      },
+      questions: [
+        { id: 'q1', type: 'open', prompt: 'Q1', next: 'q2' },
+        { id: 'q2', type: 'open', prompt: 'Q2', skepticismEnabled: true, next: 'done' },
+        { id: 'done', type: 'end', title: 'Thanks', message: 'Saved.' },
+      ],
+    };
+
+    const okRes = validateInterview(withPerQuestion);
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.value.definition.settings.review.skepticismMode).toBe('per_question');
+    }
+
+    const badMode = {
+      ...base,
+      settings: {
+        ...base.settings,
+        review: { perAnswerConfirm: true, finalReview: true, skepticismMode: 'invalid' },
+      },
+    };
+    expect(validateInterview(badMode).ok).toBe(false);
+  });
 });

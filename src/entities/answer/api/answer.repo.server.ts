@@ -31,6 +31,7 @@ function mapRowToActive(row: typeof answers.$inferSelect): ActiveAnswerRecord {
     audioDurationMs: row.audioDurationMs,
     audioSizeBytes: row.audioSizeBytes,
     audioArchivedAt: row.audioArchivedAt ? row.audioArchivedAt.toISOString() : null,
+    degradedReason: row.degradedReason,
     createdAt: row.createdAt.toISOString(),
   };
 }

@@ -6,6 +6,7 @@ import confetti from 'canvas-confetti';
 import { ExternalLinkIcon, RotateCcwIcon, SquareIcon, Volume2Icon } from 'lucide-react';
 import { SocialPlatformLogo, type SocialLinkRecord } from '@/entities/social-link';
 import { usePromptAudio } from '@/features/play-question-audio';
+import { CreateOwnInterviewPrompt } from '@/features/start-interview';
 import { PUBLIC_SOUND_ASSETS } from '@/shared/config';
 import { getHtmlLang, useT } from '@/shared/i18n';
 import {
@@ -29,6 +30,7 @@ interface InterviewCompleteClientProps {
   actionLabel?: string;
   actionUrl?: string;
   socialLinks?: SocialLinkRecord[];
+  isAuthenticated?: boolean;
 }
 
 type RevealStage = 'checkmark' | 'heading' | 'details';
@@ -63,6 +65,7 @@ export function InterviewCompleteClient({
   actionLabel,
   actionUrl,
   socialLinks = [],
+  isAuthenticated = false,
 }: InterviewCompleteClientProps) {
   const t = useT(locale);
   const mascotTriggeredRef = useRef(false);
@@ -334,9 +337,14 @@ export function InterviewCompleteClient({
       </div>
 
       {showDetails ? (
-        <p className="complete-morph-enter px-4 text-center text-xs leading-relaxed text-muted-foreground">
-          {t.doneLeavePageHint}
-        </p>
+        <div className="complete-morph-enter flex w-full max-w-md flex-col items-center gap-3 px-4 text-center">
+          <CreateOwnInterviewPrompt
+            locale={locale}
+            isAuthenticated={isAuthenticated}
+            className="max-w-xs"
+          />
+          <p className="text-xs leading-relaxed text-muted-foreground">{t.doneLeavePageHint}</p>
+        </div>
       ) : null}
 
       {showDetails && closingAudioSrc ? (

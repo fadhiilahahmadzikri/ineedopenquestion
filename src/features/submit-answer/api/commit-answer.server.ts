@@ -1,9 +1,15 @@
 import 'server-only';
 import { type TranscriptStatus } from '@/entities/answer';
 import { commitAnswerTx, listActiveAnswers } from '@/entities/answer/server';
-import { deriveFlow, offPathAnswerIds, type ActiveAnswer, type Polarity } from '@/entities/interview';
+import {
+  deriveFlow,
+  isQuestionSkepticismActive,
+  offPathAnswerIds,
+  type ActiveAnswer,
+  type Polarity,
+} from '@/entities/interview';
 import { appendSessionEvents, type SessionWithInterview } from '@/entities/session/server';
-import { AUDIO_MAX_BYTES } from '@/shared/config';
+import { AUDIO_MAX_BYTES, PREVIOUSLY_ANSWERED_CAPTURE_REASON } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { getStorageDriverById } from '@/shared/api/server';
@@ -32,7 +38,17 @@ export async function commitAnswerUseCase(
     );
   }
 
-  if (input.inputMethod === 'skip' && (question.type !== 'open' || !question.optional)) {
+  const priorAnswerCount = currentActive.filter((a) => a.questionId !== input.questionId).length;
+  const isPreviouslyAnswered =
+    input.inputMethod === 'skip' &&
+    input.capture.degradedReason === PREVIOUSLY_ANSWERED_CAPTURE_REASON &&
+    isQuestionSkepticismActive(def, question, priorAnswerCount);
+
+  if (
+    input.inputMethod === 'skip' &&
+    !isPreviouslyAnswered &&
+    (question.type !== 'open' || !question.optional)
+  ) {
     return err(
       appError(ERROR_CODES.VALIDATION_ERROR, 'Only optional open questions can be skipped.', 400),
     );
@@ -131,6 +147,7 @@ export async function commitAnswerUseCase(
         payload: {
           questionId: input.questionId,
           inputMethod: input.inputMethod,
+          degradedReason: input.capture.degradedReason,
           polarity: resolvedPolarity,
           strategy: input.capture.strategy,
           audioProvider: input.audio?.provider ?? null,

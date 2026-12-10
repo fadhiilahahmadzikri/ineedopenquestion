@@ -29,6 +29,15 @@ describe('ambient-audio-source', () => {
 
     expect(highE).toBeGreaterThan(lowE);
     expect(Array.from(highOut).every((v) => v > 0.3 && v <= 1)).toBe(true);
+
+    const speechFreqData = new Uint8Array(128).fill(0);
+    for (let k = 2; k <= 8; k++) {
+      speechFreqData[k] = 200;
+    }
+    const speechOut = new Float32Array(FLUID_AMBIENT_LOBES);
+    sampleAnalyserVoiceBands(speechFreqData, FLUID_AMBIENT_LOBES, 2.35, speechOut);
+    const centerIdx = Math.floor(FLUID_AMBIENT_LOBES / 2);
+    expect(speechOut[centerIdx]!).toBeGreaterThan(speechOut[0]!);
   });
 
   it('prevents stale clear() calls from disconnecting a newer analyser', () => {

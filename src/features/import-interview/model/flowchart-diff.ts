@@ -1,5 +1,6 @@
 import type {
   FlowchartArrowStyle,
+  FlowchartEdgePattern,
   FlowchartNodePositions,
   FlowchartOrientation,
 } from '@/entities/interview';
@@ -11,6 +12,8 @@ export interface FlowchartWorkspaceSnapshot {
   positions: FlowchartNodePositions;
   orientation: FlowchartOrientation;
   arrowStyle: FlowchartArrowStyle;
+  edgePattern: FlowchartEdgePattern;
+  animateEdges: boolean;
 }
 
 export interface FlowchartHistoryActionMeta {
@@ -60,6 +63,8 @@ export function computeFlowchartSnapshotDiff(
 
   const orientationChanged = preview.orientation !== current.orientation;
   const arrowStyleChanged = preview.arrowStyle !== current.arrowStyle;
+  const edgePatternChanged = preview.edgePattern !== current.edgePattern;
+  const animateEdgesChanged = preview.animateEdges !== current.animateEdges;
   if (orientationChanged) {
     changeSummary.push(
       `Orientasi: ${preview.orientation === 'vertical' ? 'Vertikal' : 'Horizontal'}`,
@@ -67,6 +72,14 @@ export function computeFlowchartSnapshotDiff(
   }
   if (arrowStyleChanged) {
     changeSummary.push(`Gaya panah: ${preview.arrowStyle}`);
+  }
+  if (edgePatternChanged) {
+    changeSummary.push(
+      `Pola garis: ${preview.edgePattern === 'solid' ? 'Solid' : 'Putus-putus'}`,
+    );
+  }
+  if (animateEdgesChanged) {
+    changeSummary.push(`Animasi garis: ${preview.animateEdges ? 'Hidup' : 'Mati'}`);
   }
 
   const allNodeIds = new Set([

@@ -5,6 +5,7 @@ import type { StorageProviderId } from '@/shared/api';
 export type PostRecordMode =
   | 'closed'
   | 'ready'
+  | 'skepticism_check'
   | 'transcribing'
   | 'picking'
   | 'confirming'

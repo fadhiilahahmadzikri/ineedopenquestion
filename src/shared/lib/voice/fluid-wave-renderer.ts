@@ -48,6 +48,17 @@ export function computeFluidCanvasSize(
   return { width, height };
 }
 
+function softCeiling(value: number, ceiling: number): number {
+  if (value <= 0.02) return 0.02;
+  return ceiling * Math.tanh(value / ceiling);
+}
+
+interface CrestBeamStyle {
+  alpha: number;
+  widthPx: number;
+  glowPx: number;
+}
+
 function createSmokePlumes(count: number): SmokePlume[] {
   return Array.from({ length: count }, (_, idx) => ({
     x: (idx + 0.5) / count,
@@ -73,6 +84,7 @@ function drawLiquidWave(
   phaseOffset: number,
   t: number,
   enableBlur: boolean,
+  crestBeam?: CrestBeamStyle,
 ) {
   ctx.save();
   const useCpuBlur = enableBlur && 'filter' in ctx;
@@ -88,10 +100,10 @@ function drawLiquidWave(
   let crestTopY = height;
 
   for (let i = 0; i < count; i++) {
-    const swayX = Math.sin(t * 1.15 + i * 0.72 + phaseOffset) * Math.min(8, width * 0.025);
+    const swayX = Math.sin(t * 1.32 + i * 0.78 + phaseOffset) * Math.min(10, width * 0.028);
     const x = i * stepX + (i === 0 || i === count - 1 ? 0 : swayX);
-    const hVal = Math.max(0.03, Math.min(1.18, values[i] ?? 0.18));
-    const y = height * baseYRatio - hVal * height * amplitudeScale;
+    const hVal = Math.max(0.03, softCeiling(values[i] ?? 0.2, 1.38));
+    const y = Math.max(2, height * baseYRatio - hVal * height * amplitudeScale);
     if (y < crestTopY) crestTopY = y;
     pts.push({ x, y });
   }
@@ -120,13 +132,45 @@ function drawLiquidWave(
   ctx.lineTo(width + edgePad, height + edgePad);
   ctx.closePath();
 
-  const gradTop = Math.max(0, Math.min(height * 0.85, crestTopY - 12));
+  const gradTop = Math.max(0, Math.min(height * 0.85, crestTopY - 14));
   const grad = ctx.createLinearGradient(0, gradTop, 0, height);
   for (const [stop, color] of gradientStops) {
     grad.addColorStop(stop, color);
   }
   ctx.fillStyle = grad;
   ctx.fill();
+
+  if (crestBeam && crestBeam.alpha > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    if ('filter' in ctx) {
+      ctx.filter = 'none';
+    }
+    if (enableBlur && crestBeam.glowPx > 0) {
+      ctx.shadowBlur = crestBeam.glowPx;
+      ctx.shadowColor = `rgba(125, 226, 255, ${Math.min(0.95, crestBeam.alpha * 1.1)})`;
+    }
+    ctx.beginPath();
+    ctx.moveTo(-edgePad, first.y);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      if (!p0 || !p1) continue;
+      const cx1 = p0.x + (p1.x - p0.x) * 0.52;
+      const cx2 = p0.x + (p1.x - p0.x) * 0.48;
+      ctx.bezierCurveTo(cx1, p0.y, cx2, p1.y, p1.x, p1.y);
+    }
+    ctx.lineTo(width + edgePad, last.y);
+    const beamGrad = ctx.createLinearGradient(0, 0, width, 0);
+    beamGrad.addColorStop(0.0, `rgba(96, 165, 250, ${crestBeam.alpha * 0.45})`);
+    beamGrad.addColorStop(0.5, `rgba(224, 253, 255, ${crestBeam.alpha})`);
+    beamGrad.addColorStop(1.0, `rgba(96, 165, 250, ${crestBeam.alpha * 0.45})`);
+    ctx.strokeStyle = beamGrad;
+    ctx.lineWidth = crestBeam.widthPx;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -170,7 +214,7 @@ export class FluidWaveRenderer {
     options: FluidRenderOptions,
   ): void {
     const { bands, energy, active } = source.sample(this.lobeCount, t);
-    const activityScale = active ? 1.24 + energy * 0.45 : 1.04;
+    const activityScale = active ? 1.38 + energy * 0.58 : 1.14;
     const pointer = options.pointer;
     const pulseEnergy = options.pulseEnergy ?? 0;
     const baseLift = Math.max(0, Math.min(0.35, options.baseLiftRatio ?? 0));
@@ -179,35 +223,50 @@ export class FluidWaveRenderer {
 
     for (let i = 0; i < this.lobeCount; i++) {
       const normX = i / Math.max(1, this.lobeCount - 1);
-      let target = Math.min(1.12, (bands[i] ?? 0.18) * activityScale);
+      const centerLift = Math.sin(normX * Math.PI);
+      const meshWave =
+        Math.sin(t * 2.45 + normX * 7.1) * (0.065 + energy * 0.12) +
+        Math.cos(t * 1.72 - normX * 11.3) * (0.045 + energy * 0.085) +
+        Math.sin(t * 3.9 + i * 1.87) * (0.025 + energy * 0.06);
+
+      const rawTarget =
+        (bands[i] ?? 0.2) * activityScale * (0.94 + centerLift * 0.28) +
+        centerLift * energy * 0.24 +
+        meshWave;
+      let target = softCeiling(rawTarget, 1.24);
 
       if (pointer?.active) {
         const dist = Math.abs(normX - pointer.x);
-        const ripple = Math.exp(-Math.pow(dist / 0.16, 2)) * 0.36;
-        target = Math.min(1.12, target + ripple);
+        const ripple = Math.exp(-Math.pow(dist / 0.16, 2)) * 0.38;
+        target = softCeiling(target + ripple, 1.3);
       }
 
       if (pulseEnergy > 0.01) {
-        target = Math.min(1.14, target + Math.sin(normX * Math.PI) * pulseEnergy * 0.4);
+        target = softCeiling(target + centerLift * pulseEnergy * 0.42, 1.32);
       }
 
-      const curHeight = this.heights[i] ?? 0.18;
-      const force = (target - curHeight) * 62;
+      const curHeight = this.heights[i] ?? 0.2;
+      const force = (target - curHeight) * 68;
 
       const left = i > 0 ? (this.heights[i - 1] ?? curHeight) : curHeight;
       const right = i < this.lobeCount - 1 ? (this.heights[i + 1] ?? curHeight) : curHeight;
-      const neighborForce = ((left + right) * 0.5 - curHeight) * 18;
+      const neighborForce = ((left + right) * 0.5 - curHeight) * 16;
 
       const nextVel =
-        ((this.velocities[i] ?? 0) + (force + neighborForce) * dt) * Math.exp(-9.4 * dt);
+        ((this.velocities[i] ?? 0) + (force + neighborForce) * dt) * Math.exp(-8.6 * dt);
       this.velocities[i] = nextVel;
-      const nextHeight = Math.max(0.04, Math.min(1.15, curHeight + nextVel * dt));
+      const nextHeight = Math.max(0.05, softCeiling(curHeight + nextVel * dt, 1.28));
       this.heights[i] = nextHeight;
 
       const prevBack = this.backHeights[i] ?? 0.28;
-      const nextBack = prevBack + (nextHeight * 1.2 + 0.08 - prevBack) * Math.min(1, dt * 4.2);
+      const backDrift = Math.sin(t * 1.45 - normX * 5.6 + 0.9) * (0.06 + energy * 0.09);
+      const backTarget = softCeiling(nextHeight * 1.14 + 0.1 + backDrift, 1.34);
+      const nextBack = prevBack + (backTarget - prevBack) * Math.min(1, dt * 4.6);
       this.backHeights[i] = nextBack;
-      this.deepVaporHeights[i] = Math.min(1.15, nextBack * 1.18 + 0.12);
+      this.deepVaporHeights[i] = softCeiling(
+        nextBack * 1.12 + 0.14 + Math.cos(t * 1.12 + normX * 4.4) * 0.05,
+        1.38,
+      );
     }
 
     ctx.clearRect(0, 0, width, height);
@@ -240,9 +299,9 @@ export class FluidWaveRenderer {
       width,
       height,
       this.deepVaporHeights,
-      Math.max(0.55, 0.95 - baseLift),
-      0.64 * crestScale,
-      28,
+      Math.max(0.55, 0.94 - baseLift),
+      0.52 * crestScale,
+      26,
       [
         [0.0, 'rgba(94, 114, 255, 0.42)'],
         [0.35, 'rgba(49, 72, 250, 0.54)'],
@@ -253,6 +312,26 @@ export class FluidWaveRenderer {
       t,
       enableBlur,
     );
+
+    const beamAlpha = active ? 0.34 + energy * 0.54 : 0.18 + energy * 0.25;
+    if (beamAlpha > 0.08) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const ambientBeam = ctx.createRadialGradient(
+        width * (0.5 + Math.sin(t * 0.7) * 0.08),
+        height * (0.76 - Math.min(0.32, energy * 0.28)),
+        Math.max(8, width * 0.04),
+        width * 0.5,
+        height * 0.74,
+        width * 0.48,
+      );
+      ambientBeam.addColorStop(0.0, `rgba(147, 227, 255, ${beamAlpha * 0.48})`);
+      ambientBeam.addColorStop(0.45, `rgba(56, 152, 255, ${beamAlpha * 0.24})`);
+      ambientBeam.addColorStop(1.0, 'rgba(26, 46, 232, 0)');
+      ctx.fillStyle = ambientBeam;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -317,10 +396,10 @@ export class FluidWaveRenderer {
       height,
       this.backHeights,
       Math.max(0.55, 0.95 - baseLift),
-      0.58 * crestScale,
+      0.49 * crestScale,
       16,
       [
-        [0.0, 'rgba(130, 198, 255, 0.58)'],
+        [0.0, 'rgba(130, 198, 255, 0.6)'],
         [0.42, 'rgba(72, 136, 255, 0.56)'],
         [0.78, 'rgba(38, 83, 245, 0.42)'],
         [1.0, 'rgba(26, 46, 232, 0.24)'],
@@ -328,6 +407,11 @@ export class FluidWaveRenderer {
       1.1,
       t,
       enableBlur,
+      {
+        alpha: beamAlpha * 0.55,
+        widthPx: 1.35,
+        glowPx: 10 + energy * 10,
+      },
     );
 
     drawLiquidWave(
@@ -336,21 +420,26 @@ export class FluidWaveRenderer {
       height,
       this.heights,
       Math.max(0.58, 0.97 - baseLift),
-      0.52 * crestScale,
+      0.45 * crestScale,
       8,
       [
-        [0.0, 'rgba(170, 234, 255, 0.78)'],
-        [0.36, 'rgba(98, 177, 255, 0.68)'],
+        [0.0, 'rgba(170, 234, 255, 0.8)'],
+        [0.36, 'rgba(98, 177, 255, 0.7)'],
         [0.74, 'rgba(38, 83, 245, 0.44)'],
         [1.0, 'rgba(26, 46, 232, 0.22)'],
       ],
       0.35,
       t,
       enableBlur,
+      {
+        alpha: beamAlpha * 0.95,
+        widthPx: active ? 2.1 : 1.5,
+        glowPx: 14 + energy * 16,
+      },
     );
 
     for (let i = 0; i < this.lobeCount; i++) {
-      this.foregroundValues[i] = Math.max(0.03, (this.heights[i] ?? 0.18) * 0.82 - 0.02);
+      this.foregroundValues[i] = Math.max(0.03, (this.heights[i] ?? 0.2) * 0.78 - 0.02);
     }
     drawLiquidWave(
       ctx,
@@ -358,17 +447,22 @@ export class FluidWaveRenderer {
       height,
       this.foregroundValues,
       Math.max(0.62, 0.99 - baseLift * 0.85),
-      0.44 * crestScale,
+      0.38 * crestScale,
       4,
       [
-        [0.0, 'rgba(224, 253, 255, 0.82)'],
-        [0.34, 'rgba(166, 234, 255, 0.6)'],
-        [0.72, 'rgba(66, 144, 255, 0.34)'],
+        [0.0, 'rgba(224, 253, 255, 0.86)'],
+        [0.34, 'rgba(166, 234, 255, 0.64)'],
+        [0.72, 'rgba(66, 144, 255, 0.36)'],
         [1.0, 'rgba(30, 58, 210, 0.16)'],
       ],
       0,
       t,
       enableBlur,
+      {
+        alpha: Math.min(0.92, beamAlpha * 0.8),
+        widthPx: 1.4,
+        glowPx: 8 + energy * 10,
+      },
     );
 
     if (!options.withBackdrop) {
@@ -376,7 +470,7 @@ export class FluidWaveRenderer {
       ctx.globalCompositeOperation = 'destination-in';
       const fadeMask = ctx.createLinearGradient(0, 0, 0, height);
       fadeMask.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
-      fadeMask.addColorStop(0.24, 'rgba(0, 0, 0, 1)');
+      fadeMask.addColorStop(0.34, 'rgba(0, 0, 0, 1)');
       fadeMask.addColorStop(1.0, 'rgba(0, 0, 0, 1)');
       ctx.fillStyle = fadeMask;
       ctx.fillRect(0, 0, width, height);

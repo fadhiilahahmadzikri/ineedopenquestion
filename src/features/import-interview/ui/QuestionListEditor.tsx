@@ -18,7 +18,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { GitBranchIcon, PlusIcon } from 'lucide-react';
-import { validateQuestionAudioUrl } from '@/entities/interview';
+import { validateQuestionAudioUrl, type SkepticismMode } from '@/entities/interview';
 import { triggerJsonDownload } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -40,6 +40,7 @@ import { QuestionRowEditor, type QuestionBulkSrtStatus } from './QuestionRowEdit
 interface QuestionListEditorProps {
   interviewId?: string;
   locale?: 'id-ID' | 'en-US';
+  skepticismMode?: SkepticismMode;
   questions: BuilderQuestion[];
   defaultMaxAnswerSeconds: number;
   selectedIds?: readonly string[];
@@ -54,6 +55,7 @@ interface QuestionListEditorProps {
 export function QuestionListEditor({
   interviewId,
   locale = 'id-ID',
+  skepticismMode = 'global',
   questions,
   defaultMaxAnswerSeconds,
   selectedIds: controlledSelectedIds,
@@ -438,6 +440,7 @@ export function QuestionListEditor({
         }}
         interviewId={interviewId}
         locale={locale}
+        skepticismMode={skepticismMode}
         question={editingQuestion}
         index={editingIndex}
         questions={questions}

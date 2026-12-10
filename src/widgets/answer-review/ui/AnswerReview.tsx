@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PauseIcon, PlayIcon, RotateCcwIcon } from 'lucide-react';
-import { AnswerSummary, type ActiveAnswerRecord, type ReviewAnswerItem } from '@/entities/answer';
+import {
+  AnswerSummary,
+  isPreviouslyAnsweredRecord,
+  type ActiveAnswerRecord,
+  type ReviewAnswerItem,
+} from '@/entities/answer';
 import { deriveFlow, type InterviewDefinition } from '@/entities/interview';
 import { CompleteInterviewButton } from '@/features/complete-interview';
 import { fetchSessionReviewClient } from '@/features/submit-answer';
@@ -96,6 +101,7 @@ export function AnswerReview({
         questionId: qid,
         prompt: q.prompt,
         inputMethod: ans.inputMethod,
+        degradedReason: signed?.degradedReason ?? ans.degradedReason ?? null,
         transcript: signed?.transcript ?? ans.transcript,
         transcriptStatus: resolvedStatus,
         polarity: ans.polarity,
@@ -181,7 +187,11 @@ export function AnswerReview({
                 polarity={item.polarity}
                 polarityLabel={item.polarityLabel}
                 emptyLabel={
-                  item.inputMethod === 'skip' ? t.skippedAnswerNote : t.noSpeechDetected
+                  item.inputMethod === 'skip'
+                    ? isPreviouslyAnsweredRecord(item)
+                      ? t.previouslyAnsweredNote
+                      : t.skippedAnswerNote
+                    : t.noSpeechDetected
                 }
                 pendingLabel={t.transcriptPending}
                 failedLabel={t.transcriptFailed}

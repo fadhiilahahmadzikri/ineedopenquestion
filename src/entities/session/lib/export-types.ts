@@ -6,6 +6,7 @@ export interface ExportAnswerRecord {
   questionId: string;
   questionPrompt: string;
   inputMethod: 'voice' | 'tap' | 'skip';
+  degradedReason?: string | null;
   polarity: 'positive' | 'negative' | null;
   polarityLabel: string | null;
   transcript: string | null;

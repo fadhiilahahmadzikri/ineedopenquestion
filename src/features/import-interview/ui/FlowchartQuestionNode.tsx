@@ -2,17 +2,40 @@
 
 import { memo, useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { CheckCircle2Icon, PaletteIcon, PencilIcon, PlayIcon, SquareIcon, Trash2Icon } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  PaletteIcon,
+  PencilIcon,
+  PlayIcon,
+  SquareIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
+import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { buildCustomNodeStyleProps } from '../lib/node-color';
+import { useFlowItSpectrum } from '../model/flow-it-spectrum-context';
 import type {
   FlowchartBoundaryNode,
   FlowchartQuestionNode,
 } from '../model/interview-flowchart';
+
+function NodeCardInlineSpectrum() {
+  const levels = useFlowItSpectrum();
+  return (
+    <div
+      data-slot="node-inline-spectrum"
+      aria-label="Spektrum audio pertanyaan aktif"
+      className="inline-flex h-4 items-center rounded bg-[#0b1220] px-1.5 ring-1 ring-white/10"
+    >
+      <AudioWaveform variant="compact" colorVariant="white" levels={levels} />
+    </div>
+  );
+}
 
 const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
   data,
@@ -133,11 +156,14 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     promptPreview,
     targetSummary,
     unreachable,
+    hasDetachedOutgoing,
     orientation,
     isDropTarget,
     isConnectTarget,
     isFlowDimmed,
     isFlowActive,
+    isFlowLoadingAudio,
+    isFlowPlayingAudio,
     isBranchDimmed,
     isBranchHighlighted,
     diffBadge,
@@ -160,9 +186,10 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     isDisabled: isDisabled || isBranchDimmed,
     isHighlighted: Boolean(selected || isFlowActive || isBranchHighlighted || isDiffHighlighted),
   });
+  const isDetached = Boolean(unreachable || hasDetachedOutgoing);
   const subStatusLabel = isDisabled
     ? 'Nonaktif'
-    : unreachable
+    : isDetached
       ? 'Terputus'
       : isBinary
         ? 'Pilihan'
@@ -227,7 +254,10 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
 
           <div
             style={cardStyle}
-            className="flex min-h-[68px] items-center gap-2.5 rounded-[9px] border border-border/75 bg-card px-2.5 py-2 shadow-[var(--shadow-clerk-card)] transition-colors"
+            className={cn(
+              'flex min-h-[68px] items-center gap-2.5 rounded-[9px] border border-border/75 bg-card px-2.5 py-2 shadow-[var(--shadow-clerk-card)] transition-colors',
+              isFlowLoadingAudio && 'skeleton-shimmer',
+            )}
           >
             <SkeuomorphicShelter size="sm" tone={shelterTone} style={shelterStyle}>
               {orderNumber}
@@ -238,7 +268,23 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
                 {promptPreview}
               </p>
               <div className="mt-1 flex items-center justify-between gap-1">
-                <p className="truncate text-[10px] text-muted-foreground">{subStatusLabel}</p>
+                {isFlowLoadingAudio ? (
+                  <span className="inline-flex min-w-0 items-center gap-1 text-[10px] font-medium text-foreground">
+                    <Spinner className="size-3 shrink-0 text-sky-400" aria-hidden="true" />
+                    <span className="truncate">Memproses audio...</span>
+                  </span>
+                ) : isFlowPlayingAudio ? (
+                  <NodeCardInlineSpectrum />
+                ) : (
+                  <p
+                    className={cn(
+                      'truncate text-[10px]',
+                      isDetached ? 'font-medium text-rose-700 dark:text-rose-400' : 'text-muted-foreground',
+                    )}
+                  >
+                    {subStatusLabel}
+                  </p>
+                )}
 
                 {onOpenColorPicker || onEditQuestion || onDeleteQuestion ? (
                   <div

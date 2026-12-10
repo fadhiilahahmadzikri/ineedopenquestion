@@ -1,10 +1,15 @@
 export const FLUID_AMBIENT_LOBES = 11;
-const DEFAULT_SENSITIVITY = 1.6;
+const DEFAULT_SENSITIVITY = 2.35;
 
-// Exact idle silhouette from designtaste.tsx
+// Balanced symmetric baseline so idle fluid motion lifts through the center without left-edge skew
 const IDLE_SILHOUETTE = [
-  0.22, 0.08, 0.34, 0.12, 0.06, 0.31, 0.16, 0.52, 0.28, 0.26, 0.18,
+  0.16, 0.22, 0.28, 0.34, 0.42, 0.46, 0.40, 0.33, 0.26, 0.21, 0.17,
 ] as const;
+
+function softSaturate(value: number, limit = 0.98): number {
+  if (value <= 0) return 0;
+  return limit * Math.tanh(value / limit);
+}
 
 export interface AmbientSpectrumFrame {
   bands: Float32Array;
@@ -83,21 +88,22 @@ export function sampleIdleFluidBands(
   let totalEnergy = 0;
 
   for (let i = 0; i < numBands; i++) {
-    // Smoothly glide along the reference silhouette + opposing swells so ambient waves visibly drift even without audio
-    const phase = ((i / Math.max(1, numBands - 1)) * silhouetteLen + t * 0.52) % silhouetteLen;
+    const normX = numBands > 1 ? i / (numBands - 1) : 0.5;
+    const centerBell = Math.sin(normX * Math.PI);
+    const phase = (normX * silhouetteLen + t * 0.72) % silhouetteLen;
     const idx0 = Math.floor(phase);
     const idx1 = (idx0 + 1) % silhouetteLen;
     const frac = phase - idx0;
-    const s0 = IDLE_SILHOUETTE[idx0] ?? 0.18;
-    const s1 = IDLE_SILHOUETTE[idx1] ?? 0.18;
+    const s0 = IDLE_SILHOUETTE[idx0] ?? 0.24;
+    const s1 = IDLE_SILHOUETTE[idx1] ?? 0.24;
     const glidingBase = s0 + (s1 - s0) * frac;
 
     const swell =
-      Math.sin(t * 1.7 - i * 0.58) * 0.125 +
-      Math.cos(t * 1.08 + i * 0.44) * 0.085 +
-      Math.sin(t * 2.35 + i * 1.12) * 0.035;
+      Math.sin(t * 1.95 - i * 0.64) * 0.14 +
+      Math.cos(t * 1.28 + i * 0.52) * 0.1 +
+      Math.sin(t * 2.85 + i * 1.37) * 0.055;
 
-    const val = Math.max(0.06, Math.min(0.84, glidingBase + swell));
+    const val = Math.max(0.08, Math.min(0.84, glidingBase * (0.85 + centerBell * 0.32) + swell));
     outBands[i] = val;
     totalEnergy += val;
   }
@@ -111,17 +117,28 @@ export function sampleAnalyserVoiceBands(
   sensitivity: number,
   outBands: Float32Array,
 ): number {
-  // Maps core vocal range (bins 2..30 on fftSize=256, ~375 Hz..5.6 kHz) across the lobes
+  // Computes core vocal bed across speech bins (~375 Hz..5.6 kHz) and distributes energy symmetrically with center elevation
   const startBin = 2;
   const endBin = Math.min(Math.max(startBin + numBands, 30), freqData.length);
   const span = Math.max(1, endBin - startBin);
 
+  let formantSum = 0;
+  const formantEnd = Math.min(endBin, startBin + 12);
+  for (let b = startBin; b < formantEnd; b++) {
+    formantSum += freqData[b] ?? 0;
+  }
+  const formantAvg = formantEnd > startBin ? formantSum / ((formantEnd - startBin) * 255) : 0;
+
   let totalEnergy = 0;
   for (let i = 0; i < numBands; i++) {
-    const r0 = Math.pow(i / numBands, 1.15);
-    const r1 = Math.pow((i + 1) / numBands, 1.15);
-    const b0 = Math.floor(startBin + r0 * span);
-    const b1 = Math.max(b0 + 1, Math.floor(startBin + r1 * span));
+    const normX = numBands > 1 ? i / (numBands - 1) : 0.5;
+    // Symmetrical center-folded mapping so fundamental vowel formants lift center lobes instead of hugging the left edge
+    const foldedDist = Math.abs(normX * 2 - 1);
+    const centerBell = Math.sin(normX * Math.PI);
+    const foldedNext = Math.min(1, foldedDist + 1 / Math.max(2, numBands * 0.5));
+
+    const b0 = Math.floor(startBin + Math.pow(foldedDist, 1.08) * span);
+    const b1 = Math.max(b0 + 1, Math.floor(startBin + Math.pow(foldedNext, 1.08) * span));
 
     let sum = 0;
     let count = 0;
@@ -130,8 +147,10 @@ export function sampleAnalyserVoiceBands(
       count += 1;
     }
 
-    const normalized = count > 0 ? sum / count / 255 : 0;
-    const shaped = Math.min(1, Math.pow(normalized * sensitivity, 0.85));
+    const localAvg = count > 0 ? sum / count / 255 : 0;
+    const blended = localAvg * 0.66 + formantAvg * (0.28 + centerBell * 0.24);
+    const weighted = blended * sensitivity * (0.9 + centerBell * 0.34);
+    const shaped = softSaturate(Math.pow(Math.max(0, weighted), 0.78), 0.99);
     outBands[i] = shaped;
     totalEnergy += shaped;
   }
@@ -196,24 +215,44 @@ export class AmbientAudioSource {
       this.analyser.getByteFrequencyData(this.freqData);
       const liveEnergy = sampleAnalyserVoiceBands(this.freqData, numBands, sensitivity, this.bands);
 
+      // Inject organic traveling wave turbulence so voiced speech undulates across the entire mesh
+      let modulatedTotal = 0;
+      for (let i = 0; i < numBands; i++) {
+        const base = this.bands[i] ?? 0;
+        const normX = numBands > 1 ? i / (numBands - 1) : 0.5;
+        const centerWave = 0.88 + Math.sin(normX * Math.PI) * 0.24;
+        const turbulence =
+          Math.sin(t * 3.1 + i * 0.73) * (0.08 + liveEnergy * 0.14) +
+          Math.cos(t * 2.15 - i * 1.19) * (0.06 + liveEnergy * 0.11);
+        const modulated = softSaturate(Math.max(0.04, base * centerWave + turbulence), 0.99);
+        this.bands[i] = modulated;
+        modulatedTotal += modulated;
+      }
+      const modulatedEnergy = numBands > 0 ? modulatedTotal / numBands : liveEnergy;
+
       // Keep rolling ocean swells softly alive during silent pauses inside active prompt audio
       if (liveEnergy < 0.12) {
         const idleEnergy = sampleIdleFluidBands(numBands, t, this.idleBands);
         const silenceBlend = 1 - liveEnergy / 0.12;
         for (let i = 0; i < numBands; i++) {
           const liveVal = this.bands[i] ?? 0;
-          const idleVal = (this.idleBands[i] ?? 0.16) * 0.72 * silenceBlend;
+          const idleVal = (this.idleBands[i] ?? 0.2) * 0.78 * silenceBlend;
           this.bands[i] = Math.max(liveVal, idleVal);
         }
         return {
           bands: this.bands,
-          energy: Math.max(liveEnergy, idleEnergy * 0.72 * silenceBlend),
+          energy: Math.max(modulatedEnergy, idleEnergy * 0.78 * silenceBlend),
           rawEnergy: liveEnergy,
           active: true,
         };
       }
 
-      return { bands: this.bands, energy: liveEnergy, rawEnergy: liveEnergy, active: true };
+      return {
+        bands: this.bands,
+        energy: modulatedEnergy,
+        rawEnergy: liveEnergy,
+        active: true,
+      };
     }
 
     const energy = sampleIdleFluidBands(numBands, t, this.bands);

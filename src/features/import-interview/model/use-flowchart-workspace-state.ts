@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import {
   useEdgesState,
   useNodesState,
@@ -9,25 +16,21 @@ import {
   type Edge,
 } from '@xyflow/react';
 import { toast } from 'sonner';
-import type {
-  FlowchartArrowStyle,
-  FlowchartEdgeColorKey,
-  FlowchartOrientation,
-} from '@/entities/interview';
 import type { InterviewBuilderDraft } from './builder';
 import { computeBranchPathIsolation, computeFlowchartSnapshotDiff } from './flowchart-diff';
-import { computeRearrangedSnapshot } from './flowchart-workspace-actions';
 import {
-  applyFlowchartEdgeColor,
-  applyQuestionNodeColor,
   decorateFlowchartEdges,
   decorateFlowchartNodes,
   focusFlowchartNodeInViewport,
-  resetAllFlowchartEdgeColors,
   resolveFlowItNodeLabel,
 } from './flowchart-workspace-decorations';
-import { buildFlowchartGraph, type FlowchartEdge, type FlowchartNode } from './interview-flowchart';
+import {
+  buildFlowchartGraph,
+  type FlowchartEdge,
+  type FlowchartNode,
+} from './interview-flowchart';
 import { validateFlowchartConnection } from './interview-flowchart-mutations';
+import { useFlowchartContextMenu } from './use-flowchart-context-menu';
 import { useFlowchartDragSwap } from './use-flowchart-drag-swap';
 import { useFlowchartEdgeInteractions } from './use-flowchart-edge-interactions';
 import { useFlowchartFlowIt } from './use-flowchart-flow-it';
@@ -36,6 +39,7 @@ import {
   useFlowchartPositionTween,
   type FlowchartPositionTransitionMode,
 } from './use-flowchart-position-tween';
+import { useFlowchartStyleActions } from './use-flowchart-style-actions';
 import { useFlowchartWorkspaceDialogs } from './use-flowchart-workspace-dialogs';
 import {
   resolveInitialWorkspaceSeeds,
@@ -52,7 +56,8 @@ interface UseFlowchartWorkspaceStateOptions {
 
 /**
  * Orchestrates ReactFlow canvas rendering, snapshot Undo/Redo, interpolated position tweening,
- * Flow It simulation, branch path isolation, and Git-style history diff previewing.
+ * Flow It audio lifecycle + isolated FFT spectrum, branch path isolation, Git-style diff preview,
+ * and unified right-click node/edge context menus.
  */
 export function useFlowchartWorkspaceState({
   interviewId,
@@ -68,7 +73,6 @@ export function useFlowchartWorkspaceState({
     [interviewId, initialDraft],
   );
 
-  const [animatedEdges, setAnimatedEdges] = useState(() => seeds.hydrated.animatedEdges);
   const [transitionMode, setTransitionMode] =
     useState<FlowchartPositionTransitionMode>('instant');
   const [branchHoverEdgeId, setBranchHoverEdgeId] = useState<string | null>(null);
@@ -119,7 +123,8 @@ export function useFlowchartWorkspaceState({
 
   const [{ nodes: initialNodes, edges: initialEdges }] = useState(() =>
     buildFlowchartGraph(seeds.initialSeedSnapshot.draft, seeds.initialSeedSnapshot.positions, {
-      animatedEdges: seeds.hydrated.animatedEdges,
+      animatedEdges: seeds.initialSeedSnapshot.animateEdges,
+      edgePattern: seeds.initialSeedSnapshot.edgePattern,
       orientation: seeds.initialSeedSnapshot.orientation,
       arrowStyle: seeds.initialSeedSnapshot.arrowStyle,
     }),
@@ -157,7 +162,6 @@ export function useFlowchartWorkspaceState({
     interviewId,
     baselineFingerprint: seeds.hydrated.baselineFingerprint,
     activeSnapshot,
-    animatedEdges,
     nodes,
     edges,
     onCommitDraftToForm,
@@ -168,11 +172,12 @@ export function useFlowchartWorkspaceState({
   const targetLayout = useMemo(
     () =>
       buildFlowchartGraph(displayedSnapshot.draft, displayedSnapshot.positions, {
-        animatedEdges,
+        animatedEdges: displayedSnapshot.animateEdges,
+        edgePattern: displayedSnapshot.edgePattern,
         orientation: displayedSnapshot.orientation,
         arrowStyle: displayedSnapshot.arrowStyle,
       }),
-    [animatedEdges, displayedSnapshot],
+    [displayedSnapshot],
   );
 
   const resolvedTargetPositions = useMemo(() => {
@@ -199,6 +204,14 @@ export function useFlowchartWorkspaceState({
     setEdges(targetLayout.edges);
   }, [setEdges, setNodes, targetLayout.edges, targetLayout.nodes, tweenedPositions]);
 
+  const contextMenuCtrl = useFlowchartContextMenu({
+    canvasWrapperRef,
+    activeStartId: activeDraft.startId,
+    disabled: flowIt.isPlaying || Boolean(history.previewEntry),
+    onBeforeOpen: dragSwap.clearSwapMenu,
+  });
+  const clearContextMenu = contextMenuCtrl.clearContextMenu;
+
   const setPendingEdge = dialogs.setPendingEdgeConfirm;
   const clearSwapOnConnect = dragSwap.clearSwapMenu;
   const handleConnectionAttempt = useCallback(
@@ -210,9 +223,17 @@ export function useFlowchartWorkspaceState({
         return;
       }
       clearSwapOnConnect();
+      clearContextMenu();
       setPendingEdge({ change: check.change, description: check.description });
     },
-    [activeDraft, clearSwapOnConnect, flowIt.isPlaying, history.previewEntry, setPendingEdge],
+    [
+      activeDraft,
+      clearContextMenu,
+      clearSwapOnConnect,
+      flowIt.isPlaying,
+      history.previewEntry,
+      setPendingEdge,
+    ],
   );
 
   const edgeUx = useFlowchartEdgeInteractions({
@@ -256,15 +277,30 @@ export function useFlowchartWorkspaceState({
     [edgeUx, handleConnectionAttempt],
   );
 
+  const handleSpawnNodeAtViewportCenter = useCallback(() => {
+    clearContextMenu();
+    const rect = canvasWrapperRef.current?.getBoundingClientRect();
+    let preferredCenter: { x: number; y: number } | undefined;
+    if (rect && typeof reactFlow.screenToFlowPosition === 'function') {
+      preferredCenter = reactFlow.screenToFlowPosition({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      });
+    }
+    dialogs.spawnAndOpenNodeDrawer(preferredCenter);
+  }, [canvasWrapperRef, clearContextMenu, dialogs, reactFlow]);
+
   const handleUndo = useCallback(() => {
+    clearContextMenu();
     setTransitionMode('undo-redo');
     history.undo();
-  }, [history]);
+  }, [clearContextMenu, history]);
 
   const handleRedo = useCallback(() => {
+    clearContextMenu();
     setTransitionMode('undo-redo');
     history.redo();
-  }, [history]);
+  }, [clearContextMenu, history]);
 
   const handlePreviewHistory = useCallback(
     (index: number | null) => {
@@ -276,41 +312,16 @@ export function useFlowchartWorkspaceState({
 
   const handleCommitHistoryJump = useCallback(
     (index: number) => {
+      clearContextMenu();
       setTransitionMode('undo-redo');
       history.jumpToIndex(index);
     },
-    [history],
+    [clearContextMenu, history],
   );
-
-  const handleChangeNodeColor = useCallback(
-    (questionId: string, hex: string | undefined) => {
-      history.commitDraft(
-        (curr) => applyQuestionNodeColor(curr, questionId, hex),
-        { actionLabel: 'Ubah warna node', kind: 'style' },
-      );
-    },
-    [history],
-  );
-
-  const handleChangeEdgeColor = useCallback(
-    (key: FlowchartEdgeColorKey, hex: string | undefined) => {
-      history.commitDraft(
-        (curr) => applyFlowchartEdgeColor(curr, key, hex),
-        { actionLabel: 'Ubah warna panah', kind: 'style' },
-      );
-    },
-    [history],
-  );
-
-  const handleResetAllEdgeColors = useCallback(() => {
-    history.commitDraft(
-      (curr) => resetAllFlowchartEdgeColors(curr),
-      { actionLabel: 'Reset semua warna panah', kind: 'style' },
-    );
-  }, [history]);
 
   const closeOverlays = dialogs.closeOverlayPanels;
   const handleToggleFlowIt = useCallback(() => {
+    clearContextMenu();
     if (flowIt.isPlaying) {
       flowIt.stopFlowIt();
       return;
@@ -318,48 +329,17 @@ export function useFlowchartWorkspaceState({
     closeOverlays();
     setBranchHoverEdgeId(null);
     flowIt.startFlowIt();
-  }, [closeOverlays, flowIt]);
+  }, [clearContextMenu, closeOverlays, flowIt]);
 
-  const handleAutoLayout = useCallback(() => {
-    dragSwap.resetDragMenuState();
-    setTransitionMode('rearrange-stagger');
-    history.commitSnapshot(
-      (curr) => computeRearrangedSnapshot(curr),
-      { actionLabel: 'Rapikan layout diagram', kind: 'layout' },
-    );
-    requestAnimationFrame(() => handleFitView(320));
-  }, [dragSwap, handleFitView, history]);
-
-  const handleChangeOrientation = useCallback(
-    (nextOrientation: FlowchartOrientation) => {
-      if (nextOrientation === activeSnapshot.orientation) return;
-      dragSwap.resetDragMenuState();
-      setTransitionMode('rearrange-stagger');
-      history.commitSnapshot(
-        (curr) => computeRearrangedSnapshot(curr, nextOrientation),
-        {
-          actionLabel:
-            nextOrientation === 'vertical'
-              ? 'Ubah orientasi Vertikal'
-              : 'Ubah orientasi Horizontal',
-          kind: 'layout',
-        },
-      );
-      requestAnimationFrame(() => handleFitView(320));
-    },
-    [activeSnapshot.orientation, dragSwap, handleFitView, history],
-  );
-
-  const handleChangeArrowStyle = useCallback(
-    (nextStyle: FlowchartArrowStyle) => {
-      if (nextStyle === activeSnapshot.arrowStyle) return;
-      history.commitSnapshot(
-        (curr) => ({ ...curr, arrowStyle: nextStyle }),
-        { actionLabel: `Gaya panah: ${nextStyle}`, kind: 'style' },
-      );
-    },
-    [activeSnapshot.arrowStyle, history],
-  );
+  const styleActions = useFlowchartStyleActions({
+    activeSnapshot,
+    commitDraft: history.commitDraft,
+    commitSnapshot: history.commitSnapshot,
+    resetDragMenuState: dragSwap.resetDragMenuState,
+    clearContextMenu,
+    setTransitionMode,
+    onFitView: handleFitView,
+  });
 
   const decoratedNodes = useMemo(
     () =>
@@ -397,7 +377,8 @@ export function useFlowchartWorkspaceState({
   const decoratedEdges = useMemo(
     () =>
       decorateFlowchartEdges(edges, {
-        animatedEdges,
+        animatedEdges: displayedSnapshot.animateEdges,
+        edgePattern: displayedSnapshot.edgePattern,
         hoveredEdgeId: activeHoveredEdgeId,
         isPlaying: flowIt.isPlaying,
         isPreviewing: Boolean(history.previewEntry),
@@ -410,8 +391,9 @@ export function useFlowchartWorkspaceState({
       }),
     [
       activeHoveredEdgeId,
-      animatedEdges,
       branchIsolation?.activeEdgeIds,
+      displayedSnapshot.animateEdges,
+      displayedSnapshot.edgePattern,
       edgeUx.startEdgeTargetPull,
       edges,
       flowIt.chooseBranch,
@@ -434,8 +416,6 @@ export function useFlowchartWorkspaceState({
     previewDiff,
     flowIt,
     flowItNodeLabel,
-    animatedEdges,
-    toggleAnimatedEdges: () => setAnimatedEdges((prev) => !prev),
     exportingPng: io.exportingPng,
     handleSaveToForm: io.handleSaveToForm,
     handleDownloadSvg: io.handleDownloadSvg,
@@ -444,6 +424,8 @@ export function useFlowchartWorkspaceState({
     swapMenu: dragSwap.swapMenu,
     clearSwapMenu: dragSwap.clearSwapMenu,
     confirmSwapOrder: dragSwap.confirmSwapOrder,
+    contextMenu: contextMenuCtrl.contextMenu,
+    clearContextMenu,
     decoratedNodes,
     decoratedEdges,
     onNodesChange,
@@ -455,14 +437,13 @@ export function useFlowchartWorkspaceState({
     handleCommitHistoryJump,
     handleConnect,
     handleReconnect,
+    handleSpawnNodeAtViewportCenter,
+    handleEdgeContextMenu: contextMenuCtrl.handleEdgeContextMenu,
+    handleNodeContextMenu: contextMenuCtrl.handleNodeContextMenu,
     handleNodeDragStart: dragSwap.handleNodeDragStart,
     handleNodeDrag: dragSwap.handleNodeDrag,
     handleNodeDragStop: dragSwap.handleNodeDragStop,
-    handleAutoLayout,
-    handleChangeOrientation,
-    handleChangeArrowStyle,
-    handleChangeNodeColor,
-    handleChangeEdgeColor,
-    handleResetAllEdgeColors,
+    handleToggleFlowIt,
+    ...styleActions,
   };
 }

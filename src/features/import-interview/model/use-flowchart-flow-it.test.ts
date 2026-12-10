@@ -133,9 +133,11 @@ describe('useFlowchartFlowIt', () => {
     expect(result.current.state.phase).toBe('idle');
   });
 
-  it('streams proxied audio URL via ADMIN_QUESTION_AUDIO_PREVIEW and advances on audio ended', () => {
+  it('enters loading_audio during initialization, transitions to playing_audio on playback, and completes on ended', () => {
     const createdAudios: Array<{
       src: string;
+      onplaying: (() => void) | null;
+      oncanplay: (() => void) | null;
       onended: (() => void) | null;
       play: ReturnType<typeof vi.fn>;
       pause: ReturnType<typeof vi.fn>;
@@ -146,6 +148,8 @@ describe('useFlowchartFlowIt', () => {
     class MockAudio {
       src: string;
       crossOrigin: string | null = null;
+      onplaying: (() => void) | null = null;
+      oncanplay: (() => void) | null = null;
       onended: (() => void) | null = null;
       onerror: (() => void) | null = null;
       play = vi.fn().mockResolvedValue(undefined);
@@ -181,13 +185,19 @@ describe('useFlowchartFlowIt', () => {
       result.current.startFlowIt();
     });
 
-    expect(result.current.state.phase).toBe('playing_audio');
+    expect(result.current.state.phase).toBe('loading_audio');
     expect(createdAudios).toHaveLength(1);
     expect(createdAudios[0]!.src).toBe(
       API_ROUTES.ADMIN_QUESTION_AUDIO_PREVIEW(
         'https://drive.google.com/file/d/abc123def456/view',
       ),
     );
+
+    act(() => {
+      createdAudios[0]!.onplaying?.();
+    });
+
+    expect(result.current.state.phase).toBe('playing_audio');
 
     act(() => {
       createdAudios[0]!.onended?.();

@@ -1,6 +1,6 @@
 import type { Polarity } from '@/entities/interview/@x/answer';
 import type { StorageProviderId } from '@/shared/api';
-import type { SessionStatus } from '@/shared/config';
+import { PREVIOUSLY_ANSWERED_CAPTURE_REASON, type SessionStatus } from '@/shared/config';
 
 export type InputMethod = 'voice' | 'tap' | 'skip';
 export type TranscriptSource = 'web_speech' | 'server_stt' | 'none';
@@ -22,6 +22,7 @@ export interface ActiveAnswerRecord {
   audioDurationMs: number | null;
   audioSizeBytes: number | null;
   audioArchivedAt: string | null;
+  degradedReason?: string | null;
   createdAt: string;
 }
 
@@ -100,10 +101,18 @@ export interface ReviewAnswerItem {
   prompt: string;
   type: 'open' | 'binary';
   inputMethod: InputMethod;
+  degradedReason?: string | null;
   polarity: Polarity | null;
   polarityLabel: string | null;
   transcript: string | null;
   transcriptStatus: TranscriptStatus;
   transcriptError: string | null;
   audioUrl: string | null;
+}
+
+export function isPreviouslyAnsweredRecord(item: {
+  inputMethod: string;
+  degradedReason?: string | null;
+}): boolean {
+  return item.inputMethod === 'skip' && item.degradedReason === PREVIOUSLY_ANSWERED_CAPTURE_REASON;
 }

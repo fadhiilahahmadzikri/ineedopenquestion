@@ -41,5 +41,30 @@ describe('QuestionEditorDialog minimalist sections and record layout', () => {
     expect(maxSecInput).toHaveValue('90');
     expect(maxSecInput).toHaveAttribute('aria-valuenow', '90');
     expect(maxSecInput.closest('[data-slot="scrub-field"]')).toBeInTheDocument();
+    expect(screen.queryByText(/perubahan belum disimpan/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('switch', { name: 'Aktifkan cek jawaban sebelumnya pada pertanyaan ini' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reveals per-question previous answer switch when global mode is per_question', () => {
+    render(
+      <TooltipProvider>
+        <QuestionEditorDialog
+          open
+          onOpenChange={vi.fn()}
+          skepticismMode="per_question"
+          question={SAMPLE_QUESTION}
+          index={0}
+          questions={[SAMPLE_QUESTION]}
+          targetLabel={() => 'Selesai (Halaman Terima Kasih)'}
+          onPatch={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(
+      screen.getByRole('switch', { name: 'Aktifkan cek jawaban sebelumnya pada pertanyaan ini' }),
+    ).toBeInTheDocument();
   });
 });

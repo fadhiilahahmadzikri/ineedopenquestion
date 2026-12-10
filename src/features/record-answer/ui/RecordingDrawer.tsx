@@ -30,6 +30,7 @@ import { RecordingProgressBar, type RecordingProgressPhase } from './RecordingPr
 
 export type ActiveDrawerMode =
   | 'ready'
+  | 'skepticism_check'
   | 'recording'
   | 'transcribing'
   | 'confirming'

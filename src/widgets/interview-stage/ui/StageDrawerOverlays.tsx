@@ -43,6 +43,8 @@ interface StageDrawerOverlaysProps {
   onSelectBinary: (polarity: Polarity) => void;
   onKeepDraft: () => void;
   onChangeDraft: () => void;
+  onConfirmPreviouslyAnswered: () => void;
+  onDeclinePreviouslyAnswered: () => void;
   onCancelBranchChange: () => void;
   onConfirmBranchChange: () => void;
 }
@@ -78,6 +80,8 @@ export function StageDrawerOverlays({
   onSelectBinary,
   onKeepDraft,
   onChangeDraft,
+  onConfirmPreviouslyAnswered,
+  onDeclinePreviouslyAnswered,
   onCancelBranchChange,
   onConfirmBranchChange,
 }: StageDrawerOverlaysProps) {
@@ -100,6 +104,33 @@ export function StageDrawerOverlays({
         hasUnsavedDraft={hasUnsavedDraft}
         showLiveCaption={showLiveCaption}
       >
+        {mode === 'skepticism_check' && targetQuestion.type === 'open' ? (
+          <div className="flex flex-col gap-3.5 py-3 text-left">
+            <p className="text-base leading-snug font-semibold text-foreground">
+              {t.skepticismQuestionPrompt}
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                className="h-12 rounded-xl border-white/15 bg-white/[0.06] text-foreground hover:bg-white/[0.12]"
+                onClick={onDeclinePreviouslyAnswered}
+              >
+                {t.skepticismNo}
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                className="h-12 rounded-xl bg-white text-slate-950 hover:bg-white/90"
+                onClick={onConfirmPreviouslyAnswered}
+              >
+                {t.skepticismYes}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         {mode === 'ready' && targetQuestion.type === 'open' ? (
           <div className="flex flex-col gap-3 py-3 text-left">
             <p className="text-sm font-medium text-foreground">{t.readyToSpeak}</p>

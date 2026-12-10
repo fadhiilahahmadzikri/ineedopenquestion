@@ -6,3 +6,4 @@ export {
   type StartSessionResponse,
 } from './api/contracts';
 export { ConsentForm } from './ui/ConsentForm';
+export { CreateOwnInterviewPrompt } from './ui/CreateOwnInterviewPrompt';

@@ -28,6 +28,7 @@ interface ConsentFormProps {
   };
   collectRespondentName?: boolean;
   existingSessionState?: 'none' | 'in_progress' | 'completed';
+  isAuthenticated?: boolean;
 }
 
 export function ConsentForm({
@@ -39,6 +40,7 @@ export function ConsentForm({
   consent,
   collectRespondentName = false,
   existingSessionState = 'none',
+  isAuthenticated = false,
 }: ConsentFormProps) {
   const t = useT(locale);
   const router = useRouter();
@@ -122,6 +124,7 @@ export function ConsentForm({
           locale={locale}
           existingSessionState={existingSessionState}
           showFreshStart={showFreshStart}
+          isAuthenticated={isAuthenticated}
           collectRespondentName={collectRespondentName}
           respondentName={respondentName}
           respondentNameError={respondentNameError}

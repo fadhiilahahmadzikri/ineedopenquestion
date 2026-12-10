@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { ChevronRightIcon, DownloadIcon, PauseIcon, PlayIcon, RotateCwIcon } from 'lucide-react';
+import { isPreviouslyAnsweredRecord } from '@/entities/answer';
 import type { SessionAnswerItem } from '@/features/export-responses';
 import { formatSupersededReasonLabel } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -178,6 +179,10 @@ export function AnswerRecordCard({
             ) : item.transcriptStatus === 'failed' ? (
               <span className="text-amber-400">
                 Transkripsi gagal ({item.transcriptError ?? 'stt_failed'})
+              </span>
+            ) : isPreviouslyAnsweredRecord(item) ? (
+              <span className="text-muted-foreground">
+                Sudah dijawab pada pertanyaan sebelumnya.
               </span>
             ) : (
               <span className="text-muted-foreground">(Belum ada transkrip teks)</span>

@@ -57,6 +57,7 @@ export async function listSessionAnswersWithAudioUseCase(
       id: item.answerId,
       questionId: item.questionId,
       inputMethod: item.inputMethod,
+      degradedReason: attempt?.degradedReason ?? null,
       polarity: item.polarity,
       transcript: item.transcript,
       transcriptSource: item.transcriptSource,

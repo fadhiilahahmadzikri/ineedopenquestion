@@ -30,6 +30,7 @@ export interface MinimalAnswerAttempt {
   audioDurationMs: number | null;
   audioSizeBytes: number | null;
   audioArchivedAt: string | null;
+  degradedReason?: string | null;
   supersededAt: string | null;
   supersededReason: 'replaced' | 'branch_changed' | null;
   createdAt: string;
@@ -128,6 +129,7 @@ export function resolveExportAnswersWithDefinition(
       questionId: attempt.questionId,
       questionPrompt,
       inputMethod: attempt.inputMethod,
+      degradedReason: attempt.degradedReason ?? null,
       polarity: attempt.polarity,
       polarityLabel,
       transcript: attempt.transcript,

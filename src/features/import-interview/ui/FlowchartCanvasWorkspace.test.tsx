@@ -12,26 +12,42 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it('creates nodes via centered bottom Drawer (with audio toggle & editable branches, zero selfie)', async () => {
+  it('spawns blank orphan node first on Tambah Node, opens Drawer without target selectors, and edits spawned node in place', async () => {
     const user = userEvent.setup();
     const initialDraft = createEmptyBuilderDraft();
     initialDraft.title = 'Survei Pengalaman Pasien';
 
-    render(
+    const { baseElement } = render(
       <InterviewFlowchartDialog
         open
         onOpenChange={vi.fn()}
-        interviewId="int_node_drawer_test"
+        interviewId="int_spawn_first_test"
         draft={initialDraft}
         onApplyDraft={vi.fn()}
       />,
     );
 
+    // Header stays uncrowded; Left Bento Tools Sidebar hosts canvas actions inside shell
+    expect(
+      baseElement.querySelector('[data-slot="bento-workspace-shell"]'),
+    ).not.toBeNull();
+    expect(
+      baseElement.querySelector('[data-slot="bento-workspace-sidebar-left"]'),
+    ).toHaveAttribute('data-state', 'open');
+
+    // Clicking Tambah Node IMMEDIATELY spawns blank orphan p3 on canvas before Drawer submit
     await user.click(screen.getByRole('button', { name: 'Tambah Node' }));
-    expect(await screen.findByText('Tambah Node Pertanyaan')).toBeInTheDocument();
+    const spawnedCard = baseElement.querySelector('[data-testid="flowchart-node-p3"]');
+    expect(spawnedCard).not.toBeNull();
+    expect(within(spawnedCard as HTMLElement).getByText('Terputus')).toBeInTheDocument();
+
+    // Drawer opens for p3 with NO "Hubungkan setelah pertanyaan" connection selector
+    expect(await screen.findByText('Edit Node Pertanyaan')).toBeInTheDocument();
     expect(screen.getByText(/Otomatis · p3/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Hubungkan setelah pertanyaan/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/selfie|swafoto/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('switch', { name: 'Aktifkan audio pertanyaan' }));
@@ -39,6 +55,7 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
 
     await user.click(screen.getByRole('button', { name: 'Pertanyaan Pilihan' }));
     expect(screen.getByText('Pesan & Pilihan Percabangan')).toBeInTheDocument();
+    expect(screen.queryByText(/Setelah dipilih, lanjut ke/i)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Tombol Pilihan 1 (Pro / Ya)'), {
       target: { value: 'Sangat Puas' },
@@ -46,79 +63,186 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     fireEvent.change(screen.getByLabelText('Teks Pertanyaan'), {
       target: { value: 'Apakah layanan klinik memuaskan?' },
     });
-    await user.click(screen.getByRole('button', { name: 'Tambahkan ke Flowchart' }));
+    await user.click(screen.getByRole('button', { name: 'Simpan Node' }));
 
     expect(
       await screen.findByText(/Apakah layanan klinik memuaskan\?/i),
     ).toBeInTheDocument();
-    expect(screen.getByText('1 belum disimpan')).toBeInTheDocument();
+
+    // Neutral dock pill styling without amber/yellow accent
+    const dockBtn = screen.getByRole('button', {
+      name: /2 belum disimpan, buka pratinjau riwayat/i,
+    });
+    expect(dockBtn.className).not.toContain('amber');
   });
 
-  it('switches orientation, arrow style, resets via Workspace Baru, and previews/jumps history diff on hover', async () => {
+  it('supports Solid/Dashed + Animation toggles, expandable grouped Right History Sidebar, right-click edge/node menus, and non-bridging deletion', async () => {
     const user = userEvent.setup();
-    const initialDraft = createEmptyBuilderDraft();
-    initialDraft.title = 'Survei Riwayat Diagram';
+    const chainDraft = createEmptyBuilderDraft();
+    chainDraft.title = 'Rantai 5 6 7';
+    chainDraft.startId = 'q5';
+    chainDraft.questions = [
+      {
+        id: 'q5',
+        type: 'open',
+        prompt: 'Langkah Lima',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'q6',
+      },
+      {
+        id: 'q6',
+        type: 'open',
+        prompt: 'Langkah Enam',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'q7',
+      },
+      {
+        id: 'q7',
+        type: 'open',
+        prompt: 'Langkah Tujuh',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: END_NODE_ID,
+      },
+    ];
 
     const { baseElement } = render(
       <InterviewFlowchartDialog
         open
         onOpenChange={vi.fn()}
-        interviewId="int_history_dock_test"
-        draft={initialDraft}
+        interviewId="int_bento_right_click"
+        draft={chainDraft}
         onApplyDraft={vi.fn()}
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Orientasi tata letak: Horizontal' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Vertikal/i }));
-    expect(
-      screen.getByRole('button', { name: 'Orientasi tata letak: Vertikal' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('1 belum disimpan')).toBeInTheDocument();
+    // 1. Toggle orientation, arrow style, pattern Solid/Putus-putus, and Animation switch
+    await user.click(screen.getByRole('button', { name: 'Vertikal' }));
+    await user.click(screen.getByRole('button', { name: 'Melengkung' }));
+    await user.click(screen.getByRole('button', { name: 'Solid' }));
+    expect(screen.getByRole('button', { name: 'Solid' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('switch', { name: 'Hidupkan animasi garis' }));
+    expect(screen.getByRole('switch', { name: 'Hidupkan animasi garis' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    expect(screen.getByText('4 belum disimpan')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Gaya panah: Ortogonal' }));
-    await user.click(await screen.findByRole('menuitem', { name: /Melengkung/i }));
-    expect(
-      screen.getByRole('button', { name: 'Gaya panah: Melengkung' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('2 belum disimpan')).toBeInTheDocument();
-
+    // 2. Open History popper, expand to Right Bento Sidebar, filter & hover diff preview
     const historyDock = baseElement.querySelector(
       '[data-slot="flowchart-history-dock"]',
     ) as HTMLElement;
-    expect(historyDock).not.toBeNull();
     fireEvent.mouseEnter(historyDock);
-    const timeline = await screen.findByRole('region', {
-      name: 'Linimasa perubahan flowchart',
-    });
+    await screen.findByRole('region', { name: 'Linimasa perubahan flowchart' });
+    await user.click(
+      screen.getByRole('button', { name: 'Perluas riwayat ke sidebar kanan' }),
+    );
 
-    const baselineRow = within(timeline).getByRole('button', { name: /#0/i });
+    const rightSidebar = baseElement.querySelector(
+      '[aria-label="Sidebar riwayat perubahan flowchart"]',
+    ) as HTMLElement;
+    expect(rightSidebar).toHaveAttribute('data-state', 'open');
+    await user.click(within(rightSidebar).getByRole('button', { name: 'Gaya & Warna' }));
+    expect(within(rightSidebar).getByText('Pola garis: Solid')).toBeInTheDocument();
+
+    await user.click(within(rightSidebar).getByRole('button', { name: 'Semua' }));
+    const baselineRow = within(rightSidebar).getByRole('button', { name: /#0/i });
     fireEvent.mouseEnter(baselineRow);
     await waitFor(() => {
-      expect(within(timeline).getByText('Pratinjau')).toBeInTheDocument();
       expect(baseElement.querySelector('.oq-diff-flicker-node')).not.toBeNull();
     });
-
     await user.click(baselineRow);
-    expect(screen.getByText('Riwayat (2)')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Orientasi tata letak: Horizontal' }),
-    ).toBeInTheDocument();
+    await user.click(
+      within(rightSidebar).getByRole('button', { name: 'Perkecil sidebar riwayat ke popper' }),
+    );
+    expect(rightSidebar).toHaveAttribute('data-state', 'closed');
 
-    await user.click(screen.getByRole('button', { name: 'Workspace Baru' }));
-    expect(
-      await screen.findByRole('heading', { name: 'Buat workspace flowchart baru?' }),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Buat Workspace Baru' }));
-    expect(screen.getByText('1 belum disimpan')).toBeInTheDocument();
+    // 3. Right-click diagram node #2 (q6) -> Delete WITHOUT bridging q5 -> q7!
+    const q6Card = baseElement.querySelector('[data-testid="flowchart-node-q6"]') as HTMLElement;
+    fireEvent.contextMenu(q6Card, { clientX: 300, clientY: 220 });
+    const nodeMenu = await screen.findByRole('menu', { name: 'Menu konteks pertanyaan #2' });
+    await user.click(within(nodeMenu).getByRole('menuitem', { name: /Hapus Pertanyaan/i }));
+    expect(await screen.findByRole('heading', { name: 'Hapus pertanyaan ini?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hapus' }));
+
+    await waitFor(() => {
+      expect(baseElement.querySelector('[data-testid="flowchart-node-q6"]')).toBeNull();
+    });
+    // q5 MUST remain detached (Terputus) and NEVER connected directly to q7!
+    const q5Card = baseElement.querySelector('[data-testid="flowchart-node-q5"]') as HTMLElement;
+    expect(within(q5Card).getByText('Terputus')).toBeInTheDocument();
+
+    // 4. Right-click q7 node -> "Putus Semua Jalur Keluar" detaches outgoing arrow cleanly
+    const q7Card = baseElement.querySelector('[data-testid="flowchart-node-q7"]') as HTMLElement;
+    fireEvent.contextMenu(q7Card, { clientX: 400, clientY: 240 });
+    const q7Menu = await screen.findByRole('menu', { name: 'Menu konteks pertanyaan #2' });
+    await user.click(within(q7Menu).getByRole('menuitem', { name: /Putus Semua Jalur Keluar/i }));
+    await waitFor(() => {
+      expect(within(q7Card).getByText('Terputus')).toBeInTheDocument();
+    });
+
+    // 5. Right-click Mulai boundary node -> opens quick Flow It & Putus Jalur Mulai menu
+    const startBtn = screen.getByRole('button', { name: 'Putar simulasi alur (Flow It)' });
+    fireEvent.contextMenu(startBtn, { clientX: 120, clientY: 200 });
+    const startMenu = await screen.findByRole('menu', { name: 'Menu konteks titik mulai' });
+    await user.click(within(startMenu).getByRole('menuitem', { name: /Putus Jalur Mulai/i }));
+    await waitFor(() => {
+      expect(within(q5Card).getByText('Terputus')).toBeInTheDocument();
+    });
   });
 
-  it('announces binary Flow It branch choices concisely via sliding "Pilih salah satu." drawer', () => {
+  it('displays loading Spinner + card shimmer while initializing audio, inline node spectrum when playing, and binary branch announcer', () => {
     vi.useFakeTimers();
 
-    const binaryDraft = createEmptyBuilderDraft();
-    binaryDraft.startId = 'q_branch';
-    binaryDraft.questions = [
+    const createdAudios: Array<{
+      onplaying: (() => void) | null;
+      oncanplay: (() => void) | null;
+      onended: (() => void) | null;
+      play: ReturnType<typeof vi.fn>;
+      pause: ReturnType<typeof vi.fn>;
+      load: ReturnType<typeof vi.fn>;
+      removeAttribute: ReturnType<typeof vi.fn>;
+    }> = [];
+
+    class MockAudio {
+      src: string;
+      crossOrigin: string | null = null;
+      onplaying: (() => void) | null = null;
+      oncanplay: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      load = vi.fn();
+      removeAttribute = vi.fn();
+      constructor(src: string) {
+        this.src = src;
+        createdAudios.push(this);
+      }
+    }
+    vi.stubGlobal('Audio', MockAudio);
+
+    const audioAndBranchDraft = createEmptyBuilderDraft();
+    audioAndBranchDraft.startId = 'q_audio';
+    audioAndBranchDraft.questions = [
+      {
+        id: 'q_audio',
+        type: 'open',
+        prompt: 'Pertanyaan dengan audio',
+        helper: '',
+        promptAudioUrl: 'https://drive.google.com/file/d/abc123def456/view',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'q_branch',
+      },
       {
         id: 'q_branch',
         type: 'binary',
@@ -132,17 +256,37 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       },
     ];
 
-    render(
+    const { baseElement } = render(
       <InterviewFlowchartDialog
         open
         onOpenChange={vi.fn()}
-        draft={binaryDraft}
+        draft={audioAndBranchDraft}
         onApplyDraft={vi.fn()}
       />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Putar simulasi alur (Flow It)' }));
 
+    // While loading_audio: top-right drawer + node card display "Memproses audio..." + shimmer
+    expect(screen.getAllByText('Memproses audio...').length).toBeGreaterThanOrEqual(2);
+    const audioNodeCard = baseElement.querySelector(
+      '[data-testid="flowchart-node-q_audio"]',
+    ) as HTMLElement;
+    expect(audioNodeCard.querySelector('.skeleton-shimmer')).not.toBeNull();
+
+    // When audio starts playing: active card replaces static "Suara" with inline AudioWaveform
+    act(() => {
+      createdAudios[0]!.onplaying?.();
+    });
+    expect(screen.getByText('Memutar audio pertanyaan...')).toBeInTheDocument();
+    expect(
+      audioNodeCard.querySelector('[data-slot="node-inline-spectrum"]'),
+    ).not.toBeNull();
+
+    // Advance into silent binary branch -> shows "Pilih salah satu."
+    act(() => {
+      createdAudios[0]!.onended?.();
+    });
     act(() => {
       vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS);
     });

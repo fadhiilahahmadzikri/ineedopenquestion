@@ -325,7 +325,6 @@ export function InterviewBuilderForm({
             <InterviewStepperTabs
               activeSection={activeSection}
               questionCount={draft.questions.length}
-              unsavedChangesCount={unsavedChangesCount}
               aboveTabsSlot={stickyAboveTabsSlot}
               stickyTopClassName={stepperStickyTopClassName}
             />
@@ -354,6 +353,7 @@ export function InterviewBuilderForm({
               <QuestionListEditor
                 interviewId={interviewId}
                 locale={draft.locale}
+                skepticismMode={draft.skepticismMode}
                 questions={draft.questions}
                 defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
                 selectedIds={selectedQuestionIds}

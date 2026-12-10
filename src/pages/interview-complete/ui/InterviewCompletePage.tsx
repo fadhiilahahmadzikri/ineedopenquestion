@@ -6,6 +6,7 @@ import {
   resolveQuestionAudioMap,
   resolveQuestionAudioWordsMap,
 } from '@/features/play-question-audio/server';
+import { getOptionalVerifiedClerkViewer } from '@/shared/auth/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { getDictionary } from '@/shared/i18n';
 import { InterviewCompleteClient } from './InterviewCompleteClient';
@@ -27,7 +28,10 @@ export async function InterviewCompletePage({
   }
 
   const published = access.interview;
-  const socialLinks = await listActiveSocialLinks(published.tenantId);
+  const [socialLinks, viewer] = await Promise.all([
+    listActiveSocialLinks(published.tenantId),
+    getOptionalVerifiedClerkViewer(),
+  ]);
   const locale = published.definition.locale;
   const t = getDictionary(locale);
   const endNode = published.definition.questions.find((q) => q.type === 'end');
@@ -55,6 +59,7 @@ export async function InterviewCompletePage({
       actionLabel={endNode?.type === 'end' ? endNode.actionLabel : undefined}
       actionUrl={endNode?.type === 'end' ? endNode.actionUrl : undefined}
       socialLinks={socialLinks}
+      isAuthenticated={Boolean(viewer)}
     />
   );
 }

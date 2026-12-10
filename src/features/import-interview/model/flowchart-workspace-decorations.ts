@@ -1,5 +1,9 @@
 import type { ReactFlowInstance } from '@xyflow/react';
-import type { FlowchartEdgeColorKey, FlowchartOrientation } from '@/entities/interview';
+import type {
+  FlowchartEdgeColorKey,
+  FlowchartEdgePattern,
+  FlowchartOrientation,
+} from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { normalizeNodeColorHex } from '../lib/node-color';
 import { END_NODE_ID, type InterviewBuilderDraft } from './builder';
@@ -133,6 +137,8 @@ export function decorateFlowchartNodes(
         isDropTarget: dropTargetId === node.id,
         isConnectTarget,
         isFlowActive,
+        isFlowLoadingAudio: isFlowActive && flowItState.phase === 'loading_audio',
+        isFlowPlayingAudio: isFlowActive && flowItState.phase === 'playing_audio',
         isFlowDimmed,
         isBranchDimmed,
         isBranchHighlighted,
@@ -150,6 +156,7 @@ export function decorateFlowchartEdges(
   edges: readonly FlowchartEdge[],
   options: {
     animatedEdges: boolean;
+    edgePattern: FlowchartEdgePattern;
     hoveredEdgeId: string | null;
     isPlaying: boolean;
     isPreviewing: boolean;
@@ -163,6 +170,7 @@ export function decorateFlowchartEdges(
 ): FlowchartEdge[] {
   const {
     animatedEdges,
+    edgePattern,
     hoveredEdgeId,
     isPlaying,
     isPreviewing,
@@ -199,15 +207,20 @@ export function decorateFlowchartEdges(
     const isDiffHighlighted = Boolean(previewDiff?.modifiedEdgeIds.has(edge.id));
     const isDimmed = isBranchDimmed || isFlowDimmed;
 
+    const animateThisEdge =
+      (animatedEdges && !edge.data?.disabled) || isFlowHighlighted || isBranchHighlighted;
+
     return {
       ...edge,
       zIndex:
         isHovered || edge.selected || isFlowHighlighted || isBranchHighlighted || isDiffHighlighted
           ? 1000
           : 1,
-      animated: (animatedEdges && !edge.data?.disabled) || isFlowHighlighted || isBranchHighlighted,
+      animated: animateThisEdge,
       data: {
         ...edge.data!,
+        edgePattern,
+        animateEdges: animateThisEdge,
         isHovered,
         isDimmed,
         isFlowDimmed,

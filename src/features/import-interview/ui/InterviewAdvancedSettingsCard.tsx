@@ -7,6 +7,7 @@ import {
   SELFIE_ASPECT_PRESETS,
   computeSelfieAspectMetrics,
   type SelfieMode,
+  type SkepticismMode,
 } from '@/entities/interview';
 import { Button } from '@/shared/ui/button';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
@@ -194,6 +195,45 @@ export function InterviewAdvancedSettingsCard({
               onCheckedChange={(checked) => onUpdateDraft({ finalReview: checked })}
             />
           </GroupedListItem>
+
+          <GroupedListItem>
+            <Field>
+              <FieldLabel>Cek jawaban sebelumnya</FieldLabel>
+              <p className="text-xs text-muted-foreground">
+                Setelah audio pertanyaan selesai, tanyakan apakah hal ini sudah dijawab pada pertanyaan sebelumnya.
+              </p>
+              <div
+                className="flex flex-wrap gap-2 pt-1"
+                role="radiogroup"
+                aria-label="Cek jawaban sebelumnya"
+              >
+                {(
+                  [
+                    { value: 'off', label: 'Nonaktif' },
+                    { value: 'global', label: 'Semua pertanyaan' },
+                    { value: 'per_question', label: 'Atur per pertanyaan' },
+                  ] as ReadonlyArray<{ value: SkepticismMode; label: string }>
+                ).map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    size="sm"
+                    variant={draft.skepticismMode === option.value ? 'default' : 'outline'}
+                    role="radio"
+                    aria-checked={draft.skepticismMode === option.value}
+                    onClick={() => onUpdateDraft({ skepticismMode: option.value })}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+              {draft.skepticismMode === 'per_question' ? (
+                <p className="pt-1 text-xs text-muted-foreground">
+                  Aktifkan per item melalui Pengaturan Tambahan di Daftar Pertanyaan.
+                </p>
+              ) : null}
+            </Field>
+          </GroupedListItem>
         </GroupedList>
       </GroupedSection>
 
@@ -234,7 +274,7 @@ export function InterviewAdvancedSettingsCard({
               <div className="min-w-0 space-y-0.5">
                 <p className="text-sm font-medium text-foreground">Rasio Bingkai Kamera</p>
                 <p className="text-xs text-muted-foreground">
-                  Aktif: {ratioSummary} — pratinjau langsung kamera &amp; rasio bingkai.
+                  Aktif: {ratioSummary}, pratinjau langsung kamera &amp; rasio bingkai.
                 </p>
               </div>
               <Button

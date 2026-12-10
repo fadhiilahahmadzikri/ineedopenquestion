@@ -14,8 +14,11 @@ import { cn } from '@/shared/lib/utils';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
 import { FloatingDrawer } from '@/shared/ui/floating-drawer';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { Spinner } from '@/shared/ui/spinner';
 import type { BuilderQuestion } from '../model/builder';
 import type { FlowchartDiffResult } from '../model/flowchart-diff';
+import { useFlowItSpectrum } from '../model/flow-it-spectrum-context';
 import {
   FLOWCHART_EDGE_COLOR_OPTIONS,
   resolveFlowchartEdgeColors,
@@ -33,6 +36,8 @@ interface FlowchartOverlaysProps {
   activeTimelineIndex: number;
   previewIndex: number | null;
   previewDiff: FlowchartDiffResult | null;
+  historySidebarOpen: boolean;
+  onHistorySidebarOpenChange: (next: boolean) => void;
   onUndo: () => void;
   onRedo: () => void;
   onPreviewHistory: (index: number | null) => void;
@@ -58,6 +63,8 @@ interface FlowchartOverlaysProps {
 function resolveFlowItStatusText(state: FlowItState): string {
   if (state.audioError) return state.audioError;
   switch (state.phase) {
+    case 'loading_audio':
+      return 'Memproses audio...';
     case 'playing_audio':
       return 'Memutar audio pertanyaan...';
     case 'holding':
@@ -69,6 +76,20 @@ function resolveFlowItStatusText(state: FlowItState): string {
     default:
       return '';
   }
+}
+
+function FlowItSpectrumPanel({ isLoadingAudio }: { isLoadingAudio: boolean }) {
+  const spectrumBars = useFlowItSpectrum();
+  if (isLoadingAudio) {
+    return (
+      <div className="flex h-9 items-center justify-center rounded-md">
+        <Skeleton className="h-5 w-full rounded bg-white/15" />
+      </div>
+    );
+  }
+  return (
+    <AudioWaveform levels={spectrumBars} colorVariant="white" className="h-9" />
+  );
 }
 
 /**
@@ -85,6 +106,8 @@ export function FlowchartOverlays({
   activeTimelineIndex,
   previewIndex,
   previewDiff,
+  historySidebarOpen,
+  onHistorySidebarOpenChange,
   onUndo,
   onRedo,
   onPreviewHistory,
@@ -164,7 +187,7 @@ export function FlowchartOverlays({
         showHandle
         showCloseButton={false}
         title={flowItNodeLabel}
-        description={resolveFlowItStatusText(flowItState)}
+        description={undefined}
         headerExtra={
           <Button
             type="button"
@@ -180,12 +203,14 @@ export function FlowchartOverlays({
         }
         className="w-64"
       >
+        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          {flowItState.phase === 'loading_audio' ? (
+            <Spinner className="size-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+          ) : null}
+          <span className="truncate">{resolveFlowItStatusText(flowItState)}</span>
+        </div>
         <div className="rounded-lg border border-white/10 bg-[#0b1220] px-2.5 py-1.5">
-          <AudioWaveform
-            levels={flowItState.spectrumBars}
-            colorVariant="white"
-            className="h-9"
-          />
+          <FlowItSpectrumPanel isLoadingAudio={flowItState.phase === 'loading_audio'} />
         </div>
       </FloatingDrawer>
 
@@ -310,7 +335,9 @@ export function FlowchartOverlays({
         previewIndex={previewIndex}
         unsavedActionCount={unsavedActionCount}
         previewDiff={previewDiff}
+        expanded={historySidebarOpen}
         disabled={isPlaying}
+        onExpandedChange={onHistorySidebarOpenChange}
         onPreviewHistory={onPreviewHistory}
         onCommitHistoryJump={onCommitHistoryJump}
       />

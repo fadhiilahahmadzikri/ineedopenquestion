@@ -1,7 +1,11 @@
 'use client';
 
 import { Volume2Icon } from 'lucide-react';
-import { AnswerSummary, type ActiveAnswerRecord } from '@/entities/answer';
+import {
+  AnswerSummary,
+  isPreviouslyAnsweredRecord,
+  type ActiveAnswerRecord,
+} from '@/entities/answer';
 import { useT } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -35,7 +39,13 @@ export function SavedAnswerPreviewCard({
         <AnswerSummary
           transcript={answer.transcript}
           transcriptStatus={answer.transcriptStatus}
-          emptyLabel={answer.inputMethod === 'skip' ? t.skippedAnswerNote : t.noSpeechDetected}
+          emptyLabel={
+            answer.inputMethod === 'skip'
+              ? isPreviouslyAnsweredRecord(answer)
+                ? t.previouslyAnsweredNote
+                : t.skippedAnswerNote
+              : t.noSpeechDetected
+          }
           pendingLabel={t.transcriptPending}
           failedLabel={t.transcriptFailed}
         />

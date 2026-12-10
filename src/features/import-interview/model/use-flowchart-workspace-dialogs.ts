@@ -3,20 +3,28 @@
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { triggerJsonDownload } from '@/shared/lib/utils';
-import type { BuilderQuestion, InterviewBuilderDraft } from './builder';
+import {
+  nextAvailableQuestionId,
+  type BuilderQuestion,
+  type InterviewBuilderDraft,
+} from './builder';
 import type {
   FlowchartHistoryActionMeta,
   FlowchartWorkspaceSnapshot,
 } from './flowchart-diff';
 import { computeArrangedFlowchartLayout } from './flowchart-layout-engine';
 import {
-  appendVisualNodeToSnapshot,
-  buildBlankWorkspaceSnapshot,
-  patchSnapshotQuestionById,
-  removeSnapshotQuestionById,
+  createBlankWorkspaceUseCase,
+  detachFlowchartEdgeUseCase,
+  patchFlowchartQuestionUseCase,
+  removeFlowchartNodeUseCase,
+  setFlowchartStartNodeUseCase,
+  spawnOrphanNodeUseCase,
+  updateVisualNodeUseCase,
   type CreateVisualNodeInput,
 } from './flowchart-workspace-actions';
 import { findQuestionEntryById } from './flowchart-workspace-decorations';
+import type { FlowchartSourceHandle } from './interview-flowchart';
 import {
   applyFlowchartEdgeChange,
   type PendingEdgeChange,
@@ -45,8 +53,8 @@ interface UseFlowchartWorkspaceDialogsOptions {
 }
 
 /**
- * Coordinates Flowchart modal/drawer sub-UI triggers (create node drawer, question editor,
- * blank workspace reset, delete backup, PUML sync, edge/node color panels, and edge confirm).
+ * Coordinates Flowchart modal/drawer sub-UI triggers, immediate Draw.io orphan node spawn,
+ * non-bridging node deletion, context menu actions, and PUML sync.
  */
 export function useFlowchartWorkspaceDialogs({
   activeDraft,
@@ -63,19 +71,19 @@ export function useFlowchartWorkspaceDialogs({
     description: string;
   } | null>(null);
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
-  const [nodeCreatorOpen, setNodeCreatorOpen] = useState(false);
+  const [nodeDrawerQuestionId, setNodeDrawerQuestionId] = useState<string | null>(null);
   const [newWorkspaceConfirmOpen, setNewWorkspaceConfirmOpen] = useState(false);
   const [deleteQuestionId, setDeleteQuestionId] = useState<string | null>(null);
   const [colorPickerQuestionId, setColorPickerQuestionId] = useState<string | null>(null);
   const [edgeColorsOpen, setEdgeColorsOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(true);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [pumlOpen, setPumlOpen] = useState(false);
 
   const suspendShortcuts = Boolean(
     pendingEdgeConfirm ||
       deleteQuestionId ||
       editingQuestionId ||
-      nodeCreatorOpen ||
+      nodeDrawerQuestionId ||
       newWorkspaceConfirmOpen ||
       pumlOpen,
   );
@@ -90,6 +98,7 @@ export function useFlowchartWorkspaceDialogs({
     (questionId: string) => {
       clearSwapMenu();
       setColorPickerQuestionId(null);
+      setNodeDrawerQuestionId(null);
       setEditingQuestionId(questionId);
       onFocusNode(questionId);
     },
@@ -124,38 +133,48 @@ export function useFlowchartWorkspaceDialogs({
     setEdgeColorsOpen((prev) => !prev);
   }, [clearSwapMenu]);
 
-  const handleCreateVisualNode = useCallback(
-    (input: CreateVisualNodeInput) => {
-      let createdId = '';
+  const spawnAndOpenNodeDrawer = useCallback(
+    (preferredCenter?: { x: number; y: number }) => {
+      const expectedCreatedId = nextAvailableQuestionId(activeDraft.questions);
+      clearSwapMenu();
       setTransitionMode('undo-redo');
       commitSnapshot(
-        (curr) => {
-          const res = appendVisualNodeToSnapshot(curr, input);
-          createdId = res.createdId;
-          return res.snapshot;
-        },
+        (curr) => spawnOrphanNodeUseCase.execute(curr, preferredCenter).snapshot,
         {
-          actionLabel: `Tambah pertanyaan (${input.prompt.trim().slice(0, 22)})`,
+          actionLabel: 'Tambah node baru di kanvas',
           kind: 'question',
         },
       );
-      setNodeCreatorOpen(false);
-      toast.success('Node pertanyaan ditambahkan ke flowchart.');
-      requestAnimationFrame(() => {
-        if (createdId) onFocusNode(createdId);
-      });
+      setNodeDrawerQuestionId(expectedCreatedId);
+      requestAnimationFrame(() => onFocusNode(expectedCreatedId));
     },
-    [commitSnapshot, onFocusNode, setTransitionMode],
+    [activeDraft.questions, clearSwapMenu, commitSnapshot, onFocusNode, setTransitionMode],
+  );
+
+  const handleSaveDrawerNode = useCallback(
+    (questionId: string, input: CreateVisualNodeInput) => {
+      commitSnapshot(
+        (curr) => updateVisualNodeUseCase.execute(curr, questionId, input),
+        {
+          actionLabel: `Isi node (${input.prompt.trim().slice(0, 22)})`,
+          kind: 'question',
+        },
+      );
+      setNodeDrawerQuestionId(null);
+      toast.success('Detail node diperbarui.');
+    },
+    [commitSnapshot],
   );
 
   const confirmNewWorkspace = useCallback(
     (customTitle?: string) => {
       resetDragMenuState();
       setEditingQuestionId(null);
+      setNodeDrawerQuestionId(null);
       setColorPickerQuestionId(null);
       setTransitionMode('rearrange-stagger');
       commitSnapshot(
-        () => buildBlankWorkspaceSnapshot(customTitle),
+        () => createBlankWorkspaceUseCase.execute(customTitle),
         { actionLabel: 'Buat workspace baru', kind: 'workspace' },
       );
       setNewWorkspaceConfirmOpen(false);
@@ -176,6 +195,39 @@ export function useFlowchartWorkspaceDialogs({
     toast.success('Alur pertanyaan diperbarui.');
   }, [commitDraft, pendingEdgeConfirm]);
 
+  const handleDetachSingleEdge = useCallback(
+    (sourceId: string, sourceHandle: FlowchartSourceHandle, labelSummary: string) => {
+      commitDraft(
+        (curr) => detachFlowchartEdgeUseCase.executeSingle(curr, sourceId, sourceHandle),
+        { actionLabel: `Putus jalur (${labelSummary})`, kind: 'edge' },
+      );
+      toast.success('Jalur panah diputus.');
+    },
+    [commitDraft],
+  );
+
+  const handleDetachOutgoingEdges = useCallback(
+    (questionId: string, orderNumber: number) => {
+      commitDraft(
+        (curr) => detachFlowchartEdgeUseCase.executeAllOutgoing(curr, questionId),
+        { actionLabel: `Putus semua jalur keluar #${orderNumber}`, kind: 'edge' },
+      );
+      toast.success(`Jalur keluar #${orderNumber} diputus.`);
+    },
+    [commitDraft],
+  );
+
+  const handleSetStartQuestion = useCallback(
+    (questionId: string, orderNumber: number) => {
+      commitDraft(
+        (curr) => setFlowchartStartNodeUseCase.execute(curr, questionId),
+        { actionLabel: `Jadikan #${orderNumber} pertanyaan awal`, kind: 'edge' },
+      );
+      toast.success(`Mulai diarahkan ke Pertanyaan #${orderNumber}.`);
+    },
+    [commitDraft],
+  );
+
   const executeDeleteQuestion = useCallback(
     (withBackup = false) => {
       if (!deleteQuestionId) return;
@@ -188,22 +240,30 @@ export function useFlowchartWorkspaceDialogs({
         triggerJsonDownload(target, `backup-pertanyaan-${target.id}.json`);
       }
       if (editingQuestionId === target.id) setEditingQuestionId(null);
+      if (nodeDrawerQuestionId === target.id) setNodeDrawerQuestionId(null);
       if (colorPickerQuestionId === target.id) setColorPickerQuestionId(null);
       setDeleteQuestionId(null);
       commitSnapshot(
-        (curr) => removeSnapshotQuestionById(curr, target.id)?.snapshot ?? curr,
-        { actionLabel: `Hapus pertanyaan (${target.id})`, kind: 'question' },
+        (curr) => removeFlowchartNodeUseCase.execute(curr, target.id)?.snapshot ?? curr,
+        { actionLabel: `Hapus node (${target.id}) tanpa auto-sambung`, kind: 'question' },
       );
-      toast.success('Pertanyaan dihapus dari alur.');
+      toast.success('Pertanyaan dihapus. Node sekitar tetap terputus sampai Anda menyambungkannya.');
     },
-    [activeDraft.questions, colorPickerQuestionId, commitSnapshot, deleteQuestionId, editingQuestionId],
+    [
+      activeDraft.questions,
+      colorPickerQuestionId,
+      commitSnapshot,
+      deleteQuestionId,
+      editingQuestionId,
+      nodeDrawerQuestionId,
+    ],
   );
 
   const handlePatchEditingQuestion = useCallback(
     (patch: Partial<BuilderQuestion>) => {
       if (!editingQuestionId) return;
       commitSnapshot(
-        (curr) => patchSnapshotQuestionById(curr, editingQuestionId, patch),
+        (curr) => patchFlowchartQuestionUseCase.execute(curr, editingQuestionId, patch),
         { actionLabel: `Edit pertanyaan (${editingQuestionId})`, kind: 'question' },
       );
     },
@@ -230,6 +290,10 @@ export function useFlowchartWorkspaceDialogs({
     activeDraft.questions,
     editingQuestionId,
   );
+  const { index: drawerNodeIndex, question: drawerNodeQuestion } = findQuestionEntryById(
+    activeDraft.questions,
+    nodeDrawerQuestionId,
+  );
   const { index: deleteIndex, question: deleteQuestion } = findQuestionEntryById(
     activeDraft.questions,
     deleteQuestionId,
@@ -247,14 +311,15 @@ export function useFlowchartWorkspaceDialogs({
     editingQuestion,
     editingIndex,
     dismissEdit: () => setEditingQuestionId(null),
+    drawerNodeQuestion,
+    drawerNodeIndex,
+    dismissNodeDrawer: () => setNodeDrawerQuestionId(null),
     deleteQuestion,
     deleteIndex,
     dismissDelete: () => setDeleteQuestionId(null),
     colorQuestion,
     colorIndex,
     dismissColorPicker: () => setColorPickerQuestionId(null),
-    nodeCreatorOpen,
-    setNodeCreatorOpen,
     newWorkspaceConfirmOpen,
     setNewWorkspaceConfirmOpen,
     requestNewWorkspace: () => setNewWorkspaceConfirmOpen(true),
@@ -271,8 +336,12 @@ export function useFlowchartWorkspaceDialogs({
     handleEditQuestion,
     handleDeleteQuestion,
     handleOpenColorPicker,
-    handleCreateVisualNode,
+    spawnAndOpenNodeDrawer,
+    handleSaveDrawerNode,
     confirmEdgeChange,
+    handleDetachSingleEdge,
+    handleDetachOutgoingEdges,
+    handleSetStartQuestion,
     executeDeleteQuestion,
     handlePatchEditingQuestion,
     handleApplyPumlDraft,

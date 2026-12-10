@@ -100,6 +100,24 @@ describe('interview visual builder model', () => {
       draft.questions[0]!.next = 'p1';
     }
     expect(validateBuilderDraftHuman(draft)).toContain('Alur pertanyaan');
+
+    if (draft.questions[0]!.type === 'open') {
+      draft.questions[0]!.next = '';
+    }
+    expect(validateBuilderDraftHuman(draft)).toBe('Jalur keluar pertanyaan ke-1 belum terhubung.');
+
+    draft.startId = '';
+    expect(validateBuilderDraftHuman(draft)).toBe(
+      'Titik Mulai belum dihubungkan ke pertanyaan mana pun.',
+    );
+
+    const edgeStyleDraft = createEmptyBuilderDraft();
+    edgeStyleDraft.title = 'Edge Style Test';
+    edgeStyleDraft.flowchartEdgePattern = 'solid';
+    edgeStyleDraft.flowchartAnimateEdges = false;
+    const roundTripped = definitionToBuilderDraft(builderDraftToDefinition(edgeStyleDraft));
+    expect(roundTripped.flowchartEdgePattern).toBe('solid');
+    expect(roundTripped.flowchartAnimateEdges).toBe(false);
   });
 
   it('picks non-colliding question IDs', () => {
@@ -123,6 +141,7 @@ describe('interview visual builder model', () => {
       retentionDays: 180,
       perAnswerConfirm: false,
       finalReview: false,
+      skepticismMode: 'per_question',
       selfieMode: 'disabled',
       selfieAspectRatio: '1:1',
       selfieCustomWidth: 3,
@@ -144,6 +163,7 @@ describe('interview visual builder model', () => {
           promptAudioSrt: '1\n00:00:00,000 --> 00:00:01,500\nTell us about your work.',
           promptAudioCacheKey: '0123456789abcdef0123456789abcdef',
           optional: true,
+          skepticismEnabled: true,
           maxAnswerSeconds: 120,
           next: END_NODE_ID,
         },
@@ -151,6 +171,7 @@ describe('interview visual builder model', () => {
     });
 
     const roundTrippedDraft = definitionToBuilderDraft(importedDef);
+    expect(roundTrippedDraft.skepticismMode).toBe('per_question');
     const reExportedDef = builderDraftToDefinition(roundTrippedDraft);
     expect(reExportedDef).toEqual(importedDef);
   });

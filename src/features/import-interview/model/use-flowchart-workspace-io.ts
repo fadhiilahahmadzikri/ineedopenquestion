@@ -32,6 +32,8 @@ export function resolveInitialWorkspaceSeeds(params: {
         : baselineArranged.positions,
     orientation: initialDraft.flowchartOrientation ?? 'horizontal',
     arrowStyle: initialDraft.flowchartArrowStyle ?? 'orthogonal',
+    edgePattern: initialDraft.flowchartEdgePattern ?? 'dashed',
+    animateEdges: initialDraft.flowchartAnimateEdges ?? true,
   };
 
   const seedArranged = computeArrangedFlowchartLayout(hydrated.draft, hydrated.orientation);
@@ -41,6 +43,8 @@ export function resolveInitialWorkspaceSeeds(params: {
       Object.keys(hydrated.positions).length > 0 ? hydrated.positions : seedArranged.positions,
     orientation: hydrated.orientation,
     arrowStyle: hydrated.arrowStyle,
+    edgePattern: hydrated.edgePattern,
+    animateEdges: hydrated.animatedEdges,
   };
 
   const restoredDirtyOnInit =
@@ -48,7 +52,9 @@ export function resolveInitialWorkspaceSeeds(params: {
     JSON.stringify(initialSeedSnapshot.positions) !==
       JSON.stringify(initialBaselineSnapshot.positions) ||
     initialSeedSnapshot.orientation !== initialBaselineSnapshot.orientation ||
-    initialSeedSnapshot.arrowStyle !== initialBaselineSnapshot.arrowStyle;
+    initialSeedSnapshot.arrowStyle !== initialBaselineSnapshot.arrowStyle ||
+    initialSeedSnapshot.edgePattern !== initialBaselineSnapshot.edgePattern ||
+    initialSeedSnapshot.animateEdges !== initialBaselineSnapshot.animateEdges;
 
   return {
     hydrated,
@@ -66,7 +72,6 @@ export function useFlowchartWorkspaceIo(params: {
   interviewId?: string;
   baselineFingerprint: string;
   activeSnapshot: FlowchartWorkspaceSnapshot;
-  animatedEdges: boolean;
   nodes: FlowchartNode[];
   edges: FlowchartEdge[];
   onCommitDraftToForm: (nextDraft: InterviewBuilderDraft) => void;
@@ -77,7 +82,6 @@ export function useFlowchartWorkspaceIo(params: {
     interviewId,
     baselineFingerprint,
     activeSnapshot,
-    animatedEdges,
     nodes,
     edges,
     onCommitDraftToForm,
@@ -91,18 +95,21 @@ export function useFlowchartWorkspaceIo(params: {
     saveFlowchartWorkspaceToStorage(interviewId, {
       orientation: activeSnapshot.orientation,
       arrowStyle: activeSnapshot.arrowStyle,
-      animatedEdges,
+      edgePattern: activeSnapshot.edgePattern,
+      animatedEdges: activeSnapshot.animateEdges,
       positions: activeSnapshot.positions,
       baselineFingerprint,
       draft: activeSnapshot.draft,
     });
-  }, [activeSnapshot, animatedEdges, baselineFingerprint, interviewId]);
+  }, [activeSnapshot, baselineFingerprint, interviewId]);
 
   const handleSaveToForm = useCallback(() => {
     const syncedDraft: InterviewBuilderDraft = {
       ...activeSnapshot.draft,
       flowchartOrientation: activeSnapshot.orientation,
       flowchartArrowStyle: activeSnapshot.arrowStyle,
+      flowchartEdgePattern: activeSnapshot.edgePattern,
+      flowchartAnimateEdges: activeSnapshot.animateEdges,
       flowchartPositions: activeSnapshot.positions,
     };
     onCommitDraftToForm(syncedDraft);

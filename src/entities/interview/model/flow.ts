@@ -1,4 +1,4 @@
-import type { InterviewDefinition, Question } from './schema';
+import { resolveSkepticismMode, type InterviewDefinition, type Question } from './schema';
 
 export type Polarity = 'positive' | 'negative';
 
@@ -87,4 +87,22 @@ export function deriveFlow(def: InterviewDefinition, answers: ActiveAnswer[]): F
 export function offPathAnswerIds(def: InterviewDefinition, answers: ActiveAnswer[]): string[] {
   const onPath = new Set(deriveFlow(def, answers).path);
   return answers.filter((a) => !onPath.has(a.questionId)).map((a) => a.questionId);
+}
+
+/**
+ * Determines whether the "already answered earlier" interceptor drawer should be shown
+ * after prompt audio playback ends for an active question.
+ */
+export function isQuestionSkepticismActive(
+  definition: Pick<InterviewDefinition, 'settings'>,
+  question: Pick<Question, 'type'> & { skepticismEnabled?: boolean },
+  answeredBeforeCount: number,
+): boolean {
+  if (answeredBeforeCount <= 0 || question.type !== 'open') {
+    return false;
+  }
+  const mode = resolveSkepticismMode(definition);
+  if (mode === 'off') return false;
+  if (mode === 'per_question') return Boolean(question.skepticismEnabled);
+  return true;
 }

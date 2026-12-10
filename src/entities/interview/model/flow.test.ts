@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import patientJourneyJson from '../../../../interviews/patient-journey.json';
-import { deriveFlow, offPathAnswerIds } from './flow';
+import { deriveFlow, isQuestionSkepticismActive, offPathAnswerIds } from './flow';
 import { computeProgress, shortestRemaining, summarizeSessionBranchProgress } from './progress';
 import type { InterviewDefinition } from './schema';
 
@@ -120,5 +120,54 @@ describe('deriveFlow & progress engine', () => {
     expect(startFlow.currentId).toBe('p2');
 
     expect(shortestRemaining(withDisabled, 'p1')).toBeLessThan(shortestRemaining(def, 'p1'));
+  });
+
+  it('evaluates skepticism activation across global, per_question, off modes, Q1, and binary questions', () => {
+    const qOpenDefault = { type: 'open' as const };
+    const qOpenEnabled = { type: 'open' as const, skepticismEnabled: true };
+    const qBinary = { type: 'binary' as const };
+
+    expect(
+      isQuestionSkepticismActive(
+        { settings: { ...def.settings, review: { ...def.settings.review, skepticismMode: 'global' } } },
+        qOpenDefault,
+        0,
+      ),
+    ).toBe(false);
+    expect(
+      isQuestionSkepticismActive(
+        { settings: { ...def.settings, review: { ...def.settings.review, skepticismMode: 'global' } } },
+        qOpenDefault,
+        1,
+      ),
+    ).toBe(true);
+    expect(
+      isQuestionSkepticismActive(
+        { settings: { ...def.settings, review: { ...def.settings.review, skepticismMode: 'global' } } },
+        qBinary,
+        2,
+      ),
+    ).toBe(false);
+    expect(
+      isQuestionSkepticismActive(
+        { settings: { ...def.settings, review: { ...def.settings.review, skepticismMode: 'per_question' } } },
+        qOpenDefault,
+        2,
+      ),
+    ).toBe(false);
+    expect(
+      isQuestionSkepticismActive(
+        { settings: { ...def.settings, review: { ...def.settings.review, skepticismMode: 'per_question' } } },
+        qOpenEnabled,
+        2,
+      ),
+    ).toBe(true);
+    expect(
+      isQuestionSkepticismActive(
+        { settings: { ...def.settings, review: { ...def.settings.review, skepticismMode: 'off' } } },
+        qOpenEnabled,
+        2,
+      ),
+    ).toBe(false);
   });
 });

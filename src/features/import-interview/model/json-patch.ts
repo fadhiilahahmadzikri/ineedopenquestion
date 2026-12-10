@@ -38,6 +38,7 @@ const patchQuestionItemSchema = z.strictObject({
   promptAudioSrt: z.string().optional(),
   disabled: z.boolean().optional(),
   optional: z.boolean().optional(),
+  skepticismEnabled: z.boolean().optional(),
   maxAnswerSeconds: z.number().int().min(10).max(600).optional(),
   next: z.string().trim().min(1).optional(),
   positiveLabel: z.string().optional(),
@@ -110,6 +111,9 @@ export function buildSelectiveInterviewJsonExport(
         if (selected.has('promptAudioSrt')) entry.promptAudioSrt = q.promptAudioSrt ?? '';
         if (selected.has('recordingOptions') && q.type === 'open') {
           entry.optional = q.optional;
+          if (q.skepticismEnabled !== undefined) {
+            entry.skepticismEnabled = q.skepticismEnabled;
+          }
           entry.maxAnswerSeconds = q.maxAnswerSeconds;
         }
         if (selected.has('routing')) {
@@ -271,6 +275,9 @@ export function applyPartialJsonPatchToDraft(
       return {
         ...common,
         ...(patch.optional !== undefined ? { optional: patch.optional } : {}),
+        ...(patch.skepticismEnabled !== undefined
+          ? { skepticismEnabled: patch.skepticismEnabled }
+          : {}),
         ...(patch.maxAnswerSeconds !== undefined ? { maxAnswerSeconds: patch.maxAnswerSeconds } : {}),
         ...(patch.next !== undefined ? { next: patch.next } : {}),
       };

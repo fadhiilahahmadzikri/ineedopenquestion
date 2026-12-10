@@ -76,12 +76,16 @@ describe('flowchart-diff', () => {
       positions: { q1: { x: 100, y: 200 }, q_yes: { x: 400, y: 120 } },
       orientation: 'horizontal',
       arrowStyle: 'orthogonal',
+      edgePattern: 'dashed',
+      animateEdges: true,
     };
     const currentSnapshot: FlowchartWorkspaceSnapshot = {
       draft: currentDraft,
       positions: { q1: { x: 260, y: 200 }, q_yes: { x: 400, y: 120 } },
       orientation: 'vertical',
       arrowStyle: 'curved',
+      edgePattern: 'solid',
+      animateEdges: false,
     };
 
     const diff = computeFlowchartSnapshotDiff(previewSnapshot, currentSnapshot);
@@ -97,6 +101,7 @@ describe('flowchart-diff', () => {
     expect(diff.arrowStyleChanged).toBe(true);
     expect(diff.changeSummary.join(' ')).toContain('Orientasi: Horizontal');
     expect(diff.changeSummary.join(' ')).toContain('Gaya panah: orthogonal');
+    expect(diff.changeSummary.join(' ')).toContain('Pola garis: Putus-putus');
     expect(diff.changeSummary.join(' ')).toContain('Cabang #1 (Ya) diubah');
   });
 

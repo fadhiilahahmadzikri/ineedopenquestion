@@ -64,6 +64,10 @@ export const enDictionary: TranslationDictionary = {
   savedAnswerBadge: 'Saved answer',
   reviewSavedAnswer: 'Review saved answer',
   skippedAnswerNote: 'This question was skipped earlier.',
+  previouslyAnsweredNote: 'Already answered in an earlier question.',
+  skepticismQuestionPrompt: 'Have you already answered this question earlier?',
+  skepticismYes: 'Yes',
+  skepticismNo: 'No',
   audioPlaybackError: 'Could not play back the recorded audio.',
   keepIt: 'Yes, looks good',
   changeIt: 'Change answer',
@@ -162,6 +166,12 @@ export const enDictionary: TranslationDictionary = {
   doneDefaultMessage: 'Your answers have been saved safely.',
   doneLeavePageHint: 'You can close or leave this page now.',
   doneSocialLinksHeading: 'Connect With Us',
+  createOwnInterviewCta: 'Create your own interview',
+  createOwnInterviewTitle: 'Create your own interview',
+  createOwnInterviewBody:
+    'Create an account to design voice interviews and share your own interview links.',
+  createAccountCta: 'Create account',
+  alreadyHaveAccountCta: 'Already have an account? Sign in',
   errors: {
     interview_not_found: 'Interview not found or not published.',
     consent_required: 'Consent is required before starting.',

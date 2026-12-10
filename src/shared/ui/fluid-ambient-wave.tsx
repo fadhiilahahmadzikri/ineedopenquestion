@@ -153,8 +153,8 @@ export function FluidAmbientWave({ mode = 'fixed', className }: FluidAmbientWave
       aria-hidden="true"
       className={cn(
         mode === 'contained'
-          ? 'pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[74%] sm:h-[82%]'
-          : 'pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[250px] sm:h-[280px]',
+          ? 'pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[78%] sm:h-[86%]'
+          : 'pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[275px] sm:h-[315px]',
         className,
       )}
     >

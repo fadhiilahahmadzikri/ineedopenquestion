@@ -1,10 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
-import { countRecordFieldChanges } from '@/shared/model';
+import { INTERVIEW_FIELD_LIMITS, type SkepticismMode } from '@/entities/interview';
 import { Badge } from '@/shared/ui/badge';
-import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import {
@@ -37,6 +34,7 @@ interface QuestionEditorDialogProps {
   onOpenChange: (open: boolean) => void;
   interviewId?: string;
   locale?: 'id-ID' | 'en-US';
+  skepticismMode?: SkepticismMode;
   question: BuilderQuestion | null;
   index: number;
   questions: BuilderQuestion[];
@@ -51,6 +49,7 @@ export function QuestionEditorDialog({
   onOpenChange,
   interviewId,
   locale = 'id-ID',
+  skepticismMode = 'global',
   question: q,
   index: idx,
   questions,
@@ -59,16 +58,7 @@ export function QuestionEditorDialog({
   getError,
   onTouchField,
 }: QuestionEditorDialogProps) {
-  const [baselineQuestion] = useState<BuilderQuestion | null>(() => q);
   if (!q) return null;
-
-  const questionUnsavedCount =
-    baselineQuestion && baselineQuestion.id === q.id
-      ? countRecordFieldChanges(
-          baselineQuestion as unknown as Record<string, unknown>,
-          q as unknown as Record<string, unknown>,
-        )
-      : 0;
 
   const promptError = getError?.(`questions.${idx}.prompt`);
   const audioError = getError?.(`questions.${idx}.promptAudioUrl`);
@@ -194,8 +184,8 @@ export function QuestionEditorDialog({
                 <p className="text-xs font-medium text-foreground">Status pertanyaan</p>
                 <p className="text-[11px] text-muted-foreground">
                   {q.disabled
-                    ? 'Nonaktif — dilewati otomatis saat responden mengisi wawancara.'
-                    : 'Aktif — ditampilkan kepada responden sesuai alur.'}
+                    ? 'Nonaktif: dilewati otomatis saat responden mengisi wawancara.'
+                    : 'Aktif: ditampilkan kepada responden sesuai alur.'}
                 </p>
               </div>
               <Switch
@@ -229,6 +219,26 @@ export function QuestionEditorDialog({
                   <span>Pertanyaan boleh dilewati narasumber</span>
                 </label>
 
+                {skepticismMode === 'per_question' ? (
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-border/55 bg-card/70 px-3 py-2">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-medium text-foreground">
+                        Cek apakah sudah dijawab sebelumnya
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={Boolean(q.skepticismEnabled)}
+                      aria-label="Aktifkan cek jawaban sebelumnya pada pertanyaan ini"
+                      onCheckedChange={(checked) =>
+                        onPatch({ skepticismEnabled: checked ? true : undefined })
+                      }
+                    />
+                  </div>
+                ) : null}
+
                 <Field data-invalid={Boolean(maxSecondsError)}>
                   <ScrubField
                     id={`q-max-sec-${q.id}`}
@@ -256,8 +266,7 @@ export function QuestionEditorDialog({
           </div>
         </div>
 
-        <DialogFooter className="items-center">
-          <UnsavedChangesIndicator count={questionUnsavedCount} className="sm:mr-auto" />
+        <DialogFooter className="items-center justify-end">
           <Button type="button" onClick={() => onOpenChange(false)}>
             Selesai
           </Button>

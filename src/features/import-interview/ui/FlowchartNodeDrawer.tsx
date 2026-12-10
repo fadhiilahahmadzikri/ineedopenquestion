@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { GitBranchIcon, MicIcon, PlusIcon } from 'lucide-react';
+import { CheckIcon, GitBranchIcon, MicIcon } from 'lucide-react';
+import type { SkepticismMode } from '@/entities/interview';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -14,20 +15,11 @@ import {
   DrawerTitle,
 } from '@/shared/ui/drawer';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import {
-  END_NODE_ID,
   formatQuestionTargetLabel,
-  nextAvailableQuestionId,
   type BuilderBinaryQuestion,
   type BuilderQuestion,
 } from '../model/builder';
@@ -36,78 +28,65 @@ import { DecisionBranchEditor } from './DecisionBranchEditor';
 import { QuestionAudioField } from './QuestionAudioField';
 
 interface FlowchartNodeDrawerProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  question: BuilderQuestion | null;
+  orderNumber: number;
+  onDismiss: () => void;
   interviewId?: string;
   locale: 'id-ID' | 'en-US';
+  skepticismMode?: SkepticismMode;
   existingQuestions: BuilderQuestion[];
-  onCreateNode: (input: CreateVisualNodeInput) => void;
+  onSaveNode: (questionId: string, input: CreateVisualNodeInput) => void;
 }
 
 /**
- * Centered bottom-up Drawer for visual flowchart node creation with auto ID/sequence
- * numbering, Suara/Pilihan mode selection, optional audio attachment (no selfie), and
- * reusable DecisionBranchEditor controls for editable branch choices.
+ * Centered bottom-up Drawer bound directly to a newly spawned orphan node on the canvas.
+ * Intentionally omits connection target dropdowns so users wire canvas arrows manually.
  */
 export function FlowchartNodeDrawer({
-  open,
-  onOpenChange,
+  question,
+  orderNumber,
+  onDismiss,
   interviewId,
   locale,
+  skepticismMode = 'global',
   existingQuestions,
-  onCreateNode,
+  onSaveNode,
 }: FlowchartNodeDrawerProps) {
-  const autoId = nextAvailableQuestionId(existingQuestions);
-  const autoNumber = existingQuestions.length + 1;
-  const defaultTailId = existingQuestions[existingQuestions.length - 1]?.id ?? '';
-
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(() => question?.prompt ?? '');
   const [promptError, setPromptError] = useState<string | null>(null);
-  const [mode, setMode] = useState<'open' | 'binary'>('open');
-  const [needsAudio, setNeedsAudio] = useState(false);
-  const [audioUrl, setAudioUrl] = useState('');
-  const [audioSrt, setAudioSrt] = useState('');
-  const [audioCacheKey, setAudioCacheKey] = useState('');
-  const [afterNodeId, setAfterNodeId] = useState(defaultTailId);
-  const [positiveLabel, setPositiveLabel] = useState('Ya');
-  const [positiveNext, setPositiveNext] = useState(END_NODE_ID);
-  const [negativeLabel, setNegativeLabel] = useState('Tidak');
-  const [negativeNext, setNegativeNext] = useState(END_NODE_ID);
+  const [mode, setMode] = useState<'open' | 'binary'>(
+    () => (question?.type === 'binary' ? 'binary' : 'open'),
+  );
+  const [needsAudio, setNeedsAudio] = useState(
+    () => Boolean(question?.promptAudioUrl.trim()),
+  );
+  const [skepticismEnabled, setSkepticismEnabled] = useState(() =>
+    question?.type === 'open' ? Boolean(question.skepticismEnabled) : false,
+  );
+  const [audioUrl, setAudioUrl] = useState(() => question?.promptAudioUrl ?? '');
+  const [audioSrt, setAudioSrt] = useState(() => question?.promptAudioSrt ?? '');
+  const [audioCacheKey, setAudioCacheKey] = useState(
+    () => question?.promptAudioCacheKey ?? '',
+  );
+  const [positiveLabel, setPositiveLabel] = useState(() =>
+    question?.type === 'binary' ? question.positiveLabel : 'Ya',
+  );
+  const [negativeLabel, setNegativeLabel] = useState(() =>
+    question?.type === 'binary' ? question.negativeLabel : 'Tidak',
+  );
+
+  if (!question) return null;
 
   const syntheticBinary: BuilderBinaryQuestion = {
-    id: autoId,
+    id: question.id,
     type: 'binary',
     prompt,
-    helper: '',
+    helper: question.helper,
     promptAudioUrl: audioUrl,
     positiveLabel,
-    positiveNext,
+    positiveNext: question.type === 'binary' ? question.positiveNext : '',
     negativeLabel,
-    negativeNext,
-  };
-
-  const resetForm = () => {
-    setPrompt('');
-    setPromptError(null);
-    setMode('open');
-    setNeedsAudio(false);
-    setAudioUrl('');
-    setAudioSrt('');
-    setAudioCacheKey('');
-    setAfterNodeId(existingQuestions[existingQuestions.length - 1]?.id ?? '');
-    setPositiveLabel('Ya');
-    setPositiveNext(END_NODE_ID);
-    setNegativeLabel('Tidak');
-    setNegativeNext(END_NODE_ID);
-  };
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      resetForm();
-    } else {
-      setAfterNodeId(existingQuestions[existingQuestions.length - 1]?.id ?? '');
-    }
-    onOpenChange(nextOpen);
+    negativeNext: question.type === 'binary' ? question.negativeNext : '',
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -116,7 +95,7 @@ export function FlowchartNodeDrawer({
       setPromptError('Teks pertanyaan wajib diisi.');
       return;
     }
-    onCreateNode({
+    onSaveNode(question.id, {
       prompt,
       mode,
       needsAudio,
@@ -127,30 +106,36 @@ export function FlowchartNodeDrawer({
             promptAudioCacheKey: audioCacheKey,
           }
         : {}),
-      ...(mode === 'binary'
-        ? { positiveLabel, positiveNext, negativeLabel, negativeNext }
+      ...(mode === 'open' && skepticismMode === 'per_question'
+        ? { skepticismEnabled }
         : {}),
-      ...(afterNodeId ? { afterNodeId } : {}),
+      ...(mode === 'binary' ? { positiveLabel, negativeLabel } : {}),
     });
-    resetForm();
   };
 
   return (
-    <Drawer open={open} onOpenChange={handleOpenChange} swipeDirection="down" showSwipeHandle>
+    <Drawer
+      open
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onDismiss();
+      }}
+      swipeDirection="down"
+      showSwipeHandle
+    >
       <DrawerContent className="mx-auto w-full max-w-xl rounded-t-2xl border-x">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <DrawerHeader className="border-b border-border/60 pb-3">
             <div className="flex items-center gap-3">
               <SkeuomorphicShelter size="md" tone={mode === 'binary' ? 'warning' : 'sky'}>
-                {autoNumber}
+                {orderNumber}
               </SkeuomorphicShelter>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <DrawerTitle>Tambah Node Pertanyaan</DrawerTitle>
-                  <Badge variant="squircleNeutral">Otomatis · {autoId}</Badge>
+                  <DrawerTitle>Edit Node Pertanyaan</DrawerTitle>
+                  <Badge variant="squircleNeutral">Otomatis · {question.id}</Badge>
                 </div>
                 <DrawerDescription className="text-xs">
-                  Isi pertanyaan dan mode jawaban. ID &amp; penomoran dibuat otomatis.
+                  Isi teks, mode jawaban, dan audio. Sambungkan panah langsung di kanvas.
                 </DrawerDescription>
               </div>
             </div>
@@ -158,9 +143,9 @@ export function FlowchartNodeDrawer({
 
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
             <Field data-invalid={Boolean(promptError)}>
-              <FieldLabel htmlFor={`new-node-prompt-${autoId}`}>Teks Pertanyaan</FieldLabel>
+              <FieldLabel htmlFor={`new-node-prompt-${question.id}`}>Teks Pertanyaan</FieldLabel>
               <Textarea
-                id={`new-node-prompt-${autoId}`}
+                id={`new-node-prompt-${question.id}`}
                 rows={3}
                 autoFocus
                 placeholder="Contoh: Bagaimana pengalaman Anda selama proses pendaftaran?"
@@ -205,32 +190,6 @@ export function FlowchartNodeDrawer({
               </button>
             </div>
 
-            {existingQuestions.length > 0 ? (
-              <Field>
-                <FieldLabel>Hubungkan setelah pertanyaan</FieldLabel>
-                <Select
-                  value={afterNodeId || 'none'}
-                  onValueChange={(val) => setAfterNodeId(val && val !== 'none' ? val : '')}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {afterNodeId
-                        ? formatQuestionTargetLabel(existingQuestions, afterNodeId)
-                        : 'Jangan tautkan otomatis'}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {existingQuestions.map((q) => (
-                      <SelectItem key={q.id} value={q.id}>
-                        {formatQuestionTargetLabel(existingQuestions, q.id)}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="none">Jangan tautkan otomatis</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-            ) : null}
-
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5">
               <div>
                 <p className="text-xs font-medium text-foreground">Butuh Audio Pertanyaan?</p>
@@ -245,12 +204,30 @@ export function FlowchartNodeDrawer({
               />
             </div>
 
+            {mode === 'open' && skepticismMode === 'per_question' ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5">
+                <div>
+                  <p className="text-xs font-medium text-foreground">
+                    Cek apakah sudah dijawab sebelumnya
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar.
+                  </p>
+                </div>
+                <Switch
+                  checked={skepticismEnabled}
+                  onCheckedChange={setSkepticismEnabled}
+                  aria-label="Aktifkan cek jawaban sebelumnya pada node ini"
+                />
+              </div>
+            ) : null}
+
             {needsAudio ? (
               <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5">
                 <QuestionAudioField
                   interviewId={interviewId}
                   locale={locale}
-                  questionId={autoId}
+                  questionId={question.id}
                   questionPrompt={prompt}
                   value={audioUrl}
                   srtValue={audioSrt}
@@ -273,12 +250,11 @@ export function FlowchartNodeDrawer({
                 <DecisionBranchEditor
                   question={syntheticBinary}
                   allQuestions={existingQuestions}
+                  showTargetSelectors={false}
                   targetLabel={(tid) => formatQuestionTargetLabel(existingQuestions, tid)}
                   onPatch={(patch) => {
                     if (patch.positiveLabel !== undefined) setPositiveLabel(patch.positiveLabel);
-                    if (patch.positiveNext !== undefined) setPositiveNext(patch.positiveNext);
                     if (patch.negativeLabel !== undefined) setNegativeLabel(patch.negativeLabel);
-                    if (patch.negativeNext !== undefined) setNegativeNext(patch.negativeNext);
                   }}
                 />
               </div>
@@ -286,12 +262,12 @@ export function FlowchartNodeDrawer({
           </div>
 
           <DrawerFooter className="flex-row items-center justify-end gap-2 border-t border-border/60 pt-3">
-            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-              Batal
+            <Button type="button" variant="outline" onClick={onDismiss}>
+              Tutup
             </Button>
             <Button type="submit">
-              <PlusIcon data-icon="inline-start" aria-hidden="true" />
-              Tambahkan ke Flowchart
+              <CheckIcon data-icon="inline-start" aria-hidden="true" />
+              Simpan Node
             </Button>
           </DrawerFooter>
         </form>

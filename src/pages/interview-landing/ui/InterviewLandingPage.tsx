@@ -4,6 +4,7 @@ import { InterviewUnavailableState } from '@/entities/interview-share';
 import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
 import { readSessionCookieForSlug } from '@/entities/session/server';
 import { ConsentForm } from '@/features/start-interview';
+import { getOptionalVerifiedClerkViewer } from '@/shared/auth/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { getHtmlLang } from '@/shared/i18n';
 
@@ -24,7 +25,10 @@ export async function InterviewLandingPage({
   }
 
   const published = access.interview;
-  const existing = await readSessionCookieForSlug(slug);
+  const [existing, viewer] = await Promise.all([
+    readSessionCookieForSlug(slug),
+    getOptionalVerifiedClerkViewer(),
+  ]);
   let existingSessionState: 'none' | 'in_progress' | 'completed' = 'none';
   if (existing && !existing.expired && existing.interviewSlug === slug) {
     const ownerMatches =
@@ -52,6 +56,7 @@ export async function InterviewLandingPage({
         consent={def.settings.consent}
         collectRespondentName={Boolean(def.settings.collectRespondentName)}
         existingSessionState={existingSessionState}
+        isAuthenticated={Boolean(viewer)}
       />
     </div>
   );

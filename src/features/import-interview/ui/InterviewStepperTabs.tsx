@@ -5,7 +5,6 @@ import { ChevronRightIcon } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '@/shared/lib/utils';
 import { TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 
 export type BuilderSectionTab = 'general' | 'questions' | 'advanced' | 'destinations';
 
@@ -57,13 +56,11 @@ function StepperDiamondConnector({ active }: { active?: boolean }) {
 export function InterviewStepperTabs({
   activeSection,
   questionCount,
-  unsavedChangesCount,
   aboveTabsSlot,
   stickyTopClassName = 'top-14',
 }: {
   activeSection: BuilderSectionTab;
   questionCount: number;
-  unsavedChangesCount: number;
   aboveTabsSlot?: ReactNode;
   stickyTopClassName?: string;
 }) {
@@ -229,11 +226,6 @@ export function InterviewStepperTabs({
             </>
           ) : null}
         </div>
-        {unsavedChangesCount > 0 ? (
-          <div className="flex justify-end lg:hidden">
-            <UnsavedChangesIndicator count={unsavedChangesCount} />
-          </div>
-        ) : null}
       </div>
     </div>
   );
