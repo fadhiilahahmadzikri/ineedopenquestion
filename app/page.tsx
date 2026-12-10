@@ -6,7 +6,7 @@ import { LandingSkeleton } from '@/widgets/page-skeletons';
 
 export const dynamic = 'force-dynamic';
 
-const HOME_TITLE = `${APP_PUBLIC_INFO.APP_NAME} | Voice Interview & Structured Archive App`;
+const HOME_TITLE = `${APP_PUBLIC_INFO.APP_NAME} | ${APP_PUBLIC_INFO.APP_SUBTITLE}`;
 
 export const metadata: Metadata = {
   title: {

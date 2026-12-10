@@ -9,7 +9,6 @@ import {
   listAllInterviewDestinationLinks,
   listMaskedDestinations,
 } from '@/features/archive-audio/server';
-import { ExportResponsesPopover } from '@/features/export-responses';
 import { serializeAdminSessionList } from '@/features/export-responses/server';
 import {
   InterviewBuilderForm,
@@ -20,9 +19,9 @@ import { formatInterviewStatusLabel, formatInterviewVisibilityLabel } from '@/sh
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { Badge } from '@/shared/ui/badge';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
-import { AdminSessionsView } from '@/widgets/admin-sessions-table';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { AdminInterviewDetailHeaderActions } from './AdminInterviewDetailHeaderActions';
+import { AdminInterviewDetailSessionsSection } from './AdminInterviewDetailSessionsSection';
 
 const VALID_STATUSES = new Set<SessionStatus>(SESSION_STATUSES);
 const DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -132,7 +131,6 @@ export async function AdminInterviewDetailPage({
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <KpiStatTile
             label="Status"
-            tone={isPublished ? 'success' : 'neutral'}
             icon={<CheckCircle2Icon className="size-4" aria-hidden="true" />}
             value={
               <Badge variant={isPublished ? 'success' : 'squircleNeutral'}>
@@ -163,7 +161,6 @@ export async function AdminInterviewDetailPage({
           />
           <KpiStatTile
             label="Webhook Aktif"
-            tone={linkedDestinationIds.length > 0 ? 'success' : 'neutral'}
             icon={<BellRingIcon className="size-4" aria-hidden="true" />}
             value={<span className="tabular-nums">{linkedDestinationIds.length} saluran</span>}
           />
@@ -179,30 +176,19 @@ export async function AdminInterviewDetailPage({
           initialLinkedDestinationIds={linkedDestinationIds}
         />
       ) : (
-        <AdminSessionsView
+        <AdminInterviewDetailSessionsSection
+          interview={{
+            id: interview.id,
+            slug: interview.slug,
+            title: interview.title,
+            status: interview.status,
+            visibility: interview.visibility,
+            activeShareCount: interview.activeShareCount,
+          }}
+          totalSessionCount={allSessionsCount.totalCount}
           initialData={serializeAdminSessionList(sessionsResult)}
           initialParams={{ interviewId: interview.id, status, query, dateFrom, dateTo, page }}
           basePath={detailPath}
-          lockedInterviewId={interview.id}
-          showInterviewColumn={false}
-          headerActions={
-            <div className="flex items-center gap-2">
-              <ExportResponsesPopover
-                interviewId={interview.id}
-                interviewSlug={interview.slug}
-              />
-              <AdminInterviewDetailHeaderActions
-                interviewId={interview.id}
-                slug={interview.slug}
-                title={interview.title}
-                status={interview.status}
-                visibility={interview.visibility}
-                activeShareCount={interview.activeShareCount}
-                sessionCount={allSessionsCount.totalCount}
-              />
-            </div>
-          }
-          emptyMessage="Belum ada responden yang mengisi wawancara ini."
         />
       )}
     </div>

@@ -2,22 +2,11 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, XIcon } from 'lucide-react';
-import { DayPicker, type ChevronProps, type DateRange } from 'react-day-picker';
+import { SearchIcon, XIcon } from 'lucide-react';
 import type { WorkspaceBasicInfo } from '@/entities/workspace';
 import { useDebouncedValue } from '@/shared/lib/hooks';
-import { cn } from '@/shared/lib/utils';
-import { ActionIconButton } from '@/shared/ui/action-icon-button';
-import { Button } from '@/shared/ui/button';
+import { Facet, type FacetGroup } from '@/shared/ui/facet';
 import { Input } from '@/shared/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
 
 export interface InterviewOption {
   id: string;
@@ -49,46 +38,6 @@ interface AdminSessionsFilterBarProps {
 
 const ALL_VALUE = '__all__';
 
-const STATUS_LABELS: Record<string, string> = {
-  [ALL_VALUE]: 'Semua Status',
-  completed: 'Selesai',
-  in_progress: 'Belum selesai',
-  abandoned: 'Tidak dilanjutkan',
-};
-
-function toWibYmd(date: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jakarta',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-}
-
-function parseYmdLocal(ymd: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return undefined;
-  const [y, m, d] = ymd.split('-').map(Number);
-  if (!y || !m || !d) return undefined;
-  return new Date(y, m - 1, d);
-}
-
-function formatYmdShort(ymd: string): string {
-  const parsed = parseYmdLocal(ymd);
-  if (!parsed) return ymd;
-  return new Intl.DateTimeFormat('id-ID', {
-    day: '2-digit',
-    month: 'short',
-  }).format(parsed);
-}
-
-function buildPresetRange(daysBack: number): { dateFrom: string; dateTo: string } {
-  const now = new Date();
-  const to = toWibYmd(now);
-  if (daysBack <= 0) return { dateFrom: to, dateTo: to };
-  const fromDate = new Date(now.getTime() - daysBack * 24 * 60 * 60 * 1000);
-  return { dateFrom: toWibYmd(fromDate), dateTo: to };
-}
-
 export function AdminSessionsFilterBar({
   tenants,
   interviews,
@@ -117,8 +66,6 @@ export function AdminSessionsFilterBar({
   const isControlled = Boolean(onQueryChange);
 
   const [uncontrolledQuery, setUncontrolledQuery] = useState(initialQuery);
-  const [datePopoverOpen, setDatePopoverOpen] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const queryValue = isControlled ? (query ?? '') : uncontrolledQuery;
   const debouncedUncontrolled = useDebouncedValue(uncontrolledQuery, 250);
 
@@ -167,47 +114,140 @@ export function AdminSessionsFilterBar({
     }
   }
 
-  const selectedRange = useMemo<DateRange | undefined>(() => {
-    const from = activeDateFrom ? parseYmdLocal(activeDateFrom) : undefined;
-    const to = activeDateTo ? parseYmdLocal(activeDateTo) : undefined;
-    if (!from && !to) return undefined;
-    return { from: from ?? to, to: to ?? from };
-  }, [activeDateFrom, activeDateTo]);
-
-  const dateButtonLabel = useMemo(() => {
-    if (!activeDateFrom && !activeDateTo) return 'Semua Tanggal';
-    if (activeDateFrom && activeDateTo && activeDateFrom === activeDateTo) {
-      return formatYmdShort(activeDateFrom);
+  function handleClearQuery() {
+    if (isControlled) {
+      onQueryChange?.('');
+    } else {
+      setUncontrolledQuery('');
+      navigateWithParams({ q: null });
     }
-    if (activeDateFrom && activeDateTo) {
-      return `${formatYmdShort(activeDateFrom)} - ${formatYmdShort(activeDateTo)}`;
-    }
-    if (activeDateFrom) return `Mulai ${formatYmdShort(activeDateFrom)}`;
-    return `Sampai ${formatYmdShort(activeDateTo)}`;
-  }, [activeDateFrom, activeDateTo]);
+  }
 
-  const hasTenantFilter = Boolean(tenants && tenants.length > 0 && tenantValue !== ALL_VALUE && tenantValue !== 'all');
-  const hasInterviewFilter = Boolean(interviews && interviews.length > 0 && interviewValue !== ALL_VALUE);
-  const hasDateFilter = Boolean(activeDateFrom || activeDateTo);
-  const hasFilters = Boolean(
-    hasTenantFilter ||
-      queryValue.trim() ||
-      statusValue !== ALL_VALUE ||
-      hasInterviewFilter ||
-      hasDateFilter,
+  function handleResetFilters() {
+    if (onReset) {
+      onReset();
+    } else {
+      setUncontrolledQuery('');
+      navigateWithParams({
+        tenantId: null,
+        q: null,
+        status: null,
+        interviewId: null,
+        dateFrom: null,
+        dateTo: null,
+      });
+    }
+  }
+
+  const normalizedTenantValue = tenantValue === 'all' ? ALL_VALUE : tenantValue;
+
+  const facetGroups = useMemo<FacetGroup[]>(() => {
+    const groups: FacetGroup[] = [];
+
+    if (tenants && tenants.length > 0) {
+      groups.push({
+        id: 'tenantId',
+        label: 'Tenant / Organisasi',
+        type: 'single',
+        value: normalizedTenantValue,
+        searchable: tenants.length > 6,
+        options: [
+          { value: ALL_VALUE, label: 'Semua Tenant' },
+          ...tenants.map((t) => ({ value: t.id, label: t.name })),
+        ],
+        onChange: (value) => {
+          const normalized = !value || value === ALL_VALUE ? 'all' : value;
+          if (isControlled && onTenantChange) {
+            onTenantChange(normalized);
+          } else {
+            navigateWithParams({ tenantId: normalized === 'all' ? null : normalized });
+          }
+        },
+      });
+    }
+
+    if (interviews && interviews.length > 0) {
+      groups.push({
+        id: 'interviewId',
+        label: 'Wawancara',
+        type: 'single',
+        value: interviewValue,
+        searchable: interviews.length > 6,
+        options: [
+          { value: ALL_VALUE, label: 'Semua Wawancara' },
+          ...interviews.map((iv) => ({ value: iv.id, label: iv.title })),
+        ],
+        onChange: (value) => {
+          const normalized = !value || value === ALL_VALUE ? '' : value;
+          if (isControlled && onInterviewChange) {
+            onInterviewChange(normalized);
+          } else {
+            navigateWithParams({ interviewId: normalized || null });
+          }
+        },
+      });
+    }
+
+    groups.push(
+      {
+        id: 'status',
+        label: 'Status Sesi',
+        type: 'single',
+        value: statusValue,
+        options: [
+          { value: ALL_VALUE, label: 'Semua Status' },
+          { value: 'completed', label: 'Selesai' },
+          { value: 'in_progress', label: 'Belum selesai' },
+          { value: 'abandoned', label: 'Tidak dilanjutkan' },
+        ],
+        onChange: (value) => {
+          const normalized = !value || value === ALL_VALUE ? '' : value;
+          if (isControlled && onStatusChange) {
+            onStatusChange(normalized);
+          } else {
+            navigateWithParams({ status: normalized || null });
+          }
+        },
+      },
+      {
+        id: 'dateRange',
+        label: 'Tanggal Sesi',
+        type: 'date-range',
+        dateFrom: activeDateFrom,
+        dateTo: activeDateTo,
+        onChange: applyDateRange,
+      },
+    );
+
+    return groups;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    tenants,
+    interviews,
+    normalizedTenantValue,
+    interviewValue,
+    statusValue,
+    activeDateFrom,
+    activeDateTo,
+    isControlled,
+  ]);
+
+  const hasTenantFilter = Boolean(
+    tenants && tenants.length > 0 && normalizedTenantValue !== ALL_VALUE,
   );
-  const selectedTenantName =
-    !tenantValue || tenantValue === ALL_VALUE || tenantValue === 'all'
-      ? 'Semua Tenant'
-      : (tenants?.find((t) => t.id === tenantValue)?.name ?? 'Semua Tenant');
-  const selectedInterviewTitle =
-    interviewValue === ALL_VALUE
-      ? 'Semua Wawancara'
-      : (interviews?.find((iv) => iv.id === interviewValue)?.title ?? 'Semua Wawancara');
+  const hasInterviewFilter = Boolean(
+    interviews && interviews.length > 0 && interviewValue !== ALL_VALUE,
+  );
+  const hasDateFilter = Boolean(activeDateFrom || activeDateTo);
+  const activeFacetCount =
+    (hasTenantFilter ? 1 : 0) +
+    (hasInterviewFilter ? 1 : 0) +
+    (statusValue !== ALL_VALUE ? 1 : 0) +
+    (hasDateFilter ? 1 : 0);
 
   return (
-    <form onSubmit={handleSearchSubmit} className="flex flex-1 flex-wrap items-center gap-2">
-      <div className="relative min-w-48 flex-1 sm:max-w-xs">
+    <form onSubmit={handleSearchSubmit} className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="relative min-w-0 flex-1">
         <SearchIcon
           className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
@@ -223,251 +263,30 @@ export function AdminSessionsFilterBar({
               setUncontrolledQuery(val);
             }
           }}
-          placeholder="Cari nama atau isi jawaban…"
-          className="pl-10"
+          placeholder="Cari nama atau isi jawaban..."
+          className="h-10 pr-9 pl-10 max-md:h-11"
           aria-label="Cari jawaban narasumber"
         />
+        {queryValue.trim() ? (
+          <button
+            type="button"
+            onClick={handleClearQuery}
+            aria-label="Hapus pencarian jawaban"
+            className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <XIcon className="size-4" aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
 
-      {tenants && tenants.length > 0 ? (
-        <Select
-          value={tenantValue === 'all' ? ALL_VALUE : tenantValue}
-          onValueChange={(value) => {
-            const normalized = !value || value === ALL_VALUE ? 'all' : value;
-            if (isControlled && onTenantChange) {
-              onTenantChange(normalized);
-            } else {
-              navigateWithParams({ tenantId: normalized === 'all' ? null : normalized });
-            }
-          }}
-        >
-          <SelectTrigger className="w-full sm:w-48" aria-label="Filter tenant">
-            <SelectValue>{selectedTenantName}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_VALUE}>Semua Tenant</SelectItem>
-            {tenants.map((t) => (
-              <SelectItem key={t.id} value={t.id}>
-                {t.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : null}
-
-      {interviews && interviews.length > 0 ? (
-        <Select
-          value={interviewValue}
-          onValueChange={(value) => {
-            const normalized = !value || value === ALL_VALUE ? '' : value;
-            if (isControlled && onInterviewChange) {
-              onInterviewChange(normalized);
-            } else {
-              navigateWithParams({ interviewId: normalized || null });
-            }
-          }}
-        >
-          <SelectTrigger className="w-full sm:w-44" aria-label="Filter wawancara">
-            <SelectValue>{selectedInterviewTitle}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_VALUE}>Semua Wawancara</SelectItem>
-            {interviews.map((iv) => (
-              <SelectItem key={iv.id} value={iv.id}>
-                {iv.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : null}
-
-      <Select
-        value={statusValue}
-        onValueChange={(value) => {
-          const normalized = !value || value === ALL_VALUE ? '' : value;
-          if (isControlled && onStatusChange) {
-            onStatusChange(normalized);
-          } else {
-            navigateWithParams({ status: normalized || null });
-          }
-        }}
-      >
-        <SelectTrigger className="w-full sm:w-36" aria-label="Filter status sesi">
-          <SelectValue>{STATUS_LABELS[statusValue] ?? 'Semua Status'}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_VALUE}>Semua Status</SelectItem>
-          <SelectItem value="completed">Selesai</SelectItem>
-          <SelectItem value="in_progress">Belum selesai</SelectItem>
-          <SelectItem value="abandoned">Tidak dilanjutkan</SelectItem>
-        </SelectContent>
-      </Select>
-
-      <Popover open={datePopoverOpen} onOpenChange={setDatePopoverOpen}>
-        <PopoverTrigger
-          render={
-            <Button
-              type="button"
-              variant="outline"
-              size="default"
-              aria-label="Filter tanggal sesi"
-              className={cn(
-                'justify-start gap-2 font-normal',
-                hasDateFilter ? 'ring-1 ring-primary/50 text-foreground' : 'text-muted-foreground',
-              )}
-            />
-          }
-        >
-          <CalendarIcon className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">{dateButtonLabel}</span>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-3">
-          <div className="flex items-center justify-between gap-2 pb-2">
-            <div className="flex flex-wrap items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-xs"
-                aria-label="Bulan sebelumnya"
-                onClick={() =>
-                  setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
-                }
-                className="text-foreground"
-              >
-                <ChevronLeftIcon className="size-3.5 text-foreground" aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  const preset = buildPresetRange(0);
-                  const d = parseYmdLocal(preset.dateFrom);
-                  if (d) setCalendarMonth(d);
-                  applyDateRange(preset);
-                  setDatePopoverOpen(false);
-                }}
-              >
-                Hari Ini
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  const preset = buildPresetRange(6);
-                  const d = parseYmdLocal(preset.dateTo);
-                  if (d) setCalendarMonth(d);
-                  applyDateRange(preset);
-                  setDatePopoverOpen(false);
-                }}
-              >
-                7 Hari Terakhir
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  const preset = buildPresetRange(29);
-                  const d = parseYmdLocal(preset.dateTo);
-                  if (d) setCalendarMonth(d);
-                  applyDateRange(preset);
-                  setDatePopoverOpen(false);
-                }}
-              >
-                30 Hari Terakhir
-              </Button>
-              {hasDateFilter ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => {
-                    applyDateRange({ dateFrom: '', dateTo: '' });
-                    setDatePopoverOpen(false);
-                  }}
-                >
-                  Reset
-                </Button>
-              ) : null}
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-xs"
-              aria-label="Bulan berikutnya"
-              onClick={() =>
-                setCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
-              }
-              className="shrink-0 text-foreground"
-            >
-              <ChevronRightIcon className="size-3.5 text-foreground" aria-hidden="true" />
-            </Button>
-          </div>
-
-          <DayPicker
-            mode="range"
-            hideNavigation
-            month={calendarMonth}
-            onMonthChange={setCalendarMonth}
-            selected={selectedRange}
-            onSelect={(range) => {
-              if (!range?.from) {
-                applyDateRange({ dateFrom: '', dateTo: '' });
-                return;
-              }
-              const fromYmd = toWibYmd(range.from);
-              const toYmd = range.to ? toWibYmd(range.to) : fromYmd;
-              applyDateRange({ dateFrom: fromYmd, dateTo: toYmd });
-            }}
-            components={{
-              Chevron: ({ orientation }: ChevronProps) =>
-                orientation === 'left' ? (
-                  <ChevronLeftIcon className="size-4 text-foreground" aria-hidden="true" />
-                ) : (
-                  <ChevronRightIcon className="size-4 text-foreground" aria-hidden="true" />
-                ),
-            }}
-            classNames={{
-              root: 'text-xs select-none',
-              months: 'flex flex-col gap-2',
-              month_caption:
-                'flex items-center justify-center border-t border-border/50 pt-2 pb-1.5 text-xs font-semibold text-foreground',
-              chevron: 'size-4 fill-current text-foreground',
-              month_grid: 'w-full border-collapse',
-              weekdays: 'grid grid-cols-7 text-center text-[11px] text-muted-foreground',
-              weekday: 'py-1 font-medium',
-              week: 'grid grid-cols-7',
-              day: 'p-0.5 text-center',
-              day_button:
-                'inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-xs text-foreground hover:bg-accent',
-              selected: 'bg-primary text-primary-foreground rounded-md',
-              range_start: 'bg-primary text-primary-foreground rounded-l-md',
-              range_end: 'bg-primary text-primary-foreground rounded-r-md',
-              range_middle: 'bg-primary/20 text-foreground',
-              today: 'font-semibold underline underline-offset-4',
-              outside: 'text-muted-foreground/40',
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-
-      {hasFilters ? (
-        <ActionIconButton
-          label="Reset pencarian & filter"
-          onClick={() => {
-            if (isControlled && onReset) {
-              onReset();
-            } else {
-              setUncontrolledQuery('');
-              router.replace(pathname, { scroll: false });
-            }
-          }}
-          icon={<XIcon className="size-4" aria-hidden="true" />}
-        />
-      ) : null}
+      <Facet
+        groups={facetGroups}
+        activeCount={activeFacetCount}
+        onReset={handleResetFilters}
+        title="Filter Jawaban"
+        description="Saring jawaban masuk berdasarkan kriteria berikut."
+        triggerLabel="Filter jawaban masuk"
+      />
     </form>
   );
 }

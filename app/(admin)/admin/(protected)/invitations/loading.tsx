@@ -1,0 +1,1 @@
+export { AdminSentInvitationsSkeleton as default } from '@/widgets/page-skeletons';

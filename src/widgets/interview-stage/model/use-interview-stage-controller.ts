@@ -16,7 +16,7 @@ import {
   transcribeLiveAudioChunk,
   type CommitAnswerRequest,
 } from '@/features/submit-answer';
-import { isLiveSttEnabled } from '@/shared/config';
+import { isLiveSttEnabled, RECORDING_PROGRESS_CONFIG } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { staggeredToast } from '@/shared/lib/toast';
 import { computeSpectrumEnergy } from '@/shared/lib/voice';
@@ -64,10 +64,26 @@ export function useInterviewStageController({
   const targetRef = useRef(targetQuestion);
   const hasExistingRef = useRef(Boolean(existingAnswer));
   const resetRecordRef = useRef<(() => void) | null>(null);
+  const pendingCompletionDraftRef = useRef<PendingDraft | null>(null);
+  const choreoTimersRef = useRef<number[]>([]);
   useEffect(() => {
     targetRef.current = targetQuestion;
     hasExistingRef.current = Boolean(existingAnswer);
   });
+
+  const clearChoreoTimers = useCallback(() => {
+    for (const timerId of choreoTimersRef.current) {
+      window.clearTimeout(timerId);
+    }
+    choreoTimersRef.current = [];
+    pendingCompletionDraftRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearChoreoTimers();
+    };
+  }, [clearChoreoTimers, targetQuestion.id]);
 
   const { draftAudioSrc, savedAudioSrc } = useStageAudioUrls(sessionId, draft, existingAnswer);
 
@@ -149,6 +165,35 @@ export function useInterviewStageController({
     [activeForFlow, definition, onCommitAnswer, sessionId],
   );
 
+  const playCompletionAndCommit = useCallback(
+    (pending: PendingDraft) => {
+      if (!pending.blob) {
+        void commitDraftOptimistically(pending);
+        return;
+      }
+
+      clearChoreoTimers();
+      pendingCompletionDraftRef.current = pending;
+      setPostRecordMode('completing_check');
+
+      const messageTimer = window.setTimeout(() => {
+        setPostRecordMode('completing_message');
+      }, RECORDING_PROGRESS_CONFIG.CHECKMARK_DRAW_MS);
+
+      const commitTimer = window.setTimeout(() => {
+        const nextDraft = pendingCompletionDraftRef.current;
+        pendingCompletionDraftRef.current = null;
+        choreoTimersRef.current = [];
+        if (nextDraft) {
+          void commitDraftOptimistically(nextDraft);
+        }
+      }, RECORDING_PROGRESS_CONFIG.CHECKMARK_DRAW_MS + RECORDING_PROGRESS_CONFIG.MESSAGE_HOLD_MS);
+
+      choreoTimersRef.current = [messageTimer, commitTimer];
+    },
+    [clearChoreoTimers, commitDraftOptimistically],
+  );
+
   const finalizeDraftWithBranchGuard = useCallback(
     async (pending: PendingDraft) => {
       if (isEditing) {
@@ -163,9 +208,9 @@ export function useInterviewStageController({
           return;
         }
       }
-      await commitDraftOptimistically(pending);
+      playCompletionAndCommit(pending);
     },
-    [activeForFlow, commitDraftOptimistically, definition, isEditing],
+    [activeForFlow, definition, isEditing, playCompletionAndCommit],
   );
 
   const handleCaptured = useCallback(
@@ -220,12 +265,14 @@ export function useInterviewStageController({
     [sessionId],
   );
 
+  const effectiveMaxAnswerSeconds =
+    targetQuestion.type === 'open' && targetQuestion.maxAnswerSeconds
+      ? targetQuestion.maxAnswerSeconds
+      : definition.settings.maxAnswerSeconds;
+
   const recorder = useRecordAnswer({
     locale: definition.locale,
-    maxAnswerSeconds:
-      targetQuestion.type === 'open' && targetQuestion.maxAnswerSeconds
-        ? targetQuestion.maxAnswerSeconds
-        : definition.settings.maxAnswerSeconds,
+    maxAnswerSeconds: effectiveMaxAnswerSeconds,
     onCaptured: handleCaptured,
     transcribeLiveChunk: liveSttEnabled ? transcribeLiveChunk : undefined,
   });
@@ -282,6 +329,9 @@ export function useInterviewStageController({
   }
 
   function handleDismissDrawer() {
+    if (postRecordMode === 'completing_check' || postRecordMode === 'completing_message') {
+      return;
+    }
     if (drawerMode === 'recording') {
       recorder.cancelAnswer();
     } else if (draft) {
@@ -384,6 +434,7 @@ export function useInterviewStageController({
     draftAudioSrc,
     savedAudioSrc,
     liveSttEnabled,
+    maxAnswerSeconds: effectiveMaxAnswerSeconds,
     recorder,
     showPrimer: recorder.state.matches('primer'),
     blockedReason,
@@ -414,7 +465,7 @@ export function useInterviewStageController({
     },
     confirmBranchChange: () => {
       setBranchDialogCount(null);
-      if (draft) void commitDraftOptimistically(draft);
+      if (draft) playCompletionAndCommit(draft);
     },
   };
 }

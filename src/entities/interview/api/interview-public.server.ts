@@ -101,3 +101,58 @@ export async function listPublicPublishedInterviews(
     organizers: organizerRows,
   };
 }
+
+export interface PublicInterviewSeoMetadata {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  organizerName: string;
+  updatedAt: string;
+}
+
+/**
+ * Fetches minimal SEO metadata exclusively for published, public interviews
+ * belonging to an active workspace so private/draft/archived links never leak metadata.
+ */
+export async function getPublicInterviewSeoMetadataBySlug(
+  slug: string,
+): Promise<PublicInterviewSeoMetadata | null> {
+  const normalizedSlug = slug.trim();
+  if (!normalizedSlug) return null;
+
+  const db = getDb();
+  const [row] = await db
+    .select({
+      id: interviews.id,
+      slug: interviews.slug,
+      title: interviews.title,
+      definition: interviews.definition,
+      organizerName: workspaces.name,
+      updatedAt: interviews.updatedAt,
+    })
+    .from(interviews)
+    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
+    .where(
+      and(
+        eq(interviews.slug, normalizedSlug),
+        eq(interviews.status, 'published'),
+        eq(interviews.visibility, 'public'),
+        eq(workspaces.status, 'active'),
+      ),
+    )
+    .limit(1);
+
+  if (!row) return null;
+  const parsedDef = interviewSchema.safeParse(row.definition);
+  const description = parsedDef.success ? (parsedDef.data.description ?? null) : null;
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    description,
+    organizerName: row.organizerName,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}

@@ -1,9 +1,12 @@
 import type { MetadataRoute } from 'next';
+import { listPublicPublishedInterviews } from '@/entities/interview/server';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = 'force-dynamic';
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date(APP_PUBLIC_INFO.LEGAL_EFFECTIVE_DATE);
-  return [
+  const coreEntries: MetadataRoute.Sitemap = [
     {
       url: `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}${PAGE_ROUTES.HOME}`,
       lastModified,
@@ -23,4 +26,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
   ];
+
+  if (!process.env.DATABASE_URL && !process.env.DATABASE_DIRECT_URL) {
+    return coreEntries;
+  }
+
+  const catalog = await listPublicPublishedInterviews({ limit: 100 });
+  const publicInterviewEntries: MetadataRoute.Sitemap = catalog.items.map((item) => ({
+    url: `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}${PAGE_ROUTES.INTERVIEW_LANDING(item.slug)}`,
+    lastModified: new Date(item.updatedAt),
+    changeFrequency: 'daily',
+    priority: 0.7,
+  }));
+
+  return [...coreEntries, ...publicInterviewEntries];
 }

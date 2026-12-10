@@ -7,19 +7,29 @@ import { cn } from '@/shared/lib/utils';
 
 interface AudioWaveformProps {
   levels: number[];
+  colorVariant?: 'white' | 'gradient';
   className?: string;
 }
 
 const IDLE_BARS = Array.from({ length: SPECTRUM_BAR_COUNT }, () => 0.08);
 
-export function AudioWaveform({ levels, className }: AudioWaveformProps) {
+export function AudioWaveform({
+  levels,
+  colorVariant = 'white',
+  className,
+}: AudioWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const targetLevelsRef = useRef<number[]>(IDLE_BARS);
   const renderedLevelsRef = useRef<number[]>([...IDLE_BARS]);
+  const colorVariantRef = useRef<'white' | 'gradient'>(colorVariant);
 
   useEffect(() => {
     targetLevelsRef.current = levels.length > 0 ? levels : IDLE_BARS;
   }, [levels]);
+
+  useEffect(() => {
+    colorVariantRef.current = colorVariant;
+  }, [colorVariant]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,14 +79,17 @@ export function AudioWaveform({ levels, className }: AudioWaveformProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      // Symmetrical blue-to-white gradient matching reference spectrum look
-      const gradient = ctx.createLinearGradient(0, 0, width, 0);
-      gradient.addColorStop(0, '#2563eb');
-      gradient.addColorStop(0.28, '#60a5fa');
-      gradient.addColorStop(0.5, '#f8fafc');
-      gradient.addColorStop(0.72, '#60a5fa');
-      gradient.addColorStop(1, '#2563eb');
-      ctx.fillStyle = gradient;
+      if (colorVariantRef.current === 'gradient') {
+        const gradient = ctx.createLinearGradient(0, 0, width, 0);
+        gradient.addColorStop(0, '#2563eb');
+        gradient.addColorStop(0.28, '#60a5fa');
+        gradient.addColorStop(0.5, '#f8fafc');
+        gradient.addColorStop(0.72, '#60a5fa');
+        gradient.addColorStop(1, '#2563eb');
+        ctx.fillStyle = gradient;
+      } else {
+        ctx.fillStyle = '#ffffff';
+      }
 
       const slot = width / count;
       const barW = Math.max(

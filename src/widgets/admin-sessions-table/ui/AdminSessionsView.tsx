@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckSquareIcon, Trash2Icon } from 'lucide-react';
+import { CheckSquareIcon, MoreVerticalIcon, Trash2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { downloadSessionsBackupZip } from '@/entities/session';
 import type { WorkspaceBasicInfo } from '@/entities/workspace';
@@ -17,6 +17,12 @@ import { ApiHttpError } from '@/shared/api';
 import { useDebouncedValue } from '@/shared/lib/hooks';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Spinner } from '@/shared/ui/spinner';
 import { AdminSessionsFilterBar, type InterviewOption } from './AdminSessionsFilterBar';
 import { AdminSessionsTable, type AdminSessionRowItem } from './AdminSessionsTable';
@@ -31,7 +37,7 @@ interface AdminSessionsViewProps {
   lockedInterviewId?: string;
   showInterviewColumn?: boolean;
   showTenantColumn?: boolean;
-  headerActions?: ReactNode;
+  headerActions?: ReactNode | ((ctx: { onSelectAllMobile?: () => void }) => ReactNode);
   emptyMessage?: string;
 }
 
@@ -293,52 +299,107 @@ export function AdminSessionsView({
     singleTarget?.interviewTitle ||
     'sesi ini';
 
+  const handleEnterSelectAll = () => {
+    setLocalSelectionMode(true);
+    if (visibleIds.length > 0) {
+      setSelectedIds(visibleIds);
+    }
+  };
+
+  const onSelectAllMobile =
+    !selectionMode && activeData.items.length > 0 ? handleEnterSelectAll : undefined;
+  const usesCustomHeaderMenu = typeof headerActions === 'function';
+  const resolvedHeaderActions = usesCustomHeaderMenu
+    ? headerActions({ onSelectAllMobile })
+    : headerActions;
+
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        {filterBar}
-        <div className="flex flex-wrap shrink-0 items-center gap-2">
-          {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
-          {activeData.items.length > 0 ? (
-            selectionMode ? (
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {filterBar}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {isFetching ? <Spinner className="size-3.5 text-muted-foreground" /> : null}
+            {resolvedHeaderActions}
+
+            {!selectionMode && activeData.items.length > 0 ? (
               <>
-                <Button type="button" variant="outline" size="sm" onClick={toggleSelectAllVisible}>
-                  {allVisibleSelected ? 'Lepas Semua' : 'Pilih Semua'}
-                </Button>
                 <Button
                   type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={selectedIds.length === 0 || deleting || backingUp}
-                  onClick={() => setDeleteTargets(selectedItems)}
+                  variant="outline"
+                  size="default"
+                  onClick={handleEnterSelectAll}
+                  className="hidden h-10 md:inline-flex"
                 >
-                  <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-                  Hapus ({selectedIds.length})
+                  <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
+                  Pilih Semua
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={deleting || backingUp}
-                  onClick={clearSelection}
-                >
-                  Batalkan
-                </Button>
+
+                {!usesCustomHeaderMenu && onSelectAllMobile ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="md:hidden"
+                          aria-label="Menu tindakan jawaban"
+                        />
+                      }
+                    >
+                      <MoreVerticalIcon className="size-4" aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      <DropdownMenuItem onClick={onSelectAllMobile}>
+                        <CheckSquareIcon aria-hidden="true" />
+                        Pilih Semua
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
               </>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setLocalSelectionMode(true)}
-              >
-                <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
-                Pilih Massal
-              </Button>
-            )
-          ) : null}
-          {headerActions}
+            ) : null}
+          </div>
         </div>
+
+        {selectionMode && activeData.items.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              onClick={toggleSelectAllVisible}
+              className="h-10 max-md:h-11"
+            >
+              {allVisibleSelected ? 'Lepas Semua' : 'Pilih Semua'}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="default"
+              disabled={selectedIds.length === 0 || deleting || backingUp}
+              onClick={() => setDeleteTargets(selectedItems)}
+              className="h-10 max-md:h-11"
+            >
+              <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+              Hapus ({selectedIds.length})
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="default"
+              disabled={deleting || backingUp}
+              onClick={clearSelection}
+              className="h-10 max-md:h-11"
+            >
+              Batalkan
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <AdminSessionsTable

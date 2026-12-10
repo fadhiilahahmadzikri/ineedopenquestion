@@ -7,6 +7,35 @@ export function formatDurationMmSs(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+/**
+ * Formats remaining answer duration in the appropriate human scale:
+ * - `<= 60` seconds -> seconds (`detik lagi` / `sec left`)
+ * - `61..3599` seconds -> minutes (`1,5 menit lagi` / `1.5 min left`)
+ * - `>= 3600` seconds -> hours (`1,5 jam lagi` / `1.5 hr left`)
+ */
+export function formatRemainingDurationLabel(remainingMs: number, locale: string): string {
+  const isEn = locale.toLowerCase().startsWith('en');
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const numberLocale = isEn ? 'en-US' : 'id-ID';
+  const formatDecimal = (value: number) =>
+    new Intl.NumberFormat(numberLocale, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 1,
+    }).format(value);
+
+  if (totalSeconds >= 3600) {
+    const hours = formatDecimal(Math.ceil((totalSeconds / 3600) * 10) / 10);
+    return isEn ? `${hours} hr left` : `${hours} jam lagi`;
+  }
+  if (totalSeconds > 60) {
+    const minutes = formatDecimal(
+      Math.min(59.9, Math.max(1.1, Math.ceil((totalSeconds / 60) * 10) / 10)),
+    );
+    return isEn ? `${minutes} min left` : `${minutes} menit lagi`;
+  }
+  return isEn ? `${totalSeconds} sec left` : `${totalSeconds} detik lagi`;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];

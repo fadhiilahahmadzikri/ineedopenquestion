@@ -50,6 +50,7 @@ export function AdminSocialsConsole({
             setEditingItem(null);
             setDialogOpen(true);
           }}
+          className="h-10 max-md:h-11 max-md:w-full"
         >
           <PlusIcon data-icon="inline-start" aria-hidden="true" />
           Tambah Sosmed

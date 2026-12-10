@@ -43,6 +43,7 @@ export interface TranslationDictionary {
   skipQuestion: string;
   recording: string;
   finishAnswer: string;
+  answerSavedThanks: string;
   cancel: string;
   cancelRecordingTitle: string;
   cancelRecordingBody: string;

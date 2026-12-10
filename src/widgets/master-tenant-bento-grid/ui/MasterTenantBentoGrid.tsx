@@ -91,7 +91,7 @@ export function MasterTenantBentoGrid({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari nama atau slug tenant..."
-            className="pl-10"
+            className="h-10 pl-10 max-md:h-11"
           />
         </div>
 
@@ -103,7 +103,10 @@ export function MasterTenantBentoGrid({
             <Link
               href={buildTenantTargetHref(baseHref, 'all')}
               prefetch={false}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'default' }),
+                'h-10 max-md:h-11',
+              )}
             >
               Lihat Semua Tenant
             </Link>
@@ -151,7 +154,13 @@ export function MasterTenantBentoGrid({
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button type="button" size="sm" variant="outline" onClick={() => setQuery('')}>
+                <Button
+                  type="button"
+                  size="default"
+                  variant="outline"
+                  onClick={() => setQuery('')}
+                  className="h-10 max-md:h-11"
+                >
                   Reset Pencarian
                 </Button>
               </EmptyContent>

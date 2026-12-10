@@ -48,6 +48,7 @@ const STATIC_ROUTE_BREADCRUMBS: Record<string, AdminBreadcrumbCrumb[]> = {
     { label: 'Buat Baru' },
   ],
   [PAGE_ROUTES.ADMIN_SESSIONS]: [{ label: 'Jawaban Masuk' }],
+  [PAGE_ROUTES.ADMIN_INVITATIONS]: [{ label: 'Undangan Terkirim' }],
   [PAGE_ROUTES.ADMIN_SOCIALS]: [
     { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
     { label: 'Link Sosmed' },

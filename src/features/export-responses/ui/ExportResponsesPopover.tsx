@@ -68,7 +68,6 @@ export function ExportResponsesPopover({
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="max-md:size-11 md:size-9"
                   aria-label="Unduh data jawaban"
                 />
               }

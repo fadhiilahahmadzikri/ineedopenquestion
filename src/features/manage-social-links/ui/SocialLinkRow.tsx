@@ -81,7 +81,7 @@ export function SocialLinkRow({
         <ActionIconButton
           label={`Naikkan urutan ${item.title}`}
           variant="outline"
-          className="max-md:size-10"
+          className="max-md:size-11"
           disabled={rowBusy || isFirst}
           loading={busyKind === 'up'}
           onClick={() => onMove('up')}
@@ -91,7 +91,7 @@ export function SocialLinkRow({
         <ActionIconButton
           label={`Turunkan urutan ${item.title}`}
           variant="outline"
-          className="max-md:size-10"
+          className="max-md:size-11"
           disabled={rowBusy || isLast}
           loading={busyKind === 'down'}
           onClick={() => onMove('down')}
@@ -119,8 +119,7 @@ export function SocialLinkRow({
               <Button
                 type="button"
                 variant="outline"
-                size="icon-sm"
-                className="max-md:size-10"
+                size="icon"
                 disabled={rowBusy}
                 aria-label={`Menu tautan ${item.title}`}
               />

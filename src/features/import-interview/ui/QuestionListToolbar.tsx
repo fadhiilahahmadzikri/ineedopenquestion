@@ -1,27 +1,20 @@
 'use client';
 
 import { CheckSquareIcon, SearchIcon, SparklesIcon, SquareIcon, XIcon } from 'lucide-react';
-import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
+import { Facet } from '@/shared/ui/facet';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
 import { Spinner } from '@/shared/ui/spinner';
 
 export type QuestionFilterKind = 'all' | 'active' | 'disabled' | 'open' | 'binary';
 
-const FILTER_LABELS: Record<QuestionFilterKind, string> = {
-  all: 'Semua pertanyaan',
-  active: 'Aktif saja',
-  disabled: 'Nonaktif saja',
-  open: 'Membutuhkan suara',
-  binary: 'Membutuhkan pilihan',
-};
+const FILTER_OPTIONS: ReadonlyArray<{ value: QuestionFilterKind; label: string }> = [
+  { value: 'all', label: 'Semua pertanyaan' },
+  { value: 'active', label: 'Aktif saja' },
+  { value: 'disabled', label: 'Nonaktif saja' },
+  { value: 'open', label: 'Membutuhkan suara' },
+  { value: 'binary', label: 'Membutuhkan pilihan' },
+];
 
 interface QuestionListToolbarProps {
   searchQuery: string;
@@ -51,7 +44,6 @@ interface QuestionListToolbarProps {
 export function QuestionListToolbar({
   searchQuery,
   typeFilter,
-  isFiltered,
   hasQuestions,
   audioCount,
   missingSrtCount,
@@ -74,9 +66,9 @@ export function QuestionListToolbar({
 }: QuestionListToolbarProps) {
   return (
     <div className="space-y-2 px-2.5 pt-0.5 pb-1.5 sm:px-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-52 flex-1 sm:max-w-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="relative min-w-0 flex-1">
             <SearchIcon
               className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -85,55 +77,71 @@ export function QuestionListToolbar({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Cari pertanyaan atau ID…"
-              className="pl-10"
+              placeholder="Cari pertanyaan atau ID..."
+              className="h-10 pr-9 pl-10 max-md:h-11"
               aria-label="Cari pertanyaan wawancara"
             />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Reset pencarian pertanyaan"
+                className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <XIcon className="size-4" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
 
-          <Select
-            value={typeFilter}
-            onValueChange={(value) => {
-              if (
-                value === 'all' ||
-                value === 'active' ||
-                value === 'disabled' ||
-                value === 'open' ||
-                value === 'binary'
-              ) {
-                onFilterChange(value);
-              }
-            }}
-          >
-            <SelectTrigger className="w-48" aria-label="Filter tipe pertanyaan">
-              <SelectValue>{FILTER_LABELS[typeFilter]}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Semua pertanyaan</SelectItem>
-              <SelectItem value="active">Aktif saja</SelectItem>
-              <SelectItem value="disabled">Nonaktif saja</SelectItem>
-              <SelectItem value="open">Membutuhkan suara</SelectItem>
-              <SelectItem value="binary">Membutuhkan pilihan</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {isFiltered ? (
-            <ActionIconButton
-              label="Reset pencarian pertanyaan"
-              onClick={onResetFilters}
-              icon={<XIcon className="size-4" aria-hidden="true" />}
-            />
-          ) : null}
+          <Facet
+            groups={[
+              {
+                id: 'questionType',
+                label: 'Tipe Pertanyaan',
+                type: 'single',
+                value: typeFilter,
+                options: FILTER_OPTIONS,
+                onChange: (value) => {
+                  if (
+                    value === 'all' ||
+                    value === 'active' ||
+                    value === 'disabled' ||
+                    value === 'open' ||
+                    value === 'binary'
+                  ) {
+                    onFilterChange(value);
+                  }
+                },
+              },
+            ]}
+            activeCount={typeFilter === 'all' ? 0 : 1}
+            onReset={onResetFilters}
+            title="Filter Pertanyaan"
+            description="Saring daftar pertanyaan berdasarkan status atau jenis jawaban."
+            triggerLabel="Filter tipe pertanyaan"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {hasQuestions ? (
             selectionMode ? (
               <>
-                <Button type="button" variant="outline" size="sm" onClick={onToggleSelectAllVisible}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  onClick={onToggleSelectAllVisible}
+                  className="h-10 max-md:h-11"
+                >
                   {allVisibleSelected ? 'Lepas Semua' : 'Pilih Semua'}
                 </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={onClearSelection}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="default"
+                  onClick={onClearSelection}
+                  className="h-10 max-md:h-11"
+                >
                   Batalkan ({selectedCount})
                 </Button>
               </>
@@ -141,26 +149,39 @@ export function QuestionListToolbar({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="default"
                 disabled={bulkRunning}
                 onClick={onStartSelection}
+                className="h-10 max-md:h-11"
               >
-                <CheckSquareIcon className="size-3.5" aria-hidden="true" />
-                Pilih Massal
+                <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
+                Pilih Semua
               </Button>
             )
           ) : null}
 
           {audioCount > 0 && !selectionMode ? (
             bulkRunning ? (
-              <Button type="button" variant="outline" size="sm" onClick={onCancelBulkSrt}>
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                onClick={onCancelBulkSrt}
+                className="h-10 max-md:h-11"
+              >
                 <Spinner className="size-3.5" />
                 <SquareIcon className="size-3" aria-hidden="true" />
                 Batalkan ({bulkProgress?.done ?? 0}/{bulkProgress?.total ?? 0})
               </Button>
             ) : (
-              <Button type="button" variant="outline" size="sm" onClick={onRunBulkSrt}>
-                <SparklesIcon className="size-3.5" aria-hidden="true" />
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                onClick={onRunBulkSrt}
+                className="h-10 max-md:h-11"
+              >
+                <SparklesIcon data-icon="inline-start" aria-hidden="true" />
                 {missingSrtCount > 0
                   ? `Buat SRT Massal (${missingSrtCount})`
                   : `Buat Ulang SRT (${audioCount})`}

@@ -127,7 +127,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(screen.queryByText('Terbitkan & Simpan')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Lanjut ke Daftar Pertanyaan/i }));
-    await user.click(screen.getByRole('button', { name: 'Pilih Massal' }));
+    await user.click(screen.getByRole('button', { name: 'Pilih Semua' }));
     await user.click(screen.getByRole('checkbox', { name: 'Pilih pertanyaan 2' }));
 
     const selectedIndicators = await screen.findAllByText('1 pertanyaan dipilih');

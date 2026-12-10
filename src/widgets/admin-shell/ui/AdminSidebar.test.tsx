@@ -84,6 +84,12 @@ describe('AdminSidebar inset shell, OrgSwitcher, and NavUser', () => {
     expect(activeNavLink.className).toContain('data-active:[&>svg]:text-sidebar-accent-foreground');
     expect(activeNavLink.className).not.toContain('text-sidebar-primary');
 
+    expect(screen.getByRole('link', { name: 'Undangan Terkirim' })).toHaveAttribute(
+      'href',
+      PAGE_ROUTES.ADMIN_INVITATIONS,
+    );
+    expect(screen.queryByText('Panel Pengelola')).not.toBeInTheDocument();
+
     expect(screen.queryByText('Master Platform')).not.toBeInTheDocument();
     expect(screen.queryByText('Kelola Tenant')).not.toBeInTheDocument();
 

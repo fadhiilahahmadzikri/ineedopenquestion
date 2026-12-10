@@ -6,6 +6,7 @@ import {
   type InterviewShareStatus,
   type InterviewVisibility,
 } from '@/shared/config';
+import { formatOutboxStatusLabel, formatShareStatusLabel } from '@/shared/i18n';
 
 const singleEmailSchema = z
   .string()
@@ -130,4 +131,80 @@ export interface InterviewSharingOverview {
   maxActiveShares: number;
   dailyResendRemaining: number;
   items: InterviewShareListItem[];
+}
+
+export interface SharedWithMeItem {
+  interviewId: string;
+  slug: string;
+  title: string;
+  organizerName: string;
+  expiresAt: string | null;
+  invitedAt: string | null;
+}
+
+export interface SentInvitationListItem {
+  shareId: string;
+  tenantId: string;
+  tenantName: string;
+  interviewId: string;
+  interviewTitle: string;
+  interviewSlug: string;
+  interviewVisibility: InterviewVisibility;
+  interviewStatus: 'draft' | 'published' | 'archived';
+  email: string;
+  status: InterviewShareStatus;
+  invitedAt: string | null;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+  lastNotifiedAt: string | null;
+  expiresAt: string | null;
+  outboxStatus: EmailOutboxStatus | null;
+  outboxErrorCode: string | null;
+  resendAvailableAt: string | null;
+}
+
+export interface SentInvitationsOverview {
+  dailyResendRemaining: number;
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  items: SentInvitationListItem[];
+}
+
+export function resolveShareDisplayStatus(item: {
+  status: InterviewShareStatus;
+  outboxStatus: EmailOutboxStatus | null;
+}): {
+  label: string;
+  variant: 'squircleDestructive' | 'squircleEmerald' | 'squircleNeutral' | 'squircleSky';
+} {
+  if (item.status === 'revoked') {
+    return { label: formatShareStatusLabel('revoked'), variant: 'squircleNeutral' };
+  }
+  if (item.outboxStatus === 'failed') {
+    return { label: formatOutboxStatusLabel('failed'), variant: 'squircleDestructive' };
+  }
+  if (item.status === 'accepted') {
+    return { label: formatShareStatusLabel('accepted'), variant: 'squircleEmerald' };
+  }
+  if (
+    item.outboxStatus === 'sent' ||
+    item.outboxStatus === 'pending' ||
+    item.outboxStatus === 'sending'
+  ) {
+    return { label: formatOutboxStatusLabel(item.outboxStatus), variant: 'squircleNeutral' };
+  }
+  return { label: formatShareStatusLabel(item.status), variant: 'squircleSky' };
+}
+
+export function getResendCooldownLabel(resendAvailableAt: string | null): {
+  onCooldown: boolean;
+  label: string;
+} {
+  if (!resendAvailableAt) return { onCooldown: false, label: 'Kirim ulang email' };
+  const diffMs = new Date(resendAvailableAt).getTime() - Date.now();
+  if (diffMs <= 0) return { onCooldown: false, label: 'Kirim ulang email' };
+  const minutesLeft = Math.max(1, Math.ceil(diffMs / 60_000));
+  return { onCooldown: true, label: `Kirim ulang (tunggu ${minutesLeft} mnt)` };
 }

@@ -4,8 +4,10 @@ export {
   type InterviewAccessTarget,
 } from './api/interview-access.server';
 export {
+  getPublicInterviewSeoMetadataBySlug,
   listPublicPublishedInterviews,
   type ListPublicInterviewsFilter,
+  type PublicInterviewSeoMetadata,
 } from './api/interview-public.server';
 export {
   deleteInterviewGraphTx,

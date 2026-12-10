@@ -10,7 +10,6 @@ import {
   type SessionAnswersResponse,
 } from '@/features/export-responses';
 import { useDebouncedValue } from '@/shared/lib/hooks';
-import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { SessionTimeline } from './SessionTimeline';
@@ -77,8 +76,8 @@ export function SessionAnswersBrowser({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <form onSubmit={handleSubmit} className="flex flex-1 items-center gap-2 sm:max-w-md">
-          <div className="relative flex-1">
+        <form onSubmit={handleSubmit} className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="relative min-w-0 flex-1">
             <SearchIcon
               className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -87,19 +86,21 @@ export function SessionAnswersBrowser({
               type="search"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Cari pertanyaan, nomor, atau isi jawaban…"
-              className="pl-10"
+              placeholder="Cari pertanyaan, nomor, atau isi jawaban..."
+              className="h-10 pr-9 pl-10 max-md:h-11"
               aria-label="Cari jawaban dalam sesi"
             />
+            {hasActiveSearch ? (
+              <button
+                type="button"
+                onClick={() => setSearchText('')}
+                aria-label="Reset pencarian jawaban"
+                className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <XIcon className="size-4" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
-
-          {hasActiveSearch ? (
-            <ActionIconButton
-              label="Reset pencarian jawaban"
-              onClick={() => setSearchText('')}
-              icon={<XIcon className="size-4" aria-hidden="true" />}
-            />
-          ) : null}
         </form>
 
         <div className="flex items-center gap-2.5 text-xs text-muted-foreground">

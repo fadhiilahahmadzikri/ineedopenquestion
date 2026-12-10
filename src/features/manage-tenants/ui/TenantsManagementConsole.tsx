@@ -8,6 +8,7 @@ import {
   ClipboardListIcon,
   MessageSquareTextIcon,
   SearchIcon,
+  XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { WorkspaceSummary } from '@/entities/workspace';
@@ -31,6 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { Facet } from '@/shared/ui/facet';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import {
@@ -45,21 +47,25 @@ export function TenantsManagementConsole({
 }) {
   const [tenants, setTenants] = useState<WorkspaceSummary[]>(initialTenants);
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<WorkspaceSummary | null>(null);
   const [suspendReason, setSuspendReason] = useState('');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return tenants;
-    return tenants.filter(
-      (t) =>
+    return tenants.filter((t) => {
+      if (statusFilter === 'active' && t.status !== 'active') return false;
+      if (statusFilter === 'suspended' && t.status !== 'suspended') return false;
+      if (!q) return true;
+      return (
         t.name.toLowerCase().includes(q) ||
         t.id.toLowerCase().includes(q) ||
         (t.slug?.toLowerCase().includes(q) ?? false) ||
-        t.ownerClerkUserId.toLowerCase().includes(q),
-    );
-  }, [query, tenants]);
+        t.ownerClerkUserId.toLowerCase().includes(q)
+      );
+    });
+  }, [query, statusFilter, tenants]);
 
   const totals = useMemo(() => {
     let activeCount = 0;
@@ -163,14 +169,59 @@ export function TenantsManagementConsole({
         </Card>
       </div>
 
-      <div className="relative max-w-md">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari nama, slug, atau ID tenant..."
-          className="pl-9"
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Cari nama, slug, atau ID tenant..."
+            aria-label="Cari tenant organisasi"
+            className="h-10 pr-9 pl-10 max-md:h-11"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Hapus pencarian tenant"
+              className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <XIcon className="size-4" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+
+        <Facet
+          groups={[
+            {
+              id: 'tenantStatus',
+              label: 'Status Tenant',
+              type: 'single',
+              value: statusFilter,
+              options: [
+                { value: 'all', label: 'Semua Status' },
+                { value: 'active', label: 'Aktif' },
+                { value: 'suspended', label: 'Diblokir' },
+              ],
+              onChange: (next) => {
+                if (next === 'all' || next === 'active' || next === 'suspended') {
+                  setStatusFilter(next);
+                }
+              },
+            },
+          ]}
+          activeCount={statusFilter === 'all' ? 0 : 1}
+          onReset={() => {
+            setQuery('');
+            setStatusFilter('all');
+          }}
+          title="Filter Tenant"
+          description="Saring tenant organisasi berdasarkan status aktif atau diblokir."
+          triggerLabel="Filter daftar tenant"
         />
       </div>
 
@@ -218,7 +269,8 @@ export function TenantsManagementConsole({
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="outline"
-                      size="sm"
+                      size="default"
+                      className="h-10 max-md:h-11 max-sm:flex-1"
                       render={
                         <Link
                           href={`${PAGE_ROUTES.ADMIN_HOME}?tenantId=${encodeURIComponent(item.id)}`}
@@ -231,7 +283,8 @@ export function TenantsManagementConsole({
                     </Button>
                     <Button
                       variant="outline"
-                      size="sm"
+                      size="default"
+                      className="h-10 max-md:h-11 max-sm:flex-1"
                       render={
                         <Link
                           href={`${PAGE_ROUTES.ADMIN_SESSIONS}?tenantId=${encodeURIComponent(item.id)}`}
@@ -245,7 +298,8 @@ export function TenantsManagementConsole({
                     {isSuspended ? (
                       <Button
                         variant="secondary"
-                        size="sm"
+                        size="default"
+                        className="h-10 max-md:h-11 max-sm:w-full"
                         disabled={isBusy}
                         onClick={() => void handleReactivate(item)}
                       >
@@ -259,7 +313,8 @@ export function TenantsManagementConsole({
                     ) : (
                       <Button
                         variant="destructive"
-                        size="sm"
+                        size="default"
+                        className="h-10 max-md:h-11 max-sm:w-full"
                         disabled={isBusy}
                         onClick={() => {
                           setSuspendTarget(item);

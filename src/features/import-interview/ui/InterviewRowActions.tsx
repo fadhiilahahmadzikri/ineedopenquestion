@@ -97,7 +97,6 @@ export function InterviewRowActions({
                     variant="ghost"
                     size="icon"
                     disabled={busy}
-                    className="max-md:size-11 md:size-9"
                     aria-label={`Menu aksi ${displayName}`}
                   />
                 }

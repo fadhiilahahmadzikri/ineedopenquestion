@@ -5,9 +5,9 @@ import Link from 'next/link';
 import {
   BellRingIcon,
   CameraIcon,
-  EyeIcon,
   Link2Icon,
   ListChecksIcon,
+  Share2Icon,
   UsersIcon,
 } from 'lucide-react';
 import type { SelfieMode } from '@/entities/interview';
@@ -16,8 +16,8 @@ import { InterviewRowActions } from '@/features/import-interview';
 import { ShareInterviewDialog } from '@/features/share-interview';
 import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { formatInterviewStatusLabel, formatInterviewVisibilityLabel } from '@/shared/i18n';
-import { ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 import { GroupedList, GroupedListItem } from '@/shared/ui/grouped-list';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import {
@@ -50,17 +50,14 @@ export interface AdminInterviewListRowItem {
   selfieAspectRatio: string;
 }
 
-function formatSelfieKpiSummary(mode: SelfieMode, aspectRatio: string): {
-  label: string;
-  tone: 'neutral' | 'success' | 'warning';
-} {
+function formatSelfieKpiSummary(mode: SelfieMode, aspectRatio: string): string {
   if (mode === 'required') {
-    return { label: `Wajib · ${aspectRatio}`, tone: 'warning' };
+    return `Wajib · ${aspectRatio}`;
   }
   if (mode === 'optional') {
-    return { label: `Opsional · ${aspectRatio}`, tone: 'success' };
+    return `Opsional · ${aspectRatio}`;
   }
-  return { label: 'Tidak aktif', tone: 'neutral' };
+  return 'Tidak aktif';
 }
 
 const INTERVIEWS_PAGE_SIZE = 10;
@@ -99,7 +96,7 @@ export function AdminInterviewsList({
               interactive
               className="relative space-y-3.5 p-4 sm:p-5"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                   <Link
                     href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
@@ -108,6 +105,14 @@ export function AdminInterviewsList({
                   >
                     {item.title}
                   </Link>
+                  {showTenantBadge && item.tenantName ? (
+                    <Badge variant="outline" className="font-normal">
+                      {item.tenantName}
+                    </Badge>
+                  ) : null}
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
                   <Badge variant={isPublished ? 'squircleEmerald' : 'squircleNeutral'}>
                     {formatInterviewStatusLabel(item.status)}
                   </Badge>
@@ -118,30 +123,7 @@ export function AdminInterviewsList({
                       ? `${formatInterviewVisibilityLabel('private')} · ${item.activeShareCount ?? 0} akses`
                       : formatInterviewVisibilityLabel('public')}
                   </Badge>
-                  {showTenantBadge && item.tenantName ? (
-                    <Badge variant="outline" className="font-normal">
-                      {item.tenantName}
-                    </Badge>
-                  ) : null}
                   <LiveInterviewBadge interviewId={item.id} />
-                </div>
-
-                <div className="relative z-10 flex shrink-0 items-center gap-1">
-                  <ActionIconLink
-                    href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
-                    label="Kelola wawancara"
-                    icon={<EyeIcon className="size-4" aria-hidden="true" />}
-                  />
-                  <InterviewRowActions
-                    interviewId={item.id}
-                    slug={item.slug}
-                    title={item.title}
-                    status={item.status}
-                    visibility={item.visibility}
-                    activeShareCount={item.activeShareCount}
-                    sessionCount={item.sessionCount}
-                    onOpenShareDialog={() => setShareTarget(item)}
-                  />
                 </div>
               </div>
 
@@ -150,9 +132,7 @@ export function AdminInterviewsList({
                   className="bg-muted/20"
                   icon={<Link2Icon className="size-4" aria-hidden="true" />}
                   label="Tautan Narasumber"
-                  value={
-                    <span className="text-xs sm:text-sm">/i/{item.slug}</span>
-                  }
+                  value={<span className="text-xs sm:text-sm">/i/{item.slug}</span>}
                 />
                 <KpiStatTile
                   className="bg-muted/20"
@@ -163,32 +143,48 @@ export function AdminInterviewsList({
                 <KpiStatTile
                   className="bg-muted/20"
                   icon={<UsersIcon className="size-4" aria-hidden="true" />}
-                  tone={item.completedCount > 0 ? 'success' : 'neutral'}
                   label="Sesi Jawaban"
                   value={`${item.sessionCount} sesi (${item.completedCount} selesai)`}
                 />
                 <KpiStatTile
                   className="bg-muted/20"
                   icon={<BellRingIcon className="size-4" aria-hidden="true" />}
-                  tone={item.activeWebhookCount > 0 ? 'warning' : 'neutral'}
                   label="Webhook Aktif"
                   value={`${item.activeWebhookCount} saluran`}
                 />
-                {(() => {
-                  const selfieInfo = formatSelfieKpiSummary(
-                    item.selfieMode,
-                    item.selfieAspectRatio,
-                  );
-                  return (
-                    <KpiStatTile
-                      className="bg-muted/20"
-                      icon={<CameraIcon className="size-4" aria-hidden="true" />}
-                      tone={selfieInfo.tone}
-                      label="Kamera Selfie"
-                      value={selfieInfo.label}
-                    />
-                  );
-                })()}
+                <KpiStatTile
+                  className="bg-muted/20"
+                  icon={<CameraIcon className="size-4" aria-hidden="true" />}
+                  label="Kamera Selfie"
+                  value={formatSelfieKpiSummary(item.selfieMode, item.selfieAspectRatio)}
+                />
+              </div>
+
+              <div
+                data-slot="interview-card-footer"
+                className="relative z-10 flex items-center justify-end gap-2 border-t border-border/50 pt-3"
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  onClick={() => setShareTarget(item)}
+                  className="h-10 max-md:h-11"
+                >
+                  <Share2Icon data-icon="inline-start" aria-hidden="true" />
+                  Bagikan
+                </Button>
+                <InterviewRowActions
+                  interviewId={item.id}
+                  slug={item.slug}
+                  title={item.title}
+                  status={item.status}
+                  visibility={item.visibility}
+                  activeShareCount={item.activeShareCount}
+                  sessionCount={item.sessionCount}
+                  showManageLink={false}
+                  onOpenShareDialog={() => setShareTarget(item)}
+                />
               </div>
             </GroupedListItem>
           );

@@ -75,7 +75,11 @@ export function AdminWebhooksConsole({
           </p>
         </div>
 
-        <Button type="button" onClick={() => setAddOpen(true)}>
+        <Button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="h-10 max-md:h-11 max-md:w-full"
+        >
           <PlusIcon data-icon="inline-start" aria-hidden="true" />
           Tambah Saluran
         </Button>

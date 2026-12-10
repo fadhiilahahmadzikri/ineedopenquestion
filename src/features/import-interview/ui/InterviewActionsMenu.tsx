@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import {
+  CheckSquareIcon,
   CopyIcon,
   ExternalLinkIcon,
   EyeIcon,
@@ -41,6 +42,7 @@ interface InterviewActionsMenuProps {
   isEditMode?: boolean;
   onOpenFlowchart?: () => void;
   onOpenShareDialog?: () => void;
+  onSelectAllSessions?: () => void;
 }
 
 export function InterviewActionsMenu({
@@ -54,6 +56,7 @@ export function InterviewActionsMenu({
   isEditMode = false,
   onOpenFlowchart,
   onOpenShareDialog,
+  onSelectAllSessions,
 }: InterviewActionsMenuProps) {
   const flowchartCoordinator = useOptionalFlowchartCoordinator();
   const handleOpenFlowchart = onOpenFlowchart ?? flowchartCoordinator?.openFlowchart;
@@ -94,7 +97,6 @@ export function InterviewActionsMenu({
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="max-md:size-11 md:size-9"
                     aria-label="Menu aksi wawancara"
                   />
                 }
@@ -107,6 +109,16 @@ export function InterviewActionsMenu({
         </Tooltip>
 
         <DropdownMenuContent align="end" className="w-60">
+          {!isEditMode && onSelectAllSessions ? (
+            <>
+              <DropdownMenuItem className="md:hidden" onClick={onSelectAllSessions}>
+                <CheckSquareIcon aria-hidden="true" />
+                Pilih Semua
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="md:hidden" />
+            </>
+          ) : null}
+
           {isEditMode && handleOpenFlowchart ? (
             <DropdownMenuItem onClick={handleOpenFlowchart}>
               <WorkflowIcon aria-hidden="true" />

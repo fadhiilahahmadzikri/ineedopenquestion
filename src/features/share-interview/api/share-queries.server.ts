@@ -1,8 +1,13 @@
 import 'server-only';
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import { getInterviewAccessTargetById } from '@/entities/interview/server';
 import { normalizeEmailAddress } from '@/shared/auth';
-import { SHARE_LIMITS } from '@/shared/config';
+import {
+  ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
+  ADMIN_SESSIONS_MAX_PAGE_SIZE,
+  SHARE_LIMITS,
+  type InterviewShareStatus,
+} from '@/shared/config';
 import {
   emailOutbox,
   getDb,
@@ -12,16 +17,42 @@ import {
 } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
-import type { InterviewShareListItem, InterviewSharingOverview } from '../model/contracts';
+import type {
+  InterviewShareListItem,
+  InterviewSharingOverview,
+  SentInvitationListItem,
+  SentInvitationsOverview,
+  SharedWithMeItem,
+} from '../model/contracts';
 import { countRemainingDailyResendQuota, scheduleOutboxDrain } from './share-outbox.server';
 
-export interface SharedWithMeItem {
-  interviewId: string;
-  slug: string;
-  title: string;
-  organizerName: string;
-  expiresAt: string | null;
-  invitedAt: string | null;
+export type { SharedWithMeItem };
+
+export interface ListSentInvitationsFilter {
+  tenantId?: string;
+  interviewId?: string;
+  status?: InterviewShareStatus;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+function resolveResendAvailableAt(lastNotifiedAt: Date | null): string | null {
+  return lastNotifiedAt !== null
+    ? new Date(lastNotifiedAt.getTime() + SHARE_LIMITS.RESEND_COOLDOWN_MS).toISOString()
+    : null;
+}
+
+function buildLatestOutboxMap<T extends { interviewShareId: string }>(
+  outboxRows: readonly T[],
+): Map<string, T> {
+  const map = new Map<string, T>();
+  for (const row of outboxRows) {
+    if (!map.has(row.interviewShareId)) {
+      map.set(row.interviewShareId, row);
+    }
+  }
+  return map;
 }
 
 export async function listInterviewSharesForAdminUseCase(
@@ -48,12 +79,7 @@ export async function listInterviewSharesForAdminUseCase(
     countRemainingDailyResendQuota(),
   ]);
 
-  const latestOutboxByShare = new Map<string, (typeof outboxRows)[number]>();
-  for (const row of outboxRows) {
-    if (!latestOutboxByShare.has(row.interviewShareId)) {
-      latestOutboxByShare.set(row.interviewShareId, row);
-    }
-  }
+  const latestOutboxByShare = buildLatestOutboxMap(outboxRows);
 
   let hasDueRetry = false;
   const items: InterviewShareListItem[] = shareRows.map((share) => {
@@ -68,11 +94,6 @@ export async function listInterviewSharesForAdminUseCase(
       hasDueRetry = true;
     }
 
-    const resendAvailableAt =
-      share.lastNotifiedAt !== null
-        ? new Date(share.lastNotifiedAt.getTime() + SHARE_LIMITS.RESEND_COOLDOWN_MS).toISOString()
-        : null;
-
     return {
       id: share.id,
       email: share.email,
@@ -84,7 +105,7 @@ export async function listInterviewSharesForAdminUseCase(
       expiresAt: share.expiresAt?.toISOString() ?? null,
       outboxStatus: outbox?.status ?? null,
       outboxErrorCode: outbox?.errorCode ?? null,
-      resendAvailableAt,
+      resendAvailableAt: resolveResendAvailableAt(share.lastNotifiedAt),
     };
   });
 
@@ -143,4 +164,127 @@ export async function listSharedWithMeInterviewsUseCase(
     expiresAt: row.expiresAt?.toISOString() ?? null,
     invitedAt: row.invitedAt?.toISOString() ?? null,
   }));
+}
+
+export async function listSentInvitationsForAdminUseCase(
+  filters: ListSentInvitationsFilter,
+): Promise<SentInvitationsOverview> {
+  const db = getDb();
+  const pageSize = Math.min(
+    ADMIN_SESSIONS_MAX_PAGE_SIZE,
+    Math.max(1, filters.pageSize ?? ADMIN_SESSIONS_DEFAULT_PAGE_SIZE),
+  );
+  const requestedPage = Math.max(1, filters.page ?? 1);
+
+  const conditions = [];
+  if (filters.tenantId) {
+    conditions.push(eq(interviewShares.tenantId, filters.tenantId));
+  }
+  if (filters.interviewId) {
+    conditions.push(eq(interviewShares.interviewId, filters.interviewId));
+  }
+  if (filters.status) {
+    conditions.push(eq(interviewShares.status, filters.status));
+  }
+  const trimmedQuery = filters.query?.trim();
+  if (trimmedQuery) {
+    const escaped = trimmedQuery.replace(/[%_\\]/g, '\\$&');
+    const pattern = `%${escaped}%`;
+    conditions.push(or(ilike(interviewShares.email, pattern), ilike(interviews.title, pattern)));
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [countRows, dailyResendRemaining] = await Promise.all([
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(interviewShares)
+      .innerJoin(interviews, eq(interviewShares.interviewId, interviews.id))
+      .innerJoin(workspaces, eq(interviewShares.tenantId, workspaces.id))
+      .where(whereClause),
+    countRemainingDailyResendQuota(),
+  ]);
+
+  const totalCount = countRows[0]?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safePage = Math.min(requestedPage, totalPages);
+  const offset = (safePage - 1) * pageSize;
+
+  const rows =
+    totalCount === 0
+      ? []
+      : await db
+          .select({
+            shareId: interviewShares.id,
+            tenantId: interviewShares.tenantId,
+            tenantName: workspaces.name,
+            interviewId: interviews.id,
+            interviewTitle: interviews.title,
+            interviewSlug: interviews.slug,
+            interviewVisibility: interviews.visibility,
+            interviewStatus: interviews.status,
+            email: interviewShares.email,
+            status: interviewShares.status,
+            invitedAt: interviewShares.invitedAt,
+            acceptedAt: interviewShares.acceptedAt,
+            revokedAt: interviewShares.revokedAt,
+            lastNotifiedAt: interviewShares.lastNotifiedAt,
+            expiresAt: interviewShares.expiresAt,
+          })
+          .from(interviewShares)
+          .innerJoin(interviews, eq(interviewShares.interviewId, interviews.id))
+          .innerJoin(workspaces, eq(interviewShares.tenantId, workspaces.id))
+          .where(whereClause)
+          .orderBy(desc(interviewShares.invitedAt), desc(interviewShares.createdAt), desc(interviewShares.id))
+          .limit(pageSize)
+          .offset(offset);
+
+  const shareIds = rows.map((row) => row.shareId);
+  const outboxRows =
+    shareIds.length > 0
+      ? await db
+          .select({
+            interviewShareId: emailOutbox.interviewShareId,
+            status: emailOutbox.status,
+            errorCode: emailOutbox.errorCode,
+          })
+          .from(emailOutbox)
+          .where(inArray(emailOutbox.interviewShareId, shareIds))
+          .orderBy(desc(emailOutbox.dispatchRound), desc(emailOutbox.id))
+      : [];
+
+  const latestOutboxByShare = buildLatestOutboxMap(outboxRows);
+
+  const items: SentInvitationListItem[] = rows.map((row) => {
+    const outbox = latestOutboxByShare.get(row.shareId);
+    return {
+      shareId: row.shareId,
+      tenantId: row.tenantId,
+      tenantName: row.tenantName,
+      interviewId: row.interviewId,
+      interviewTitle: row.interviewTitle,
+      interviewSlug: row.interviewSlug,
+      interviewVisibility: row.interviewVisibility,
+      interviewStatus: row.interviewStatus,
+      email: row.email,
+      status: row.status,
+      invitedAt: row.invitedAt?.toISOString() ?? null,
+      acceptedAt: row.acceptedAt?.toISOString() ?? null,
+      revokedAt: row.revokedAt?.toISOString() ?? null,
+      lastNotifiedAt: row.lastNotifiedAt?.toISOString() ?? null,
+      expiresAt: row.expiresAt?.toISOString() ?? null,
+      outboxStatus: outbox?.status ?? null,
+      outboxErrorCode: outbox?.errorCode ?? null,
+      resendAvailableAt: resolveResendAvailableAt(row.lastNotifiedAt),
+    };
+  });
+
+  return {
+    dailyResendRemaining,
+    totalCount,
+    page: safePage,
+    pageSize,
+    totalPages,
+    items,
+  };
 }

@@ -75,6 +75,8 @@ describe('HomePage layout, React Flow workflow, JSON-LD SEO, and clean cards', (
 
     const jsonLdEl = container.querySelector('script[type="application/ld+json"]');
     expect(jsonLdEl).not.toBeNull();
+    expect(jsonLdEl?.textContent).toContain('Organization');
+    expect(jsonLdEl?.textContent).toContain(APP_PUBLIC_INFO.BRAND_ICON_PATH);
     expect(jsonLdEl?.textContent).toContain('SearchAction');
     expect(jsonLdEl?.textContent).toContain('FAQPage');
 

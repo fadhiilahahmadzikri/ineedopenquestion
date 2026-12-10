@@ -156,7 +156,7 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
     expect(listWorkspacesWithStatsMock).not.toHaveBeenCalled();
   });
 
-  it('preserves lockedTenantId when AdminInterviewsFilterBar resets search/status filters', async () => {
+  it('opens unified Facet filter sidebar and preserves lockedTenantId when resetting filters', async () => {
     const user = userEvent.setup();
 
     render(
@@ -165,11 +165,19 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
           lockedTenantId="org_b"
           initialTenantId="org_b"
           initialQuery="klinik"
+          initialStatus="published"
         />
       </TooltipProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Reset pencarian & filter' }));
+    await user.click(screen.getByRole('button', { name: 'Hapus pencarian wawancara' }));
+    expect(routerReplaceMock).toHaveBeenCalledWith('/admin?tenantId=org_b', { scroll: false });
+
+    await user.click(screen.getByRole('button', { name: /Filter daftar wawancara/i }));
+    expect(screen.getByText('Status Wawancara')).toBeInTheDocument();
+    expect(screen.getByText('Akses & Visibilitas')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reset Filter' }));
     expect(routerReplaceMock).toHaveBeenCalledWith('/admin?tenantId=org_b', { scroll: false });
   });
 });

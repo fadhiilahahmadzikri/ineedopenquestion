@@ -2,10 +2,10 @@
 
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { isLiveSttEnabled } from '@/shared/config';
+import { AUDIO_DEFAULT_MAX_SECONDS, isLiveSttEnabled } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { staggeredToast } from '@/shared/lib/toast';
-import { formatDurationMmSs } from '@/shared/lib/utils';
+import { cn, formatDurationMmSs } from '@/shared/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,14 +26,23 @@ import {
   DrawerTitle,
 } from '@/shared/ui/drawer';
 import { LiveCaption } from './LiveCaption';
+import { RecordingProgressBar, type RecordingProgressPhase } from './RecordingProgressBar';
 
-type ActiveDrawerMode = 'ready' | 'recording' | 'transcribing' | 'confirming' | 'picking';
+export type ActiveDrawerMode =
+  | 'ready'
+  | 'recording'
+  | 'transcribing'
+  | 'confirming'
+  | 'picking'
+  | 'completing_check'
+  | 'completing_message';
 
 interface RecordingDrawerProps {
   open: boolean;
   mode: 'closed' | ActiveDrawerMode;
   locale: string;
   elapsedMs: number;
+  maxAnswerSeconds?: number;
   bars: number[];
   caption: string;
   silenceHint: boolean;
@@ -45,11 +54,14 @@ interface RecordingDrawerProps {
   children?: ReactNode;
 }
 
+const EMPTY_WAVE_LEVELS: number[] = [];
+
 export function RecordingDrawer({
   open,
   mode,
   locale,
   elapsedMs,
+  maxAnswerSeconds = AUDIO_DEFAULT_MAX_SECONDS,
   bars,
   caption,
   silenceHint,
@@ -73,6 +85,9 @@ export function RecordingDrawer({
     }
   }
   const activeMode = mode === 'closed' ? retainedMode : mode;
+  const isCompleting =
+    activeMode === 'completing_check' || activeMode === 'completing_message';
+  const showRecordingSurface = activeMode === 'recording' || isCompleting;
 
   useEffect(() => {
     const sec = Math.floor(elapsedMs / 1000);
@@ -100,11 +115,12 @@ export function RecordingDrawer({
     };
   }, [activeMode, open, silenceHint, t.speakCloser]);
 
-  const showCancelDialog = confirmCancelOpen && open && activeMode !== 'transcribing';
+  const isLockedMode = activeMode === 'transcribing' || isCompleting;
+  const showCancelDialog = confirmCancelOpen && open && !isLockedMode;
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) return;
-    if (activeMode === 'transcribing') return;
+    if (isLockedMode) return;
     if (activeMode === 'recording' || (activeMode === 'confirming' && hasUnsavedDraft)) {
       setConfirmCancelOpen(true);
       return;
@@ -112,6 +128,15 @@ export function RecordingDrawer({
     setConfirmCancelOpen(false);
     onCancelConfirmed();
   }
+
+  const totalDurationMs = Math.max(1000, maxAnswerSeconds * 1000);
+  const displayElapsedMs = isCompleting ? totalDurationMs : elapsedMs;
+  const progressPhase: RecordingProgressPhase =
+    activeMode === 'completing_message'
+      ? 'completing_message'
+      : activeMode === 'completing_check'
+        ? 'completing_check'
+        : 'recording';
 
   return (
     <>
@@ -121,65 +146,82 @@ export function RecordingDrawer({
         swipeDirection="down"
         showSwipeHandle
         modal
-        disablePointerDismissal={activeMode === 'transcribing' || showCancelDialog}
+        disablePointerDismissal={isLockedMode || showCancelDialog}
       >
-        <DrawerContent className="mx-auto max-w-md rounded-t-[28px] border-t border-white/[0.1] bg-[linear-gradient(180deg,#25262D_0%,#1C1D22_40%,#18191E_100%)] shadow-[0_-18px_40px_-14px_rgba(0,0,0,0.75)]">
+        <DrawerContent className="mx-auto max-w-md rounded-t-[28px] border border-b-0 border-white/12 bg-[linear-gradient(180deg,#25262D_0%,#1C1D22_40%,#18191E_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_-18px_40px_-14px_rgba(0,0,0,0.8)]">
           <DrawerHeader className="pb-1 pt-2">
             <DrawerTitle className="sr-only">{t.appName}</DrawerTitle>
           </DrawerHeader>
 
-          {activeMode === 'recording' ? (
+          {showRecordingSurface ? (
             <>
-              <div className="flex flex-col gap-3.5 px-4 pb-2">
-                {showLiveCaption ? (
-                  <>
-                    <div className="flex items-center gap-3">
-                      <AudioWaveform levels={bars} className="min-w-0 flex-1" />
-                      <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-                        {formatDurationMmSs(elapsedMs)}
-                      </span>
-                    </div>
-
-                    <span className="sr-only" aria-live="polite">
-                      {srAnnouncement}
-                    </span>
-
-                    <LiveCaption
-                      label={t.answerLabel}
-                      text={caption}
-                      placeholder={degraded ? t.listeningFallback : t.listeningNow}
-                    />
-                  </>
-                ) : (
-                  <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.09] bg-[#191A1E]/90 px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                    <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col gap-3 px-4 pb-2">
+                {/* Skeuomorphic panel wrapper enclosing both flush spectrum container and duration progress bar */}
+                <div
+                  data-slot="recording-stage-shell"
+                  className="overflow-hidden rounded-2xl border border-white/12 bg-gradient-to-b from-[#232938] via-[#141822] to-[#090c12] shadow-[inset_0_2px_5px_rgba(0,0,0,0.78),inset_0_-1px_1px_rgba(255,255,255,0.08),0_1px_0_rgba(255,255,255,0.06)]"
+                >
+                  {/* Spectrum box meets wrapper left & right walls cleanly with zero horizontal outer padding */}
+                  <div
+                    data-slot="recording-spectrum-box"
+                    className="w-full rounded-2xl border-b border-white/10 bg-[#12151e]/85 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-3.5 pb-1.5">
                       <div className="flex items-center gap-2">
                         <span
                           aria-hidden="true"
-                          className="size-2.5 animate-pulse rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]"
+                          className={cn(
+                            'size-2.5 rounded-full',
+                            isCompleting
+                              ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]'
+                              : 'animate-pulse bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]',
+                          )}
                         />
                         <span className="text-xs font-medium tracking-wide text-foreground">
                           {t.recording}
                         </span>
                       </div>
                       <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-                        {formatDurationMmSs(elapsedMs)}
+                        {formatDurationMmSs(displayElapsedMs)}
                       </span>
                     </div>
 
-                    <AudioWaveform levels={bars} className="h-16 w-full" />
-
-                    <span className="sr-only" aria-live="polite">
-                      {srAnnouncement}
-                    </span>
+                    <AudioWaveform
+                      levels={isCompleting ? EMPTY_WAVE_LEVELS : bars}
+                      colorVariant="white"
+                      className="h-16 w-full px-3"
+                    />
                   </div>
-                )}
+
+                  <div className="px-3 py-2.5">
+                    <RecordingProgressBar
+                      elapsedMs={displayElapsedMs}
+                      totalDurationMs={totalDurationMs}
+                      locale={locale}
+                      phase={progressPhase}
+                      thankYouLabel={t.answerSavedThanks}
+                    />
+                  </div>
+                </div>
+
+                {showLiveCaption ? (
+                  <LiveCaption
+                    label={t.answerLabel}
+                    text={caption}
+                    placeholder={degraded ? t.listeningFallback : t.listeningNow}
+                  />
+                ) : null}
+
+                <span className="sr-only" aria-live="polite">
+                  {srAnnouncement}
+                </span>
               </div>
 
-              <DrawerFooter className="gap-2 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <DrawerFooter className="mx-4 mt-1.5 mb-[max(1rem,env(safe-area-inset-bottom))] gap-2 rounded-2xl border border-white/12 bg-gradient-to-b from-[#1e2330] via-[#141720] to-[#0d1017] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),inset_0_-1px_1px_rgba(0,0,0,0.6),0_2px_6px_rgba(0,0,0,0.45)]">
                 <Button
                   type="button"
                   size="lg"
+                  disabled={isCompleting}
                   className="h-12 w-full rounded-xl bg-white text-slate-950 hover:bg-white/90"
                   onClick={onFinish}
                 >
@@ -188,6 +230,7 @@ export function RecordingDrawer({
                 <Button
                   type="button"
                   variant="ghost"
+                  disabled={isCompleting}
                   className="h-11 w-full rounded-xl text-muted-foreground"
                   onClick={() => setConfirmCancelOpen(true)}
                 >
@@ -196,7 +239,11 @@ export function RecordingDrawer({
               </DrawerFooter>
             </>
           ) : (
-            <div className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{children}</div>
+            <div className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              <div className="rounded-2xl border border-white/12 bg-gradient-to-b from-[#202430]/95 via-[#151822] to-[#0f1118] px-4 py-3 shadow-[inset_0_2px_5px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)]">
+                {children}
+              </div>
+            </div>
           )}
         </DrawerContent>
       </Drawer>

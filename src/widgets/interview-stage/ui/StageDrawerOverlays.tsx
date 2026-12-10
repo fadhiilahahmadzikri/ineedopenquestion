@@ -6,18 +6,12 @@ import type { Polarity, Question } from '@/entities/interview';
 import { PolarityPicker } from '@/features/classify-binary-answer';
 import { ConfirmAnswer } from '@/features/confirm-answer';
 import { BranchChangeDialog } from '@/features/edit-answer';
-import { RecordingDrawer } from '@/features/record-answer';
+import { RecordingDrawer, type ActiveDrawerMode } from '@/features/record-answer';
 import { useT } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { Spinner } from '@/shared/ui/spinner';
 
-export type StageDrawerMode =
-  | 'closed'
-  | 'ready'
-  | 'recording'
-  | 'transcribing'
-  | 'picking'
-  | 'confirming';
+export type StageDrawerMode = 'closed' | ActiveDrawerMode;
 
 interface StageDrawerOverlaysProps {
   open: boolean;
@@ -25,6 +19,7 @@ interface StageDrawerOverlaysProps {
   locale: string;
   targetQuestion: Extract<Question, { type: 'open' | 'binary' }>;
   elapsedMs: number;
+  maxAnswerSeconds: number;
   bars: number[];
   caption: string;
   silenceHint: boolean;
@@ -59,6 +54,7 @@ export function StageDrawerOverlays({
   locale,
   targetQuestion,
   elapsedMs,
+  maxAnswerSeconds,
   bars,
   caption,
   silenceHint,
@@ -94,6 +90,7 @@ export function StageDrawerOverlays({
         mode={mode}
         locale={locale}
         elapsedMs={elapsedMs}
+        maxAnswerSeconds={maxAnswerSeconds}
         bars={bars}
         caption={caption}
         silenceHint={silenceHint}

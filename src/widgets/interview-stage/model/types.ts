@@ -2,7 +2,14 @@ import type { TranscriptSource, TranscriptStatus } from '@/entities/answer';
 import type { Polarity } from '@/entities/interview';
 import type { StorageProviderId } from '@/shared/api';
 
-export type PostRecordMode = 'closed' | 'ready' | 'transcribing' | 'picking' | 'confirming';
+export type PostRecordMode =
+  | 'closed'
+  | 'ready'
+  | 'transcribing'
+  | 'picking'
+  | 'confirming'
+  | 'completing_check'
+  | 'completing_message';
 
 export interface PendingDraft {
   questionId: string;

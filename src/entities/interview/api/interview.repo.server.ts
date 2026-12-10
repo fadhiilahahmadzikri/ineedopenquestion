@@ -99,6 +99,7 @@ export async function getInterviewByIdForAdmin(
 export interface ListInterviewsFilter {
   query?: string;
   status?: 'draft' | 'published' | 'archived';
+  visibility?: InterviewVisibility;
 }
 
 export async function listInterviewsForAdmin(
@@ -112,6 +113,9 @@ export async function listInterviewsForAdmin(
   }
   if (filters.status) {
     conditions.push(eq(interviews.status, filters.status));
+  }
+  if (filters.visibility) {
+    conditions.push(eq(interviews.visibility, filters.visibility));
   }
   const search = filters.query?.trim();
   if (search) {

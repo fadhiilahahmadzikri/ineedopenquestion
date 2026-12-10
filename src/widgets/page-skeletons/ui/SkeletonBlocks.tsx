@@ -9,8 +9,8 @@ export function AdminPageHeaderSkeleton({ hasAction = true }: { hasAction?: bool
       </div>
       {hasAction ? (
         <div className="flex items-center gap-2">
-          <Skeleton className="h-9 w-28 rounded-xl" />
-          <Skeleton className="h-9 w-9 rounded-xl" />
+          <Skeleton className="h-10 w-28 rounded-xl max-md:h-11" />
+          <Skeleton className="size-10 rounded-xl max-md:size-11" />
         </div>
       ) : null}
     </div>
@@ -36,15 +36,22 @@ export function AdminKpiGridSkeleton({ count = 4 }: { count?: number }) {
   );
 }
 
-export function AdminFilterToolbarSkeleton() {
+/**
+ * Unified toolbar skeleton matching the fluid search input + compact icon Facet trigger
+ * (and optional right-aligned actions).
+ */
+export function AdminFilterToolbarSkeleton({
+  hasTrailingAction = true,
+}: {
+  hasTrailingAction?: boolean;
+}) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <div className="flex flex-1 flex-wrap items-center gap-2">
-        <Skeleton className="h-10 w-full max-w-xs rounded-xl" />
-        <Skeleton className="h-10 w-32 rounded-xl" />
-        <Skeleton className="h-10 w-36 rounded-xl hidden sm:block" />
-      </div>
-      <Skeleton className="h-9 w-28 rounded-xl" />
+    <div className="flex items-center gap-2">
+      <Skeleton className="h-10 min-w-0 flex-1 rounded-xl max-md:h-11" />
+      <Skeleton className="size-10 shrink-0 rounded-xl max-md:size-11" />
+      {hasTrailingAction ? (
+        <Skeleton className="size-10 shrink-0 rounded-xl max-md:size-11" />
+      ) : null}
     </div>
   );
 }

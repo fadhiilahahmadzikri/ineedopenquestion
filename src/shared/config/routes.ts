@@ -6,6 +6,7 @@ export const PAGE_ROUTES = {
   ADMIN_HOME: '/admin',
   ADMIN_WORKSPACE: '/admin/workspace',
   ADMIN_TENANTS: '/admin/tenants',
+  ADMIN_INVITATIONS: '/admin/invitations',
   ADMIN_INTERVIEW_NEW: '/admin/interviews/new',
   ADMIN_SESSIONS: '/admin/sessions',
   ADMIN_SOCIALS: '/admin/socials',

@@ -95,7 +95,7 @@ export function NavUser({
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => router.push(PAGE_ROUTES.SHARED)}>
                 <MailCheckIcon aria-hidden="true" />
-                Wawancara Dibagikan
+                Undangan Masuk
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

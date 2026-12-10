@@ -390,6 +390,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           locale={definition.locale}
           targetQuestion={targetQuestion}
           elapsedMs={ctrl.recorder.state.context.elapsedMs}
+          maxAnswerSeconds={ctrl.maxAnswerSeconds}
           bars={ctrl.recorder.state.context.bars}
           caption={ctrl.recorder.state.context.caption}
           silenceHint={ctrl.recorder.state.context.silenceHint}

@@ -6,15 +6,41 @@ export interface LandingSeoFaqItem {
 }
 
 export function LandingSeoJsonLd({ faqItems }: { faqItems: readonly LandingSeoFaqItem[] }) {
+  const organizationId = `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}/#organization`;
+  const logoUrl = `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}${APP_PUBLIC_INFO.BRAND_ICON_PATH}`;
+  const ogImageUrl = `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}${APP_PUBLIC_INFO.OG_IMAGE_PATH}`;
+
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': organizationId,
+        name: APP_PUBLIC_INFO.APP_NAME,
+        url: APP_PUBLIC_INFO.CANONICAL_ORIGIN,
+        description: APP_PUBLIC_INFO.META_DESCRIPTION,
+        logo: {
+          '@type': 'ImageObject',
+          url: logoUrl,
+          width: APP_PUBLIC_INFO.BRAND_ICON_SIZE,
+          height: APP_PUBLIC_INFO.BRAND_ICON_SIZE,
+        },
+        image: ogImageUrl,
+        sameAs: [APP_PUBLIC_INFO.GITHUB_REPO_URL],
+        contactPoint: {
+          '@type': 'ContactPoint',
+          contactType: 'customer support',
+          email: APP_PUBLIC_INFO.SUPPORT_EMAIL,
+        },
+      },
       {
         '@type': 'WebSite',
         '@id': `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}/#website`,
         url: APP_PUBLIC_INFO.CANONICAL_ORIGIN,
         name: APP_PUBLIC_INFO.APP_NAME,
         description: APP_PUBLIC_INFO.META_DESCRIPTION,
+        image: ogImageUrl,
+        publisher: { '@id': organizationId },
         potentialAction: {
           '@type': 'SearchAction',
           target: `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}/?q={search_term_string}#discover`,
@@ -29,6 +55,9 @@ export function LandingSeoJsonLd({ faqItems }: { faqItems: readonly LandingSeoFa
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web Browser',
         description: APP_PUBLIC_INFO.META_DESCRIPTION,
+        image: logoUrl,
+        screenshot: ogImageUrl,
+        publisher: { '@id': organizationId },
       },
       {
         '@type': 'FAQPage',

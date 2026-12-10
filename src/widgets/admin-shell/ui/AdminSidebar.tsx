@@ -9,6 +9,7 @@ import {
   ClipboardListIcon,
   HardDriveIcon,
   MessageSquareTextIcon,
+  SendIcon,
 } from 'lucide-react';
 import type { PlatformRole } from '@/features/admin-auth';
 import { PAGE_ROUTES } from '@/shared/config';
@@ -42,6 +43,12 @@ const NAV_ITEMS = [
     href: PAGE_ROUTES.ADMIN_SESSIONS,
     icon: MessageSquareTextIcon,
     isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_SESSIONS),
+  },
+  {
+    label: 'Undangan Terkirim',
+    href: PAGE_ROUTES.ADMIN_INVITATIONS,
+    icon: SendIcon,
+    isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_INVITATIONS),
   },
   {
     label: 'Penyimpanan & Arsip',
@@ -88,7 +95,7 @@ export function AdminSidebar({
   const pathname = usePathname() ?? PAGE_ROUTES.ADMIN_HOME;
   const { setOpenMobile } = useSidebar();
   const role: PlatformRole = isPlatformAdmin ? 'master_admin' : 'tenant_admin';
-  const roleLabel = role === 'master_admin' ? 'Master Admin' : 'Panel Pengelola';
+  const roleLabel = role === 'master_admin' ? 'Master Admin' : 'Dashboard';
 
   return (
     <Sidebar collapsible="icon" variant="inset">

@@ -149,4 +149,65 @@ describe('RecordingDrawer outside click dismissal', () => {
 
     expect(screen.getByText('Tomat segar')).toBeInTheDocument();
   });
+
+  it('renders flush spectrum shell, scoped progress labels, and checkmark slide choreography', () => {
+    const { rerender } = render(
+      <RecordingDrawer
+        {...baseProps}
+        elapsedMs={0}
+        maxAnswerSeconds={234}
+        mode="recording"
+        onCancelConfirmed={vi.fn()}
+      />,
+    );
+
+    const shell = document.querySelector('[data-slot="recording-stage-shell"]');
+    const spectrumBox = document.querySelector('[data-slot="recording-spectrum-box"]');
+    expect(shell).not.toBeNull();
+    expect(spectrumBox).not.toBeNull();
+    expect(shell?.className).not.toContain('px-');
+    expect(screen.getByText('3,9 menit lagi')).toBeInTheDocument();
+
+    rerender(
+      <RecordingDrawer
+        {...baseProps}
+        elapsedMs={10_000}
+        maxAnswerSeconds={45}
+        mode="recording"
+        onCancelConfirmed={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('35 detik lagi')).toBeInTheDocument();
+
+    rerender(
+      <RecordingDrawer
+        {...baseProps}
+        elapsedMs={45_000}
+        maxAnswerSeconds={45}
+        mode="completing_check"
+        onCancelConfirmed={vi.fn()}
+      />,
+    );
+    expect(document.querySelector('[data-slot="recording-progress-bar"]')).toHaveAttribute(
+      'data-phase',
+      'completing_check',
+    );
+    expect(document.querySelector('[data-slot="recording-check-indicator"]')?.className).toContain(
+      'left-1/2',
+    );
+
+    rerender(
+      <RecordingDrawer
+        {...baseProps}
+        elapsedMs={45_000}
+        maxAnswerSeconds={45}
+        mode="completing_message"
+        onCancelConfirmed={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Terima kasih sudah menjawab')).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="recording-check-indicator"]')?.className).toContain(
+      'left-[calc(100%-1.75rem)]',
+    );
+  });
 });

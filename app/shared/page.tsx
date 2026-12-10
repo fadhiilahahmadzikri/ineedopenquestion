@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Wawancara Dibagikan',
+  title: 'Undangan Wawancara',
   robots: { index: false, follow: false },
 };
 
-export { SharedInterviewsPage as default } from '@/pages/shared-interviews';
+export { SharedInterviewsPage as default } from '@/pages/invitations/received';

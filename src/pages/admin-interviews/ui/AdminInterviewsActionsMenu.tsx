@@ -23,7 +23,6 @@ export function AdminInterviewsActionsMenu() {
             type="button"
             variant="outline"
             size="icon"
-            className="max-md:size-11 md:size-9"
             aria-label="Menu daftar wawancara"
           />
         }

@@ -16,6 +16,7 @@ interface AdminInterviewDetailHeaderActionsProps {
   activeShareCount: number;
   sessionCount: number;
   isEditMode?: boolean;
+  onSelectAllSessions?: () => void;
 }
 
 export function AdminInterviewDetailHeaderActions({
@@ -27,6 +28,7 @@ export function AdminInterviewDetailHeaderActions({
   activeShareCount,
   sessionCount,
   isEditMode = false,
+  onSelectAllSessions,
 }: AdminInterviewDetailHeaderActionsProps) {
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -36,8 +38,9 @@ export function AdminInterviewDetailHeaderActions({
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="default"
           onClick={() => setShareOpen(true)}
+          className="h-10 max-md:h-11"
         >
           {visibility === 'private' ? (
             <LockIcon className="size-3.5 text-amber-400" aria-hidden="true" />
@@ -60,6 +63,7 @@ export function AdminInterviewDetailHeaderActions({
           sessionCount={sessionCount}
           isEditMode={isEditMode}
           onOpenShareDialog={() => setShareOpen(true)}
+          onSelectAllSessions={onSelectAllSessions}
         />
       </div>
 

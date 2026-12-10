@@ -2,11 +2,35 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
 
+const TERMS_TITLE = `Terms of Service · ${APP_PUBLIC_INFO.APP_NAME}`;
+const TERMS_DESCRIPTION = `Terms of Service governing acceptable use, participant consent, archival integrations, and service terms for ${APP_PUBLIC_INFO.APP_NAME}.`;
+
 export const metadata: Metadata = {
   title: 'Terms of Service',
-  description: `Terms of Service governing the use of ${APP_PUBLIC_INFO.APP_NAME}.`,
+  description: TERMS_DESCRIPTION,
   alternates: { canonical: PAGE_ROUTES.TERMS },
   robots: { index: true, follow: true },
+  openGraph: {
+    type: 'article',
+    url: `${APP_PUBLIC_INFO.CANONICAL_ORIGIN}${PAGE_ROUTES.TERMS}`,
+    siteName: APP_PUBLIC_INFO.APP_NAME,
+    title: TERMS_TITLE,
+    description: TERMS_DESCRIPTION,
+    images: [
+      {
+        url: APP_PUBLIC_INFO.OG_IMAGE_PATH,
+        width: APP_PUBLIC_INFO.OG_IMAGE_WIDTH,
+        height: APP_PUBLIC_INFO.OG_IMAGE_HEIGHT,
+        alt: APP_PUBLIC_INFO.OG_IMAGE_ALT,
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: TERMS_TITLE,
+    description: TERMS_DESCRIPTION,
+    images: [APP_PUBLIC_INFO.OG_IMAGE_PATH],
+  },
 };
 
 export default function TermsOfServicePage() {

@@ -1,0 +1,1 @@
+export { SharedInvitationsSkeleton as default } from '@/widgets/page-skeletons';

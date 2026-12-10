@@ -3,10 +3,13 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export const APP_PUBLIC_INFO = {
   APP_NAME: 'open-question' as const,
+  APP_SUBTITLE: 'Voice Interview & Structured Archive Platform' as const,
   CANONICAL_ORIGIN: 'https://openquestion.my.id' as const,
   GITHUB_REPO_URL: 'https://github.com/fadhiilahahmadzikri/ineedopenquestion' as const,
   SUPPORT_EMAIL: 'maganghealthcare666@gmail.com' as const,
   LEGAL_EFFECTIVE_DATE: '2026-12-07' as const,
+  BRAND_ICON_PATH: '/images/brand-icon.png' as const,
+  BRAND_ICON_SIZE: 192 as const,
   OG_IMAGE_PATH: '/og-image.png' as const,
   OG_IMAGE_WIDTH: 1200 as const,
   OG_IMAGE_HEIGHT: 675 as const,
@@ -292,4 +295,10 @@ export const SOCIAL_LINK_LIMITS = {
   SUBTITLE_MAX: 100,
   URL_MAX: 1000,
   SORT_ORDER_MAX: 9999,
+} as const;
+
+export const RECORDING_PROGRESS_CONFIG = {
+  BAR_FILL_COMPLETE_MS: 220,
+  CHECKMARK_DRAW_MS: 780,
+  MESSAGE_HOLD_MS: 950,
 } as const;

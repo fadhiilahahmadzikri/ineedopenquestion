@@ -8,18 +8,34 @@ import '../styles/globals.css';
 
 const googleSiteVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
 
-const ROOT_TITLE = `${APP_PUBLIC_INFO.APP_NAME} · Voice Interview & Structured Archive Platform`;
+const ROOT_TITLE = `${APP_PUBLIC_INFO.APP_NAME} · ${APP_PUBLIC_INFO.APP_SUBTITLE}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_PUBLIC_INFO.CANONICAL_ORIGIN),
+  applicationName: APP_PUBLIC_INFO.APP_NAME,
   title: {
     default: ROOT_TITLE,
     template: `%s · ${APP_PUBLIC_INFO.APP_NAME}`,
   },
   description: APP_PUBLIC_INFO.META_DESCRIPTION,
+  alternates: { canonical: PAGE_ROUTES.HOME },
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [
+      { url: '/icon.png', type: 'image/png' },
+      {
+        url: APP_PUBLIC_INFO.BRAND_ICON_PATH,
+        sizes: `${APP_PUBLIC_INFO.BRAND_ICON_SIZE}x${APP_PUBLIC_INFO.BRAND_ICON_SIZE}`,
+        type: 'image/png',
+      },
+    ],
+    apple: [{ url: '/apple-icon.png', type: 'image/png' }],
+    shortcut: [APP_PUBLIC_INFO.BRAND_ICON_PATH],
+  },
   robots: { index: true, follow: true },
   openGraph: {
     type: 'website',
+    locale: 'id_ID',
     siteName: APP_PUBLIC_INFO.APP_NAME,
     url: APP_PUBLIC_INFO.CANONICAL_ORIGIN,
     title: ROOT_TITLE,

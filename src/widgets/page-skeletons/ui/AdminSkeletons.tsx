@@ -78,6 +78,116 @@ export function AdminSessionsSkeleton() {
   );
 }
 
+export function AdminSentInvitationsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat daftar undangan terkirim"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
+    >
+      <AdminPageHeaderSkeleton hasAction={false} />
+      <AdminFilterToolbarSkeleton hasTrailingAction={false} />
+      <TableSkeleton columns={4} rows={7} />
+    </div>
+  );
+}
+
+export function AdminTenantsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat daftar tenant"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
+    >
+      <AdminPageHeaderSkeleton hasAction={false} />
+      <AdminKpiGridSkeleton count={4} />
+      <AdminFilterToolbarSkeleton hasTrailingAction={false} />
+      <div className="flex flex-col gap-3">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="flex flex-col justify-between gap-4 rounded-xl border border-border/65 bg-card p-4 md:flex-row md:items-center"
+          >
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-3.5 w-64 max-w-full" />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Skeleton className="h-10 w-24 rounded-xl max-md:h-11" />
+              <Skeleton className="h-10 w-24 rounded-xl max-md:h-11" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function AdminSystemSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat pemantauan sistem"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
+    >
+      <AdminPageHeaderSkeleton />
+      <AdminKpiGridSkeleton count={4} />
+      <AdminFilterToolbarSkeleton hasTrailingAction={false} />
+      <GroupedSection>
+        <GroupedList>
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <GroupedListItem key={idx} className="flex items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-56" />
+                <Skeleton className="h-3.5 w-72 max-w-full" />
+              </div>
+              <Skeleton className="h-10 w-24 rounded-xl max-md:h-11" />
+            </GroupedListItem>
+          ))}
+        </GroupedList>
+      </GroupedSection>
+    </div>
+  );
+}
+
+export function SharedInvitationsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat undangan wawancara"
+      className="flex min-h-dvh w-full flex-col bg-background"
+    >
+      <div className="border-b border-border/60">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 py-3.5 md:flex-row md:items-center md:justify-between">
+          <Skeleton className="h-6 w-32 rounded-md" />
+          <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row">
+            <Skeleton className="h-11 w-full rounded-md md:h-9 md:w-44" />
+            <Skeleton className="h-11 w-full rounded-md md:h-9 md:w-32" />
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8 sm:py-10">
+        <div className="flex flex-col items-center gap-2.5 text-center">
+          <Skeleton className="size-12 rounded-2xl" />
+          <Skeleton className="h-7 w-48 rounded-lg" />
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-6 w-24 rounded-full" />
+        </div>
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-20 w-full rounded-2xl" />
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}
+
 export function AdminSessionDetailSkeleton() {
   return (
     <div

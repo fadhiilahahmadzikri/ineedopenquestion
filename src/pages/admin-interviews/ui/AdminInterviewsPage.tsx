@@ -4,7 +4,7 @@ import { ClipboardListIcon, PlusIcon, SearchXIcon } from 'lucide-react';
 import { listInterviewsForAdmin } from '@/entities/interview/server';
 import { listWorkspacesBasic, listWorkspacesWithStats } from '@/entities/workspace/server';
 import { requireAdminServer, resolveAdminReadTenantScope } from '@/features/admin-auth/server';
-import { PAGE_ROUTES } from '@/shared/config';
+import { INTERVIEW_VISIBILITIES, PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { buttonVariants } from '@/shared/ui/button';
 import {
@@ -23,11 +23,12 @@ import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 import { AdminInterviewsList } from './AdminInterviewsList';
 
 const VALID_STATUSES = new Set(['draft', 'published', 'archived'] as const);
+const VALID_VISIBILITIES = new Set<InterviewVisibility>(INTERVIEW_VISIBILITIES);
 
 export async function AdminInterviewsPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ q?: string; status?: string; tenantId?: string }>;
+  searchParams?: Promise<{ q?: string; status?: string; visibility?: string; tenantId?: string }>;
 }) {
   const authRes = await requireAdminServer();
   if (!authRes.ok) {
@@ -44,6 +45,10 @@ export async function AdminInterviewsPage({
   const status =
     sp.status && VALID_STATUSES.has(sp.status as 'draft' | 'published' | 'archived')
       ? (sp.status as 'draft' | 'published' | 'archived')
+      : undefined;
+  const visibility =
+    sp.visibility && VALID_VISIBILITIES.has(sp.visibility as InterviewVisibility)
+      ? (sp.visibility as InterviewVisibility)
       : undefined;
   const rawTenantId = sp.tenantId?.trim() ?? '';
 
@@ -79,6 +84,7 @@ export async function AdminInterviewsPage({
     listInterviewsForAdmin(readTenantId, {
       query: query || undefined,
       status,
+      visibility,
     }),
     admin.isMasterAdmin ? listWorkspacesBasic() : Promise.resolve(undefined),
   ]);
@@ -90,7 +96,7 @@ export async function AdminInterviewsPage({
     ? 'Semua Tenant'
     : (workspaces?.find((w) => w.id === lockedTenantId)?.name ?? lockedTenantId ?? admin.tenantName);
 
-  const hasFilters = Boolean(query || status);
+  const hasFilters = Boolean(query || status || visibility);
   const resetHref = lockedTenantId
     ? `${PAGE_ROUTES.ADMIN_HOME}?tenantId=${encodeURIComponent(lockedTenantId)}`
     : isMasterAllTenants
@@ -114,7 +120,7 @@ export async function AdminInterviewsPage({
         <h1 className="text-xl font-semibold tracking-tight">Daftar Wawancara</h1>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-2">
         <AdminInterviewsFilterBar
           tenants={isMasterAllTenants ? workspaces : undefined}
           lockedTenantId={lockedTenantId}
@@ -122,10 +128,9 @@ export async function AdminInterviewsPage({
           initialTenantId={requestedTenantId}
           initialQuery={query}
           initialStatus={status ?? ''}
+          initialVisibility={visibility ?? ''}
         />
-        <div className="flex shrink-0 items-center">
-          <AdminInterviewsActionsMenu />
-        </div>
+        <AdminInterviewsActionsMenu />
       </div>
 
       {interviews.length === 0 ? (

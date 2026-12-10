@@ -151,7 +151,7 @@ export function AdminArchiveConsole({
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="shrink-0 max-md:size-11 md:size-9"
+                      className="shrink-0"
                       aria-label="Menu utilitas penyimpanan dan arsip"
                     />
                   }

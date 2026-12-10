@@ -48,7 +48,8 @@ describe('AdminInterviewsList pagination and pastel status badge', () => {
     expect(screen.getByText('Menampilkan 1-10 dari 12 wawancara')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navigasi halaman' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Survei ke-1' })).toHaveClass('after:absolute', 'after:inset-0');
-    expect(screen.getAllByRole('link', { name: 'Kelola wawancara' })).toHaveLength(10);
+    expect(screen.queryByRole('link', { name: 'Kelola wawancara' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Bagikan' })).toHaveLength(10);
     expect(screen.queryByRole('link', { name: 'Survei ke-11' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '2' }));

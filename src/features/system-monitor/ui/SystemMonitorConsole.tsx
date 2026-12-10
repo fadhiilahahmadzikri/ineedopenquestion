@@ -12,6 +12,7 @@ import {
   SearchIcon,
   ShieldCheckIcon,
   XCircleIcon,
+  XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -27,15 +28,9 @@ import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { Facet } from '@/shared/ui/facet';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 import {
@@ -48,12 +43,12 @@ import { GroqQuotaMonitorSection } from './GroqQuotaMonitorSection';
 
 type BackupStatusFilter = 'all' | 'success' | 'failed' | 'drill_failed';
 
-const BACKUP_FILTER_LABELS: Record<BackupStatusFilter, string> = {
-  all: 'Semua Riwayat',
-  success: 'Berhasil',
-  failed: 'Gagal',
-  drill_failed: 'Restore Drill Gagal',
-};
+const BACKUP_FILTER_OPTIONS: ReadonlyArray<{ value: BackupStatusFilter; label: string }> = [
+  { value: 'all', label: 'Semua Riwayat' },
+  { value: 'success', label: 'Berhasil' },
+  { value: 'failed', label: 'Gagal' },
+  { value: 'drill_failed', label: 'Restore Drill Gagal' },
+];
 
 export interface SystemMonitorQuotaSlotProps {
   storage: AudioStorageStats;
@@ -159,9 +154,10 @@ export function SystemMonitorConsole({
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="default"
           disabled={refreshing}
           onClick={() => void refreshOverview()}
+          className="h-10 max-md:h-11 max-md:w-full"
         >
           {refreshing ? (
             <Spinner className="size-3.5" />
@@ -228,7 +224,13 @@ export function SystemMonitorConsole({
               </div>
             </div>
 
-            <Button type="button" size="sm" disabled={pinging} onClick={() => void handlePingNow()}>
+            <Button
+              type="button"
+              size="default"
+              disabled={pinging}
+              onClick={() => void handlePingNow()}
+              className="h-10 max-md:h-11 max-md:w-full"
+            >
               {pinging ? <Spinner data-icon="inline-start" /> : null}
               Ping Sekarang
             </Button>
@@ -277,9 +279,10 @@ export function SystemMonitorConsole({
             </label>
             <Button
               type="button"
-              size="sm"
+              size="default"
               disabled={triggeringBackup}
               onClick={() => void handleTriggerBackupNow()}
+              className="h-10 max-md:h-11 max-md:w-full"
             >
               {triggeringBackup ? (
                 <Spinner className="size-3.5" />
@@ -302,8 +305,8 @@ export function SystemMonitorConsole({
         ) : null}
 
         {overview.backupRuns.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 px-2.5 pt-0.5 pb-1.5 sm:px-3.5">
-            <div className="relative min-w-48 flex-1 sm:max-w-xs">
+          <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1.5 sm:px-3.5">
+            <div className="relative min-w-0 flex-1">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -312,35 +315,51 @@ export function SystemMonitorConsole({
                 type="search"
                 value={backupQuery}
                 onChange={(e) => setBackupQuery(e.target.value)}
-                placeholder="Cari file backup atau Run ID…"
+                placeholder="Cari file backup atau Run ID..."
                 aria-label="Cari riwayat backup database"
-                className="pl-10"
+                className="h-10 pr-9 pl-10 max-md:h-11"
               />
+              {backupQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setBackupQuery('')}
+                  aria-label="Hapus pencarian backup"
+                  className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <XIcon className="size-4" aria-hidden="true" />
+                </button>
+              ) : null}
             </div>
 
-            <Select
-              value={backupFilter}
-              onValueChange={(value) => {
-                if (
-                  value === 'all' ||
-                  value === 'success' ||
-                  value === 'failed' ||
-                  value === 'drill_failed'
-                ) {
-                  setBackupFilter(value);
-                }
+            <Facet
+              groups={[
+                {
+                  id: 'backupStatus',
+                  label: 'Status Backup',
+                  type: 'single',
+                  value: backupFilter,
+                  options: BACKUP_FILTER_OPTIONS,
+                  onChange: (value) => {
+                    if (
+                      value === 'all' ||
+                      value === 'success' ||
+                      value === 'failed' ||
+                      value === 'drill_failed'
+                    ) {
+                      setBackupFilter(value);
+                    }
+                  },
+                },
+              ]}
+              activeCount={backupFilter === 'all' ? 0 : 1}
+              onReset={() => {
+                setBackupQuery('');
+                setBackupFilter('all');
               }}
-            >
-              <SelectTrigger className="w-44" aria-label="Filter status backup database">
-                <SelectValue>{BACKUP_FILTER_LABELS[backupFilter]}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Semua Riwayat</SelectItem>
-                <SelectItem value="success">Berhasil</SelectItem>
-                <SelectItem value="failed">Gagal</SelectItem>
-                <SelectItem value="drill_failed">Restore Drill Gagal</SelectItem>
-              </SelectContent>
-            </Select>
+              title="Filter Riwayat Backup"
+              description="Saring riwayat backup database berdasarkan status eksekusi."
+              triggerLabel="Filter status backup database"
+            />
           </div>
         ) : null}
 

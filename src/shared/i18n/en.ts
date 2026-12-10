@@ -43,6 +43,7 @@ export const enDictionary: TranslationDictionary = {
   skipQuestion: 'Skip this question',
   recording: 'Recording',
   finishAnswer: 'Finish Answer',
+  answerSavedThanks: 'Thank you for answering',
   cancel: 'Cancel',
   cancelRecordingTitle: 'Discard this recording?',
   cancelRecordingBody: 'What you just recorded will not be saved.',

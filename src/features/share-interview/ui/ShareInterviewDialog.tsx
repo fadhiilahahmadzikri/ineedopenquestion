@@ -10,11 +10,7 @@ import {
   RefreshCwIcon,
 } from 'lucide-react';
 import { SHARE_LIMITS, type InterviewVisibility } from '@/shared/config';
-import {
-  formatInterviewVisibilityLabel,
-  formatOutboxStatusLabel,
-  formatShareStatusLabel,
-} from '@/shared/i18n';
+import { formatInterviewVisibilityLabel } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -36,7 +32,10 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Spinner } from '@/shared/ui/spinner';
-import type { InterviewShareListItem } from '../model/contracts';
+import {
+  getResendCooldownLabel,
+  resolveShareDisplayStatus,
+} from '../model/contracts';
 import { useShareDialog } from '../model/use-share-dialog';
 import { EmailChipsInput } from './EmailChipsInput';
 
@@ -47,33 +46,6 @@ interface ShareInterviewDialogProps {
   interviewTitle: string;
   slug: string;
   initialVisibility: InterviewVisibility;
-}
-
-function resolveSingleRecipientStatus(item: InterviewShareListItem): {
-  label: string;
-  variant: 'squircleDestructive' | 'squircleEmerald' | 'squircleNeutral' | 'squircleSky';
-} {
-  if (item.outboxStatus === 'failed') {
-    return { label: formatOutboxStatusLabel('failed'), variant: 'squircleDestructive' };
-  }
-  if (item.status === 'accepted') {
-    return { label: formatShareStatusLabel('accepted'), variant: 'squircleEmerald' };
-  }
-  if (item.outboxStatus === 'sent' || item.outboxStatus === 'pending' || item.outboxStatus === 'sending') {
-    return { label: formatOutboxStatusLabel(item.outboxStatus), variant: 'squircleNeutral' };
-  }
-  return { label: formatShareStatusLabel(item.status), variant: 'squircleSky' };
-}
-
-function getResendCooldownLabel(resendAvailableAt: string | null): {
-  onCooldown: boolean;
-  label: string;
-} {
-  if (!resendAvailableAt) return { onCooldown: false, label: 'Kirim ulang email' };
-  const diffMs = new Date(resendAvailableAt).getTime() - Date.now();
-  if (diffMs <= 0) return { onCooldown: false, label: 'Kirim ulang email' };
-  const minutesLeft = Math.max(1, Math.ceil(diffMs / 60_000));
-  return { onCooldown: true, label: `Kirim ulang (tunggu ${minutesLeft} mnt)` };
 }
 
 export function ShareInterviewDialog({
@@ -257,7 +229,7 @@ export function ShareInterviewDialog({
 
                       <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                         {activeItems.map((item) => {
-                          const statusBadge = resolveSingleRecipientStatus(item);
+                          const statusBadge = resolveShareDisplayStatus(item);
                           const cooldown = getResendCooldownLabel(item.resendAvailableAt);
                           const isChecked = selectedShareIds.includes(item.id);
                           const isFailed = item.outboxStatus === 'failed';

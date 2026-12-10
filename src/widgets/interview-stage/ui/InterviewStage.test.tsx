@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import type { InterviewDefinition } from '@/entities/interview';
 import type { RecordedDraft } from '@/features/record-answer';
+import { RECORDING_PROGRESS_CONFIG } from '@/shared/config';
 import { InterviewStage } from './InterviewStage';
 
 const {
@@ -142,7 +143,8 @@ describe('InterviewStage background transcription and saved-answer flow', () => 
     expect(screen.getByRole('img', { name: 'Maskot pendamping pertanyaan' })).toBeInTheDocument();
   });
 
-  it('advances immediately with pending transcriptStatus when audio needs background server STT', async () => {
+  it('plays checkmark slide and thank-you choreography before advancing with pending transcriptStatus on background STT', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const onCommitAnswer = vi.fn();
     const audioBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
 
@@ -179,6 +181,27 @@ describe('InterviewStage background transcription and saved-answer flow', () => 
         degraded: null,
       });
     });
+
+    expect(document.querySelector('[data-slot="recording-progress-bar"]')).toHaveAttribute(
+      'data-phase',
+      'completing_check',
+    );
+    expect(onCommitAnswer).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECORDING_PROGRESS_CONFIG.CHECKMARK_DRAW_MS);
+    });
+
+    expect(document.querySelector('[data-slot="recording-progress-bar"]')).toHaveAttribute(
+      'data-phase',
+      'completing_message',
+    );
+    expect(screen.getByText('Terima kasih sudah menjawab')).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECORDING_PROGRESS_CONFIG.MESSAGE_HOLD_MS);
+    });
+    vi.useRealTimers();
 
     expect(onCommitAnswer).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -124,37 +124,7 @@ describe('AdminSessionsView', () => {
     expect(screen.queryByText('Budi Santoso')).not.toBeInTheDocument();
   });
 
-  it('does not show the reset filter button in lockedInterviewId mode when no search or status filter is active', () => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { staleTime: 30_000, retry: false } },
-    });
-    render(
-      <QueryClientProvider client={client}>
-        <TooltipProvider>
-          <AdminSessionsView
-            initialData={INITIAL_DATA}
-            initialParams={{ interviewId: '22222222-2222-4222-8222-222222222222' }}
-            basePath="/admin/interviews/22222222-2222-4222-8222-222222222222"
-            lockedInterviewId="22222222-2222-4222-8222-222222222222"
-            showInterviewColumn={false}
-          />
-        </TooltipProvider>
-      </QueryClientProvider>,
-    );
-
-    expect(screen.queryByRole('button', { name: 'Reset pencarian & filter' })).not.toBeInTheDocument();
-
-    const searchInput = screen.getByRole('searchbox');
-    const tableCard = document.querySelector('[data-slot="table-card"]');
-    expect(tableCard).not.toBeNull();
-    expect(tableCard?.contains(searchInput)).toBe(false);
-
-    fireEvent.change(searchInput, { target: { value: 'Budi' } });
-
-    expect(screen.getByRole('button', { name: 'Reset pencarian & filter' })).toBeInTheDocument();
-  });
-
-  it('filters sessions by date preset and requests dateFrom/dateTo query params', async () => {
+  it('moves filters inside unified Facet right sidebar, keeps Pilih Semua aligned, and supports date preset filtering', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.fn().mockImplementation(async () =>
       new Response(JSON.stringify(INITIAL_DATA), {
@@ -166,9 +136,12 @@ describe('AdminSessionsView', () => {
 
     const { container } = renderSessionsView();
     expect(container.querySelectorAll('[data-slot="skeuomorphic-shelter"]')).toHaveLength(1);
+    expect(screen.queryByText('Pilih Massal')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pilih Semua' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Filter tanggal sesi' }));
-    expect(await screen.findByRole('button', { name: 'Bulan sebelumnya' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filter jawaban masuk' }));
+    expect(await screen.findByText('Tanggal Sesi')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bulan sebelumnya' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bulan berikutnya' })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Hari Ini' }));
 
@@ -180,7 +153,7 @@ describe('AdminSessionsView', () => {
     });
   });
 
-  it('preserves lockedTenantId in queries and URL when search filters are cleared', async () => {
+  it('preserves lockedTenantId in queries and URL when search or Facet filters are reset', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.fn().mockImplementation(async () =>
       new Response(JSON.stringify(INITIAL_DATA), {
@@ -207,7 +180,7 @@ describe('AdminSessionsView', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.queryByRole('button', { name: 'Reset pencarian & filter' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hapus pencarian jawaban' })).not.toBeInTheDocument();
 
     const searchInput = screen.getByRole('searchbox');
     const tableCard = document.querySelector('[data-slot="table-card"]');
@@ -226,7 +199,18 @@ describe('AdminSessionsView', () => {
       { timeout: 1500 },
     );
 
-    await user.click(screen.getByRole('button', { name: 'Reset pencarian & filter' }));
+    await user.click(screen.getByRole('button', { name: 'Hapus pencarian jawaban' }));
+    await waitFor(
+      () => {
+        expect(window.location.search).toBe('?tenantId=org_b');
+      },
+      { timeout: 1500 },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Filter jawaban masuk' }));
+    await user.click(await screen.findByRole('radio', { name: 'Selesai' }));
+    await user.click(await screen.findByRole('button', { name: 'Reset Filter' }));
+
     await waitFor(
       () => {
         expect(window.location.search).toBe('?tenantId=org_b');

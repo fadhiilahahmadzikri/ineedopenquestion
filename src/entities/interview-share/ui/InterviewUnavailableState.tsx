@@ -30,13 +30,19 @@ export function InterviewUnavailableState() {
             <div className="flex w-full flex-col gap-2 pt-1 sm:flex-row">
               <Link
                 href={PAGE_ROUTES.SHARED}
-                className={cn(buttonVariants({ variant: 'default' }), 'w-full sm:flex-1')}
+                className={cn(
+                  buttonVariants({ variant: 'default' }),
+                  'w-full max-md:h-11 sm:flex-1',
+                )}
               >
-                Wawancara Dibagikan
+                Undangan Wawancara
               </Link>
               <Link
                 href={PAGE_ROUTES.HOME}
-                className={cn(buttonVariants({ variant: 'outline' }), 'w-full sm:flex-1')}
+                className={cn(
+                  buttonVariants({ variant: 'outline' }),
+                  'w-full max-md:h-11 sm:flex-1',
+                )}
               >
                 Ke Beranda
               </Link>
