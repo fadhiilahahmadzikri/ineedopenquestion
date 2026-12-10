@@ -11,15 +11,15 @@ const badgeVariants = cva(
         default:
           "bg-sky-500/14 text-sky-800 dark:bg-sky-500/18 dark:text-sky-300",
         secondary:
-          "bg-slate-900/7 text-slate-700 dark:bg-white/[0.08] dark:text-zinc-300",
+          "bg-foreground/[0.07] text-foreground/80 dark:bg-white/[0.08] dark:text-foreground/85",
         subtle:
-          "bg-slate-900/7 text-slate-700 dark:bg-white/[0.08] dark:text-zinc-300",
+          "bg-foreground/[0.07] text-foreground/80 dark:bg-white/[0.08] dark:text-foreground/85",
         destructive:
           "bg-rose-500/14 text-rose-800 dark:bg-rose-500/18 dark:text-rose-300",
         success:
           "bg-emerald-500/14 text-emerald-800 dark:bg-emerald-500/18 dark:text-emerald-300",
         squircleNeutral:
-          "bg-slate-900/7 text-slate-700 dark:bg-white/[0.08] dark:text-zinc-300",
+          "bg-foreground/[0.07] text-foreground/80 dark:bg-white/[0.08] dark:text-foreground/85",
         squircleSky:
           "bg-sky-500/14 text-sky-800 dark:bg-sky-500/18 dark:text-sky-300",
         squircleViolet:
@@ -31,7 +31,7 @@ const badgeVariants = cva(
         squircleDestructive:
           "bg-rose-500/14 text-rose-800 dark:bg-rose-500/18 dark:text-rose-300",
         outline:
-          "bg-slate-900/7 text-slate-700 dark:bg-white/[0.08] dark:text-zinc-300",
+          "bg-foreground/[0.07] text-foreground/80 dark:bg-white/[0.08] dark:text-foreground/85",
         ghost:
           "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
         link: "bg-transparent text-primary underline-offset-4 hover:underline",

@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Spinner } from '@/shared/ui/spinner';
 import { WaveformScrubTimeline, type TrackDecodeStatus } from './WaveformScrubTimeline';
 
@@ -84,88 +85,96 @@ export function AnswerDetailModal({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="max-h-[42dvh] overflow-y-auto rounded-xl border border-border/60 bg-muted/25 p-4">
-            <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-              {item.transcript && item.transcript.trim().length > 0 ? (
-                `“${item.transcript}”`
-              ) : item.transcriptStatus === 'pending' ? (
-                <span className="inline-flex items-center gap-2 text-muted-foreground">
-                  <Spinner className="size-3.5" aria-hidden="true" />
-                  Sedang mentranskrip audio di latar belakang…
-                </span>
-              ) : item.transcriptStatus === 'failed' ? (
-                <span className="text-amber-400">
-                  Transkripsi gagal ({item.transcriptError ?? 'stt_failed'}). Rekaman audio tetap tersimpan.
-                </span>
-              ) : isPreviouslyAnsweredRecord(item) ? (
-                <span className="text-muted-foreground">
-                  Sudah dijawab pada pertanyaan sebelumnya.
-                </span>
-              ) : (
-                <span className="text-muted-foreground">(Belum ada transkrip teks)</span>
-              )}
-            </p>
-            {item.transcriptStatus === 'failed' && item.audioPath && !item.audioArchivedAt && onRetryTranscript ? (
-              <div className="mt-3">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  loading={retryingTranscript}
-                  onClick={onRetryTranscript}
-                >
-                  {!retryingTranscript ? (
-                    <RotateCwIcon data-icon="inline-start" aria-hidden="true" />
-                  ) : null}
-                  Transkrip Ulang Audio
-                </Button>
-              </div>
-            ) : null}
-          </div>
+          <GroupedSection title="Transkrip Jawaban">
+            <GroupedList>
+              <GroupedListItem className="max-h-[42dvh] overflow-y-auto">
+                <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                  {item.transcript && item.transcript.trim().length > 0 ? (
+                    `“${item.transcript}”`
+                  ) : item.transcriptStatus === 'pending' ? (
+                    <span className="inline-flex items-center gap-2 text-muted-foreground">
+                      <Spinner className="size-3.5" aria-hidden="true" />
+                      Sedang mentranskrip audio di latar belakang…
+                    </span>
+                  ) : item.transcriptStatus === 'failed' ? (
+                    <span className="text-amber-400">
+                      Transkripsi gagal ({item.transcriptError ?? 'stt_failed'}). Rekaman audio tetap tersimpan.
+                    </span>
+                  ) : isPreviouslyAnsweredRecord(item) ? (
+                    <span className="text-muted-foreground">
+                      Sudah dijawab pada pertanyaan sebelumnya.
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">(Belum ada transkrip teks)</span>
+                  )}
+                </p>
+                {item.transcriptStatus === 'failed' && item.audioPath && !item.audioArchivedAt && onRetryTranscript ? (
+                  <div className="mt-3">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      loading={retryingTranscript}
+                      onClick={onRetryTranscript}
+                    >
+                      {!retryingTranscript ? (
+                        <RotateCwIcon data-icon="inline-start" aria-hidden="true" />
+                      ) : null}
+                      Transkrip Ulang Audio
+                    </Button>
+                  </div>
+                ) : null}
+              </GroupedListItem>
+            </GroupedList>
+          </GroupedSection>
 
           {hasAudio ? (
-            <div className="space-y-2 rounded-xl border border-border/60 bg-card p-3.5">
-              <div className="flex items-center justify-between gap-3">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={onTogglePlay}
-                  aria-label={
-                    isPlaying
-                      ? `Jeda audio modal jawaban #${item.questionNumber}`
-                      : `Putar audio modal jawaban #${item.questionNumber}`
-                  }
-                >
-                  {isPlaying ? (
-                    <PauseIcon data-icon="inline-start" aria-hidden="true" />
-                  ) : (
-                    <PlayIcon data-icon="inline-start" aria-hidden="true" />
-                  )}
-                  {isPlaying ? 'Jeda' : 'Putar'}
-                </Button>
+            <GroupedSection title="Rekaman Audio">
+              <GroupedList>
+                <GroupedListItem className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={onTogglePlay}
+                      aria-label={
+                        isPlaying
+                          ? `Jeda audio modal jawaban #${item.questionNumber}`
+                          : `Putar audio modal jawaban #${item.questionNumber}`
+                      }
+                    >
+                      {isPlaying ? (
+                        <PauseIcon data-icon="inline-start" aria-hidden="true" />
+                      ) : (
+                        <PlayIcon data-icon="inline-start" aria-hidden="true" />
+                      )}
+                      {isPlaying ? 'Jeda' : 'Putar'}
+                    </Button>
 
-                {item.audioDownloadUrl ? (
-                  <Button
-                    render={<a href={item.audioDownloadUrl} download="" />}
-                    nativeButton={false}
-                    variant="outline"
-                    size="sm"
-                  >
-                    <DownloadIcon data-icon="inline-start" aria-hidden="true" />
-                    Unduh Audio
-                  </Button>
-                ) : null}
-              </div>
+                    {item.audioDownloadUrl ? (
+                      <Button
+                        render={<a href={item.audioDownloadUrl} download="" />}
+                        nativeButton={false}
+                        variant="outline"
+                        size="sm"
+                      >
+                        <DownloadIcon data-icon="inline-start" aria-hidden="true" />
+                        Unduh Audio
+                      </Button>
+                    ) : null}
+                  </div>
 
-              <WaveformScrubTimeline
-                status={trackStatus}
-                peaks={waveformPeaks}
-                currentTime={isCurrentTrack ? currentTime : 0}
-                duration={durationSeconds}
-                onEnsureLoaded={onEnsureLoaded}
-                onSeekRatio={onSeekRatio}
-              />
-            </div>
+                  <WaveformScrubTimeline
+                    status={trackStatus}
+                    peaks={waveformPeaks}
+                    currentTime={isCurrentTrack ? currentTime : 0}
+                    duration={durationSeconds}
+                    onEnsureLoaded={onEnsureLoaded}
+                    onSeekRatio={onSeekRatio}
+                  />
+                </GroupedListItem>
+              </GroupedList>
+            </GroupedSection>
           ) : item.audioArchivedAt ? (
             <p className="text-xs text-muted-foreground">
               Rekaman suara telah dikirim ke arsip pada{' '}

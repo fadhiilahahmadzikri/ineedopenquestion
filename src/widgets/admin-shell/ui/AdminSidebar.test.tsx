@@ -141,6 +141,10 @@ describe('AdminSidebar inset shell, OrgSwitcher, and NavUser', () => {
     expect(openUserProfileMock).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: /Zikri Ahmad/i }));
+    await user.click(await screen.findByText('Pengaturan'));
+    expect(pushMock).toHaveBeenCalledWith(PAGE_ROUTES.ADMIN_SETTINGS);
+
+    await user.click(screen.getByRole('button', { name: /Zikri Ahmad/i }));
     await user.click(await screen.findByText('Keluar'));
     expect(signOutMock).toHaveBeenCalledTimes(1);
     expect(pushMock).toHaveBeenCalledWith(PAGE_ROUTES.HOME);

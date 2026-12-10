@@ -14,6 +14,9 @@ export async function adminArchiveOverviewHandler(request: NextRequest) {
     admin.value,
     request.nextUrl.searchParams.get('tenantId'),
   );
-  const overview = await getArchiveOverviewUseCase(readTenantId, admin.value.tenantId);
+  const overview = await getArchiveOverviewUseCase(
+    readTenantId,
+    readTenantId ?? admin.value.tenantId,
+  );
   return NextResponse.json(overview);
 }

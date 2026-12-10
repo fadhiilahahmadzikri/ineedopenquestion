@@ -173,6 +173,10 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
       </TooltipProvider>,
     );
 
+    expect(
+      screen.getByRole('searchbox', { name: 'Cari wawancara' }).parentElement?.className,
+    ).toContain('sm:max-w-sm');
+
     await user.click(screen.getByRole('button', { name: 'Hapus pencarian wawancara' }));
     expect(routerReplaceMock).toHaveBeenCalledWith('/admin?tenantId=org_b', { scroll: false });
 

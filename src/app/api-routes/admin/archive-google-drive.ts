@@ -5,11 +5,13 @@ import {
   beginGoogleDriveOAuthUseCase,
   completeGoogleDriveOAuthUseCase,
   GDRIVE_OAUTH_STATE_COOKIE,
+  resolveDestinationsOwnerTenantId,
 } from '@/features/archive-audio/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import {
   getRequestId,
   problemResponse,
+  resolveAdminTargetTenantId,
   requireTenantPermissionRoute,
 } from '../_lib/handler';
 
@@ -27,17 +29,31 @@ export async function adminGoogleDriveAuthHandler(request: NextRequest) {
   if (!admin.ok) return problemResponse(admin.error, requestId);
 
   const search = request.nextUrl.searchParams;
+  const reconnectDestinationId = search.get('reconnectDestinationId') ?? undefined;
+  const requestedTenantId = search.get('tenantId');
+
+  const tenantRes =
+    reconnectDestinationId && admin.value.isMasterAdmin
+      ? await resolveDestinationsOwnerTenantId([reconnectDestinationId])
+      : await resolveAdminTargetTenantId(admin.value, requestedTenantId);
+  if (!tenantRes.ok) return problemResponse(tenantRes.error, requestId);
+
+  const scopedRedirect =
+    admin.value.isMasterAdmin && Boolean(requestedTenantId?.trim() || reconnectDestinationId);
+
   const started = await beginGoogleDriveOAuthUseCase({
     requestOrigin: request.nextUrl.origin,
-    tenantId: admin.value.tenantId,
+    tenantId: tenantRes.value,
+    scopedRedirect,
     adminUserId: admin.value.userId,
     name: search.get('name') ?? undefined,
     folderName: search.get('folderName') ?? undefined,
-    reconnectDestinationId: search.get('reconnectDestinationId') ?? undefined,
+    reconnectDestinationId,
   });
 
   if (!started.ok) {
     return redirectToWebhooks(request, {
+      ...(scopedRedirect ? { tenantId: tenantRes.value } : {}),
       gdrive: 'error',
       reason: started.error.message,
     });
@@ -82,6 +98,7 @@ export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
 
   const completed = await completeGoogleDriveOAuthUseCase({
     tenantId: admin.value.tenantId,
+    isMasterAdmin: admin.value.isMasterAdmin,
     adminUserId: admin.value.userId,
     code,
     stateParam,
@@ -90,6 +107,7 @@ export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
 
   const response = completed.ok
     ? redirectToWebhooks(request, {
+        ...(completed.value.scopedRedirect ? { tenantId: completed.value.tenantId } : {}),
         gdrive: 'connected',
         name: completed.value.destinationName,
       })

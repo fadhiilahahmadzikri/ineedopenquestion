@@ -15,6 +15,7 @@ import {
   DrawerTitle,
 } from '@/shared/ui/drawer';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
@@ -122,9 +123,9 @@ export function FlowchartNodeDrawer({
       swipeDirection="down"
       showSwipeHandle
     >
-      <DrawerContent className="mx-auto w-full max-w-xl rounded-t-2xl border-x">
+      <DrawerContent className="mx-auto w-full max-w-xl rounded-t-2xl border-x bg-background/95">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <DrawerHeader className="border-b border-border/60 pb-3">
+          <DrawerHeader className="border-b border-border/60 bg-card px-4 pt-3 pb-3.5 sm:px-5">
             <div className="flex items-center gap-3">
               <SkeuomorphicShelter size="md" tone={mode === 'binary' ? 'warning' : 'sky'}>
                 {orderNumber}
@@ -134,134 +135,141 @@ export function FlowchartNodeDrawer({
                   <DrawerTitle>Edit Node Pertanyaan</DrawerTitle>
                   <Badge variant="squircleNeutral">Otomatis · {question.id}</Badge>
                 </div>
-                <DrawerDescription className="text-xs">
+                <DrawerDescription className="text-xs leading-4 tracking-[0.01em]">
                   Isi teks, mode jawaban, dan audio. Sambungkan panah langsung di kanvas.
                 </DrawerDescription>
               </div>
             </div>
           </DrawerHeader>
 
-          <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
-            <Field data-invalid={Boolean(promptError)}>
-              <FieldLabel htmlFor={`new-node-prompt-${question.id}`}>Teks Pertanyaan</FieldLabel>
-              <Textarea
-                id={`new-node-prompt-${question.id}`}
-                rows={3}
-                autoFocus
-                placeholder="Contoh: Bagaimana pengalaman Anda selama proses pendaftaran?"
-                value={prompt}
-                aria-invalid={Boolean(promptError) || undefined}
-                onChange={(ev) => {
-                  setPrompt(ev.target.value);
-                  if (promptError) setPromptError(null);
-                }}
-              />
-              <FieldError errors={promptError ? [{ message: promptError }] : undefined} />
-            </Field>
+          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+            <GroupedSection title="Pertanyaan & Mode Jawaban">
+              <GroupedList>
+                <GroupedListItem className="space-y-4">
+                  <Field data-invalid={Boolean(promptError)}>
+                    <FieldLabel htmlFor={`new-node-prompt-${question.id}`}>Teks Pertanyaan</FieldLabel>
+                    <Textarea
+                      id={`new-node-prompt-${question.id}`}
+                      rows={3}
+                      autoFocus
+                      placeholder="Contoh: Bagaimana pengalaman Anda selama proses pendaftaran?"
+                      value={prompt}
+                      aria-invalid={Boolean(promptError) || undefined}
+                      onChange={(ev) => {
+                        setPrompt(ev.target.value);
+                        if (promptError) setPromptError(null);
+                      }}
+                    />
+                    <FieldError errors={promptError ? [{ message: promptError }] : undefined} />
+                  </Field>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                aria-pressed={mode === 'open'}
-                onClick={() => setMode('open')}
-                className={cn(
-                  'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors',
-                  mode === 'open'
-                    ? 'border-sky-500/60 bg-sky-500/12 text-foreground'
-                    : 'border-border/70 bg-card text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <MicIcon className="size-3.5" aria-hidden="true" />
-                Pertanyaan Suara
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === 'binary'}
-                onClick={() => setMode('binary')}
-                className={cn(
-                  'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors',
-                  mode === 'binary'
-                    ? 'border-amber-500/60 bg-amber-500/12 text-foreground'
-                    : 'border-border/70 bg-card text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <GitBranchIcon className="size-3.5" aria-hidden="true" />
-                Pertanyaan Pilihan
-              </button>
-            </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={mode === 'open'}
+                      onClick={() => setMode('open')}
+                      className={cn(
+                        'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[0.375rem] px-3 text-xs font-medium ring-1 transition-[box-shadow,background-image,color]',
+                        mode === 'open'
+                          ? '[background-image:var(--btn-primary-bg)] text-primary-foreground ring-primary/60 shadow-[var(--shadow-clerk-btn-primary)]'
+                          : '[background-image:var(--btn-outline-bg)] text-muted-foreground ring-border/75 shadow-[var(--shadow-clerk-btn-secondary)] hover:text-foreground',
+                      )}
+                    >
+                      <MicIcon className="size-3.5" aria-hidden="true" />
+                      Pertanyaan Suara
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={mode === 'binary'}
+                      onClick={() => setMode('binary')}
+                      className={cn(
+                        'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[0.375rem] px-3 text-xs font-medium ring-1 transition-[box-shadow,background-image,color]',
+                        mode === 'binary'
+                          ? '[background-image:var(--btn-primary-bg)] text-primary-foreground ring-primary/60 shadow-[var(--shadow-clerk-btn-primary)]'
+                          : '[background-image:var(--btn-outline-bg)] text-muted-foreground ring-border/75 shadow-[var(--shadow-clerk-btn-secondary)] hover:text-foreground',
+                      )}
+                    >
+                      <GitBranchIcon className="size-3.5" aria-hidden="true" />
+                      Pertanyaan Pilihan
+                    </button>
+                  </div>
+                </GroupedListItem>
 
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5">
-              <div>
-                <p className="text-xs font-medium text-foreground">Butuh Audio Pertanyaan?</p>
-                <p className="text-[11px] text-muted-foreground">
-                  Lampirkan audio narasi pertanyaan jika tersedia.
-                </p>
-              </div>
-              <Switch
-                checked={needsAudio}
-                onCheckedChange={setNeedsAudio}
-                aria-label="Aktifkan audio pertanyaan"
-              />
-            </div>
+                <GroupedListItem interactive className="flex items-center justify-between gap-4">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-medium text-foreground">Butuh Audio Pertanyaan?</p>
+                    <p className="text-xs leading-4 tracking-[0.01em] text-muted-foreground">
+                      Lampirkan audio narasi pertanyaan jika tersedia.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={needsAudio}
+                    onCheckedChange={setNeedsAudio}
+                    aria-label="Aktifkan audio pertanyaan"
+                  />
+                </GroupedListItem>
 
-            {mode === 'open' && skepticismMode === 'per_question' ? (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5">
-                <div>
-                  <p className="text-xs font-medium text-foreground">
-                    Cek apakah sudah dijawab sebelumnya
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar.
-                  </p>
-                </div>
-                <Switch
-                  checked={skepticismEnabled}
-                  onCheckedChange={setSkepticismEnabled}
-                  aria-label="Aktifkan cek jawaban sebelumnya pada node ini"
-                />
-              </div>
-            ) : null}
+                {mode === 'open' && skepticismMode === 'per_question' ? (
+                  <GroupedListItem interactive className="flex items-center justify-between gap-4">
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-sm font-medium text-foreground">
+                        Cek apakah sudah dijawab sebelumnya
+                      </p>
+                      <p className="text-xs leading-4 tracking-[0.01em] text-muted-foreground">
+                        Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={skepticismEnabled}
+                      onCheckedChange={setSkepticismEnabled}
+                      aria-label="Aktifkan cek jawaban sebelumnya pada node ini"
+                    />
+                  </GroupedListItem>
+                ) : null}
 
-            {needsAudio ? (
-              <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5">
-                <QuestionAudioField
-                  interviewId={interviewId}
-                  locale={locale}
-                  questionId={question.id}
-                  questionPrompt={prompt}
-                  value={audioUrl}
-                  srtValue={audioSrt}
-                  cacheKeyValue={audioCacheKey}
-                  onChange={setAudioUrl}
-                  onSrtGenerated={(next) => {
-                    setAudioSrt(next.srt);
-                    if (next.cacheKey) setAudioCacheKey(next.cacheKey);
-                  }}
-                  onSrtChange={setAudioSrt}
-                />
-              </div>
-            ) : null}
+                {needsAudio ? (
+                  <GroupedListItem>
+                    <QuestionAudioField
+                      interviewId={interviewId}
+                      locale={locale}
+                      questionId={question.id}
+                      questionPrompt={prompt}
+                      value={audioUrl}
+                      srtValue={audioSrt}
+                      cacheKeyValue={audioCacheKey}
+                      onChange={setAudioUrl}
+                      onSrtGenerated={(next) => {
+                        setAudioSrt(next.srt);
+                        if (next.cacheKey) setAudioCacheKey(next.cacheKey);
+                      }}
+                      onSrtChange={setAudioSrt}
+                    />
+                  </GroupedListItem>
+                ) : null}
+              </GroupedList>
+            </GroupedSection>
 
             {mode === 'binary' ? (
-              <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5">
-                <p className="mb-2.5 text-xs font-medium text-muted-foreground">
-                  Pesan &amp; Pilihan Percabangan
-                </p>
-                <DecisionBranchEditor
-                  question={syntheticBinary}
-                  allQuestions={existingQuestions}
-                  showTargetSelectors={false}
-                  targetLabel={(tid) => formatQuestionTargetLabel(existingQuestions, tid)}
-                  onPatch={(patch) => {
-                    if (patch.positiveLabel !== undefined) setPositiveLabel(patch.positiveLabel);
-                    if (patch.negativeLabel !== undefined) setNegativeLabel(patch.negativeLabel);
-                  }}
-                />
-              </div>
+              <GroupedSection title="Pesan & Pilihan Percabangan">
+                <GroupedList>
+                  <GroupedListItem>
+                    <DecisionBranchEditor
+                      question={syntheticBinary}
+                      allQuestions={existingQuestions}
+                      showTargetSelectors={false}
+                      targetLabel={(tid) => formatQuestionTargetLabel(existingQuestions, tid)}
+                      onPatch={(patch) => {
+                        if (patch.positiveLabel !== undefined) setPositiveLabel(patch.positiveLabel);
+                        if (patch.negativeLabel !== undefined) setNegativeLabel(patch.negativeLabel);
+                      }}
+                    />
+                  </GroupedListItem>
+                </GroupedList>
+              </GroupedSection>
             ) : null}
           </div>
 
-          <DrawerFooter className="flex-row items-center justify-end gap-2 border-t border-border/60 pt-3">
+          <DrawerFooter className="flex-row items-center justify-end gap-2 border-t border-border/60 bg-card px-4 py-3 sm:px-5">
             <Button type="button" variant="outline" onClick={onDismiss}>
               Tutup
             </Button>

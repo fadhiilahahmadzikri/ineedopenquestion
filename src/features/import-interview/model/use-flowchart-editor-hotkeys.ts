@@ -50,6 +50,7 @@ interface UseFlowchartEditorHotkeysOptions {
   history: FlowchartHistoryController;
   viewModes: FlowchartViewModesController;
   onSaveToForm: () => void;
+  onToggleSearch?: () => void;
   clearContextMenu: () => void;
   setTransitionMode: (mode: FlowchartPositionTransitionMode) => void;
   interactionsLocked: boolean;
@@ -80,6 +81,7 @@ export function useFlowchartEditorHotkeys({
   history,
   viewModes,
   onSaveToForm,
+  onToggleSearch,
   clearContextMenu,
   setTransitionMode,
   interactionsLocked,
@@ -105,6 +107,7 @@ export function useFlowchartEditorHotkeys({
     history,
     viewModes,
     onSaveToForm,
+    onToggleSearch,
     clearContextMenu,
     setTransitionMode,
     openCheatSheet,
@@ -297,6 +300,9 @@ export function useFlowchartEditorHotkeys({
       openShortcuts: () => {
         latestRef.current.openCheatSheet();
       },
+      openSearch: () => {
+        latestRef.current.onToggleSearch?.();
+      },
     }),
     [],
   );
@@ -316,6 +322,10 @@ export function useFlowchartEditorHotkeys({
 
   useHotkey(APP_HOTKEYS['flowchart.save'], () => editorApi.save?.(), {
     enabled: canvasActive,
+  });
+  useHotkey(APP_HOTKEYS['flowchart.search'], () => editorApi.openSearch?.(), {
+    enabled: canvasActive,
+    preventDefault: true,
   });
   useHotkey(APP_HOTKEYS['flowchart.undo'], () => editorApi.undo(), {
     enabled: canvasActive,

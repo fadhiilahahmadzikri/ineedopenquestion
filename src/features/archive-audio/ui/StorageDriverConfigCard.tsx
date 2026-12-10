@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { AlertTriangleIcon, CheckCircle2Icon, SaveIcon } from 'lucide-react';
+import { AlertTriangleIcon, SaveIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiHttpError, type StorageProviderId } from '@/shared/api';
 import { ARCHIVE_BRAND_LOGOS } from '@/shared/config';
@@ -10,7 +10,10 @@ import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import {
+  GroupedSection,
+  GroupedSectionSlot,
+} from '@/shared/ui/grouped-list';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
@@ -82,104 +85,92 @@ export function StorageDriverConfigCard({
   return (
     <GroupedSection
       title="Driver Penyimpanan Aktif"
-      description="Pilih tujuan penyimpanan untuk unggahan rekaman suara dan foto selfie baru. File lama tetap dibuka melalui identitas penyedia masing-masing."
-      action={
-        config ? (
-          <Badge variant="outline" className="text-xs">
-            Aktif: {PROVIDER_META[config.activeProvider].title}
-          </Badge>
-        ) : null
-      }
+      description="Tujuan penyimpanan rekaman dan foto baru. File lama tetap bisa dibuka."
     >
-      <GroupedList>
-        <GroupedListItem className="space-y-4">
-          {loadError ? (
-            <Alert variant="destructive">
-              <AlertTriangleIcon aria-hidden="true" />
-              <AlertDescription className="text-xs">{loadError}</AlertDescription>
-            </Alert>
-          ) : null}
+      {loadError ? (
+        <GroupedSectionSlot>
+          <Alert variant="destructive">
+            <AlertTriangleIcon aria-hidden="true" />
+            <AlertDescription className="text-xs">{loadError}</AlertDescription>
+          </Alert>
+        </GroupedSectionSlot>
+      ) : null}
 
-          {config?.configError ? (
-            <Alert variant="destructive">
-              <AlertTriangleIcon aria-hidden="true" />
-              <AlertDescription className="text-xs">{config.configError}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          {config ? (
-            <div
-              role="radiogroup"
-              aria-label="Pilih driver penyimpanan aktif"
-              className="grid gap-3 md:grid-cols-2"
-            >
-              {config.providers.map((status) => {
-                const meta = PROVIDER_META[status.id];
-                const isSelected = selected === status.id;
-                const isCurrentActive = config.activeProvider === status.id;
-
-                return (
-                  <button
-                    key={status.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    disabled={saving}
-                    onClick={() => setDraftSelection(status.id)}
-                    className={cn(
-                      'flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors',
-                      isSelected
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                        : 'border-border/70 bg-background/40 hover:bg-muted/30',
-                      !status.configured && 'opacity-80',
-                    )}
-                  >
-                    <SkeuomorphicShelter size="md">
-                      <Image
-                        src={meta.logoSrc}
-                        alt=""
-                        width={20}
-                        height={20}
-                        unoptimized
-                        aria-hidden="true"
-                        className="size-5"
-                      />
-                    </SkeuomorphicShelter>
-
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-foreground">{meta.title}</span>
-                        <Badge
-                          variant={isCurrentActive ? 'default' : 'secondary'}
-                          className="text-[11px]"
-                        >
-                          {isCurrentActive ? 'Aktif' : meta.badgeLabel}
-                        </Badge>
-                      </div>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {meta.subtitle}
-                      </p>
-                      {status.configured ? (
-                        <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-500">
-                          <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
-                          Kredensial server siap
-                        </p>
-                      ) : (
-                        <p className="text-[11px] text-destructive">
-                          Belum siap (missing: {status.missingKeys.join(', ')})
-                        </p>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-        </GroupedListItem>
-      </GroupedList>
+      {config?.configError ? (
+        <GroupedSectionSlot>
+          <Alert variant="destructive">
+            <AlertTriangleIcon aria-hidden="true" />
+            <AlertDescription className="text-xs">{config.configError}</AlertDescription>
+          </Alert>
+        </GroupedSectionSlot>
+      ) : null}
 
       {config ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-3.5">
+        <div
+          role="radiogroup"
+          aria-label="Pilih driver penyimpanan aktif"
+          className="grid gap-1.5 md:grid-cols-2"
+        >
+          {config.providers.map((status) => {
+            const meta = PROVIDER_META[status.id];
+            const isSelected = selected === status.id;
+            const isCurrentActive = config.activeProvider === status.id;
+
+            return (
+              <button
+                key={status.id}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                disabled={saving}
+                onClick={() => setDraftSelection(status.id)}
+                className={cn(
+                  'flex w-full cursor-pointer items-start gap-3 rounded-xl bg-card px-(--section-card-px) py-3.5 text-left ring-1 shadow-[var(--shadow-clerk-card)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  isSelected
+                    ? 'ring-primary/45'
+                    : 'ring-border/75 hover:bg-surface-row-hover',
+                  !status.configured && 'opacity-80',
+                )}
+              >
+                <SkeuomorphicShelter size="sm">
+                  <Image
+                    src={meta.logoSrc}
+                    alt=""
+                    width={18}
+                    height={18}
+                    unoptimized
+                    aria-hidden="true"
+                    className="size-[18px]"
+                  />
+                </SkeuomorphicShelter>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-semibold text-foreground">{meta.title}</span>
+                    <Badge
+                      variant={isCurrentActive ? 'default' : 'secondary'}
+                      className="text-[11px]"
+                    >
+                      {isCurrentActive ? 'Aktif' : meta.badgeLabel}
+                    </Badge>
+                  </div>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {meta.subtitle}
+                  </p>
+                  {!status.configured ? (
+                    <p className="text-[11px] text-destructive">
+                      Belum siap (missing: {status.missingKeys.join(', ')})
+                    </p>
+                  ) : null}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {config ? (
+        <GroupedSectionSlot className="flex flex-wrap items-center justify-between gap-2 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs text-muted-foreground">
               {config.updatedAt
@@ -196,7 +187,7 @@ export function StorageDriverConfigCard({
             )}
             Simpan Konfigurasi
           </Button>
-        </div>
+        </GroupedSectionSlot>
       ) : null}
     </GroupedSection>
   );

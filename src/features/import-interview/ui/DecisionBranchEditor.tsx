@@ -95,7 +95,7 @@ export function DecisionBranchEditor({
       </Field>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-3 rounded-xl bg-muted/35 p-3.5">
+        <div className="flex flex-col gap-3 rounded-xl bg-surface-tray p-4 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
           <Field data-invalid={Boolean(posLabelError)}>
             <FieldLabel htmlFor={`pos-label-${question.id}`}>Tombol Pilihan 1 (Pro / Ya)</FieldLabel>
             <Input
@@ -141,7 +141,7 @@ export function DecisionBranchEditor({
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-3 rounded-xl bg-muted/35 p-3.5">
+        <div className="flex flex-col gap-3 rounded-xl bg-surface-tray p-4 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
           <Field data-invalid={Boolean(negLabelError)}>
             <FieldLabel htmlFor={`neg-label-${question.id}`}>Tombol Pilihan 2 (Kontra / Tidak)</FieldLabel>
             <Input

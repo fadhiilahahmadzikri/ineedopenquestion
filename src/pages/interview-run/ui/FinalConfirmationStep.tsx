@@ -13,7 +13,7 @@ import { CompleteInterviewButton } from '@/features/complete-interview';
 import { useT } from '@/shared/i18n';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent } from '@/shared/ui/card';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { ShimmerImage } from '@/shared/ui/shimmer-image';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
@@ -112,18 +112,18 @@ export function FinalConfirmationStep({
         </Alert>
       ) : null}
 
-      <Card className="border-border/70">
-        <CardContent className="flex flex-col gap-3.5 p-4 sm:p-5">
-          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5">
+      <GroupedSection>
+        <GroupedList>
+          <GroupedListItem className="flex items-center gap-3 py-3">
             <SkeuomorphicShelter size="sm" tone="success">
               <CheckCircle2Icon className="size-4" aria-hidden="true" />
             </SkeuomorphicShelter>
             <span className="text-sm font-medium text-foreground">
               {t.finalConfirmAnswersCount(answerCount)}
             </span>
-          </div>
+          </GroupedListItem>
 
-          <div className="space-y-3 rounded-xl border border-border/60 bg-muted/10 p-3.5">
+          <GroupedListItem className="space-y-3 py-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-3">
                 <SkeuomorphicShelter size="sm" tone={hasSelfie ? 'success' : 'neutral'}>
@@ -179,9 +179,9 @@ export function FinalConfirmationStep({
                 <span>{t.selfieSyncPending}</span>
               </p>
             ) : null}
-          </div>
-        </CardContent>
-      </Card>
+          </GroupedListItem>
+        </GroupedList>
+      </GroupedSection>
 
       <div className="mt-auto flex flex-col gap-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <CompleteInterviewButton

@@ -155,7 +155,7 @@ export function AdminWebhooksSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Memuat integrasi webhook"
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-4 md:pt-6"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
     >
       <AdminPageHeaderSkeleton fullWidthMobileAction />
       <GroupedSection>
@@ -190,7 +190,7 @@ export function AdminSocialsSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Memuat tautan sosial media"
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-4 md:pt-6"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
     >
       <AdminPageHeaderSkeleton
         actionSlot={<Skeleton className="hidden h-10 w-36 rounded-xl md:block" />}
@@ -212,6 +212,36 @@ export function AdminSocialsSkeleton() {
               </div>
             </GroupedListItem>
           ))}
+        </GroupedList>
+      </GroupedSection>
+    </div>
+  );
+}
+
+export function AdminSettingsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Memuat halaman pengaturan"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
+    >
+      <AdminPageHeaderSkeleton />
+      <GroupedSection>
+        <GroupedList>
+          <GroupedListItem className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-1 items-center gap-3.5">
+              <Skeleton className="h-11 w-[72px] shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-3.5 w-72 max-w-full" />
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <Skeleton className="h-5 w-8 rounded-full" />
+              <Skeleton className="h-9 w-36 rounded-xl" />
+            </div>
+          </GroupedListItem>
         </GroupedList>
       </GroupedSection>
     </div>

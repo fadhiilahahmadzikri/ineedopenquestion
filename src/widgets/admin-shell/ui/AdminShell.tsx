@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { AdminLivePresenceProvider } from '@/entities/session';
 import { WebhookBackupProvider } from '@/features/archive-audio';
+import { DashboardDitherLayer } from '@/features/customize-background';
 import { ExportJobsProvider, ExportJobsTray } from '@/features/export-responses';
 import type { HotkeyPlatform } from '@/shared/hotkeys/platform';
 import { Separator } from '@/shared/ui/separator';
@@ -53,9 +54,10 @@ export function AdminShell({
                   <SidebarInset
                     id="main-content"
                     tabIndex={-1}
-                    className="min-h-0 min-w-0 overflow-hidden outline-none md:ring-1 md:ring-foreground/10 md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0.5"
+                    className="relative min-h-0 min-w-0 overflow-hidden outline-none md:ring-1 md:ring-foreground/10 md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0.5"
                   >
-                    <header className="flex h-14 shrink-0 items-center gap-3 bg-background px-4 md:px-6">
+                    <DashboardDitherLayer />
+                    <header className="relative z-10 flex h-14 shrink-0 items-center gap-3 bg-background/80 px-4 backdrop-blur-md md:px-6">
                       <SidebarToggle />
                       <Separator
                         orientation="vertical"
@@ -65,7 +67,7 @@ export function AdminShell({
                     </header>
                     <div
                       data-slot="page-scroller"
-                      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-0 pb-4 md:px-6 md:pb-6"
+                      className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-0 pb-4 md:px-6 md:pb-6"
                     >
                       {children}
                     </div>

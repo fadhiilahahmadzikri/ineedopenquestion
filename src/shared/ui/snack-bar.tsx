@@ -65,17 +65,17 @@ export function SnackBar({
 }
 
 const snackBarActionVariants = cva(
-  "relative inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "relative inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[0.375rem] text-sm font-medium whitespace-nowrap transition-[transform,box-shadow,background-image,color,opacity] outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         primary:
-          'bg-primary px-4 text-primary-foreground shadow-[var(--shadow-clerk-btn-primary)] hover:bg-primary/90',
+          'bg-primary [background-image:var(--btn-primary-bg)] px-4 text-primary-foreground shadow-[var(--shadow-clerk-btn-primary)] hover:[background-image:var(--btn-primary-bg-hover)] active:[box-shadow:var(--shadow-clerk-btn-primary-active)]',
         secondary:
-          'min-w-11 border border-border/70 bg-background/85 px-3 text-foreground shadow-xs hover:bg-muted dark:bg-white/[0.05] dark:hover:bg-white/[0.1]',
-        nav: 'min-w-11 bg-muted/65 px-2.5 text-foreground hover:bg-muted dark:bg-white/[0.06] dark:hover:bg-white/[0.12]',
+          'min-w-11 bg-input-surface [background-image:var(--btn-outline-bg)] px-3 text-foreground shadow-[var(--shadow-clerk-btn-secondary)] hover:[background-image:var(--btn-outline-bg-hover)] active:[box-shadow:var(--shadow-clerk-btn-secondary-active)]',
+        nav: 'min-w-11 bg-secondary [background-image:var(--btn-secondary-bg)] px-2.5 text-secondary-foreground shadow-[var(--shadow-clerk-btn-secondary)] hover:[background-image:var(--btn-secondary-bg-hover)] active:[box-shadow:var(--shadow-clerk-btn-secondary-active)]',
         destructive:
-          'min-w-11 bg-destructive/14 px-3 text-destructive hover:bg-destructive/22 dark:bg-destructive/22 dark:hover:bg-destructive/32',
+          'min-w-11 [background-image:var(--btn-destructive-bg)] px-3 text-destructive shadow-[var(--shadow-clerk-btn-secondary)] hover:[background-image:var(--btn-destructive-bg-hover)] active:[box-shadow:var(--shadow-clerk-btn-secondary-active)]',
       },
       fill: {
         true: 'min-w-0 flex-1',

@@ -8,6 +8,7 @@ import {
   ClipboardListIcon,
   MessageSquareTextIcon,
   SearchIcon,
+  WebhookIcon,
   XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -176,7 +177,7 @@ export function TenantsManagementConsole({
       </div>
 
       <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
           <SearchIcon
             className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
@@ -300,6 +301,20 @@ export function TenantsManagementConsole({
                     >
                       <MessageSquareTextIcon data-icon="inline-start" />
                       Jawaban
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="default"
+                      className="h-10 max-md:h-11 max-sm:flex-1"
+                      render={
+                        <Link
+                          href={`${PAGE_ROUTES.ADMIN_WEBHOOKS}?tenantId=${encodeURIComponent(item.id)}`}
+                        />
+                      }
+                      nativeButton={false}
+                    >
+                      <WebhookIcon data-icon="inline-start" />
+                      Webhook
                     </Button>
                     {isSuspended ? (
                       <Button

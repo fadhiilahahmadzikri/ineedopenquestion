@@ -118,7 +118,7 @@ export function JsonPatchDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent flush className="max-h-[88vh] sm:max-w-2xl">
-        <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
+        <DialogHeader className="border-b border-border/60 px-4 py-3.5 pr-12 sm:px-5 sm:py-4">
           <DialogTitle className="text-base">Ekspor Selektif &amp; Patch JSON Parsial</DialogTitle>
           <DialogDescription>
             Ambil field tertentu saja tanpa payload membengkak, atau sisipkan patch per ID
@@ -127,14 +127,14 @@ export function JsonPatchDialog({
         </DialogHeader>
 
         <Tabs defaultValue="export" className="flex min-h-0 flex-1 flex-col">
-          <div className="border-b border-border/50 px-5 py-2.5">
+          <div className="border-b border-border/50 px-4 py-2.5 sm:px-5">
             <TabsList>
               <TabsTrigger value="export">Ekspor Per Field</TabsTrigger>
               <TabsTrigger value="import">Terapkan Patch JSON</TabsTrigger>
             </TabsList>
           </div>
 
-          <TabsContent value="export" className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <TabsContent value="export" className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-xs text-muted-foreground">Preset cepat:</span>
               <Button
@@ -171,7 +171,7 @@ export function JsonPatchDialog({
               </Button>
             </div>
 
-            <div className="grid gap-2 rounded-xl border border-border/60 bg-muted/20 p-3 sm:grid-cols-2">
+            <div className="grid gap-2 rounded-xl bg-surface-tray p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] sm:grid-cols-2">
               {ALL_EXPORT_FIELDS.map((key) => (
                 <label
                   key={key}
@@ -220,7 +220,7 @@ export function JsonPatchDialog({
             </div>
           </TabsContent>
 
-          <TabsContent value="import" className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <TabsContent value="import" className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
                 Format: objek <code className="font-mono">{'{ interview?, questions? }'}</code> atau

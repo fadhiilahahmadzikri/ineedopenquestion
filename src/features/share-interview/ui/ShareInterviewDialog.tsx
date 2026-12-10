@@ -31,6 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
+import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Spinner } from '@/shared/ui/spinner';
 import {
   getResendCooldownLabel,
@@ -115,7 +116,7 @@ export function ShareInterviewDialog({
     <>
       <Dialog open={open} onOpenChange={handleDialogOpenChange}>
         <DialogContent className="sm:max-w-lg">
-          <DialogHeader className="pr-8">
+          <DialogHeader className="pr-10">
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle>Bagikan Wawancara</DialogTitle>
               <Badge
@@ -128,24 +129,24 @@ export function ShareInterviewDialog({
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-surface-tray p-1.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
               <button
                 type="button"
                 aria-pressed={currentVisibility === 'public'}
                 disabled={updatingVisibility}
                 onClick={() => void handleVisibilityChange('public')}
                 className={cn(
-                  'flex cursor-pointer flex-col items-start gap-1 rounded-xl p-3 text-left ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
+                  'flex cursor-pointer flex-col items-start gap-1 rounded-[0.5rem] p-3 text-left transition-[box-shadow,background-color,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
                   currentVisibility === 'public'
-                    ? 'bg-muted/70 text-foreground ring-ring/60'
-                    : 'bg-background/40 text-muted-foreground ring-border/70 hover:bg-muted/40',
+                    ? 'bg-card text-foreground ring-1 ring-ring/55 shadow-[var(--shadow-clerk-card)]'
+                    : 'bg-transparent text-muted-foreground hover:bg-card/50 hover:text-foreground',
                 )}
               >
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <GlobeIcon className="size-3.5" aria-hidden="true" />
                   Publik
                 </span>
-                <span className="text-[11px] leading-snug text-muted-foreground">
+                <span className="text-xs leading-4 tracking-[0.01em] text-muted-foreground">
                   Siapa saja dengan tautan
                 </span>
               </button>
@@ -156,17 +157,17 @@ export function ShareInterviewDialog({
                 disabled={updatingVisibility}
                 onClick={() => void handleVisibilityChange('private')}
                 className={cn(
-                  'flex cursor-pointer flex-col items-start gap-1 rounded-xl p-3 text-left ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
+                  'flex cursor-pointer flex-col items-start gap-1 rounded-[0.5rem] p-3 text-left transition-[box-shadow,background-color,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed',
                   currentVisibility === 'private'
-                    ? 'bg-muted/70 text-foreground ring-ring/60'
-                    : 'bg-background/40 text-muted-foreground ring-border/70 hover:bg-muted/40',
+                    ? 'bg-card text-foreground ring-1 ring-ring/55 shadow-[var(--shadow-clerk-card)]'
+                    : 'bg-transparent text-muted-foreground hover:bg-card/50 hover:text-foreground',
                 )}
               >
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <LockIcon className="size-3.5" aria-hidden="true" />
                   Privat
                 </span>
-                <span className="text-[11px] leading-snug text-muted-foreground">
+                <span className="text-xs leading-4 tracking-[0.01em] text-muted-foreground">
                   Hanya email yang diundang
                 </span>
               </button>
@@ -184,13 +185,10 @@ export function ShareInterviewDialog({
               ) : (
                 <div className="space-y-4">
                   {activeItems.length > 0 ? (
-                    <div className="space-y-2">
-                      <div className="flex min-h-8 items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-foreground">
-                          Penerima Aktif ({activeItems.length})
-                        </span>
-
-                        {canBulkSelect ? (
+                    <GroupedSection
+                      title={`Penerima Aktif (${activeItems.length})`}
+                      action={
+                        canBulkSelect ? (
                           effectiveSelectionMode ? (
                             <div className="flex items-center gap-1.5">
                               <Button
@@ -224,10 +222,10 @@ export function ShareInterviewDialog({
                               Pilih
                             </Button>
                           )
-                        ) : null}
-                      </div>
-
-                      <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                        ) : undefined
+                      }
+                    >
+                      <GroupedList className="max-h-56 overflow-y-auto">
                         {activeItems.map((item) => {
                           const statusBadge = resolveShareDisplayStatus(item);
                           const cooldown = getResendCooldownLabel(item.resendAvailableAt);
@@ -235,9 +233,9 @@ export function ShareInterviewDialog({
                           const isFailed = item.outboxStatus === 'failed';
 
                           return (
-                            <div
+                            <GroupedListItem
                               key={item.id}
-                              className="flex items-center justify-between gap-3 rounded-xl bg-muted/25 px-3 py-2.5 ring-1 ring-border/60"
+                              className="flex items-center justify-between gap-3 py-2.5 sm:py-3"
                             >
                               <div className="flex min-w-0 items-center gap-2.5">
                                 {effectiveSelectionMode ? (
@@ -319,11 +317,11 @@ export function ShareInterviewDialog({
                                   </DropdownMenu>
                                 </div>
                               ) : null}
-                            </div>
+                            </GroupedListItem>
                           );
                         })}
-                      </div>
-                    </div>
+                      </GroupedList>
+                    </GroupedSection>
                   ) : null}
 
                   {showComposer ? (

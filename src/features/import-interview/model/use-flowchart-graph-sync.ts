@@ -1,6 +1,10 @@
 'use client';
 
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
+import type { FlowchartEdgePattern, FlowchartOrientation } from '@/entities/interview';
+import type { FlowchartNodeViewMode } from '@/shared/hotkeys';
+import type { InterviewBuilderDraft } from './builder';
+import { computeBranchPathIsolation, type FlowchartDiffResult } from './flowchart-diff';
 import {
   decorateFlowchartEdges,
   decorateFlowchartNodes,
@@ -8,6 +12,7 @@ import {
   mergeFlowchartNodesState,
 } from './flowchart-workspace-decorations';
 import type { FlowchartEdge, FlowchartNode } from './interview-flowchart';
+import type { FlowItState } from './use-flowchart-flow-it';
 
 type NodeDecorationOptions = Parameters<typeof decorateFlowchartNodes>[1];
 type EdgeDecorationOptions = Parameters<typeof decorateFlowchartEdges>[1];
@@ -64,4 +69,170 @@ export function useFlowchartGraphSync(params: {
     latestEdgeDecoRef.current = edgeDecorationOptions;
     setEdges((prev) => decorateFlowchartEdges(prev, edgeDecorationOptions));
   }, [edgeDecorationOptions, setEdges]);
+}
+
+interface UseFlowchartDecoratedGraphSyncParams {
+  nodes: readonly FlowchartNode[];
+  edges: readonly FlowchartEdge[];
+  targetNodes: readonly FlowchartNode[];
+  targetEdges: readonly FlowchartEdge[];
+  tweenedPositions: Readonly<Record<string, { x: number; y: number }>>;
+  pendingSelectedIdsRef: { current: Set<string> | null };
+  displayedDraft: InterviewBuilderDraft;
+  branchHoverEdgeId: string | null;
+  edgeHoverEdgeId: string | null;
+  dropTargetId: string | null;
+  connectHoverNodeId: string | null;
+  isPlaying: boolean;
+  isPreviewing: boolean;
+  orientation: FlowchartOrientation;
+  nodeViewMode: FlowchartNodeViewMode;
+  animatedEdges: boolean;
+  edgePattern: FlowchartEdgePattern;
+  highlightWidth: number;
+  flowItState: FlowItState;
+  searchHighlightedNodeIds: ReadonlySet<string> | null;
+  previewDiff: FlowchartDiffResult | null;
+  onEditQuestion: (questionId: string) => void;
+  onDeleteQuestion: (questionId: string) => void;
+  onOpenColorPicker: (questionId: string) => void;
+  onToggleFlowIt: () => void;
+  onHoverBranch: (edgeId: string | null) => void;
+  onChooseBranch: (questionId: string, polarity: 'positive' | 'negative') => void;
+  onStartTargetPull: (edgeId: string, clientX: number, clientY: number) => void;
+  setNodes: Dispatch<SetStateAction<FlowchartNode[]>>;
+  setEdges: Dispatch<SetStateAction<FlowchartEdge[]>>;
+}
+
+/**
+ * Resolves active branch/search path isolation and keeps React Flow nodes/edges synchronized
+ * with uniform `highlightWidth`, hover/click focus, Flow It playback, and diff markers.
+ */
+export function useFlowchartDecoratedGraphSync({
+  nodes,
+  edges,
+  targetNodes,
+  targetEdges,
+  tweenedPositions,
+  pendingSelectedIdsRef,
+  displayedDraft,
+  branchHoverEdgeId,
+  edgeHoverEdgeId,
+  dropTargetId,
+  connectHoverNodeId,
+  isPlaying,
+  isPreviewing,
+  orientation,
+  nodeViewMode,
+  animatedEdges,
+  edgePattern,
+  highlightWidth,
+  flowItState,
+  searchHighlightedNodeIds,
+  previewDiff,
+  onEditQuestion,
+  onDeleteQuestion,
+  onOpenColorPicker,
+  onToggleFlowIt,
+  onHoverBranch,
+  onChooseBranch,
+  onStartTargetPull,
+  setNodes,
+  setEdges,
+}: UseFlowchartDecoratedGraphSyncParams): void {
+  const singleSelectedEdgeId = useMemo(() => {
+    if (nodes.some((n) => n.selected)) return null;
+    const selectedEdges = edges.filter((e) => e.selected);
+    return selectedEdges.length === 1 ? (selectedEdges[0]?.id ?? null) : null;
+  }, [edges, nodes]);
+
+  const activeHoveredEdgeId = branchHoverEdgeId ?? edgeHoverEdgeId ?? singleSelectedEdgeId;
+  const branchIsolation = useMemo(() => {
+    if (!activeHoveredEdgeId || isPlaying || isPreviewing) return null;
+    const hoveredEdge = edges.find((e) => e.id === activeHoveredEdgeId);
+    if (!hoveredEdge) return null;
+    return computeBranchPathIsolation(displayedDraft, {
+      source: hoveredEdge.source,
+      sourceHandle: hoveredEdge.sourceHandle,
+      target: hoveredEdge.target,
+    });
+  }, [activeHoveredEdgeId, displayedDraft, edges, isPlaying, isPreviewing]);
+
+  const nodeDecorationOptions = useMemo<NodeDecorationOptions>(
+    () => ({
+      dropTargetId,
+      connectHoverNodeId,
+      isPlaying,
+      isPreviewing,
+      orientation,
+      nodeViewMode,
+      highlightWidth,
+      flowItState,
+      isolatedNodeIds: branchIsolation?.activeNodeIds ?? searchHighlightedNodeIds,
+      previewDiff,
+      onEditQuestion,
+      onDeleteQuestion,
+      onOpenColorPicker,
+      onToggleFlowIt,
+    }),
+    [
+      branchIsolation?.activeNodeIds,
+      connectHoverNodeId,
+      dropTargetId,
+      flowItState,
+      highlightWidth,
+      isPlaying,
+      isPreviewing,
+      nodeViewMode,
+      onDeleteQuestion,
+      onEditQuestion,
+      onOpenColorPicker,
+      onToggleFlowIt,
+      orientation,
+      previewDiff,
+      searchHighlightedNodeIds,
+    ],
+  );
+
+  const edgeDecorationOptions = useMemo<EdgeDecorationOptions>(
+    () => ({
+      animatedEdges,
+      edgePattern,
+      highlightWidth,
+      hoveredEdgeId: activeHoveredEdgeId,
+      isPlaying,
+      isPreviewing,
+      flowItState,
+      isolatedEdgeIds: branchIsolation?.activeEdgeIds ?? null,
+      previewDiff,
+      onHoverBranch,
+      onChooseBranch,
+      onStartTargetPull,
+    }),
+    [
+      activeHoveredEdgeId,
+      animatedEdges,
+      branchIsolation?.activeEdgeIds,
+      edgePattern,
+      flowItState,
+      highlightWidth,
+      isPlaying,
+      isPreviewing,
+      onChooseBranch,
+      onHoverBranch,
+      onStartTargetPull,
+      previewDiff,
+    ],
+  );
+
+  useFlowchartGraphSync({
+    targetNodes,
+    targetEdges,
+    tweenedPositions,
+    pendingSelectedIdsRef,
+    nodeDecorationOptions,
+    edgeDecorationOptions,
+    setNodes,
+    setEdges,
+  });
 }

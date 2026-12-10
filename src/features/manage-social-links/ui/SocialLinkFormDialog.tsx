@@ -144,7 +144,7 @@ export function SocialLinkFormDialog({
     >
       <DialogContent flush className="max-h-[88vh] sm:max-w-lg">
         <form onSubmit={handleSubmit} noValidate>
-          <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
+          <DialogHeader className="border-b border-border/60 px-4 py-3.5 pr-12 sm:px-5 sm:py-4">
             <div className="flex items-center gap-3">
               <SocialPlatformLogo platformKey={detectedPlatform} />
               <div className="min-w-0 space-y-0.5">
@@ -159,7 +159,7 @@ export function SocialLinkFormDialog({
             </div>
           </DialogHeader>
 
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
             {!editingItem ? (
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">Template Cepat</p>

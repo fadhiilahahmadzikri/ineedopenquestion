@@ -35,6 +35,7 @@ import { PlatformLogo } from './PlatformLogo';
 
 interface AddDestinationDialogProps {
   open: boolean;
+  tenantId?: string;
   onOpenChange: (open: boolean) => void;
   onCreated: (message: string) => Promise<void>;
 }
@@ -68,6 +69,7 @@ const PLATFORM_OPTIONS: Array<{
 
 export function AddDestinationDialog({
   open,
+  tenantId,
   onOpenChange,
   onCreated,
 }: AddDestinationDialogProps) {
@@ -223,30 +225,39 @@ export function AddDestinationDialog({
     setSubmitting(true);
     try {
       if (selectedPlatform === 'discord_webhook') {
-        await createDestinationClient({
-          platform: 'discord_webhook',
-          name: name.trim(),
-          webhookUrl: discordUrl.trim(),
-          ...(discordUsername.trim() ? { username: discordUsername.trim() } : {}),
-        });
+        await createDestinationClient(
+          {
+            platform: 'discord_webhook',
+            name: name.trim(),
+            webhookUrl: discordUrl.trim(),
+            ...(discordUsername.trim() ? { username: discordUsername.trim() } : {}),
+          },
+          tenantId,
+        );
       } else if (selectedPlatform === 'telegram_bot') {
         const parsedThread = telegramThreadId.trim()
           ? Number.parseInt(telegramThreadId.trim(), 10)
           : undefined;
-        await createDestinationClient({
-          platform: 'telegram_bot',
-          name: name.trim(),
-          botToken: telegramToken.trim(),
-          chatId: telegramChatId.trim(),
-          ...(parsedThread && Number.isFinite(parsedThread) ? { threadId: parsedThread } : {}),
-        });
+        await createDestinationClient(
+          {
+            platform: 'telegram_bot',
+            name: name.trim(),
+            botToken: telegramToken.trim(),
+            chatId: telegramChatId.trim(),
+            ...(parsedThread && Number.isFinite(parsedThread) ? { threadId: parsedThread } : {}),
+          },
+          tenantId,
+        );
       } else {
-        await createDestinationClient({
-          platform: 'generic_webhook',
-          name: name.trim(),
-          url: genericUrl.trim(),
-          ...(genericAuthHeader.trim() ? { authHeader: genericAuthHeader.trim() } : {}),
-        });
+        await createDestinationClient(
+          {
+            platform: 'generic_webhook',
+            name: name.trim(),
+            url: genericUrl.trim(),
+            ...(genericAuthHeader.trim() ? { authHeader: genericAuthHeader.trim() } : {}),
+          },
+          tenantId,
+        );
       }
 
       const savedLabel = name.trim();
@@ -326,6 +337,9 @@ export function AddDestinationDialog({
             onSubmit={handleFormSubmitRequest}
             className="flex flex-col gap-4"
           >
+            {selectedPlatform === 'google_drive' && tenantId ? (
+              <input type="hidden" name="tenantId" value={tenantId} />
+            ) : null}
             <DialogHeader>
               <div className="flex items-center gap-2">
                 <Button

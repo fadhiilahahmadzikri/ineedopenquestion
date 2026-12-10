@@ -177,6 +177,7 @@ export async function AdminInterviewDetailPage({
               activeShareCount={interview.activeShareCount}
               sessionCount={allSessionsCount.totalCount}
               isEditMode
+              fluidShare
             />
           }
           editLifecycleMeta={{

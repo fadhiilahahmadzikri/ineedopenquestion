@@ -22,7 +22,7 @@ function QuotaMetricTile({
 }) {
   const pct = effectiveLimit > 0 ? Math.min(100, Math.round((used / effectiveLimit) * 100)) : 0;
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-border/60 bg-card/60 p-3">
+    <div className="flex flex-col gap-1.5 rounded-xl bg-card px-(--section-card-px,1rem) py-3 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{label}</span>
         <span>{pct}%</span>
@@ -61,7 +61,7 @@ export function GroqQuotaMonitorSection({ budget }: { budget: GroqBudgetOverview
       }
     >
       {pausedUntil ? (
-        <Alert variant="destructive" className="mb-3">
+        <Alert variant="destructive" className="mb-1.5 px-(--section-card-px) py-3">
           <AlertTriangleIcon aria-hidden="true" />
           <AlertDescription className="text-xs">
             Governor menjeda panggilan Groq sementara hingga{' '}

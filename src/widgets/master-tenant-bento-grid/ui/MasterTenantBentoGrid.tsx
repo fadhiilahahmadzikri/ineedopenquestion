@@ -37,7 +37,7 @@ import { Input } from '@/shared/ui/input';
 import { DataTablePagination } from '@/shared/ui/pagination';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 
-export type MasterTenantBentoMode = 'interviews' | 'sessions';
+export type MasterTenantBentoMode = 'interviews' | 'sessions' | 'webhooks';
 
 interface MasterTenantBentoGridProps {
   tenants: WorkspaceSummary[];
@@ -78,7 +78,11 @@ export function MasterTenantBentoGrid({
   });
 
   const primaryActionLabel =
-    mode === 'interviews' ? 'Buka Daftar Wawancara' : 'Lihat Jawaban Masuk';
+    mode === 'interviews'
+      ? 'Buka Daftar Wawancara'
+      : mode === 'sessions'
+        ? 'Lihat Jawaban Masuk'
+        : 'Kelola Integrasi Webhook';
 
   return (
     <div className="flex flex-col gap-4">
@@ -238,7 +242,7 @@ export function MasterTenantBentoGrid({
                           </span>
                         </p>
                       </div>
-                    ) : (
+                    ) : mode === 'sessions' ? (
                       <div className="rounded-xl border border-border/60 bg-surface-tray/65 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-medium text-muted-foreground">
@@ -253,6 +257,24 @@ export function MasterTenantBentoGrid({
                           {tenant.sessionCount}
                           <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                             sesi ({tenant.completedSessionCount} selesai)
+                          </span>
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-border/60 bg-surface-tray/65 p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            Saluran Webhook Terhubung
+                          </span>
+                          <WebhookIcon
+                            className="size-3.5 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                          {tenant.webhookCount}
+                          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                            saluran
                           </span>
                         </p>
                       </div>
@@ -294,8 +316,19 @@ export function MasterTenantBentoGrid({
 
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
-                        <WebhookIcon className="size-3 shrink-0" aria-hidden="true" />
-                        <span>{tenant.webhookCount} webhook aktif</span>
+                        {mode === 'webhooks' ? (
+                          <>
+                            <MessageSquareTextIcon className="size-3 shrink-0" aria-hidden="true" />
+                            <span>
+                              {tenant.sessionCount} sesi ({tenant.completedSessionCount} selesai)
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <WebhookIcon className="size-3 shrink-0" aria-hidden="true" />
+                            <span>{tenant.webhookCount} webhook aktif</span>
+                          </>
+                        )}
                       </span>
                       {isSuspended && tenant.suspendedReason ? (
                         <span className="max-w-[10rem] truncate text-destructive">
@@ -329,7 +362,7 @@ export function MasterTenantBentoGrid({
             totalCount={pagination.totalCount}
             totalPages={pagination.totalPages}
             itemLabel="tenant"
-            className="px-2 pb-1.5"
+            className="px-(--section-card-px) pt-2.5 pb-2 [--section-card-px:1rem] sm:[--section-card-px:1.25rem]"
             onPageChange={pagination.setPage}
           />
         </section>

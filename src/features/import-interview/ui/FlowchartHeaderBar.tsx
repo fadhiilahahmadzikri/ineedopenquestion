@@ -8,9 +8,11 @@ import {
   PanelRightCloseIcon,
   PanelRightIcon,
   PlayIcon,
+  SearchIcon,
   SquareIcon,
   XIcon,
 } from 'lucide-react';
+import { APP_HOTKEYS } from '@/shared/hotkeys';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import { DialogClose, DialogDescription, DialogTitle } from '@/shared/ui/dialog';
@@ -20,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
+import { ShortcutHint } from '@/shared/ui/shortcut-hint';
 import { Spinner } from '@/shared/ui/spinner';
 
 interface FlowchartHeaderBarProps {
@@ -27,6 +30,8 @@ interface FlowchartHeaderBarProps {
   onToggleTools: () => void;
   historySidebarOpen: boolean;
   onToggleHistorySidebar: () => void;
+  searchOpen: boolean;
+  onToggleSearch: () => void;
   isFlowPlaying: boolean;
   onToggleFlowIt: () => void;
   exportingPng: boolean;
@@ -36,13 +41,15 @@ interface FlowchartHeaderBarProps {
 
 /**
  * Uncrowded Mode Flowchart modal header hosting title/subtitle on the left and clean
- * panel toggles, image export dropdown, and inline Close button on the right.
+ * search trigger, panel toggles, image export dropdown, and inline Close button on the right.
  */
 export function FlowchartHeaderBar({
   toolsOpen,
   onToggleTools,
   historySidebarOpen,
   onToggleHistorySidebar,
+  searchOpen,
+  onToggleSearch,
   isFlowPlaying,
   onToggleFlowIt,
   exportingPng,
@@ -59,6 +66,20 @@ export function FlowchartHeaderBar({
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 md:justify-end">
+        <Button
+          type="button"
+          variant={searchOpen ? 'secondary' : 'outline'}
+          size="sm"
+          disabled={isFlowPlaying}
+          aria-pressed={searchOpen}
+          onClick={onToggleSearch}
+          aria-label="Cari pertanyaan di flowchart"
+          title="Cari item pertanyaan (Ctrl+F atau /)"
+        >
+          <SearchIcon data-icon="inline-start" className="size-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Cari</span>
+          <ShortcutHint hotkey={APP_HOTKEYS['flowchart.search']} revealOnMod />
+        </Button>
         <Button
           type="button"
           variant={isFlowPlaying ? 'destructive' : 'outline'}

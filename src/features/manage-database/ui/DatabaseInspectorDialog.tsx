@@ -251,7 +251,7 @@ export function DatabaseInspectorDialog({
     <>
       <Dialog open={open} onOpenChange={handleDialogOpenChange}>
         <DialogContent flush className="max-h-[90vh] sm:max-w-5xl">
-          <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
+          <DialogHeader className="border-b border-border/60 px-4 py-3.5 pr-12 sm:px-5 sm:py-4">
             <DialogTitle className="text-base">Inspeksi &amp; CRUD Database PostgreSQL</DialogTitle>
             <DialogDescription>
               {formatBytes(dbStats.databaseBytes)} terpakai dari {formatBytes(dbStats.quotaBytes)} (
@@ -262,7 +262,7 @@ export function DatabaseInspectorDialog({
             <Progress value={dbPct} className="mt-2" aria-label={`Penggunaan DB ${dbPct}%`} />
           </DialogHeader>
 
-          <div className="border-b border-border/60 bg-muted/15 px-5 py-2.5">
+          <div className="border-b border-border/60 bg-surface-tray px-4 py-2.5 sm:px-5">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {loadingTables ? (
                 <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -301,7 +301,7 @@ export function DatabaseInspectorDialog({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 px-4 py-3 sm:px-5">
             <form
               className="flex min-w-[220px] flex-1 items-center gap-2 sm:max-w-sm"
               onSubmit={(e) => {

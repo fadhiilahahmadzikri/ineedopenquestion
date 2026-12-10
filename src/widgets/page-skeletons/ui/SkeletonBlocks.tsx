@@ -78,7 +78,7 @@ export function AdminFilterToolbarSkeleton({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex min-w-[140px] flex-1 items-center gap-2">
-        <Skeleton className="h-10 min-w-0 flex-1 rounded-xl max-md:h-11" />
+        <Skeleton className="h-10 min-w-0 flex-1 rounded-xl max-md:h-11 sm:max-w-sm" />
         {hasFacet ? <Skeleton className="size-10 shrink-0 rounded-xl max-md:size-11" /> : null}
       </div>
       {trailingActions ? (

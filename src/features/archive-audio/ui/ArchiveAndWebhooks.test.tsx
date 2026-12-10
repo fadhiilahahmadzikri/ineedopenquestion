@@ -84,6 +84,11 @@ describe('Archive and Webhooks refined UI', () => {
     );
 
     expect(screen.getByText('Driver Penyimpanan Aktif')).toBeInTheDocument();
+    expect(screen.queryByText(/Aktif:\s*Cloudflare R2/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Kredensial server siap')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('radiogroup', { name: 'Pilih driver penyimpanan aktif' }).closest('[data-slot="grouped-list"]'),
+    ).toBeNull();
     expect(screen.getByRole('heading', { name: 'Cloudflare R2 Storage' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Supabase Storage' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Database PostgreSQL' })).toBeInTheDocument();

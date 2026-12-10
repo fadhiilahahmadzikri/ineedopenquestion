@@ -7,6 +7,7 @@ import {
   purgeBackedUpSessionsSchema,
   purgeBackedUpSessionsUseCase,
   purgeProviderMediaCategoryUseCase,
+  resolveDestinationsOwnerTenantId,
   runArchiveBatchSchema,
   runAudioArchiveBatchUseCase,
 } from '@/features/archive-audio/server';
@@ -28,8 +29,15 @@ export async function adminArchiveRunBatchHandler(request: NextRequest) {
   const parsed = await parseJsonBody(request, runArchiveBatchSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
+  let targetTenantId = admin.value.tenantId;
+  if (admin.value.isMasterAdmin) {
+    const ownerRes = await resolveDestinationsOwnerTenantId(parsed.value.destinationIds);
+    if (!ownerRes.ok) return problemResponse(ownerRes.error, requestId);
+    targetTenantId = ownerRes.value;
+  }
+
   const res = await runAudioArchiveBatchUseCase(
-    admin.value.tenantId,
+    targetTenantId,
     admin.value.userId,
     parsed.value,
   );

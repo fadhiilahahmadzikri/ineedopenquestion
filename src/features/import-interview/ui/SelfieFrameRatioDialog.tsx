@@ -138,7 +138,7 @@ export function SelfieFrameRatioDialog({
     <TooltipProvider>
       <Dialog open={open} onOpenChange={handleDialogOpenChange}>
         <DialogContent flush className="sm:max-w-3xl">
-          <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
+          <DialogHeader className="border-b border-border/60 px-4 py-3.5 pr-12 sm:px-5 sm:py-4">
             <div className="flex items-center gap-1.5">
               <DialogTitle className="text-base">Rasio Bingkai Kamera</DialogTitle>
               <Tooltip>
@@ -165,10 +165,10 @@ export function SelfieFrameRatioDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-5 p-5 md:grid-cols-[1.15fr_0.85fr] md:items-start">
+          <div className="grid gap-5 p-4 sm:p-5 md:grid-cols-[1.15fr_0.85fr] md:items-start">
             <div
               ref={studioStageRef}
-              className="relative flex h-72 w-full items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-[#060911] p-4 select-none"
+              className="relative flex h-72 w-full items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-[oklch(0.11_0.012_260)] p-4 select-none"
             >
               <div
                 data-slot="selfie-ratio-mask-preview"
@@ -271,10 +271,10 @@ export function SelfieFrameRatioDialog({
                         aria-checked={selected}
                         onClick={() => onChange({ selfieAspectRatio: preset.value })}
                         className={cn(
-                          'flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ring-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'flex items-center gap-2.5 rounded-[0.375rem] px-2.5 py-2 text-left ring-1 transition-[box-shadow,background-image,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           selected
-                            ? 'bg-primary text-primary-foreground ring-primary shadow-[var(--shadow-clerk-btn-primary)]'
-                            : 'bg-surface-tray text-foreground ring-border/75 hover:bg-muted/80',
+                            ? '[background-image:var(--btn-primary-bg)] text-primary-foreground ring-primary/60 shadow-[var(--shadow-clerk-btn-primary)]'
+                            : '[background-image:var(--btn-outline-bg)] text-foreground ring-border/75 shadow-[var(--shadow-clerk-btn-secondary)] hover:[background-image:var(--btn-outline-bg-hover)]',
                         )}
                       >
                         <SkeuomorphicShelter

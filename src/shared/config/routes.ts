@@ -14,6 +14,7 @@ export const PAGE_ROUTES = {
   ADMIN_WEBHOOKS: '/admin/webhooks',
   ADMIN_ARCHIVE: '/admin/archive',
   ADMIN_SYSTEM: '/admin/system',
+  ADMIN_SETTINGS: '/admin/settings',
   ADMIN_LOGIN: '/admin/login',
   SIGN_IN: '/sign-in',
   SIGN_UP: '/sign-up',

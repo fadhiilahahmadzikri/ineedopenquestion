@@ -148,7 +148,7 @@ export function StorageUsageCard({
             const Icon = item.icon;
             return (
               <Card key={item.label} size="sm">
-                <CardContent className="flex items-start gap-3 p-3.5">
+                <CardContent className="flex items-start gap-3 px-(--section-card-px) py-3.5">
                   <SkeuomorphicShelter size="sm">
                     <Icon className="size-4" aria-hidden="true" />
                   </SkeuomorphicShelter>

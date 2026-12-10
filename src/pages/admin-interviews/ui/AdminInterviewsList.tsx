@@ -81,7 +81,7 @@ export function AdminInterviewsList({
             <GroupedListItem
               key={item.id}
               interactive
-              className="relative space-y-2.5 p-4 sm:p-5"
+              className="relative space-y-2.5 py-4 sm:py-5"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">

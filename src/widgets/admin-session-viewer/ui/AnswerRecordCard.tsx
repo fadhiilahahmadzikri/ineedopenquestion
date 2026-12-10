@@ -94,7 +94,7 @@ export function AnswerRecordCard({
     <GroupedListItem
       ref={cardRef}
       className={cn(
-        'flex flex-col gap-4 p-4 sm:flex-row sm:items-stretch sm:gap-5 sm:p-5',
+        'flex flex-col gap-4 py-4 sm:flex-row sm:items-stretch sm:gap-5 sm:py-5',
         item.supersededAt && 'opacity-70',
       )}
     >

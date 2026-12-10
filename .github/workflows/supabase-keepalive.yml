@@ -31,11 +31,21 @@ jobs:
             headers+=(-H "Authorization: Bearer ${SUPABASE_KEY}")
           fi
 
-          response=$(curl --silent --show-error --fail-with-body \
+          tmp_body=$(mktemp)
+          trap 'rm -f "${tmp_body}"' EXIT
+
+          if ! curl --silent --show-error --fail-with-body \
             --max-time 30 --retry 4 --retry-delay 15 --retry-all-errors \
+            --output "${tmp_body}" \
             -X POST "${SUPABASE_URL%/}/rest/v1/rpc/keepalive_ping" \
             "${headers[@]}" \
-            -d '{}')
+            -d '{}'; then
+            status=$?
+            echo "keepalive RPC failed body: $(cat "${tmp_body}" 2>/dev/null || true)"
+            exit "${status}"
+          fi
+
+          response=$(cat "${tmp_body}")
 
           if [[ -z "${response}" || "${response}" == "null" ]]; then
             echo "heartbeat row missing or empty response"

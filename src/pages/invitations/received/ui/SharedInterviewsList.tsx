@@ -56,7 +56,7 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
   return (
     <div className="flex w-full flex-col gap-4">
       {showSearch ? (
-        <div className="relative">
+        <div className="relative w-full sm:max-w-sm">
           <SearchIcon
             className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"

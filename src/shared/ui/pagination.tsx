@@ -332,7 +332,7 @@ function DataTablePagination({
   }
 
   return (
-    <TableCardFooter className={cn('sm:px-5', className)}>
+    <TableCardFooter className={className}>
       {summary}
       {controls}
     </TableCardFooter>

@@ -7,6 +7,7 @@ import {
   ChevronsUpDownIcon,
   LogOutIcon,
   MailCheckIcon,
+  SettingsIcon,
   UserRoundIcon,
 } from 'lucide-react';
 import { PAGE_ROUTES } from '@/shared/config';
@@ -96,6 +97,10 @@ export function NavUser({
               <DropdownMenuItem onClick={() => router.push(PAGE_ROUTES.SHARED)}>
                 <MailCheckIcon aria-hidden="true" />
                 Undangan Masuk
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push(PAGE_ROUTES.ADMIN_SETTINGS)}>
+                <SettingsIcon aria-hidden="true" />
+                Pengaturan
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

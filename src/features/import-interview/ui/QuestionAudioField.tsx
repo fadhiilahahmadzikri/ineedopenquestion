@@ -337,7 +337,7 @@ export function QuestionAudioField({
         ) : null}
       </div>
       {testingState === 'playing' ? (
-        <div className="mt-1 rounded-lg border border-border bg-[#0b101b] px-3 py-2">
+        <div className="mt-1 rounded-lg border border-border/80 bg-[oklch(0.145_0.015_260)] px-3 py-2">
           <AudioWaveform levels={levels} className="h-9" />
         </div>
       ) : null}

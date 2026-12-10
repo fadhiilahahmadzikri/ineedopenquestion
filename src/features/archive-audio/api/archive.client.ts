@@ -197,8 +197,13 @@ export async function fetchArchiveOverviewClient(tenantId?: string): Promise<Arc
 
 export async function createDestinationClient(
   input: CreateDestinationInput,
+  tenantId?: string,
 ): Promise<MaskedDestination> {
-  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_DESTINATIONS, maskedDestinationSchema, {
+  const url =
+    tenantId && tenantId.trim()
+      ? `${API_ROUTES.ADMIN_ARCHIVE_DESTINATIONS}?tenantId=${encodeURIComponent(tenantId.trim())}`
+      : API_ROUTES.ADMIN_ARCHIVE_DESTINATIONS;
+  return fetchJson(url, maskedDestinationSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });

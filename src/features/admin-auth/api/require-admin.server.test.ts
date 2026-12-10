@@ -35,6 +35,7 @@ import {
   requireMasterAdminServer,
   requireTenantPermissionServer,
   resolveAdminReadTenantScope,
+  resolveAdminWriteTenantId,
 } from './require-admin.server';
 
 describe('Clerk B2B Multi-Tenant RBAC and Legacy Claiming', () => {
@@ -205,15 +206,20 @@ describe('Clerk B2B Multi-Tenant RBAC and Legacy Claiming', () => {
     }
   });
 
-  it('prevents cross-tenant read parameter tampering via resolveAdminReadTenantScope', () => {
+  it('prevents cross-tenant read/write parameter tampering via tenant scope resolvers', () => {
     const tenantAdmin = { tenantId: 'org_A', isMasterAdmin: false };
     expect(resolveAdminReadTenantScope(tenantAdmin, 'org_B')).toBe('org_A');
     expect(resolveAdminReadTenantScope(tenantAdmin, 'all')).toBe('org_A');
+    expect(resolveAdminWriteTenantId(tenantAdmin, 'org_B')).toBe('org_A');
+    expect(resolveAdminWriteTenantId(tenantAdmin, 'all')).toBe('org_A');
 
     const masterAdmin = { tenantId: 'org_master', isMasterAdmin: true };
     expect(resolveAdminReadTenantScope(masterAdmin, 'all')).toBeUndefined();
     expect(resolveAdminReadTenantScope(masterAdmin, undefined)).toBeUndefined();
     expect(resolveAdminReadTenantScope(masterAdmin, 'org_B')).toBe('org_B');
+    expect(resolveAdminWriteTenantId(masterAdmin, 'org_B')).toBe('org_B');
+    expect(resolveAdminWriteTenantId(masterAdmin, 'all')).toBe('org_master');
+    expect(resolveAdminWriteTenantId(masterAdmin, undefined)).toBe('org_master');
   });
 
   it('ignores unverified Clerk emails for platform admin and legacy owner allowlists', async () => {

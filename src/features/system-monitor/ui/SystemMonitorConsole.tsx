@@ -29,7 +29,12 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Facet } from '@/shared/ui/facet';
-import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import {
+  GroupedList,
+  GroupedListItem,
+  GroupedSection,
+  GroupedSectionSlot,
+} from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
@@ -295,7 +300,7 @@ export function SystemMonitorConsole({
         }
       >
         {latestBackupStale ? (
-          <Alert variant="destructive" className="mb-3">
+          <Alert variant="destructive" className="mb-1.5 px-(--section-card-px) py-3">
             <AlertTriangleIcon aria-hidden="true" />
             <AlertDescription className="text-xs">
               Backup full DB terakhir sudah melewati {ARCHIVE_LIMITS.KEEPALIVE_STALE_HOURS} jam.
@@ -305,8 +310,8 @@ export function SystemMonitorConsole({
         ) : null}
 
         {overview.backupRuns.length > 0 ? (
-          <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1.5 sm:px-3.5">
-            <div className="relative min-w-0 flex-1">
+          <GroupedSectionSlot className="flex items-center gap-2 pt-0.5 pb-1.5">
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -360,7 +365,7 @@ export function SystemMonitorConsole({
               description="Saring riwayat backup database berdasarkan status eksekusi."
               triggerLabel="Filter status backup database"
             />
-          </div>
+          </GroupedSectionSlot>
         ) : null}
 
         <GroupedList>

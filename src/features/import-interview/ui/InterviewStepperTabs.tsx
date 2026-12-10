@@ -63,11 +63,11 @@ export function InterviewStepperTabs({
   return (
     <div
       className={cn(
-        'sticky z-20 -mx-4 bg-background px-4 py-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background md:-mx-6 md:px-6 lg:mx-0 lg:px-0',
+        'sticky z-20 -mx-4 flex h-14 items-center bg-background px-4 py-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background md:-mx-6 md:px-6 lg:mx-0 lg:px-0',
         stickyTopClassName,
       )}
     >
-      <div className="flex flex-col gap-2">
+      <div className="flex w-full flex-col gap-2">
         <HorizontalScrollStrip
           activeKey={activeSection}
           fadeSurface="background"

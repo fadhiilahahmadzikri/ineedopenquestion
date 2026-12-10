@@ -59,9 +59,9 @@ type Modifiers = { shiftKey: boolean; altKey: boolean };
 const SPRING_UI = { type: 'spring' as const, duration: 0.3, bounce: 0 };
 const LEAN = 4;
 const SIZES: Record<ScrubFieldSize, { height: number; font: number; radius: number; width: number }> = {
-  sm: { height: 28, font: 12, radius: 6, width: 104 },
-  md: { height: 36, font: 13, radius: 8, width: 144 },
-  lg: { height: 44, font: 15, radius: 10, width: 168 },
+  sm: { height: 32, font: 12, radius: 6, width: 104 },
+  md: { height: 40, font: 13, radius: 6, width: 144 },
+  lg: { height: 44, font: 15, radius: 8, width: 168 },
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -372,7 +372,7 @@ export function ScrubField({
       ref={chipRef}
       data-slot="scrub-field"
       className={cn(
-        'group relative inline-flex h-[var(--sf-h)] w-[var(--sf-w)] items-center gap-1 rounded-[var(--sf-r)] pl-1.5 pr-2.5 leading-none text-foreground select-none isolate [font-family:inherit] [font-size:var(--sf-fs)] [background:var(--sf-chip)] ring-1 ring-border/70 cursor-ew-resize touch-pan-y data-[typing=true]:cursor-text data-[disabled=true]:cursor-default [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] [transition:background-color_200ms_ease,box-shadow_200ms_ease] data-[dirty=true]:ring-1 data-[dirty=true]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--sf-accent)_55%,transparent)] data-[invalid=true]:ring-destructive/65 data-[dirty=true]:[transition-duration:0ms] data-[typing=true]:[background:color-mix(in_srgb,currentColor_7%,var(--sf-chip))] data-[disabled=true]:opacity-50',
+        'group relative inline-flex h-[var(--sf-h)] w-[var(--sf-w)] items-center gap-1 rounded-[var(--sf-r)] border border-border/75 pl-2.5 pr-3 leading-none text-foreground shadow-[var(--shadow-clerk-btn-secondary)] select-none isolate [font-family:inherit] [font-size:var(--sf-fs)] [background:var(--sf-chip)] cursor-ew-resize touch-pan-y data-[typing=true]:cursor-text data-[disabled=true]:cursor-default [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] [transition:background-color_200ms_ease,box-shadow_200ms_ease] data-[dirty=true]:border-ring data-[dirty=true]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--sf-accent)_55%,transparent)] data-[invalid=true]:border-destructive/75 data-[dirty=true]:[transition-duration:0ms] data-[typing=true]:[background:color-mix(in_srgb,currentColor_7%,var(--sf-chip))] data-[disabled=true]:opacity-50',
         className,
       )}
       data-dirty={dirty ? 'true' : 'false'}
@@ -389,7 +389,7 @@ export function ScrubField({
       style={
         {
           '--sf-accent': accent ?? 'var(--primary)',
-          '--sf-chip': chipColor ?? 'var(--muted)',
+          '--sf-chip': chipColor ?? 'var(--input-surface)',
           '--sf-ghost-ink': resolveGhostInk(accent),
           '--sf-h': `${preset.height}px`,
           '--sf-fs': `${preset.font}px`,
@@ -411,15 +411,15 @@ export function ScrubField({
           />
         </span>
       ) : null}
-      <label
-        htmlFor={id}
-        className="inline-flex h-full cursor-[inherit] items-center whitespace-nowrap rounded-[calc(var(--sf-r)-2px)] px-1 font-medium [color:color-mix(in_srgb,currentColor_62%,transparent)] [transition:color_120ms_ease,transform_160ms_var(--sf-ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-data-[disabled=false]:group-hover:[color:color-mix(in_srgb,currentColor_88%,transparent)] group-data-[disabled=false]:group-data-[typing=false]:group-active:[transform:scale(0.96)] group-data-[disabled=false]:group-data-[typing=false]:group-active:[color:currentColor] group-data-[dragging=true]:[transform:scale(0.96)] group-data-[dragging=true]:[color:currentColor] motion-reduce:[transition:color_120ms_ease] motion-reduce:group-data-[dragging=true]:[transform:none] motion-reduce:group-data-[disabled=false]:group-data-[typing=false]:group-active:[transform:none]"
-        onClick={(e) => {
-          if (movedRef.current) e.preventDefault();
-        }}
-      >
-        {label}
-      </label>
+        <label
+          htmlFor={id}
+          className="inline-flex h-full cursor-[inherit] items-center whitespace-nowrap rounded-[calc(var(--sf-r)-2px)] font-medium text-muted-foreground [transition:color_120ms_ease,transform_160ms_var(--sf-ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-data-[disabled=false]:group-hover:text-foreground group-data-[disabled=false]:group-data-[typing=false]:group-active:[transform:scale(0.96)] group-data-[disabled=false]:group-data-[typing=false]:group-active:text-foreground group-data-[dragging=true]:[transform:scale(0.96)] group-data-[dragging=true]:text-foreground motion-reduce:[transition:color_120ms_ease] motion-reduce:group-data-[dragging=true]:[transform:none] motion-reduce:group-data-[disabled=false]:group-data-[typing=false]:group-active:[transform:none]"
+          onClick={(e) => {
+            if (movedRef.current) e.preventDefault();
+          }}
+        >
+          {label}
+        </label>
       <input
         ref={inputRef}
         id={id}
@@ -441,7 +441,7 @@ export function ScrubField({
       />
       {suffix ? (
         <span
-          className="font-medium [color:color-mix(in_srgb,currentColor_48%,transparent)]"
+          className="font-medium text-muted-foreground"
           aria-hidden="true"
         >
           {suffix}

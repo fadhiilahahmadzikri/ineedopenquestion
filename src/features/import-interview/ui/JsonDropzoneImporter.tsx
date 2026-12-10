@@ -329,7 +329,7 @@ export function JsonDropzoneImporter({
       </Accordion>
 
       {!dropzoneOpen && !isPayloadReady && parseState.status !== 'error' ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-tray px-4 py-2.5 text-xs ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
           <span className="text-muted-foreground">
             Template siap. Buka area unggah lagi jika ingin memuat file atau mengulang proses.
           </span>
@@ -358,7 +358,7 @@ export function JsonDropzoneImporter({
 
       {isPayloadReady ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-tray px-4 py-3 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
               <CheckCircle2Icon className="size-4 shrink-0 text-emerald-400" aria-hidden="true" />
               {parseState.fileName ? (
@@ -449,7 +449,7 @@ export function JsonDropzoneImporter({
   if (embedded) {
     return (
       <>
-        <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-5">
           {actionControls}
           {dropzoneAndResult}
         </div>

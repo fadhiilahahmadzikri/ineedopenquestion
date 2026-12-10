@@ -359,6 +359,47 @@ export const HOTKEYS_CONFIG = {
   MAX_STORAGE_BYTES: 32_000,
 } as const;
 
+export const DASHBOARD_DITHER_CONFIG = {
+  STORAGE_KEY: 'oq_dashboard_dither_v1',
+  CHANGE_EVENT: 'oq:dashboard-dither-change',
+  MAX_STORAGE_BYTES: 16_000,
+  MIN_GRID_CELLS: 4,
+  ANIMATION_FRAME_INTERVAL_MS: 55,
+  ANIMATION_PHASE_STEP: 0.22,
+  THUMBNAIL_WIDTH_PX: 136,
+  THUMBNAIL_HEIGHT_PX: 76,
+  BOUNDS: {
+    DITHER_HEIGHT: { min: 10, max: 100, step: 1, defaultPct: 100 },
+    PIXEL_SIZE: { min: 2, max: 14, step: 1, defaultPx: 5 },
+    GAP: { min: 0, max: 4, step: 1, defaultPx: 1 },
+    DENSITY: { min: 10, max: 95, step: 1, defaultPct: 54 },
+    CONTRAST: { min: 0.3, max: 2.4, step: 0.05, defaultVal: 1.15 },
+    OPACITY: { min: 5, max: 100, step: 1, defaultPct: 28 },
+    SEED: { min: 1, max: 99_999, step: 1, defaultVal: 1337 },
+    OKLCH_L: { min: 15, max: 95, step: 1, defaultPct: 68 },
+    OKLCH_C: { min: 0, max: 0.37, step: 0.005, defaultVal: 0.14 },
+    OKLCH_H: { min: 0, max: 360, step: 1, defaultDeg: 255 },
+  },
+  DEFAULT: {
+    enabled: true,
+    textureId: 'bottom-cascade',
+    colorSource: 'codebase',
+    paletteId: 'neutral',
+    customColor: { l: 0.68, c: 0.14, h: 255 },
+    ditherHeight: 1.0,
+    heightAnchor: 'bottom',
+    pixelSize: 5,
+    gap: 1,
+    density: 0.54,
+    contrast: 1.15,
+    opacity: 0.28,
+    seed: 1337,
+    invert: false,
+    shapeOverride: 'auto',
+    animated: false,
+  },
+} as const;
+
 export const EMAIL_SOCIAL_PNG_LOGOS = {
   instagram: '/images/email/social/instagram.png',
   x: '/images/email/social/x.png',

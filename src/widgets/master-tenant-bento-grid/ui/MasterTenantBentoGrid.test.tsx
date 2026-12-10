@@ -128,6 +128,24 @@ describe('MasterTenantBentoGrid', () => {
     );
   });
 
+  it('renders webhooks mode labels and links cleanly to /admin/webhooks?tenantId=...', () => {
+    render(
+      <MasterTenantBentoGrid
+        tenants={makeTenants().slice(0, 1)}
+        mode="webhooks"
+        baseHref={PAGE_ROUTES.ADMIN_WEBHOOKS}
+        allowViewAll={false}
+      />,
+    );
+
+    expect(screen.queryByRole('link', { name: 'Lihat Semua Tenant' })).not.toBeInTheDocument();
+    expect(screen.getByText('Saluran Webhook Terhubung')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kelola Integrasi Webhook' })).toHaveAttribute(
+      'href',
+      '/admin/webhooks?tenantId=org_klinik',
+    );
+  });
+
   it('renders empty state pointing to tenant management when no workspaces exist', () => {
     render(
       <MasterTenantBentoGrid

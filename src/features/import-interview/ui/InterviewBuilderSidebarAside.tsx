@@ -16,8 +16,8 @@ interface InterviewBuilderSidebarAsideProps extends InterviewPublishCardBodyProp
 }
 
 /**
- * Right-hand sticky desktop builder sidebar (>= lg) containing Flowchart studio / JSON
- * tools and the conditional Publish & Save panel.
+ * Right-hand desktop builder sidebar (>= lg) containing Flowchart studio / JSON tools
+ * and the conditional Publish & Save panel inside the sticky column container.
  */
 export function InterviewBuilderSidebarAside({
   showPublishCard,
@@ -26,7 +26,7 @@ export function InterviewBuilderSidebarAside({
   ...publishProps
 }: InterviewBuilderSidebarAsideProps) {
   return (
-    <aside className="relative z-10 hidden space-y-4 lg:sticky lg:top-[72px] lg:block">
+    <aside className="relative z-10 hidden space-y-4 lg:block">
       <Card variant="tray" size="sm">
         <div className="px-3.5 pt-2.5 pb-2">
           <CardTitle className="text-sm font-semibold">Editor Visual &amp; Massal</CardTitle>

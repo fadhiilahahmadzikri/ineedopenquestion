@@ -144,6 +144,12 @@ describe('AdminInterviewDetailPage', () => {
 
     const shareButton = screen.getByRole('button', { name: /Bagikan/i });
     const actionsButton = screen.getByRole('button', { name: /Menu aksi wawancara/i });
+    const stickySidebar = document.querySelector('[data-slot="builder-sticky-sidebar"]');
+    expect(stickySidebar).not.toBeNull();
+    expect(stickySidebar?.className).toContain('lg:sticky');
+    expect(stickySidebar?.className).toContain('lg:z-20');
+    expect(stickySidebar?.className).toContain('top-14');
+    expect(shareButton.className).toContain('flex-1');
     expect(sidebarColumn).toContainElement(shareButton);
     expect(sidebarColumn).toContainElement(actionsButton);
     expect(sidebarAside).not.toContainElement(shareButton);

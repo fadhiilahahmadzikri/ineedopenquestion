@@ -59,6 +59,15 @@ const APP_HOTKEY_DEFINITIONS = {
       group: 'Kanvas Flowchart',
     },
   },
+  'flowchart.search': {
+    hotkey: { default: 'Mod+F', alternates: ['[Slash]'] },
+    scope: 'flowchart-workspace',
+    meta: {
+      name: 'Cari Pertanyaan Diagram',
+      description: 'Buka panel pencarian untuk menyorot dan menengahkan node pertanyaan',
+      group: 'Kanvas Flowchart',
+    },
+  },
   'flowchart.undo': {
     hotkey: 'Mod+Z',
     scope: 'flowchart-workspace',

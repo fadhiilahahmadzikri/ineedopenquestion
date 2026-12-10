@@ -4,6 +4,7 @@ import { CheckSquareIcon, SearchIcon, SparklesIcon, SquareIcon, XIcon } from 'lu
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Facet } from '@/shared/ui/facet';
+import { GroupedSectionSlot } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { BulkSelectionTopper } from '@/shared/ui/topper';
@@ -67,10 +68,10 @@ export function QuestionListToolbar({
   onBulkSetDisabled,
 }: QuestionListToolbarProps) {
   return (
-    <div className="space-y-2 px-2.5 pt-0.5 pb-1.5 sm:px-3.5">
+    <GroupedSectionSlot className="space-y-2 pt-0.5 pb-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="relative min-w-0 flex-1">
+          <div className="relative min-w-0 flex-1 sm:max-w-sm">
             <SearchIcon
               className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -205,6 +206,6 @@ export function QuestionListToolbar({
           </Button>
         ) : null}
       </BulkSelectionTopper>
-    </div>
+    </GroupedSectionSlot>
   );
 }

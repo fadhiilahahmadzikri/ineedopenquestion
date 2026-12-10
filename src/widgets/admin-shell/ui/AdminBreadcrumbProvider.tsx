@@ -69,6 +69,7 @@ const STATIC_ROUTE_BREADCRUMBS: Record<string, AdminBreadcrumbCrumb[]> = {
   [PAGE_ROUTES.ADMIN_ARCHIVE]: [{ label: 'Penyimpanan & Arsip' }],
   [PAGE_ROUTES.ADMIN_WEBHOOKS]: [{ label: 'Saluran Webhook' }],
   [PAGE_ROUTES.ADMIN_SYSTEM]: [{ label: 'Monitor Sistem' }],
+  [PAGE_ROUTES.ADMIN_SETTINGS]: [{ label: 'Pengaturan' }],
 };
 
 function resolveDefaultBreadcrumbs(pathname: string): AdminBreadcrumbCrumb[] {

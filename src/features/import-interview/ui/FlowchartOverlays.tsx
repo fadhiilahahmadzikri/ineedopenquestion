@@ -23,8 +23,10 @@ import {
 } from '../model/interview-flowchart';
 import type { FlowItState } from '../model/use-flowchart-flow-it';
 import type { FlowchartHistoryEntry } from '../model/use-flowchart-history';
+import type { FlowchartSearchController } from '../model/use-flowchart-search';
 import { FlowchartFlowItDrawer } from './FlowchartFlowItDrawer';
 import { FlowchartHistoryDock } from './FlowchartHistoryDock';
+import { FlowchartSearchTopper } from './FlowchartSearchTopper';
 
 interface FlowchartOverlaysProps {
   canUndo: boolean;
@@ -58,6 +60,7 @@ interface FlowchartOverlaysProps {
   onChangeEdgeColor: (key: FlowchartEdgeColorKey, hex: string | undefined) => void;
   onResetAllEdgeColors: () => void;
   onCloseEdgeColors: () => void;
+  search: FlowchartSearchController;
   cleanViewActive?: boolean;
 }
 
@@ -98,6 +101,7 @@ export function FlowchartOverlays({
   onChangeEdgeColor,
   onResetAllEdgeColors,
   onCloseEdgeColors,
+  search,
   cleanViewActive = false,
 }: FlowchartOverlaysProps) {
   const { openCheatSheet } = useHotkeyCheatSheetControl();
@@ -112,8 +116,19 @@ export function FlowchartOverlays({
 
   return (
     <>
+      <FlowchartSearchTopper
+        open={search.open && !isPlaying}
+        query={search.query}
+        totalCount={search.totalCount}
+        results={search.results}
+        onQueryChange={search.setQuery}
+        onPreviewNode={search.setPreviewNodeId}
+        onSelectResult={search.confirmResult}
+        onClose={search.closeSearch}
+      />
+
       <FloatingDrawer
-        open={(guideOpen && !isPlaying) || isAwaitingBranch}
+        open={(guideOpen && !isPlaying && !search.open) || isAwaitingBranch}
         onClose={isAwaitingBranch ? undefined : onCloseGuide}
         direction="top"
         anchor="top-center"

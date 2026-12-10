@@ -23,9 +23,52 @@ import {
 
 export interface DecryptedDestination {
   id: string;
+  tenantId?: string;
   name: string;
   config: ArchiveDestinationConfig;
   isEnabled: boolean;
+}
+
+function buildDestinationFilter(tenantId: string | undefined, destinationId: string) {
+  return tenantId
+    ? and(eq(archiveDestinations.tenantId, tenantId), eq(archiveDestinations.id, destinationId))
+    : eq(archiveDestinations.id, destinationId);
+}
+
+/**
+ * Resolves the authoritative owning tenant for a batch/action across one or more destinations.
+ * Rejects missing destinations or mixed-tenant selections.
+ */
+export async function resolveDestinationsOwnerTenantId(
+  destinationIds: string[],
+): Promise<Result<string, AppError>> {
+  const uniqueIds = [...new Set(destinationIds)];
+  if (uniqueIds.length === 0) {
+    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Pilih minimal 1 saluran webhook.', 400));
+  }
+
+  const db = getDb();
+  const rows = await db
+    .select({ id: archiveDestinations.id, tenantId: archiveDestinations.tenantId })
+    .from(archiveDestinations)
+    .where(inArray(archiveDestinations.id, uniqueIds));
+
+  if (rows.length !== uniqueIds.length) {
+    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Destination not found.', 404));
+  }
+
+  const tenantIds = new Set(rows.map((r) => r.tenantId));
+  if (tenantIds.size !== 1) {
+    return err(
+      appError(
+        ERROR_CODES.VALIDATION_ERROR,
+        'Saluran tujuan harus berasal dari organisasi yang sama.',
+        400,
+      ),
+    );
+  }
+
+  return ok(rows[0]!.tenantId);
 }
 
 function isDestinationCredentialHealthy(encryptedConfig: string): boolean {
@@ -90,6 +133,7 @@ export async function listDecryptedDestinationsByIds(
 
   return rows.map((row) => ({
     id: row.id,
+    tenantId: row.tenantId,
     name: row.name,
     config: parseDestinationConfig(row),
     isEnabled: row.isEnabled,
@@ -252,7 +296,7 @@ export async function upsertGoogleDriveDestinationUseCase(input: {
 }
 
 export async function updateDestinationEnabledUseCase(
-  tenantId: string,
+  tenantId: string | undefined,
   destinationId: string,
   isEnabled: boolean,
 ): Promise<Result<MaskedDestination, AppError>> {
@@ -260,7 +304,7 @@ export async function updateDestinationEnabledUseCase(
   const [updated] = await db
     .update(archiveDestinations)
     .set({ isEnabled, updatedAt: new Date() })
-    .where(and(eq(archiveDestinations.tenantId, tenantId), eq(archiveDestinations.id, destinationId)))
+    .where(buildDestinationFilter(tenantId, destinationId))
     .returning();
 
   if (!updated) {
@@ -270,13 +314,13 @@ export async function updateDestinationEnabledUseCase(
 }
 
 export async function deleteDestinationUseCase(
-  tenantId: string,
+  tenantId: string | undefined,
   destinationId: string,
 ): Promise<Result<void, AppError>> {
   const db = getDb();
   const deleted = await db
     .delete(archiveDestinations)
-    .where(and(eq(archiveDestinations.tenantId, tenantId), eq(archiveDestinations.id, destinationId)))
+    .where(buildDestinationFilter(tenantId, destinationId))
     .returning({ id: archiveDestinations.id });
 
   if (deleted.length === 0) {
@@ -286,7 +330,7 @@ export async function deleteDestinationUseCase(
 }
 
 export async function testDestinationConnectionUseCase(
-  tenantId: string,
+  tenantId: string | undefined,
   destinationId: string,
 ): Promise<Result<void, AppError>> {
   let items: DecryptedDestination[];

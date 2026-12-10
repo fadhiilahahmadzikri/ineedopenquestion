@@ -28,19 +28,20 @@ function GroupedSection({
         data-slot="grouped-section"
         className={cn(
           'overflow-hidden rounded-2xl bg-surface-tray ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]',
+          '[--section-tray-inset:0.25rem] [--section-card-px:1rem] sm:[--section-card-px:1.25rem] [--section-rail-px:calc(var(--section-tray-inset)+var(--section-card-px))]',
           className,
         )}
       >
         {hasHeader && (
-          <div className="flex flex-wrap items-end justify-between gap-3 px-4 pt-3.5 pb-3 sm:px-5 sm:pt-4 sm:pb-3.5">
+          <div className="flex flex-wrap items-end justify-between gap-3 px-(--section-rail-px) pt-3.5 pb-3 sm:pt-4 sm:pb-3.5">
             <div className="min-w-0 space-y-0.5">
               {title && (
-                <h2 className="text-sm font-semibold tracking-tight text-foreground sm:text-[15px]">
+                <h2 className="text-[15px] leading-snug font-semibold tracking-[-0.015em] text-foreground">
                   {title}
                 </h2>
               )}
               {description && (
-                <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
+                <p className="max-w-2xl text-xs leading-5 font-normal text-muted-foreground sm:text-[13px]">
                   {description}
                 </p>
               )}
@@ -48,11 +49,30 @@ function GroupedSection({
             {action && <div className="shrink-0">{action}</div>}
           </div>
         )}
-        <div className={cn('space-y-1.5 px-1.5 pb-1.5', !hasHeader && 'pt-1.5')}>
+        <div
+          className={cn(
+            'space-y-1.5 px-(--section-tray-inset) pb-(--section-tray-inset)',
+            !hasHeader && 'pt-(--section-tray-inset)',
+          )}
+        >
           {children}
         </div>
       </section>
     </GroupedSectionContext.Provider>
+  );
+}
+
+/**
+ * Flush horizontal slot inside GroupedSection (toolbars, notices, footers) aligned
+ * on the exact same vertical rail as the section header and GroupedListItem content.
+ */
+function GroupedSectionSlot({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="grouped-section-slot"
+      className={cn('px-(--section-card-px)', className)}
+      {...props}
+    />
   );
 }
 
@@ -65,7 +85,7 @@ function GroupedList({ className, ...props }: React.ComponentProps<'div'>) {
       className={cn(
         insideSection
           ? 'relative z-0 isolate flex flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)] [&>*]:border-b [&>*]:border-border/55 [&>*:first-child]:rounded-t-xl [&>*:last-child]:rounded-b-xl [&>*:last-child]:border-b-0'
-          : 'relative z-0 isolate flex flex-col overflow-hidden rounded-2xl bg-surface-tray p-1.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] [&>*]:border-b [&>*]:border-border/55 [&>*:first-child]:rounded-t-xl [&>*:last-child]:rounded-b-xl [&>*:last-child]:border-b-0',
+          : 'relative z-0 isolate flex flex-col overflow-hidden rounded-2xl bg-surface-tray [--section-tray-inset:0.25rem] [--section-card-px:1rem] sm:[--section-card-px:1.25rem] p-(--section-tray-inset) ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] [&>*]:border-b [&>*]:border-border/55 [&>*:first-child]:rounded-t-xl [&>*:last-child]:rounded-b-xl [&>*:last-child]:border-b-0',
         className,
       )}
       {...props}
@@ -86,7 +106,7 @@ function GroupedListItem({
     <div
       data-slot="grouped-list-item"
       className={cn(
-        'bg-card px-4 py-3.5 shadow-[inset_0_1px_0_0_oklch(1_0_0/4%)] transition-colors sm:px-5 sm:py-4',
+        'bg-card px-(--section-card-px,1rem) py-3.5 shadow-[inset_0_1px_0_0_oklch(1_0_0/5%)] transition-colors sm:py-4',
         interactive && 'hover:bg-surface-row-hover',
         className,
       )}
@@ -95,4 +115,4 @@ function GroupedListItem({
   );
 }
 
-export { GroupedList, GroupedListItem, GroupedSection };
+export { GroupedList, GroupedListItem, GroupedSection, GroupedSectionSlot };

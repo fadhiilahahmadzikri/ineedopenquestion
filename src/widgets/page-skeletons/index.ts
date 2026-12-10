@@ -1,6 +1,7 @@
 export {
   AdminArchiveSkeleton,
   AdminSentInvitationsSkeleton,
+  AdminSettingsSkeleton,
   AdminShellSkeleton,
   AdminSocialsSkeleton,
   AdminSystemSkeleton,

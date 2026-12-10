@@ -60,7 +60,7 @@ export function AdminInterviewsSkeleton() {
       <TableCard>
         <GroupedList className="rounded-none bg-transparent p-0 ring-0 shadow-none">
           {Array.from({ length: 3 }).map((_, idx) => (
-            <GroupedListItem key={idx} className="space-y-2.5 p-4 sm:p-5">
+            <GroupedListItem key={idx} className="space-y-2.5 py-4 sm:py-5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                 <Skeleton className="h-5 w-60 max-w-[75vw]" />
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
@@ -229,7 +229,7 @@ export function AdminSessionDetailSkeleton() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Skeleton className="h-10 min-w-[160px] flex-1 rounded-xl max-md:h-11" />
+        <Skeleton className="h-10 min-w-[160px] flex-1 rounded-xl max-md:h-11 sm:max-w-sm" />
         <div className="hidden shrink-0 items-center gap-2 md:flex">
           <Skeleton className="size-10 rounded-xl" />
           <Skeleton className="size-10 rounded-xl" />
@@ -242,7 +242,7 @@ export function AdminSessionDetailSkeleton() {
           {Array.from({ length: 3 }).map((_, idx) => (
             <GroupedListItem
               key={idx}
-              className="flex flex-col gap-4 p-4 sm:flex-row sm:items-stretch sm:gap-5 sm:p-5"
+              className="flex flex-col gap-4 py-4 sm:flex-row sm:items-stretch sm:gap-5 sm:py-5"
             >
               <Skeleton className="h-28 w-full shrink-0 rounded-xl sm:h-32 sm:w-32" />
               <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">

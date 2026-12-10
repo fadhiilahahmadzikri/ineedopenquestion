@@ -8,6 +8,7 @@ import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { useIsCompactBuilder } from '@/shared/lib/hooks';
 import { useZodValidationPipeline } from '@/shared/model';
+import { cn } from '@/shared/lib/utils';
 import { Tabs, TabsContent } from '@/shared/ui/tabs';
 import { publishInterviewClient } from '../api/interview.client';
 import {
@@ -328,7 +329,7 @@ export function InterviewBuilderForm({
               stickyTopClassName={stepperStickyTopClassName}
             />
 
-            <TabsContent value="general" className="relative z-0 space-y-4 pt-2">
+            <TabsContent value="general" className="relative z-0 space-y-4">
               <InterviewGeneralInfoCard
                 draft={draft}
                 autoMinutes={autoMinutes}
@@ -348,7 +349,7 @@ export function InterviewBuilderForm({
               />
             </TabsContent>
 
-            <TabsContent value="questions" className="relative z-0 space-y-4 pt-2">
+            <TabsContent value="questions" className="relative z-0 space-y-4">
               <QuestionListEditor
                 interviewId={interviewId}
                 locale={draft.locale}
@@ -369,7 +370,7 @@ export function InterviewBuilderForm({
               />
             </TabsContent>
 
-            <TabsContent value="advanced" className="relative z-0 space-y-4 pt-2">
+            <TabsContent value="advanced" className="relative z-0 space-y-4">
               <InterviewAdvancedSettingsCard
                 interviewId={interviewId}
                 draft={draft}
@@ -383,7 +384,7 @@ export function InterviewBuilderForm({
               />
             </TabsContent>
 
-            <TabsContent value="destinations" className="relative z-0 space-y-4 pt-2">
+            <TabsContent value="destinations" className="relative z-0 space-y-4">
               <InterviewDestinationsSection
                 availableDestinations={availableDestinations}
                 linkedDestinationIds={linkedDestIds}
@@ -405,11 +406,19 @@ export function InterviewBuilderForm({
         </div>
 
         {!isCompactBuilder ? (
-          <div className="hidden lg:block">
+          <div
+            data-slot="builder-sticky-sidebar"
+            className={cn(
+              'hidden lg:sticky lg:z-20 lg:block',
+              stepperStickyTopClassName ?? 'top-14',
+            )}
+          >
             {sidebarTopSlot ? (
-              <div className="mb-2 flex h-14 items-center justify-end gap-2">{sidebarTopSlot}</div>
+              <div className="relative mb-2 flex h-14 w-full items-center gap-2 bg-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background">
+                {sidebarTopSlot}
+              </div>
             ) : (
-              <div aria-hidden="true" className="hidden lg:block lg:h-16" />
+              <div aria-hidden="true" className="hidden lg:mb-2 lg:block lg:h-14" />
             )}
             <InterviewBuilderSidebarAside
               onOpenJsonModal={() => setJsonModalOpen(true)}

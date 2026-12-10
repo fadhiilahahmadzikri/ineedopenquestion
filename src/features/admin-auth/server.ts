@@ -4,6 +4,7 @@ export {
   requireMasterAdminServer,
   requireTenantPermissionServer,
   resolveAdminReadTenantScope,
+  resolveAdminWriteTenantId,
   resolveIsLegacyWorkspaceOwner,
   resolveIsPlatformAdmin,
   type AuthenticatedAdmin,

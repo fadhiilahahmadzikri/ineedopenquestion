@@ -35,4 +35,5 @@ export interface EditorApi {
   toggleCleanView?(): void;
   exitCleanView?(): void;
   openShortcuts?(): void;
+  openSearch?(): void;
 }

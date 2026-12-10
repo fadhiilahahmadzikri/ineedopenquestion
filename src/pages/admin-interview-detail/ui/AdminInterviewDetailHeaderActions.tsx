@@ -9,6 +9,7 @@ import {
 import { ShareInterviewDialog } from '@/features/share-interview';
 import type { InterviewVisibility } from '@/shared/config';
 import { useIsCompactBuilder } from '@/shared/lib/hooks';
+import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { SnackBarAction } from '@/shared/ui/snack-bar';
 
@@ -21,6 +22,7 @@ interface AdminInterviewDetailHeaderActionsProps {
   activeShareCount: number;
   sessionCount: number;
   isEditMode?: boolean;
+  fluidShare?: boolean;
   onSelectAllSessions?: () => void;
   layout?: 'header' | 'snack-bar';
   snackBarLeading?: ReactNode;
@@ -35,6 +37,7 @@ export function AdminInterviewDetailHeaderActions({
   activeShareCount,
   sessionCount,
   isEditMode = false,
+  fluidShare = false,
   onSelectAllSessions,
   layout = 'header',
   snackBarLeading,
@@ -104,13 +107,13 @@ export function AdminInterviewDetailHeaderActions({
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className={cn('flex items-center gap-2', fluidShare && 'w-full')}>
         <Button
           type="button"
           variant="outline"
           size="default"
           onClick={() => setShareOpen(true)}
-          className="h-10 max-md:h-11"
+          className={cn('h-10 max-md:h-11', fluidShare && 'flex-1 justify-center')}
         >
           {visibility === 'private' ? (
             <LockIcon className="size-3.5 text-amber-400" aria-hidden="true" />

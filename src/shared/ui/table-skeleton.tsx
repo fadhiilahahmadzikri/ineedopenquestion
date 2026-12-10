@@ -83,7 +83,7 @@ export function TableSkeleton({
           </TableBody>
         </Table>
         {hasFooter ? (
-          <TableCardFooter className="sm:px-5">
+          <TableCardFooter>
             <Skeleton className="h-4 w-44" />
             <div className="flex items-center gap-1.5">
               <Skeleton className="size-8 rounded-lg" />

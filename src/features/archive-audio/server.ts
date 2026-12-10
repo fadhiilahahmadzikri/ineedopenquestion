@@ -29,6 +29,7 @@ export {
   listAllInterviewDestinationLinks,
   listMaskedDestinations,
   replaceInterviewDestinationsUseCase,
+  resolveDestinationsOwnerTenantId,
   testDestinationConnectionUseCase,
   toggleInterviewDestinationLinkUseCase,
   updateDestinationEnabledUseCase,

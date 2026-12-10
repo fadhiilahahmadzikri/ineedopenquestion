@@ -78,7 +78,7 @@ export function StorageObjectListSection({
   return (
     <>
       {previewItem ? (
-        <div className="flex flex-col gap-2 border-b border-border/60 bg-muted/20 px-5 py-3">
+        <div className="flex flex-col gap-2 border-b border-border/60 bg-surface-tray px-4 py-3 sm:px-5">
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-xs font-medium text-foreground">
               Pratinjau: {previewItem.key}
@@ -108,7 +108,7 @@ export function StorageObjectListSection({
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5">
         {data?.bucketErrors.audio ? (
           <Alert variant="destructive" className="mb-3">
             <AlertDescription className="text-xs">

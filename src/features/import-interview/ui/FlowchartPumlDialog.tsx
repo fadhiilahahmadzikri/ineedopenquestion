@@ -109,7 +109,7 @@ export function FlowchartPumlDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent flush className="max-h-[88vh] sm:max-w-3xl">
-        <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
+        <DialogHeader className="border-b border-border/60 px-4 py-3.5 pr-12 sm:px-5 sm:py-4">
           <DialogTitle className="flex items-center gap-2 text-base">
             <FileCode2Icon className="size-4 text-muted-foreground" aria-hidden="true" />
             Kode PlantUML (PUML) &amp; Impor
@@ -127,14 +127,14 @@ export function FlowchartPumlDialog({
           }}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="border-b border-border/50 px-5 py-2.5">
+          <div className="border-b border-border/50 px-4 py-2.5 sm:px-5">
             <TabsList>
               <TabsTrigger value="export">Ekspor &amp; Prompt AI</TabsTrigger>
               <TabsTrigger value="import">Impor &amp; Perbarui Alur</TabsTrigger>
             </TabsList>
           </div>
 
-          <TabsContent value="export" className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+          <TabsContent value="export" className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
                 Salin ke agen AI agar penambahan atau perubahan alur tetap patuh aturan platform.
@@ -174,7 +174,7 @@ export function FlowchartPumlDialog({
             />
           </TabsContent>
 
-          <TabsContent value="import" className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+          <TabsContent value="import" className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
                 Tempel hasil kode PlantUML dari AI atau unggah file <code className="font-mono">.puml</code>.

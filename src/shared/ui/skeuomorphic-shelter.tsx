@@ -20,14 +20,14 @@ const SIZE_CLASSES: Record<ShelterSize, string> = {
 
 const TONE_CLASSES: Record<ShelterTone, string> = {
   neutral:
-    'border-white/10 bg-gradient-to-b from-[#232938] via-[#141822] to-[#090c12] text-zinc-100',
-  sky: 'border-sky-400/30 bg-gradient-to-b from-[#132949] via-[#0c1a30] to-[#070f1d] text-sky-300',
+    'border-white/10 bg-linear-to-b from-[oklch(0.29_0.025_262)] via-[oklch(0.21_0.02_262)] to-[oklch(0.15_0.015_262)] text-[oklch(0.96_0.003_280)]',
+  sky: 'border-sky-400/30 bg-linear-to-b from-[oklch(0.28_0.065_255)] via-[oklch(0.21_0.05_255)] to-[oklch(0.15_0.035_255)] text-sky-300',
   success:
-    'border-emerald-400/30 bg-gradient-to-b from-[#133229] via-[#0c221c] to-[#071410] text-emerald-300',
+    'border-emerald-400/30 bg-linear-to-b from-[oklch(0.3_0.06_168)] via-[oklch(0.22_0.045_168)] to-[oklch(0.16_0.03_168)] text-emerald-300',
   warning:
-    'border-amber-400/30 bg-gradient-to-b from-[#332510] via-[#1f1609] to-[#120c05] text-amber-300',
+    'border-amber-400/30 bg-linear-to-b from-[oklch(0.3_0.06_75)] via-[oklch(0.22_0.045_75)] to-[oklch(0.16_0.03_75)] text-amber-300',
   danger:
-    'border-red-400/30 bg-gradient-to-b from-[#35171b] via-[#210d10] to-[#130709] text-red-300',
+    'border-red-400/30 bg-linear-to-b from-[oklch(0.28_0.075_24)] via-[oklch(0.2_0.055_24)] to-[oklch(0.15_0.035_24)] text-red-300',
 };
 
 /**
@@ -47,7 +47,7 @@ export function SkeuomorphicShelter({
       style={style}
       className={cn(
         'relative inline-flex shrink-0 items-center justify-center border text-xs font-semibold tabular-nums select-none',
-        'shadow-[inset_0_2px_5px_rgba(0,0,0,0.78),inset_0_-1px_1px_rgba(255,255,255,0.08),0_1px_0_rgba(255,255,255,0.06)]',
+        'shadow-[inset_0_2px_5px_oklch(0_0_0/78%),inset_0_-1px_1px_oklch(1_0_0/8%),0_1px_0_oklch(1_0_0/6%)]',
         SIZE_CLASSES[size],
         TONE_CLASSES[tone],
         className,

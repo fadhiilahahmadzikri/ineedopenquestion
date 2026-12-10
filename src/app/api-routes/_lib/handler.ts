@@ -4,10 +4,12 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { verifyPrivateSessionAccessOrBlock } from '@/entities/interview-share/server';
 import { readSessionCookieForId, type SessionWithInterview } from '@/entities/session/server';
+import { getWorkspaceById } from '@/entities/workspace/server';
 import {
   requireAdminServer,
   requireMasterAdminServer,
   requireTenantPermissionServer,
+  resolveAdminWriteTenantId,
   type AuthenticatedAdmin,
 } from '@/features/admin-auth/server';
 import type { TenantPermission } from '@/entities/workspace';
@@ -155,6 +157,21 @@ export async function requireMasterAdminRoute(
     if (!originRes.ok) return originRes;
   }
   return requireMasterAdminServer();
+}
+
+export async function resolveAdminTargetTenantId(
+  admin: Pick<AuthenticatedAdmin, 'tenantId' | 'isMasterAdmin'>,
+  requestedTenantId?: string | null,
+): Promise<Result<string, AppError>> {
+  const targetId = resolveAdminWriteTenantId(admin, requestedTenantId);
+  if (!admin.isMasterAdmin || targetId === admin.tenantId) {
+    return ok(admin.tenantId);
+  }
+  const workspace = await getWorkspaceById(targetId);
+  if (!workspace) {
+    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Organisasi tenant tidak ditemukan.', 404));
+  }
+  return ok(workspace.id);
 }
 
 const routeUuidSchema = z.uuid();

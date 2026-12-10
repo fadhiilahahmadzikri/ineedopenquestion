@@ -15,6 +15,7 @@ import {
   parseJsonBody,
   parseUuidParam,
   problemResponse,
+  resolveAdminTargetTenantId,
   requireTenantPermissionRoute,
 } from '../_lib/handler';
 
@@ -28,8 +29,14 @@ export async function adminArchiveCreateDestinationHandler(request: NextRequest)
   const parsed = await parseJsonBody(request, createDestinationSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
+  const targetRes = await resolveAdminTargetTenantId(
+    admin.value,
+    request.nextUrl.searchParams.get('tenantId'),
+  );
+  if (!targetRes.ok) return problemResponse(targetRes.error, requestId);
+
   const res = await createDestinationUseCase(
-    admin.value.tenantId,
+    targetRes.value,
     admin.value.userId,
     parsed.value,
   );
@@ -60,8 +67,9 @@ export async function adminArchiveUpdateDestinationHandler(
   const parsed = await parseJsonBody(request, updateDestinationSchema);
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
   const res = await updateDestinationEnabledUseCase(
-    admin.value.tenantId,
+    tenantScope,
     id,
     parsed.value.isEnabled,
   );
@@ -89,7 +97,8 @@ export async function adminArchiveDeleteDestinationHandler(
     );
   }
 
-  const res = await deleteDestinationUseCase(admin.value.tenantId, id);
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const res = await deleteDestinationUseCase(tenantScope, id);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return new NextResponse(null, { status: 204 });
@@ -114,7 +123,8 @@ export async function adminArchiveTestDestinationHandler(
     );
   }
 
-  const res = await testDestinationConnectionUseCase(admin.value.tenantId, id);
+  const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
+  const res = await testDestinationConnectionUseCase(tenantScope, id);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json({ ok: true });

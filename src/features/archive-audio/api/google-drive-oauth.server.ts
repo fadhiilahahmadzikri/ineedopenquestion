@@ -12,6 +12,7 @@ export const GDRIVE_OAUTH_STATE_COOKIE = 'oq_gdrive_oauth_state';
 interface OAuthStatePayload {
   nonce: string;
   tenantId: string;
+  scopedRedirect?: boolean;
   adminUserId: string;
   name: string;
   folderName: string;
@@ -50,6 +51,7 @@ function verifySignedState(token: string | undefined, pepper: string): OAuthStat
 export async function beginGoogleDriveOAuthUseCase(input: {
   requestOrigin: string;
   tenantId: string;
+  scopedRedirect?: boolean;
   adminUserId: string;
   name?: string;
   folderName?: string;
@@ -89,6 +91,7 @@ export async function beginGoogleDriveOAuthUseCase(input: {
   const payload: OAuthStatePayload = {
     nonce,
     tenantId: input.tenantId,
+    ...(input.scopedRedirect ? { scopedRedirect: true } : {}),
     adminUserId: input.adminUserId,
     name: resolvedName.slice(0, 80),
     folderName: resolvedFolder.slice(0, 80),
@@ -115,11 +118,12 @@ export async function beginGoogleDriveOAuthUseCase(input: {
 
 export async function completeGoogleDriveOAuthUseCase(input: {
   tenantId: string;
+  isMasterAdmin?: boolean;
   adminUserId: string;
   code: string;
   stateParam: string;
   signedCookieValue: string | undefined;
-}): Promise<Result<{ destinationName: string }, AppError>> {
+}): Promise<Result<{ destinationName: string; tenantId: string; scopedRedirect: boolean }, AppError>> {
   const env = getServerEnv();
   if (!env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET) {
     return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Google OAuth belum dikonfigurasi.', 400));
@@ -129,8 +133,8 @@ export async function completeGoogleDriveOAuthUseCase(input: {
   if (
     !state ||
     state.nonce !== input.stateParam ||
-    state.tenantId !== input.tenantId ||
-    state.adminUserId !== input.adminUserId
+    state.adminUserId !== input.adminUserId ||
+    (!input.isMasterAdmin && state.tenantId !== input.tenantId)
   ) {
     return err(
       appError(ERROR_CODES.VALIDATION_ERROR, 'Sesi OAuth Google Drive tidak valid atau kadaluarsa.', 400),
@@ -189,7 +193,7 @@ export async function completeGoogleDriveOAuthUseCase(input: {
   }
 
   const saved = await upsertGoogleDriveDestinationUseCase({
-    tenantId: input.tenantId,
+    tenantId: state.tenantId,
     adminUserId: input.adminUserId,
     name: state.name,
     folderName: state.folderName,
@@ -200,5 +204,9 @@ export async function completeGoogleDriveOAuthUseCase(input: {
   });
 
   if (!saved.ok) return saved;
-  return ok({ destinationName: saved.value.name });
+  return ok({
+    destinationName: saved.value.name,
+    tenantId: state.tenantId,
+    scopedRedirect: Boolean(state.scopedRedirect),
+  });
 }

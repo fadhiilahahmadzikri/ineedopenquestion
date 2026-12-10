@@ -22,7 +22,12 @@ import { validateQuestionAudioUrl, type SkepticismMode } from '@/entities/interv
 import { triggerJsonDownload } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
-import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import {
+  GroupedList,
+  GroupedListItem,
+  GroupedSection,
+  GroupedSectionSlot,
+} from '@/shared/ui/grouped-list';
 import { generateQuestionAudioSrtClient } from '../api/interview.client';
 import {
   END_NODE_ID,
@@ -353,9 +358,11 @@ export function QuestionListEditor({
       />
 
       {bulkSummary ? (
-        <p className="px-2.5 text-xs text-muted-foreground sm:px-3.5" role="status">
-          {bulkSummary}
-        </p>
+        <GroupedSectionSlot>
+          <p className="text-xs text-muted-foreground" role="status">
+            {bulkSummary}
+          </p>
+        </GroupedSectionSlot>
       ) : null}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

@@ -81,6 +81,26 @@ export function resolveAdminReadTenantScope(
   return trimmed;
 }
 
+/**
+ * Resolves effective tenant ID for admin write/mutation endpoints targeting one workspace.
+ * - Tenant Admins are unconditionally locked to their own Clerk `orgId`.
+ * - Master Admins target `requestedTenantId` when explicitly provided (excluding `'all'`),
+ *   otherwise default to their own workspace (`admin.tenantId`).
+ */
+export function resolveAdminWriteTenantId(
+  admin: Pick<AuthenticatedAdmin, 'tenantId' | 'isMasterAdmin'>,
+  requestedTenantId?: string | null,
+): string {
+  if (!admin.isMasterAdmin) {
+    return admin.tenantId;
+  }
+  const trimmed = requestedTenantId?.trim();
+  if (!trimmed || trimmed === 'all') {
+    return admin.tenantId;
+  }
+  return trimmed;
+}
+
 async function resolveOrganizationDisplayName(orgId: string, orgSlug: string | null): Promise<string | null> {
   try {
     const client = await clerkClient();

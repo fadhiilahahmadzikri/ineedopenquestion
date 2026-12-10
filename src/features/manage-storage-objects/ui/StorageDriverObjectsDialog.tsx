@@ -284,7 +284,7 @@ export function StorageDriverObjectsDialog({
     <>
       <Dialog open={provider !== null} onOpenChange={handleDialogOpenChange}>
         <DialogContent flush className="max-h-[90vh] sm:max-w-5xl">
-          <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
+          <DialogHeader className="border-b border-border/60 px-4 py-3.5 pr-12 sm:px-5 sm:py-4">
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle className="text-base">Kelola File {providerLabel}</DialogTitle>
               {provider && activeProvider === provider ? (
@@ -316,7 +316,7 @@ export function StorageDriverObjectsDialog({
             ) : null}
           </DialogHeader>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 px-4 py-3 sm:px-5">
             <div className="flex flex-wrap items-center gap-2">
               <Tabs
                 value={kindFilter}

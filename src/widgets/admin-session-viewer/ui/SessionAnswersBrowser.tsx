@@ -83,7 +83,7 @@ export function SessionAnswersBrowser({
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <form onSubmit={handleSubmit} className="flex min-w-[160px] flex-1 items-center gap-2">
-            <div className="relative min-w-0 flex-1">
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"

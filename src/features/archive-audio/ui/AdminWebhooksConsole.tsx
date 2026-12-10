@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAdminLivePresence } from '@/entities/session';
@@ -14,8 +14,12 @@ import { PostBackupCleanupDialog } from './PostBackupCleanupDialog';
 
 export function AdminWebhooksConsole({
   initialOverview,
+  scopedTenantId,
+  headerSlot,
 }: {
   initialOverview: ArchiveOverviewData;
+  scopedTenantId?: string;
+  headerSlot?: ReactNode;
 }) {
   const { lastCompletedBackup, dismissLastCompletedBackup } = useWebhookBackup();
   const { subscribeDbChanges } = useAdminLivePresence();
@@ -24,14 +28,14 @@ export function AdminWebhooksConsole({
 
   const refreshOverview = useCallback(async () => {
     try {
-      const next = await fetchArchiveOverviewClient();
+      const next = await fetchArchiveOverviewClient(scopedTenantId);
       setOverview(next);
     } catch (error) {
       toast.error(
         error instanceof ApiHttpError ? error.message : 'Gagal memuat ulang daftar webhook.',
       );
     }
-  }, []);
+  }, [scopedTenantId]);
 
   useEffect(
     () => subscribeDbChanges(() => void refreshOverview()),
@@ -43,7 +47,12 @@ export function AdminWebhooksConsole({
     const status = params.get('gdrive');
     if (!status) return;
 
-    const cleanUrl = window.location.pathname;
+    const remainingParams = new URLSearchParams(window.location.search);
+    remainingParams.delete('gdrive');
+    remainingParams.delete('name');
+    remainingParams.delete('reason');
+    const qs = remainingParams.toString();
+    const cleanUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     if (status === 'connected') {
       const label = params.get('name');
       toast.success(
@@ -65,15 +74,19 @@ export function AdminWebhooksConsole({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-4 md:pt-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Integrasi Webhook</h1>
-          <p className="text-sm text-muted-foreground">
-            Tambahkan saluran Discord, Bot Telegram, Google Drive, atau HTTP lalu pilih wawancara
-            dan klik Backup langsung di baris saluran.
-          </p>
-        </div>
+        {headerSlot ? (
+          <div className="min-w-0 flex-1">{headerSlot}</div>
+        ) : (
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold tracking-tight">Integrasi Webhook</h1>
+            <p className="text-sm text-muted-foreground">
+              Tambahkan saluran Discord, Bot Telegram, Google Drive, atau HTTP lalu pilih wawancara
+              dan klik Backup langsung di baris saluran.
+            </p>
+          </div>
+        )}
 
         <Button
           type="button"
@@ -96,6 +109,7 @@ export function AdminWebhooksConsole({
 
       <AddDestinationDialog
         open={addOpen}
+        tenantId={scopedTenantId}
         onOpenChange={setAddOpen}
         onCreated={handleCreated}
       />

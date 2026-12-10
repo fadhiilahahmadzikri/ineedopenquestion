@@ -47,7 +47,7 @@ export function AdminSocialsConsole({
   };
 
   return (
-    <div className={cn('mx-auto flex w-full max-w-5xl flex-col gap-6 pt-4 md:pt-6', isMobile && 'pb-24')}>
+    <div className={cn('mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6', isMobile && 'pb-24')}>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Link Sosial Media</h1>

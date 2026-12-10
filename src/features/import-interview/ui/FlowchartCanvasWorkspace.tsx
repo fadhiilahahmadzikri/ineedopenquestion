@@ -107,6 +107,8 @@ export function FlowchartCanvasWorkspace({
           onToggleTools={() => setToolsOpen((prev) => !prev)}
           historySidebarOpen={historySidebarOpen}
           onToggleHistorySidebar={() => setHistorySidebarOpen((prev) => !prev)}
+          searchOpen={ws.search.open}
+          onToggleSearch={ws.search.toggleSearch}
           isFlowPlaying={ws.flowIt.isPlaying}
           onToggleFlowIt={ws.handleToggleFlowIt}
           exportingPng={ws.exportingPng}
@@ -369,6 +371,7 @@ export function FlowchartCanvasWorkspace({
             onChangeEdgeColor={ws.handleChangeEdgeColor}
             onResetAllEdgeColors={ws.handleResetAllEdgeColors}
             onCloseEdgeColors={ws.dismissEdgeColors}
+            search={ws.search}
             cleanViewActive={isCleanView}
           />
 

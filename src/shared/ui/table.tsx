@@ -8,7 +8,7 @@ function TableCard({ className, ...props }: React.ComponentProps<"section">) {
     <section
       data-slot="table-card"
       className={cn(
-        "relative isolate flex flex-col overflow-hidden rounded-2xl bg-surface-tray p-1 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] [--table-cell-px:0.875rem] [--table-cell-py:0.625rem]",
+        "relative isolate flex flex-col overflow-hidden rounded-2xl bg-surface-tray p-1 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] [--section-tray-inset:0.25rem] [--section-card-px:1rem] sm:[--section-card-px:1.25rem] [--table-cell-px:1rem] sm:[--table-cell-px:1.25rem] [--table-cell-py:0.625rem]",
         className
       )}
       {...props}
@@ -21,7 +21,7 @@ function TableCardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="table-card-footer"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-xs text-foreground/70 dark:text-muted-foreground sm:px-4",
+        "flex flex-wrap items-center justify-between gap-3 px-(--table-cell-px,1rem) py-2.5 text-xs text-muted-foreground",
         className
       )}
       {...props}
