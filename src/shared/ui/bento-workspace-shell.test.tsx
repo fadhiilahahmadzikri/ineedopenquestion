@@ -72,7 +72,7 @@ describe('Master BentoWorkspaceShell and FloatingContextMenu', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Hapus Jalur' }));
     expect(onSelect).toHaveBeenCalledTimes(1);
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    await user.keyboard('{Escape}');
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside Area' }));

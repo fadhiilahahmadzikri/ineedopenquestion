@@ -135,7 +135,8 @@ describe('SelfieCaptureStep seamless full-screen camera UX', () => {
     fireEvent.click(screen.getByRole('button', { name: /Buka kamera untuk ambil selfie/i }));
     await screen.findByRole('button', { name: /Ambil Foto/i });
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyUp(document, { key: 'Escape' });
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

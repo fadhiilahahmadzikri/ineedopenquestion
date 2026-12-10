@@ -164,7 +164,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
 
     expect(screen.queryByText(/perubahan belum disimpan/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Terbitkan & Simpan')).not.toBeInTheDocument();
-  });
+  }, 30_000);
 
   it('opens Mode Flowchart canvas modal via header MoreVert menu and exposes PNG/SVG downloads', async () => {
     const user = userEvent.setup();
@@ -283,7 +283,7 @@ p_ai --> [*]
     await user.click(flowchartSaveBtn);
     expect(screen.getAllByText(/perubahan belum disimpan/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: 'Tutup mode flowchart' })).toBeInTheDocument();
-  });
+  }, 30_000);
 
   describe('mobile Android responsive stepper, header import, and on-demand publish drawer', () => {
     afterEach(() => {

@@ -3,6 +3,7 @@ import {
   DetachFlowchartEdgeUseCase,
   PatchFlowchartQuestionUseCase,
   RearrangeFlowchartUseCase,
+  RemoveFlowchartNodesBatchUseCase,
   RemoveFlowchartNodeUseCase,
   SetFlowchartStartNodeUseCase,
   SpawnOrphanNodeUseCase,
@@ -17,6 +18,7 @@ export const rearrangeFlowchartUseCase = new RearrangeFlowchartUseCase();
 export const spawnOrphanNodeUseCase = new SpawnOrphanNodeUseCase();
 export const updateVisualNodeUseCase = new UpdateVisualNodeUseCase();
 export const removeFlowchartNodeUseCase = new RemoveFlowchartNodeUseCase();
+export const removeFlowchartNodesBatchUseCase = new RemoveFlowchartNodesBatchUseCase();
 export const detachFlowchartEdgeUseCase = new DetachFlowchartEdgeUseCase();
 export const setFlowchartStartNodeUseCase = new SetFlowchartStartNodeUseCase();
 export const patchFlowchartQuestionUseCase = new PatchFlowchartQuestionUseCase();

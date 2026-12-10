@@ -5,6 +5,7 @@ import type {
   FlowchartOrientation,
 } from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
+import type { FlowchartNodeViewMode } from '@/shared/hotkeys';
 import { normalizeNodeColorHex } from '../lib/node-color';
 import { END_NODE_ID, type InterviewBuilderDraft } from './builder';
 import type { FlowchartDiffResult } from './flowchart-diff';
@@ -26,6 +27,13 @@ export interface SwapMenuState {
   y: number;
 }
 
+export function resolveFlowchartViewportMotionMs(defaultMs: number): number {
+  if (typeof document === 'undefined') return 0;
+  const pane = document.querySelector('.react-flow');
+  const rect = pane?.getBoundingClientRect();
+  return rect && rect.width > 0 && rect.height > 0 ? defaultMs : 0;
+}
+
 export function focusFlowchartNodeInViewport(
   reactFlow: ReactFlowInstance<FlowchartNode, FlowchartEdge>,
   nodeId: string,
@@ -38,7 +46,7 @@ export function focusFlowchartNodeInViewport(
   const dims = getFlowchartNodeDimensions(node);
   const currentZoom = typeof reactFlow.getZoom === 'function' ? reactFlow.getZoom() : 1;
   void reactFlow.setCenter(node.position.x + dims.width / 2, node.position.y + dims.height / 2, {
-    duration: FLOWCHART_SIMULATION_CONFIG.VIEWPORT_PAN_MS,
+    duration: resolveFlowchartViewportMotionMs(FLOWCHART_SIMULATION_CONFIG.VIEWPORT_PAN_MS),
     zoom: Math.max(currentZoom, 0.9),
   });
 }
@@ -63,6 +71,7 @@ export function decorateFlowchartNodes(
     isPlaying: boolean;
     isPreviewing: boolean;
     orientation: FlowchartOrientation;
+    nodeViewMode?: FlowchartNodeViewMode;
     flowItState: FlowItState;
     isolatedNodeIds: ReadonlySet<string> | null;
     previewDiff: FlowchartDiffResult | null;
@@ -80,6 +89,7 @@ export function decorateFlowchartNodes(
     flowItState,
     isolatedNodeIds,
     previewDiff,
+    nodeViewMode,
     onEditQuestion,
     onDeleteQuestion,
     onOpenColorPicker,
@@ -123,6 +133,7 @@ export function decorateFlowchartNodes(
           isFlowDimmed: isStart ? false : isFlowDimmed,
           isBranchDimmed,
           isDiffHighlighted,
+          nodeViewMode: nodeViewMode ?? node.data.nodeViewMode,
           onToggleFlowIt: isStart && !isPreviewing ? onToggleFlowIt : undefined,
         },
       };
@@ -134,6 +145,7 @@ export function decorateFlowchartNodes(
       draggable: !actionsLocked,
       data: {
         ...node.data,
+        nodeViewMode: nodeViewMode ?? node.data.nodeViewMode,
         isDropTarget: dropTargetId === node.id,
         isConnectTarget,
         isFlowActive,
@@ -325,4 +337,59 @@ export function findQuestionEntryById(
     index,
     question: index >= 0 ? (questions[index] ?? null) : null,
   };
+}
+
+export function collectFlowchartNodePositions(
+  nodes: readonly FlowchartNode[],
+): Record<string, { x: number; y: number }> {
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const n of nodes) {
+    out[n.id] = n.position;
+  }
+  return out;
+}
+
+export function resolveViewportCenterFlowPoint(
+  wrapperEl: HTMLDivElement | null,
+  screenToFlowPosition: ((pt: { x: number; y: number }) => { x: number; y: number }) | undefined,
+): { x: number; y: number } | undefined {
+  const rect = wrapperEl?.getBoundingClientRect();
+  if (!rect || typeof screenToFlowPosition !== 'function') return undefined;
+  return screenToFlowPosition({
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+  });
+}
+
+export function mergeFlowchartNodesState(
+  prevNodes: readonly FlowchartNode[],
+  targetNodes: readonly FlowchartNode[],
+  tweenedPositions: Readonly<Record<string, { x: number; y: number }>>,
+  pendingSelectedIdsRef: { current: Set<string> | null },
+): FlowchartNode[] {
+  const pending = pendingSelectedIdsRef.current;
+  const shouldApplyPending =
+    Boolean(pending && pending.size > 0) && targetNodes.some((n) => pending!.has(n.id));
+  if (shouldApplyPending) {
+    pendingSelectedIdsRef.current = null;
+  }
+  const selectedById = new Map(prevNodes.map((n) => [n.id, Boolean(n.selected)] as const));
+  return targetNodes.map((node) => ({
+    ...node,
+    selected: shouldApplyPending
+      ? pending!.has(node.id)
+      : (selectedById.get(node.id) ?? false),
+    position: tweenedPositions[node.id] ?? node.position,
+  }));
+}
+
+export function mergeFlowchartEdgesState(
+  prevEdges: readonly FlowchartEdge[],
+  targetEdges: readonly FlowchartEdge[],
+): FlowchartEdge[] {
+  const selectedById = new Map(prevEdges.map((e) => [e.id, Boolean(e.selected)] as const));
+  return targetEdges.map((edge) => ({
+    ...edge,
+    selected: selectedById.get(edge.id) ?? false,
+  }));
 }

@@ -5,6 +5,7 @@ import { PanelRightCloseIcon, PanelRightOpenIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { BentoWorkspaceSidebar } from '@/shared/ui/bento-workspace-shell';
 import { Button } from '@/shared/ui/button';
+import { HorizontalScrollStrip } from '@/shared/ui/horizontal-scroll-strip';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { FlowchartDiffResult, FlowchartHistoryActionMeta } from '../model/flowchart-diff';
 import type { FlowchartHistoryEntry } from '../model/use-flowchart-history';
@@ -125,12 +126,12 @@ export function FlowchartHistoryContent({
   const isSidebar = mode === 'sidebar';
 
   return (
-    <div className={cn('flex min-h-0 flex-1 flex-col', isSidebar ? 'p-2.5' : 'p-2')}>
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <div className={cn('flex min-h-0 flex-1 flex-col', isSidebar ? 'p-3' : 'p-2.5')}>
+      <div className="mb-2.5 flex items-center justify-between gap-2">
         <Tooltip>
           <TooltipTrigger
             render={
-              <span className="cursor-help text-xs font-semibold text-foreground">
+              <span className="cursor-help text-sm font-semibold tracking-tight text-foreground">
                 Riwayat Perubahan ({entries.length - 1})
               </span>
             }
@@ -148,9 +149,10 @@ export function FlowchartHistoryContent({
                   <Button
                     type="button"
                     variant={groupedByKind ? 'secondary' : 'ghost'}
-                    size="xs"
+                    size="sm"
                     aria-pressed={groupedByKind}
                     onClick={() => setGroupedByKind((prev) => !prev)}
+                    className="h-7 px-2.5 text-xs"
                   >
                     Grup
                   </Button>
@@ -193,43 +195,55 @@ export function FlowchartHistoryContent({
         </div>
       </div>
 
-      <div
-        role="group"
-        aria-label="Filter kategori riwayat"
-        className="mb-2 flex flex-wrap gap-1"
+      <HorizontalScrollStrip
+        activeKey={filter}
+        scrollStepPx={140}
+        fadeSurface="card"
+        showLeftCue
+        stripSlotName="history-filter-scroll-strip"
+        leftCueAriaLabel="Geser filter kategori ke kiri"
+        rightCueAriaLabel="Geser filter kategori ke kanan"
+        dependencies={[FILTER_OPTIONS.length, mode]}
+        className="mb-2.5"
       >
-        {FILTER_OPTIONS.map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            aria-pressed={filter === opt.id}
-            onClick={() => setFilter(opt.id)}
-            className={cn(
-              'cursor-pointer rounded-md px-2 py-0.5 text-[10px] font-medium transition-colors',
-              filter === opt.id
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted/75 text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+        <div
+          role="group"
+          aria-label="Filter kategori riwayat"
+          className="flex w-max min-w-full flex-nowrap items-center gap-1.5 py-0.5"
+        >
+          {FILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={filter === opt.id}
+              onClick={() => setFilter(opt.id)}
+              className={cn(
+                'h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
+                filter === opt.id
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'bg-surface-tray text-muted-foreground hover:bg-muted/80 hover:text-foreground',
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </HorizontalScrollStrip>
 
       {previewDiff && previewDiff.changeSummary.length > 0 ? (
-        <div className="mb-2 rounded-lg bg-muted px-2 py-1 text-[10px] font-medium text-foreground ring-1 ring-border/75">
+        <div className="mb-2.5 rounded-lg bg-muted px-2.5 py-1.5 text-xs font-medium text-foreground ring-1 ring-border/75">
           {previewDiff.changeSummary.slice(0, 2).join(' · ')}
         </div>
       ) : null}
 
       <div
         className={cn(
-          'no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5',
-          isSidebar ? 'max-h-full' : 'max-h-52',
+          'no-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5',
+          isSidebar ? 'max-h-full' : 'max-h-56',
         )}
       >
         {reversedFiltered.length === 0 ? (
-          <p className="py-4 text-center text-[11px] text-muted-foreground">
+          <p className="py-5 text-center text-xs text-muted-foreground">
             Tidak ada aksi di kategori ini.
           </p>
         ) : (
@@ -237,10 +251,10 @@ export function FlowchartHistoryContent({
             <div key={section.groupKey} className="space-y-1">
               {isSidebar && groupedByKind ? (
                 <div className="flex items-center justify-between px-1 pt-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {section.label}
                   </span>
-                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[9px] font-medium text-muted-foreground">
+                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
                     {section.items.length}
                   </span>
                 </div>
@@ -258,7 +272,7 @@ export function FlowchartHistoryContent({
                     onFocus={() => onPreviewHistory(idx)}
                     onClick={() => onCommitHistoryJump(idx)}
                     className={cn(
-                      'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       isPreview
                         ? 'bg-sky-500/15 font-medium text-foreground ring-1 ring-sky-500/45'
                         : isCurrent
@@ -268,13 +282,13 @@ export function FlowchartHistoryContent({
                             : 'text-foreground hover:bg-muted/70',
                     )}
                   >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="inline-flex min-w-6 shrink-0 items-center justify-center rounded bg-muted px-1 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="inline-flex min-w-7 shrink-0 items-center justify-center rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground">
                         #{idx}
                       </span>
                       <span className="truncate">{entry.actionLabel}</span>
                     </span>
-                    <span className="shrink-0 text-[9px] font-medium text-muted-foreground">
+                    <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
                       {isPreview
                         ? 'Pratinjau'
                         : isCurrent
@@ -324,7 +338,7 @@ export function FlowchartHistorySidebar({
     <BentoWorkspaceSidebar
       open={open && !disabled}
       side="right"
-      widthClassName="md:w-72"
+      widthClassName="md:w-80"
       aria-label="Sidebar riwayat perubahan flowchart"
       onMouseLeave={() => onPreviewHistory(null)}
     >

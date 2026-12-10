@@ -2,14 +2,25 @@
 
 import {
   ArrowLeftRightIcon,
+  EyeIcon,
   FlagIcon,
+  KeyboardIcon,
+  LayoutGridIcon,
+  MapIcon,
+  Maximize2Icon,
+  Minimize2Icon,
   PaletteIcon,
   PencilIcon,
   PlayIcon,
+  PlusIcon,
   SquareIcon,
   Trash2Icon,
   Unlink2Icon,
 } from 'lucide-react';
+import type {
+  FlowchartCanvasChromeMode,
+  FlowchartNodeViewMode,
+} from '@/shared/hotkeys';
 import {
   FloatingContextMenu,
   FloatingContextMenuItem,
@@ -22,6 +33,9 @@ interface FlowchartCanvasContextMenuProps {
   swapMenu: SwapMenuState | null;
   contextMenu: FlowchartCanvasContextMenuState | null;
   isFlowPlaying: boolean;
+  nodeViewMode?: FlowchartNodeViewMode;
+  canvasChromeMode?: FlowchartCanvasChromeMode;
+  minimapOpen?: boolean;
   onConfirmSwap: () => void;
   onDismissSwap: () => void;
   onDismissContext: () => void;
@@ -36,15 +50,25 @@ interface FlowchartCanvasContextMenuProps {
   onOpenColorPicker: (questionId: string) => void;
   onDeleteQuestion: (questionId: string) => void;
   onToggleFlowIt: () => void;
+  onSpawnNodeAtPoint?: (centerPoint: { x: number; y: number }) => void;
+  onToggleSimpleView?: () => void;
+  onToggleCleanView?: () => void;
+  onToggleMinimap?: () => void;
+  onFitView?: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 /**
- * Unified right-click context and drop-swap menu overlay for Mode Flowchart nodes and arrows.
+ * Unified right-click context and drop-swap menu overlay for Mode Flowchart nodes,
+ * arrows, boundary pills, and empty studio canvas pane.
  */
 export function FlowchartCanvasContextMenu({
   swapMenu,
   contextMenu,
   isFlowPlaying,
+  nodeViewMode = 'standard',
+  canvasChromeMode = 'full',
+  minimapOpen = true,
   onConfirmSwap,
   onDismissSwap,
   onDismissContext,
@@ -55,6 +79,12 @@ export function FlowchartCanvasContextMenu({
   onOpenColorPicker,
   onDeleteQuestion,
   onToggleFlowIt,
+  onSpawnNodeAtPoint,
+  onToggleSimpleView,
+  onToggleCleanView,
+  onToggleMinimap,
+  onFitView,
+  onOpenShortcuts,
 }: FlowchartCanvasContextMenuProps) {
   if (swapMenu) {
     return (
@@ -104,6 +134,98 @@ export function FlowchartCanvasContextMenu({
             onDismissContext();
           }}
         />
+        {canvasChromeMode === 'clean' ? (
+          <FloatingContextMenuItem
+            icon={<Minimize2Icon className="size-3.5" aria-hidden="true" />}
+            label="Keluar Mode Clean"
+            onSelect={() => {
+              onToggleCleanView?.();
+              onDismissContext();
+            }}
+          />
+        ) : null}
+      </FloatingContextMenu>
+    );
+  }
+
+  if (contextMenu.kind === 'pane') {
+    return (
+      <FloatingContextMenu
+        open
+        x={contextMenu.x}
+        y={contextMenu.y}
+        title="Menu Kanvas"
+        subtitle="Tampilan, navigasi & pintasan studio"
+        ariaLabel="Menu konteks kanvas flowchart"
+        onDismiss={onDismissContext}
+      >
+        <FloatingContextMenuItem
+          autoFocus
+          icon={<PlusIcon className="size-3.5 text-sky-400" aria-hidden="true" />}
+          label="Tambah Node di Sini"
+          onSelect={() => {
+            onSpawnNodeAtPoint?.(contextMenu.flowPosition);
+            onDismissContext();
+          }}
+        />
+        <FloatingContextMenuItem
+          icon={<EyeIcon className="size-3.5" aria-hidden="true" />}
+          label={
+            nodeViewMode === 'simple'
+              ? 'Kembalikan Node Standar'
+              : 'Mode Simple (Teks Penuh)'
+          }
+          description={nodeViewMode === 'simple' ? 'Aktif saat ini' : 'Hapus nomor & label suara'}
+          onSelect={() => {
+            onToggleSimpleView?.();
+            onDismissContext();
+          }}
+        />
+        <FloatingContextMenuItem
+          icon={
+            canvasChromeMode === 'clean' ? (
+              <Minimize2Icon className="size-3.5 text-emerald-400" aria-hidden="true" />
+            ) : (
+              <Maximize2Icon className="size-3.5" aria-hidden="true" />
+            )
+          }
+          label={
+            canvasChromeMode === 'clean'
+              ? 'Kembalikan Tampilan Standar'
+              : 'Mode Clean (Kanvas Saja)'
+          }
+          description={
+            canvasChromeMode === 'clean' ? 'Tampilkan bilah alat kembali' : 'Sembunyikan toolbar'
+          }
+          onSelect={() => {
+            onToggleCleanView?.();
+            onDismissContext();
+          }}
+        />
+        <FloatingContextMenuItem
+          icon={<MapIcon className="size-3.5" aria-hidden="true" />}
+          label={minimapOpen ? 'Sembunyikan Minimap Radar' : 'Tampilkan Minimap Radar'}
+          onSelect={() => {
+            onToggleMinimap?.();
+            onDismissContext();
+          }}
+        />
+        <FloatingContextMenuItem
+          icon={<LayoutGridIcon className="size-3.5" aria-hidden="true" />}
+          label="Paskan Diagram ke Layar"
+          onSelect={() => {
+            onFitView?.();
+            onDismissContext();
+          }}
+        />
+        <FloatingContextMenuItem
+          icon={<KeyboardIcon className="size-3.5" aria-hidden="true" />}
+          label="Pintasan Keyboard"
+          onSelect={() => {
+            onDismissContext();
+            onOpenShortcuts?.();
+          }}
+        />
       </FloatingContextMenu>
     );
   }
@@ -141,6 +263,16 @@ export function FlowchartCanvasContextMenu({
             label="Putus Jalur Mulai"
             onSelect={() => {
               onDetachSingleEdge('__start__', 'start', 'Mulai');
+              onDismissContext();
+            }}
+          />
+        ) : null}
+        {canvasChromeMode === 'clean' ? (
+          <FloatingContextMenuItem
+            icon={<Minimize2Icon className="size-3.5" aria-hidden="true" />}
+            label="Keluar Mode Clean"
+            onSelect={() => {
+              onToggleCleanView?.();
               onDismissContext();
             }}
           />
@@ -207,6 +339,16 @@ export function FlowchartCanvasContextMenu({
           onDismissContext();
         }}
       />
+      {canvasChromeMode === 'clean' ? (
+        <FloatingContextMenuItem
+          icon={<Minimize2Icon className="size-3.5" aria-hidden="true" />}
+          label="Keluar Mode Clean"
+          onSelect={() => {
+            onToggleCleanView?.();
+            onDismissContext();
+          }}
+        />
+      ) : null}
     </FloatingContextMenu>
   );
 }

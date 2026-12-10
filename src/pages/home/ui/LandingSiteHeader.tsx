@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { MenuIcon, XIcon } from 'lucide-react';
 import { APP_PUBLIC_INFO, PAGE_ROUTES } from '@/shared/config';
+import { useHotkey } from '@/shared/hotkeys';
 import { cn } from '@/shared/lib/utils';
 import { Button, buttonVariants } from '@/shared/ui/button';
 
@@ -39,16 +40,13 @@ export function LandingSiteHeader() {
     return () => window.removeEventListener('scroll', updateScroll);
   }, []);
 
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMobileMenuOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileMenuOpen]);
+  useHotkey(
+    'Escape',
+    () => {
+      setMobileMenuOpen(false);
+    },
+    { enabled: mobileMenuOpen },
+  );
 
   return (
     <header

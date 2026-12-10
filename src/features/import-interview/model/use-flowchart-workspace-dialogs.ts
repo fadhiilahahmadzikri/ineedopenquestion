@@ -17,6 +17,7 @@ import {
   createBlankWorkspaceUseCase,
   detachFlowchartEdgeUseCase,
   patchFlowchartQuestionUseCase,
+  removeFlowchartNodesBatchUseCase,
   removeFlowchartNodeUseCase,
   setFlowchartStartNodeUseCase,
   spawnOrphanNodeUseCase,
@@ -249,14 +250,100 @@ export function useFlowchartWorkspaceDialogs({
       );
       toast.success('Pertanyaan dihapus. Node sekitar tetap terputus sampai Anda menyambungkannya.');
     },
+    [activeDraft.questions, colorPickerQuestionId, commitSnapshot, deleteQuestionId, editingQuestionId, nodeDrawerQuestionId],
+  );
+
+  const handleBatchDeleteQuestions = useCallback(
+    (questionIds: readonly string[]): boolean => {
+      const existingIds = new Set(activeDraft.questions.map((q) => q.id));
+      const validIds = questionIds.filter((id) => existingIds.has(id));
+      if (validIds.length === 0) return false;
+      if (activeDraft.questions.length - validIds.length < 1) {
+        toast.error('Minimal harus tersisa 1 pertanyaan dalam wawancara.');
+        return false;
+      }
+      clearSwapMenu();
+      if (editingQuestionId && validIds.includes(editingQuestionId)) setEditingQuestionId(null);
+      if (nodeDrawerQuestionId && validIds.includes(nodeDrawerQuestionId)) {
+        setNodeDrawerQuestionId(null);
+      }
+      if (colorPickerQuestionId && validIds.includes(colorPickerQuestionId)) {
+        setColorPickerQuestionId(null);
+      }
+      commitSnapshot(
+        (curr) => removeFlowchartNodesBatchUseCase.execute(curr, validIds)?.snapshot ?? curr,
+        {
+          actionLabel:
+            validIds.length === 1
+              ? `Hapus node (${validIds[0]})`
+              : `Hapus ${validIds.length} node terpilih`,
+          kind: 'question',
+        },
+      );
+      toast.success(
+        validIds.length === 1
+          ? '1 node dihapus (Ctrl+Z untuk mengurungkan).'
+          : `${validIds.length} node dihapus (Ctrl+Z untuk mengurungkan).`,
+      );
+      return true;
+    },
     [
       activeDraft.questions,
+      clearSwapMenu,
       colorPickerQuestionId,
       commitSnapshot,
-      deleteQuestionId,
       editingQuestionId,
       nodeDrawerQuestionId,
     ],
+  );
+
+  const handleBatchDetachEdges = useCallback(
+    (
+      edgesToDetach: ReadonlyArray<{
+        sourceId: string;
+        sourceHandle: FlowchartSourceHandle;
+      }>,
+    ) => {
+      if (edgesToDetach.length === 0) return;
+      commitDraft(
+        (curr) => detachFlowchartEdgeUseCase.executeBatch(curr, edgesToDetach),
+        {
+          actionLabel:
+            edgesToDetach.length === 1
+              ? 'Putus 1 jalur panah'
+              : `Putus ${edgesToDetach.length} jalur panah`,
+          kind: 'edge',
+        },
+      );
+      toast.success(
+        edgesToDetach.length === 1
+          ? '1 jalur panah diputus.'
+          : `${edgesToDetach.length} jalur panah diputus.`,
+      );
+    },
+    [commitDraft],
+  );
+
+  const handleMoveBoundaryNode = useCallback(
+    (boundaryId: string, topLeftPosition: { x: number; y: number }, label: string) => {
+      clearSwapMenu();
+      setTransitionMode('undo-redo');
+      commitSnapshot(
+        (curr) => ({
+          ...curr,
+          positions: {
+            ...curr.positions,
+            [boundaryId]: {
+              x: Math.round(topLeftPosition.x * 100) / 100,
+              y: Math.round(topLeftPosition.y * 100) / 100,
+            },
+          },
+        }),
+        { actionLabel: `Pindahkan ${label}`, kind: 'move' },
+      );
+      requestAnimationFrame(() => onFocusNode(boundaryId));
+    },
+    [clearSwapMenu, commitSnapshot, onFocusNode, setTransitionMode],
   );
 
   const handlePatchEditingQuestion = useCallback(
@@ -343,6 +430,9 @@ export function useFlowchartWorkspaceDialogs({
     handleDetachOutgoingEdges,
     handleSetStartQuestion,
     executeDeleteQuestion,
+    handleBatchDeleteQuestions,
+    handleBatchDetachEdges,
+    handleMoveBoundaryNode,
     handlePatchEditingQuestion,
     handleApplyPumlDraft,
   };

@@ -38,19 +38,27 @@ export type FlowchartCanvasContextMenuState =
       hasOutgoing: boolean;
       x: number;
       y: number;
+    }
+  | {
+      kind: 'pane';
+      flowPosition: { x: number; y: number };
+      x: number;
+      y: number;
     };
 
 /**
  * Manages right-click pointer context menu state for canvas arrows, question cards,
- * and the Mulai boundary pill inside Mode Flowchart.
+ * Mulai boundary pill, and empty studio canvas pane inside Mode Flowchart.
  */
 export function useFlowchartContextMenu(params: {
   canvasWrapperRef: RefObject<HTMLDivElement | null>;
   activeStartId?: string;
   disabled: boolean;
   onBeforeOpen: () => void;
+  screenToFlowPosition?: (clientPos: { x: number; y: number }) => { x: number; y: number };
 }) {
-  const { canvasWrapperRef, activeStartId, disabled, onBeforeOpen } = params;
+  const { canvasWrapperRef, activeStartId, disabled, onBeforeOpen, screenToFlowPosition } =
+    params;
   const [contextMenu, setContextMenu] = useState<FlowchartCanvasContextMenuState | null>(null);
 
   const clearContextMenu = useCallback(() => {
@@ -122,10 +130,33 @@ export function useFlowchartContextMenu(params: {
     [activeStartId, canvasWrapperRef, disabled, onBeforeOpen],
   );
 
+  const handlePaneContextMenu = useCallback(
+    (event: MouseEvent | ReactMouseEvent) => {
+      if (disabled) return;
+      event.preventDefault();
+      onBeforeOpen();
+      const coords = resolveSwapPopoverPosition(
+        'nativeEvent' in event ? event.nativeEvent : event,
+        canvasWrapperRef.current?.getBoundingClientRect(),
+      );
+      const flowPosition =
+        typeof screenToFlowPosition === 'function'
+          ? screenToFlowPosition({ x: event.clientX, y: event.clientY })
+          : { x: 160, y: 140 };
+      setContextMenu({
+        kind: 'pane',
+        flowPosition,
+        ...coords,
+      });
+    },
+    [canvasWrapperRef, disabled, onBeforeOpen, screenToFlowPosition],
+  );
+
   return {
     contextMenu,
     clearContextMenu,
     handleEdgeContextMenu,
     handleNodeContextMenu,
+    handlePaneContextMenu,
   };
 }

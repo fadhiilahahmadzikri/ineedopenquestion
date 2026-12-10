@@ -5,11 +5,32 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/shared/ui/button"
+import { HotkeysScopeGate } from "@/shared/ui/app-hotkeys-provider"
 import { XIcon } from "lucide-react"
 import { extractSingleFormElement, partitionModalFooter } from "./partition-modal-footer"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+const DialogHotkeyStateContext = React.createContext<{ open: boolean }>({ open: true })
+
+function Dialog({ open, defaultOpen, onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  const [internalOpen, setInternalOpen] = React.useState(Boolean(defaultOpen))
+  const resolvedOpen = open !== undefined ? open : internalOpen
+
+  return (
+    <DialogHotkeyStateContext.Provider value={{ open: resolvedOpen }}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        open={open}
+        defaultOpen={defaultOpen}
+        onOpenChange={(nextOpen, eventDetails) => {
+          if (open === undefined) {
+            setInternalOpen(nextOpen)
+          }
+          onOpenChange?.(nextOpen, eventDetails)
+        }}
+        {...props}
+      />
+    </DialogHotkeyStateContext.Provider>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -48,12 +69,17 @@ function DialogContent({
   children,
   showCloseButton = true,
   flush = false,
+  hotkeyScope,
+  hotkeyExclusive = true,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
   flush?: boolean;
   cardClassName?: string;
+  hotkeyScope?: string | null;
+  hotkeyExclusive?: boolean;
 }) {
+  const { open } = React.useContext(DialogHotkeyStateContext)
   const { bodyNodes, footerNodes } = partitionModalFooter(children, DialogFooter)
   const formElement = footerNodes.length === 0 ? extractSingleFormElement(bodyNodes) : null
 
@@ -105,6 +131,20 @@ function DialogContent({
     )
   }
 
+  const scopedShellChildren =
+    hotkeyScope === null ? (
+      shellChildren
+    ) : (
+      <HotkeysScopeGate
+        scope={hotkeyScope}
+        exclusive={hotkeyExclusive}
+        enabled={open}
+        allowScopes={["global"]}
+      >
+        {shellChildren}
+      </HotkeysScopeGate>
+    )
+
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -116,7 +156,7 @@ function DialogContent({
         )}
         {...props}
       >
-        {shellChildren}
+        {scopedShellChildren}
       </DialogPrimitive.Popup>
     </DialogPortal>
   )

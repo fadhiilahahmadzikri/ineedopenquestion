@@ -8,11 +8,15 @@ import {
   Building2Icon,
   ClipboardListIcon,
   HardDriveIcon,
+  KeyboardIcon,
   MessageSquareTextIcon,
   SendIcon,
 } from 'lucide-react';
 import type { PlatformRole } from '@/features/admin-auth';
 import { PAGE_ROUTES } from '@/shared/config';
+import { APP_HOTKEYS } from '@/shared/hotkeys';
+import { useHotkeyCheatSheetControl } from '@/shared/ui/app-hotkeys-provider';
+import { ShortcutHint } from '@/shared/ui/shortcut-hint';
 import {
   Sidebar,
   SidebarContent,
@@ -94,6 +98,7 @@ export function AdminSidebar({
 }) {
   const pathname = usePathname() ?? PAGE_ROUTES.ADMIN_HOME;
   const { setOpenMobile } = useSidebar();
+  const { openCheatSheet } = useHotkeyCheatSheetControl();
   const role: PlatformRole = isPlatformAdmin ? 'master_admin' : 'tenant_admin';
   const roleLabel = role === 'master_admin' ? 'Master Admin' : 'Dashboard';
 
@@ -178,6 +183,23 @@ export function AdminSidebar({
       </SidebarContent>
 
       <SidebarFooter className={RAIL_PADDING}>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Pintasan Keyboard (?)"
+              className={ITEM_CLASS}
+              onClick={() => {
+                setOpenMobile(false);
+                openCheatSheet();
+              }}
+              aria-label="Pintasan Keyboard"
+            >
+              <KeyboardIcon aria-hidden="true" />
+              <span className="flex-1 truncate">Pintasan Keyboard</span>
+              <ShortcutHint hotkey={APP_HOTKEYS['help.shortcuts']} />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         <NavUser adminEmail={adminEmail} roleLabel={roleLabel} />
       </SidebarFooter>
       <SidebarRail />

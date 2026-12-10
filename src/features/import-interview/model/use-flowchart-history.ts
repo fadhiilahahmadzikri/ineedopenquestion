@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useMemo, useReducer, useState } from 'react';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import type { InterviewBuilderDraft } from './builder';
 import type {
@@ -126,26 +126,11 @@ function historyReducer(state: HistoryState, action: HistoryAction): HistoryStat
   }
 }
 
-function isEditableKeyboardTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  const tag = target.tagName;
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (tag === 'INPUT') {
-    const input = target as HTMLInputElement;
-    return input.type !== 'button' && input.type !== 'submit' && input.type !== 'color';
-  }
-  return false;
-}
-
 export interface UseFlowchartHistoryOptions {
   initialDraft: InterviewBuilderDraft;
   initialSnapshot?: FlowchartWorkspaceSnapshot;
   baselineSnapshot?: FlowchartWorkspaceSnapshot;
   restoredDirtyOnInit?: boolean;
-  enabled: boolean;
-  suspendShortcuts?: boolean | (() => boolean);
-  onKeyboardHistoryAction?: () => void;
 }
 
 export interface FlowchartHistoryController {
@@ -190,18 +175,8 @@ export function useFlowchartHistory({
   initialSnapshot,
   baselineSnapshot,
   restoredDirtyOnInit = false,
-  enabled,
-  suspendShortcuts = false,
-  onKeyboardHistoryAction,
 }: UseFlowchartHistoryOptions): FlowchartHistoryController {
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const keyboardActionRef = useRef(onKeyboardHistoryAction);
-  const suspendCheckRef = useRef(suspendShortcuts);
-
-  useEffect(() => {
-    keyboardActionRef.current = onKeyboardHistoryAction;
-    suspendCheckRef.current = suspendShortcuts;
-  }, [onKeyboardHistoryAction, suspendShortcuts]);
 
   const [state, dispatch] = useReducer(historyReducer, undefined, (): HistoryState => {
     const fallbackSnap = initialSnapshot ?? toDefaultSnapshot(initialDraft);
@@ -299,37 +274,6 @@ export function useFlowchartHistory({
     setPreviewIndex(null);
     dispatch({ type: 'MARK_SAVED', saved });
   }, []);
-
-  useEffect(() => {
-    if (!enabled) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const check = suspendCheckRef.current;
-      const isSuspended = typeof check === 'function' ? check() : Boolean(check);
-      if (isSuspended || event.defaultPrevented || event.altKey) return;
-      if (!(event.ctrlKey || event.metaKey)) return;
-      if (isEditableKeyboardTarget(event.target)) return;
-
-      const key = event.key.toLowerCase();
-      if (key === 'z') {
-        event.preventDefault();
-        setPreviewIndex(null);
-        keyboardActionRef.current?.();
-        dispatch({ type: event.shiftKey ? 'REDO' : 'UNDO' });
-        return;
-      }
-
-      if ((key === 'r' || key === 'y') && !event.shiftKey) {
-        event.preventDefault();
-        setPreviewIndex(null);
-        keyboardActionRef.current?.();
-        dispatch({ type: 'REDO' });
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [enabled]);
 
   const timelineEntries = useMemo(
     () => [...state.past, state.present, ...state.future],

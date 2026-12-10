@@ -36,36 +36,94 @@
 
 @keyframes oqEdgeDashFlow {
   0% {
-    stroke-dashoffset: 24px;
+    stroke-dashoffset: 24;
   }
   100% {
-    stroke-dashoffset: 0px;
+    stroke-dashoffset: 0;
   }
 }
 
-@keyframes oqEdgeRailPulse {
+@keyframes oqEdgeBeamGlow {
   0% {
-    stroke-dashoffset: 44px;
+    stroke-dashoffset: 100;
+    stroke-opacity: 0.35;
+  }
+  50% {
+    stroke-opacity: 0.78;
   }
   100% {
-    stroke-dashoffset: 0px;
+    stroke-dashoffset: 0;
+    stroke-opacity: 0.35;
   }
 }
 
-.oq-flowchart-canvas .oq-edge-pattern-dashed {
-  stroke-dasharray: 7 5;
+@keyframes oqEdgeBeamCore {
+  0% {
+    stroke-dashoffset: 94;
+    stroke-opacity: 0.72;
+  }
+  50% {
+    stroke-opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -6;
+    stroke-opacity: 0.72;
+  }
 }
 
-.oq-flowchart-canvas .oq-edge-dash-animate {
+/* Override React Flow default `.react-flow__edge.animated path` (0,2,1) so Solid wires and halos never inherit dashes. */
+.oq-flowchart-canvas .react-flow__edge.animated path {
+  stroke-dasharray: none;
+  animation: none;
+}
+
+.oq-flowchart-canvas .react-flow__edge path.oq-edge-halo {
+  stroke-dasharray: none;
+  animation: none;
+}
+
+.oq-flowchart-canvas .react-flow__edge path.oq-diff-flicker-edge {
+  stroke-dasharray: none;
+  animation: oqDiffFlickerStroke 680ms ease-in-out infinite;
+}
+
+.oq-flowchart-canvas .react-flow__edge path.oq-edge-pattern-solid {
+  stroke-dasharray: none;
+  animation: none;
+}
+
+.oq-flowchart-canvas .react-flow__edge path.oq-edge-pattern-dashed {
+  stroke-dasharray: 7 5;
+  animation: none;
+}
+
+.oq-flowchart-canvas .react-flow__edge path.oq-edge-dash-animate {
   stroke-dasharray: 7 5;
   animation: oqEdgeDashFlow 0.72s linear infinite;
   will-change: stroke-dashoffset;
 }
 
-.oq-flowchart-canvas .oq-edge-rail-pulse {
-  stroke-dasharray: 10 34;
-  animation: oqEdgeRailPulse 1.05s linear infinite;
-  will-change: stroke-dashoffset;
+.oq-flowchart-canvas .react-flow__edge path.oq-edge-beam-glow {
+  stroke-dasharray: 24 76;
+  animation: oqEdgeBeamGlow 1.15s linear infinite;
+  will-change: stroke-dashoffset, stroke-opacity;
+}
+
+.oq-flowchart-canvas .react-flow__edge path.oq-edge-beam-core {
+  stroke-dasharray: 12 88;
+  animation: oqEdgeBeamCore 1.15s linear infinite;
+  will-change: stroke-dashoffset, stroke-opacity;
+}
+
+.oq-flowchart-canvas .oq-edge-live-pull {
+  stroke-dasharray: 6 5;
+  animation: oqEdgeDashFlow 0.65s linear infinite;
+}
+
+.oq-flowchart-canvas .react-flow__selection {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1.5px solid rgba(56, 189, 248, 0.8);
+  border-radius: 6px;
 }
 
 .oq-workflow-flow .react-flow__node {
@@ -147,14 +205,30 @@
   animation: oqDiffFlickerStroke 680ms ease-in-out infinite;
 }
 
+.oq-gta-minimap {
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.08), transparent 68%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px, 22px 22px;
+}
+
+.oq-gta-minimap-reticle {
+  background-image:
+    linear-gradient(to right, transparent calc(50% - 0.5px), rgba(16, 185, 129, 0.22) calc(50% - 0.5px), rgba(16, 185, 129, 0.22) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), rgba(16, 185, 129, 0.22) calc(50% - 0.5px), rgba(16, 185, 129, 0.22) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oq-flow-animated-dots,
-  .oq-flowchart-canvas .oq-edge-dash-animate,
-  .oq-flowchart-canvas .oq-edge-rail-pulse,
+  .oq-flowchart-canvas .react-flow__edge path.oq-edge-dash-animate,
+  .oq-flowchart-canvas .react-flow__edge path.oq-edge-beam-glow,
+  .oq-flowchart-canvas .react-flow__edge path.oq-edge-beam-core,
+  .oq-flowchart-canvas .oq-edge-live-pull,
   .oq-workflow-flow .react-flow__controls,
   .oq-bottom-toolbar-slide-up,
   .oq-diff-flicker-node,
-  .oq-diff-flicker-edge {
+  .oq-flowchart-canvas .react-flow__edge path.oq-diff-flicker-edge {
     animation: none !important;
   }
 }

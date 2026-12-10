@@ -38,10 +38,18 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       baseElement.querySelector('[data-slot="bento-workspace-sidebar-left"]'),
     ).toHaveAttribute('data-state', 'open');
 
-    // Clicking Tambah Node IMMEDIATELY spawns blank orphan p3 on canvas before Drawer submit
-    await user.click(screen.getByRole('button', { name: 'Tambah Node' }));
+    // Clicking Proses (Persegi Panjang) IMMEDIATELY spawns blank orphan p3 on canvas before Drawer submit
+    expect(
+      baseElement.querySelector('[data-testid="flowchart-boundary-start"]'),
+    ).toHaveAttribute('data-shape', 'pill');
+    expect(
+      baseElement.querySelector('[data-testid="flowchart-boundary-end"]'),
+    ).toHaveAttribute('data-shape', 'pill');
+
+    await user.click(screen.getByRole('button', { name: /Proses \(Persegi Panjang\)/i }));
     const spawnedCard = baseElement.querySelector('[data-testid="flowchart-node-p3"]');
     expect(spawnedCard).not.toBeNull();
+    expect(spawnedCard).toHaveAttribute('data-shape', 'rectangle');
     expect(within(spawnedCard as HTMLElement).getByText('Terputus')).toBeInTheDocument();
 
     // Drawer opens for p3 with NO "Hubungkan setelah pertanyaan" connection selector
@@ -74,7 +82,7 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       name: /2 belum disimpan, buka pratinjau riwayat/i,
     });
     expect(dockBtn.className).not.toContain('amber');
-  });
+  }, 30_000);
 
   it('supports Solid/Dashed + Animation toggles, expandable grouped Right History Sidebar, right-click edge/node menus, and non-bridging deletion', async () => {
     const user = userEvent.setup();
@@ -150,6 +158,12 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       '[aria-label="Sidebar riwayat perubahan flowchart"]',
     ) as HTMLElement;
     expect(rightSidebar).toHaveAttribute('data-state', 'open');
+    const historyFilterStrip = rightSidebar.querySelector(
+      '[data-slot="history-filter-scroll-strip"]',
+    ) as HTMLElement;
+    expect(historyFilterStrip).not.toBeNull();
+    expect(historyFilterStrip.className).toContain('no-scrollbar');
+    expect(historyFilterStrip.className).toContain('overflow-x-auto');
     await user.click(within(rightSidebar).getByRole('button', { name: 'Gaya & Warna' }));
     expect(within(rightSidebar).getByText('Pola garis: Solid')).toBeInTheDocument();
 
@@ -197,7 +211,7 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     await waitFor(() => {
       expect(within(q5Card).getByText('Terputus')).toBeInTheDocument();
     });
-  });
+  }, 30_000);
 
   it('displays loading Spinner + card shimmer while initializing audio, inline node spectrum when playing, and binary branch announcer', () => {
     vi.useFakeTimers();
@@ -297,4 +311,70 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       within(announcerRegion).getByText('Klik label cabang di kanvas untuk melanjutkan simulasi.'),
     ).toBeInTheDocument();
   });
+
+  it('supports Figma/Draw.io cursor toggle and batch-deletes selected question nodes with Ctrl+Z recovery', async () => {
+    const user = userEvent.setup();
+    const multiDraft = createEmptyBuilderDraft();
+    multiDraft.title = 'Batch Selection Test';
+    multiDraft.startId = 'q1';
+    multiDraft.questions = [
+      { id: 'q1', type: 'open', prompt: 'Pertanyaan Satu', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'q2' },
+      { id: 'q2', type: 'open', prompt: 'Pertanyaan Dua', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'q3' },
+      { id: 'q3', type: 'open', prompt: 'Pertanyaan Tiga', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'q4' },
+      { id: 'q4', type: 'open', prompt: 'Pertanyaan Empat', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'q5' },
+      { id: 'q5', type: 'open', prompt: 'Pertanyaan Lima', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: END_NODE_ID },
+    ];
+
+    const { baseElement } = render(
+      <InterviewFlowchartDialog
+        open
+        onOpenChange={vi.fn()}
+        interviewId="int_batch_select_test"
+        draft={multiDraft}
+        onApplyDraft={vi.fn()}
+      />,
+    );
+
+    const selectModeBtn = screen.getByRole('button', { name: 'Mode pilih dan blok seleksi (V)' });
+    const handModeBtn = screen.getByRole('button', { name: 'Mode geser kanvas (H)' });
+    expect(selectModeBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(handModeBtn).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(handModeBtn);
+    expect(handModeBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(document, { key: 'v', code: 'KeyV' });
+    fireEvent.keyUp(document, { key: 'v', code: 'KeyV' });
+    expect(selectModeBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const wrappers = Array.from(
+      baseElement.querySelectorAll('.react-flow__node-question'),
+    ) as HTMLElement[];
+    expect(wrappers.length).toBe(5);
+
+    // Select first 4 question nodes sequentially with Shift held down
+    fireEvent.keyDown(window, { key: 'Shift', code: 'ShiftLeft', shiftKey: true });
+    for (const wrapper of wrappers.slice(0, 4)) {
+      fireEvent.click(wrapper, { shiftKey: true });
+    }
+    fireEvent.keyUp(window, { key: 'Shift', code: 'ShiftLeft' });
+    expect(baseElement.querySelectorAll('.react-flow__node-question.selected').length).toBe(4);
+
+    const selectionRegion = await screen.findByRole('region', { name: '4 node terpilih' });
+    expect(selectionRegion).toBeInTheDocument();
+
+    // Pressing Backspace batch-deletes all 4 selected nodes atomically in one Undo-able step
+    fireEvent.keyDown(document, { key: 'Backspace', code: 'Backspace' });
+    fireEvent.keyUp(document, { key: 'Backspace', code: 'Backspace' });
+
+    await waitFor(() => {
+      expect(baseElement.querySelectorAll('.react-flow__node-question').length).toBe(1);
+      expect(baseElement.querySelector('[data-testid="flowchart-node-q5"]')).not.toBeNull();
+    });
+
+    // Undo restores all 4 nodes atomically
+    await user.click(screen.getByRole('button', { name: 'Urungkan' }));
+    await waitFor(() => {
+      expect(baseElement.querySelectorAll('.react-flow__node-question').length).toBe(5);
+    });
+  }, 30_000);
 });

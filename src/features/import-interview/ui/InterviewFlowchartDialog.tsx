@@ -66,6 +66,8 @@ export function InterviewFlowchartDialog({
         <DialogContent
           flush
           showCloseButton={false}
+          hotkeyScope="flowchart-workspace"
+          hotkeyExclusive
           className="h-[90dvh] w-[calc(100%-1.5rem)] max-w-6xl sm:max-w-[min(92rem,calc(100vw-2rem))]"
         >
           <DialogHeader className="sr-only">

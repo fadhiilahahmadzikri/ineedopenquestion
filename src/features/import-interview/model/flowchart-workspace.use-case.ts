@@ -1,9 +1,11 @@
-import type { FlowchartOrientation } from '@/entities/interview';
+import type { FlowchartNodeShape, FlowchartOrientation } from '@/entities/interview';
+import type { FlowchartNodeViewMode } from '@/shared/hotkeys';
 import {
   createEmptyBuilderDraft,
   nextAvailableQuestionId,
   patchBuilderQuestionAtIndex,
   removeBuilderQuestionAtIndex,
+  removeBuilderQuestionsByIds,
   slugifyTitle,
   type BuilderQuestion,
   type InterviewBuilderDraft,
@@ -59,9 +61,12 @@ export class RearrangeFlowchartUseCase {
   execute(
     current: FlowchartWorkspaceSnapshot,
     nextOrientation?: FlowchartOrientation,
+    nodeViewMode?: FlowchartNodeViewMode,
   ): FlowchartWorkspaceSnapshot {
     const orientation = nextOrientation ?? current.orientation;
-    const { positions } = computeArrangedFlowchartLayout(current.draft, orientation);
+    const { positions } = computeArrangedFlowchartLayout(current.draft, orientation, {
+      nodeViewMode,
+    });
     return {
       ...current,
       orientation,
@@ -78,6 +83,7 @@ export class SpawnOrphanNodeUseCase {
   execute(
     current: FlowchartWorkspaceSnapshot,
     preferredCenter?: { x: number; y: number },
+    options?: { nodeShape?: FlowchartNodeShape },
   ): { snapshot: FlowchartWorkspaceSnapshot; createdId: string } {
     const newId = nextAvailableQuestionId(current.draft.questions);
     const added: BuilderQuestion = {
@@ -86,6 +92,7 @@ export class SpawnOrphanNodeUseCase {
       prompt: '',
       helper: '',
       promptAudioUrl: '',
+      ...(options?.nodeShape ? { nodeShape: options.nodeShape } : {}),
       optional: false,
       maxAnswerSeconds: current.draft.defaultMaxAnswerSeconds,
       next: '',
@@ -157,6 +164,7 @@ export class UpdateVisualNodeUseCase {
               : {}),
             ...(target.disabled ? { disabled: true } : {}),
             ...(target.nodeColor ? { nodeColor: target.nodeColor } : {}),
+            ...(target.nodeShape ? { nodeShape: target.nodeShape } : {}),
             optional: target.type === 'open' ? target.optional : false,
             ...((input.skepticismEnabled !== undefined
               ? input.skepticismEnabled
@@ -181,6 +189,7 @@ export class UpdateVisualNodeUseCase {
               : {}),
             ...(target.disabled ? { disabled: true } : {}),
             ...(target.nodeColor ? { nodeColor: target.nodeColor } : {}),
+            ...(target.nodeShape ? { nodeShape: target.nodeShape } : {}),
             positiveLabel: input.positiveLabel?.trim() || 'Ya',
             positiveNext: target.type === 'binary' ? target.positiveNext : target.next,
             negativeLabel: input.negativeLabel?.trim() || 'Tidak',
@@ -224,7 +233,42 @@ export class RemoveFlowchartNodeUseCase {
 }
 
 /**
- * Use case detaching a single connector arrow or all outgoing arrows of a node via context menu.
+ * Use case removing multiple selected diagram nodes in a single non-bridging snapshot
+ * while enforcing the invariant that at least one question always remains.
+ */
+export class RemoveFlowchartNodesBatchUseCase {
+  execute(
+    current: FlowchartWorkspaceSnapshot,
+    questionIds: readonly string[],
+  ): { snapshot: FlowchartWorkspaceSnapshot; removedIds: string[] } | null {
+    const existingIds = new Set(current.draft.questions.map((q) => q.id));
+    const uniqueTargets = new Set(questionIds.filter((id) => existingIds.has(id)));
+    if (uniqueTargets.size === 0 || current.draft.questions.length - uniqueTargets.size < 1) {
+      return null;
+    }
+
+    const nextDraft = removeBuilderQuestionsByIds(current.draft, uniqueTargets);
+    if (nextDraft === current.draft) return null;
+
+    const nextPositions = { ...current.positions };
+    for (const id of uniqueTargets) {
+      delete nextPositions[id];
+    }
+
+    return {
+      removedIds: [...uniqueTargets],
+      snapshot: {
+        ...current,
+        positions: nextPositions,
+        draft: nextDraft,
+      },
+    };
+  }
+}
+
+/**
+ * Use case detaching a single connector arrow, a batch of selected edges, or all outgoing
+ * arrows of a node via context menu or Backspace deletion.
  */
 export class DetachFlowchartEdgeUseCase {
   executeSingle(
@@ -232,20 +276,44 @@ export class DetachFlowchartEdgeUseCase {
     sourceId: string,
     sourceHandle: FlowchartSourceHandle,
   ): InterviewBuilderDraft {
-    if (sourceId === FLOWCHART_START_NODE_ID && sourceHandle === 'start') {
-      return { ...draft, startId: '' };
+    return this.executeBatch(draft, [{ sourceId, sourceHandle }]);
+  }
+
+  executeBatch(
+    draft: InterviewBuilderDraft,
+    edgesToDetach: ReadonlyArray<{
+      sourceId: string;
+      sourceHandle: FlowchartSourceHandle;
+    }>,
+  ): InterviewBuilderDraft {
+    if (edgesToDetach.length === 0) return draft;
+    let detachStart = false;
+    const handlesByQuestion = new Map<string, Set<FlowchartSourceHandle>>();
+
+    for (const edge of edgesToDetach) {
+      if (edge.sourceId === FLOWCHART_START_NODE_ID && edge.sourceHandle === 'start') {
+        detachStart = true;
+        continue;
+      }
+      const existing = handlesByQuestion.get(edge.sourceId) ?? new Set();
+      existing.add(edge.sourceHandle);
+      handlesByQuestion.set(edge.sourceId, existing);
     }
+
     return {
       ...draft,
+      ...(detachStart ? { startId: '' } : {}),
       questions: draft.questions.map((q) => {
-        if (q.id !== sourceId) return q;
+        const handles = handlesByQuestion.get(q.id);
+        if (!handles || handles.size === 0) return q;
         if (q.type === 'open') {
           return { ...q, next: '' };
         }
-        if (sourceHandle === 'positiveNext') {
-          return { ...q, positiveNext: '' };
-        }
-        return { ...q, negativeNext: '' };
+        return {
+          ...q,
+          positiveNext: handles.has('positiveNext') ? '' : q.positiveNext,
+          negativeNext: handles.has('negativeNext') ? '' : q.negativeNext,
+        };
       }),
     };
   }

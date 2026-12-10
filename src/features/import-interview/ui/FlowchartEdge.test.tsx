@@ -38,14 +38,13 @@ function renderEdgeSvg(props: {
 }
 
 describe('FlowchartEdge rail patterns and animation + edge context menu', () => {
-  it('separates Solid/Dashed stroke patterns from animated rail classes without inline animation overrides', () => {
+  it('renders shooting beam ONLY on Solid animated edges and single-layer marching dashes ONLY on Dashed animated edges', () => {
     const dashedAnimated = renderEdgeSvg({ edgePattern: 'dashed', animateEdges: true });
     expect(
       dashedAnimated.container.querySelector('.oq-edge-dash-animate'),
     ).not.toBeNull();
-    expect(
-      dashedAnimated.container.querySelector('.oq-edge-rail-pulse'),
-    ).not.toBeNull();
+    expect(dashedAnimated.container.querySelector('.oq-edge-beam-glow')).toBeNull();
+    expect(dashedAnimated.container.querySelector('.oq-edge-beam-core')).toBeNull();
     dashedAnimated.unmount();
 
     const dashedStatic = renderEdgeSvg({ edgePattern: 'dashed', animateEdges: false });
@@ -55,18 +54,28 @@ describe('FlowchartEdge rail patterns and animation + edge context menu', () => 
     expect(
       dashedStatic.container.querySelector('.oq-edge-dash-animate'),
     ).toBeNull();
-    expect(dashedStatic.container.querySelector('.oq-edge-rail-pulse')).toBeNull();
+    expect(dashedStatic.container.querySelector('.oq-edge-beam-core')).toBeNull();
     dashedStatic.unmount();
 
     const solidAnimated = renderEdgeSvg({ edgePattern: 'solid', animateEdges: true });
+    expect(
+      solidAnimated.container.querySelector('.oq-edge-pattern-solid'),
+    ).not.toBeNull();
     expect(solidAnimated.container.querySelector('.oq-edge-pattern-dashed')).toBeNull();
     expect(solidAnimated.container.querySelector('.oq-edge-dash-animate')).toBeNull();
-    expect(solidAnimated.container.querySelector('.oq-edge-rail-pulse')).not.toBeNull();
+    expect(solidAnimated.container.querySelector('.oq-edge-beam-glow')).not.toBeNull();
+    const beamCore = solidAnimated.container.querySelector('.oq-edge-beam-core');
+    expect(beamCore).not.toBeNull();
+    expect(beamCore).toHaveAttribute('pathLength', '100');
     solidAnimated.unmount();
 
     const solidStatic = renderEdgeSvg({ edgePattern: 'solid', animateEdges: false });
+    expect(
+      solidStatic.container.querySelector('.oq-edge-pattern-solid'),
+    ).not.toBeNull();
     expect(solidStatic.container.querySelector('.oq-edge-pattern-dashed')).toBeNull();
-    expect(solidStatic.container.querySelector('.oq-edge-rail-pulse')).toBeNull();
+    expect(solidStatic.container.querySelector('.oq-edge-beam-glow')).toBeNull();
+    expect(solidStatic.container.querySelector('.oq-edge-beam-core')).toBeNull();
   });
 
   it('triggers Hapus Jalur on edge right-click context menu without deleting adjacent nodes', async () => {

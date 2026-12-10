@@ -1,16 +1,19 @@
 'use client';
 
+import type { DragEvent } from 'react';
 import {
   ActivityIcon,
   ArrowDownUpIcon,
   ArrowLeftRightIcon,
+  EyeIcon,
   FileCode2Icon,
   FilePlus2Icon,
   LayoutGridIcon,
+  MapIcon,
+  Maximize2Icon,
   MinusIcon,
   MoreHorizontalIcon,
   PaletteIcon,
-  PlusIcon,
   XIcon,
 } from 'lucide-react';
 import type {
@@ -18,10 +21,49 @@ import type {
   FlowchartEdgePattern,
   FlowchartOrientation,
 } from '@/entities/interview';
+import type {
+  FlowchartCanvasChromeMode,
+  FlowchartNodeViewMode,
+} from '@/shared/hotkeys';
 import { cn } from '@/shared/lib/utils';
 import { BentoWorkspaceSidebar } from '@/shared/ui/bento-workspace-shell';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
+import {
+  FLOWCHART_DIAGRAM_PALETTE_ITEMS,
+  FLOWCHART_PALETTE_DRAG_MIME,
+  type FlowchartDiagramPaletteKind,
+} from '../lib/node-shape';
+
+function DiagramShapeGlyph({ kind }: { kind: FlowchartDiagramPaletteKind }) {
+  if (kind === 'process_rect') {
+    return (
+      <svg
+        width="18"
+        height="14"
+        viewBox="0 0 18 14"
+        fill="none"
+        className="shrink-0 text-primary-foreground"
+        aria-hidden="true"
+      >
+        <rect x="1" y="2" width="16" height="10" rx="2.5" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    );
+  }
+  const strokeTone = kind === 'start_flow' ? 'text-emerald-500' : 'text-indigo-400';
+  return (
+    <svg
+      width="18"
+      height="14"
+      viewBox="0 0 18 14"
+      fill="none"
+      className={cn('shrink-0', strokeTone)}
+      aria-hidden="true"
+    >
+      <rect x="1" y="2.5" width="16" height="9" rx="4.5" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
 
 const ARROW_STYLE_OPTIONS: Array<{ value: FlowchartArrowStyle; label: string }> = [
   { value: 'orthogonal', label: 'Ortogonal' },
@@ -42,9 +84,15 @@ interface FlowchartToolSidebarProps {
   onToggleAnimateEdges: () => void;
   edgeColorsOpen: boolean;
   onToggleEdgeColors: () => void;
+  nodeViewMode: FlowchartNodeViewMode;
+  onChangeNodeViewMode: (next: FlowchartNodeViewMode) => void;
+  canvasChromeMode: FlowchartCanvasChromeMode;
+  onToggleCleanView: () => void;
+  minimapOpen: boolean;
+  onToggleMinimap: () => void;
   isFlowPlaying: boolean;
   onOpenNewWorkspace: () => void;
-  onSpawnEmptyNode: () => void;
+  onPaletteAction: (kind: FlowchartDiagramPaletteKind) => void;
   onAutoLayout: () => void;
   onOpenPuml: () => void;
 }
@@ -67,12 +115,29 @@ export function FlowchartToolSidebar({
   onToggleAnimateEdges,
   edgeColorsOpen,
   onToggleEdgeColors,
+  nodeViewMode,
+  onChangeNodeViewMode,
+  canvasChromeMode,
+  onToggleCleanView,
+  minimapOpen,
+  onToggleMinimap,
   isFlowPlaying,
   onOpenNewWorkspace,
-  onSpawnEmptyNode,
+  onPaletteAction,
   onAutoLayout,
   onOpenPuml,
 }: FlowchartToolSidebarProps) {
+  const handlePaletteDragStart = (
+    event: DragEvent<HTMLButtonElement>,
+    kind: FlowchartDiagramPaletteKind,
+  ) => {
+    if (isFlowPlaying) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.setData(FLOWCHART_PALETTE_DRAG_MIME, kind);
+    event.dataTransfer.effectAllowed = 'move';
+  };
   return (
     <BentoWorkspaceSidebar
       open={open}
@@ -103,17 +168,43 @@ export function FlowchartToolSidebar({
           <p className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Diagram
           </p>
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            disabled={isFlowPlaying}
-            onClick={onSpawnEmptyNode}
-            className="w-full justify-start"
-          >
-            <PlusIcon data-icon="inline-start" aria-hidden="true" />
-            Tambah Node
-          </Button>
+          <div className="space-y-1.5">
+            {FLOWCHART_DIAGRAM_PALETTE_ITEMS.map((item) => {
+              const isProcess = item.kind === 'process_rect';
+              return (
+                <button
+                  key={item.kind}
+                  type="button"
+                  draggable={!isFlowPlaying}
+                  disabled={isFlowPlaying}
+                  onDragStart={(e) => handlePaletteDragStart(e, item.kind)}
+                  onClick={() => onPaletteAction(item.kind)}
+                  title={`${item.label} (Klik atau seret ke kanvas)`}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45',
+                    isProcess
+                      ? 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90'
+                      : 'bg-card text-foreground ring-1 ring-border/75 hover:bg-muted/70',
+                  )}
+                >
+                  <DiagramShapeGlyph kind={item.kind} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold leading-tight">
+                      {item.label}
+                    </span>
+                    <span
+                      className={cn(
+                        'block truncate text-[10px] leading-tight',
+                        isProcess ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                      )}
+                    >
+                      {item.subtitle}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -291,6 +382,73 @@ export function FlowchartToolSidebar({
             <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
             Kode PUML
           </Button>
+        </section>
+
+        <section className="space-y-2 rounded-xl bg-surface-tray/75 p-2 ring-1 ring-border/60">
+          <p className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Tampilan Studio
+          </p>
+
+          <div
+            role="group"
+            aria-label="Mode detail node diagram"
+            className="grid grid-cols-2 gap-1 rounded-lg bg-muted/70 p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={nodeViewMode === 'standard'}
+              onClick={() => onChangeNodeViewMode('standard')}
+              className={cn(
+                'flex h-7 cursor-pointer items-center justify-center rounded-md text-[11px] font-medium transition-colors',
+                nodeViewMode === 'standard'
+                  ? 'bg-card text-foreground shadow-xs ring-1 ring-border/75'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Standar
+            </button>
+            <button
+              type="button"
+              aria-pressed={nodeViewMode === 'simple'}
+              onClick={() => onChangeNodeViewMode('simple')}
+              title="Teks pertanyaan penuh tanpa nomor atau label (V lalu S)"
+              className={cn(
+                'flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md text-[11px] font-medium transition-colors',
+                nodeViewMode === 'simple'
+                  ? 'bg-card text-foreground shadow-xs ring-1 ring-border/75'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <EyeIcon className="size-3" aria-hidden="true" />
+              Simple
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            variant={canvasChromeMode === 'clean' ? 'secondary' : 'outline'}
+            size="sm"
+            aria-pressed={canvasChromeMode === 'clean'}
+            disabled={isFlowPlaying}
+            onClick={onToggleCleanView}
+            title="Sembunyikan semua bilah alat dan sisakan kanvas (V lalu C)"
+            className="w-full justify-start"
+          >
+            <Maximize2Icon data-icon="inline-start" aria-hidden="true" />
+            Mode Clean
+          </Button>
+
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-2 ring-1 ring-border/75">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+              <MapIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              Minimap Radar
+            </span>
+            <Switch
+              checked={minimapOpen}
+              onCheckedChange={onToggleMinimap}
+              aria-label="Tampilkan minimap radar"
+            />
+          </div>
         </section>
       </div>
     </BentoWorkspaceSidebar>

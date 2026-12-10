@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { RefreshCwIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
+import type { AppHotkey, Hotkey, HotkeySequence } from '@/shared/hotkeys';
 import { cn } from '@/shared/lib/utils';
+import { ShortcutHint } from './shortcut-hint';
 
 interface BaseActionIconProps {
   label: string;
   icon: ReactNode;
+  hotkey?: AppHotkey | Hotkey | HotkeySequence | null;
 }
 
 type ActionIconButtonProps = BaseActionIconProps &
@@ -20,6 +23,7 @@ type ActionIconButtonProps = BaseActionIconProps &
 export function ActionIconButton({
   label,
   icon,
+  hotkey,
   className,
   variant = 'ghost',
   size = 'icon-sm',
@@ -42,7 +46,10 @@ export function ActionIconButton({
       >
         {icon}
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent className="flex items-center gap-1.5">
+        <span>{label}</span>
+        {hotkey ? <ShortcutHint hotkey={hotkey} /> : null}
+      </TooltipContent>
     </Tooltip>
   );
 }

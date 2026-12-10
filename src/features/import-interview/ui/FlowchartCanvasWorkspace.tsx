@@ -1,8 +1,23 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Controls, PanOnScrollMode, ReactFlow } from '@xyflow/react';
+import { useRef, useState, type DragEvent } from 'react';
+import {
+  Controls,
+  Panel,
+  PanOnScrollMode,
+  ReactFlow,
+  SelectionMode,
+} from '@xyflow/react';
+import { HandIcon, MousePointer2Icon, Trash2Icon, XIcon } from 'lucide-react';
+import { cn } from '@/shared/lib/utils';
 import { BentoWorkspaceCanvas, BentoWorkspaceShell } from '@/shared/ui/bento-workspace-shell';
+import { Button } from '@/shared/ui/button';
+import {
+  FLOWCHART_PALETTE_DRAG_MIME,
+  type FlowchartDiagramPaletteKind,
+} from '../lib/node-shape';
+
+const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
 import type { InterviewBuilderDraft } from '../model/builder';
 import { FlowItSpectrumProvider } from '../model/flow-it-spectrum-context';
 import { useFlowchartWorkspaceState } from '../model/use-flowchart-workspace-state';
@@ -10,6 +25,7 @@ import { FlowchartCanvasContextMenu } from './FlowchartCanvasContextMenu';
 import { FLOWCHART_EDGE_TYPES, FlowchartLivePullOverlay } from './FlowchartEdge';
 import { FlowchartHeaderBar } from './FlowchartHeaderBar';
 import { FlowchartHistorySidebar } from './FlowchartHistorySidebar';
+import { FlowchartMiniMap } from './FlowchartMiniMap';
 import { FlowchartOverlays } from './FlowchartOverlays';
 import { FLOWCHART_NODE_TYPES } from './FlowchartQuestionNode';
 import { FlowchartSubdialogs } from './FlowchartSubdialogs';
@@ -25,9 +41,9 @@ export interface FlowchartCanvasWorkspaceProps {
 }
 
 /**
- * Interactive ReactFlow studio hosting internal Bento Left Tools Sidebar, Figma-style
- * panOnScroll / Ctrl+Scroll zoom canvas, right-click node/edge context menus,
- * expandable Right History Sidebar, non-blocking drawers, and Flow It live playback.
+ * Interactive ReactFlow studio hosting internal Bento Left Tools Sidebar, Figma/Draw.io-style
+ * marquee box selection (`selectionOnDrag`), Backspace batch delete, panOnScroll / Ctrl+Scroll
+ * zoom canvas, right-click node/edge context menus, expandable Right History Sidebar, and Flow It.
  */
 export function FlowchartCanvasWorkspace({
   interviewId,
@@ -56,42 +72,84 @@ export function FlowchartCanvasWorkspace({
     ws.clearContextMenu();
   };
 
+  const interactionsLocked = ws.flowIt.isPlaying || Boolean(ws.history.previewEntry);
+  const isCleanView = ws.viewModes.canvasChromeMode === 'clean';
+  const selectModeActive = ws.interactionMode === 'select';
+  const multiSelectedCount = ws.selectedQuestionIds.length;
+
+  const handleCanvasDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (interactionsLocked) return;
+    if (event.dataTransfer.types.includes(FLOWCHART_PALETTE_DRAG_MIME)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    }
+  };
+
+  const handleCanvasDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (interactionsLocked) return;
+    const kind = event.dataTransfer.getData(FLOWCHART_PALETTE_DRAG_MIME) as
+      | FlowchartDiagramPaletteKind
+      | '';
+    if (!kind) return;
+    event.preventDefault();
+    const dropPoint =
+      typeof ws.screenToFlowPosition === 'function'
+        ? ws.screenToFlowPosition({ x: event.clientX, y: event.clientY })
+        : undefined;
+    ws.handlePaletteAction(kind, dropPoint);
+  };
+
   return (
     <FlowItSpectrumProvider value={ws.flowIt.spectrumBars}>
-      <FlowchartHeaderBar
-        toolsOpen={toolsOpen}
-        onToggleTools={() => setToolsOpen((prev) => !prev)}
-        historySidebarOpen={historySidebarOpen}
-        onToggleHistorySidebar={() => setHistorySidebarOpen((prev) => !prev)}
-        exportingPng={ws.exportingPng}
-        onDownloadPng={() => void ws.handleDownloadPng()}
-        onDownloadSvg={ws.handleDownloadSvg}
-      />
+      {!isCleanView ? (
+        <FlowchartHeaderBar
+          toolsOpen={toolsOpen}
+          onToggleTools={() => setToolsOpen((prev) => !prev)}
+          historySidebarOpen={historySidebarOpen}
+          onToggleHistorySidebar={() => setHistorySidebarOpen((prev) => !prev)}
+          exportingPng={ws.exportingPng}
+          onDownloadPng={() => ws.handleDownloadPng()}
+          onDownloadSvg={ws.handleDownloadSvg}
+        />
+      ) : null}
 
       <BentoWorkspaceShell>
-        <FlowchartToolSidebar
-          open={toolsOpen}
-          onCloseMobile={() => setToolsOpen(false)}
-          orientation={ws.activeSnapshot.orientation}
-          onChangeOrientation={ws.handleChangeOrientation}
-          arrowStyle={ws.activeSnapshot.arrowStyle}
-          onChangeArrowStyle={ws.handleChangeArrowStyle}
-          edgePattern={ws.activeSnapshot.edgePattern}
-          onChangeEdgePattern={ws.handleChangeEdgePattern}
-          animateEdges={ws.activeSnapshot.animateEdges}
-          onToggleAnimateEdges={ws.handleToggleAnimateEdges}
-          edgeColorsOpen={ws.edgeColorsOpen}
-          onToggleEdgeColors={ws.toggleEdgeColors}
-          isFlowPlaying={ws.flowIt.isPlaying}
-          onOpenNewWorkspace={ws.requestNewWorkspace}
-          onSpawnEmptyNode={ws.handleSpawnNodeAtViewportCenter}
-          onAutoLayout={ws.handleAutoLayout}
-          onOpenPuml={() => ws.setPumlOpen(true)}
-        />
+        {!isCleanView ? (
+          <FlowchartToolSidebar
+            open={toolsOpen}
+            onCloseMobile={() => setToolsOpen(false)}
+            orientation={ws.activeSnapshot.orientation}
+            onChangeOrientation={ws.handleChangeOrientation}
+            arrowStyle={ws.activeSnapshot.arrowStyle}
+            onChangeArrowStyle={ws.handleChangeArrowStyle}
+            edgePattern={ws.activeSnapshot.edgePattern}
+            onChangeEdgePattern={ws.handleChangeEdgePattern}
+            animateEdges={ws.activeSnapshot.animateEdges}
+            onToggleAnimateEdges={ws.handleToggleAnimateEdges}
+            edgeColorsOpen={ws.edgeColorsOpen}
+            onToggleEdgeColors={ws.toggleEdgeColors}
+            nodeViewMode={ws.viewModes.nodeViewMode}
+            onChangeNodeViewMode={ws.viewModes.setNodeViewMode}
+            canvasChromeMode={ws.viewModes.canvasChromeMode}
+            onToggleCleanView={ws.viewModes.toggleCleanView}
+            minimapOpen={ws.viewModes.minimapOpen}
+            onToggleMinimap={ws.viewModes.toggleMinimap}
+            isFlowPlaying={ws.flowIt.isPlaying}
+            onOpenNewWorkspace={ws.requestNewWorkspace}
+            onPaletteAction={(kind) => ws.handlePaletteAction(kind)}
+            onAutoLayout={ws.handleAutoLayout}
+            onOpenPuml={() => ws.setPumlOpen(true)}
+          />
+        ) : null}
 
         <BentoWorkspaceCanvas
           ref={canvasWrapperRef}
-          className="oq-workflow-flow oq-flowchart-canvas"
+          onDragOver={handleCanvasDragOver}
+          onDrop={handleCanvasDrop}
+          className={cn(
+            'oq-workflow-flow oq-flowchart-canvas',
+            ws.interactionMode === 'hand' && 'cursor-grab active:cursor-grabbing',
+          )}
         >
           <div
             aria-hidden="true"
@@ -113,6 +171,11 @@ export function FlowchartCanvasWorkspace({
             onEdgeMouseLeave={ws.edgeUx.handleEdgeMouseLeave}
             onEdgeContextMenu={ws.handleEdgeContextMenu}
             onNodeContextMenu={ws.handleNodeContextMenu}
+            onPaneContextMenu={ws.handlePaneContextMenu}
+            onSelectionContextMenu={(e) => {
+              e.preventDefault();
+            }}
+            onBeforeDelete={ws.handleBeforeDeleteElements}
             onNodeDragStart={(event, node, nodesList) => {
               dismissMenus();
               ws.handleNodeDragStart(event, node, nodesList);
@@ -123,22 +186,121 @@ export function FlowchartCanvasWorkspace({
             onMoveStart={dismissMenus}
             connectionRadius={44}
             reconnectRadius={28}
+            nodeDragThreshold={1}
             panOnScroll
             panOnScrollMode={PanOnScrollMode.Free}
             panOnScrollSpeed={0.85}
             zoomOnScroll={false}
             zoomOnPinch
-            panOnDrag={!ws.edgeUx.cablePull}
+            selectionOnDrag={selectModeActive && !ws.edgeUx.cablePull && !interactionsLocked}
+            selectionMode={SelectionMode.Partial}
+            panOnDrag={
+              ws.edgeUx.cablePull
+                ? false
+                : selectModeActive
+                  ? [1]
+                  : [0, 1]
+            }
+            panActivationKeyCode="Space"
+            multiSelectionKeyCode={MULTI_SELECT_KEYS}
+            deleteKeyCode={null}
+            disableKeyboardA11y
             fitView
             fitViewOptions={{ padding: 0.18 }}
             minZoom={0.25}
             maxZoom={1.6}
-            nodesDraggable={!ws.flowIt.isPlaying && !ws.history.previewEntry}
-            nodesConnectable={!ws.flowIt.isPlaying && !ws.history.previewEntry}
-            edgesReconnectable={!ws.flowIt.isPlaying && !ws.history.previewEntry}
+            nodesDraggable={!interactionsLocked}
+            nodesConnectable={!interactionsLocked}
+            edgesReconnectable={!interactionsLocked}
             proOptions={{ hideAttribution: true }}
           >
-            <Controls position="bottom-left" showInteractive={false} />
+            {!isCleanView && multiSelectedCount >= 2 ? (
+              <Panel position="top-left" className="!m-3">
+                <div
+                  role="region"
+                  aria-label={`${multiSelectedCount} node terpilih`}
+                  className="flex items-center gap-1.5 rounded-xl border border-sky-400/35 bg-surface-tray/95 px-2.5 py-1.5 text-xs shadow-[var(--shadow-clerk-card)] backdrop-blur-sm"
+                >
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {multiSelectedCount} dipilih
+                  </span>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="xs"
+                    disabled={interactionsLocked}
+                    onClick={ws.handleDeleteSelectedNodes}
+                    aria-label="Hapus node terpilih"
+                  >
+                    <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+                    Hapus
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={ws.handleClearSelection}
+                    aria-label="Batalkan pilihan"
+                  >
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                </div>
+              </Panel>
+            ) : null}
+
+            {(ws.viewModes.minimapOpen || !isCleanView) ? (
+              <Panel position="bottom-left" className="!m-3 flex flex-col items-start gap-2">
+                {ws.viewModes.minimapOpen ? (
+                  <FlowchartMiniMap
+                    onHide={() => ws.viewModes.setMinimapOpen(false)}
+                    onPaneContextMenu={ws.handlePaneContextMenu}
+                  />
+                ) : null}
+
+                {!isCleanView ? (
+                  <div className="flex items-center gap-1.5">
+                    <div
+                      role="group"
+                      aria-label="Mode kursor kanvas"
+                      className="flex items-center gap-0.5 rounded-[10px] border border-white/10 bg-surface-tray p-[3px] shadow-[var(--shadow-clerk-card)]"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={selectModeActive}
+                        aria-label="Mode pilih dan blok seleksi (V)"
+                        title="Pilih & Blok Seleksi (V)"
+                        onClick={() => ws.setInteractionMode('select')}
+                        className={cn(
+                          'flex size-[30px] cursor-pointer items-center justify-center rounded-[7px] transition-colors',
+                          selectModeActive
+                            ? 'bg-primary text-primary-foreground shadow-xs'
+                            : 'bg-card text-foreground hover:bg-muted',
+                        )}
+                      >
+                        <MousePointer2Icon className="size-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={!selectModeActive}
+                        aria-label="Mode geser kanvas (H)"
+                        title="Geser Kanvas / Hand (H atau tahan Spasi)"
+                        onClick={() => ws.setInteractionMode('hand')}
+                        className={cn(
+                          'flex size-[30px] cursor-pointer items-center justify-center rounded-[7px] transition-colors',
+                          !selectModeActive
+                            ? 'bg-primary text-primary-foreground shadow-xs'
+                            : 'bg-card text-foreground hover:bg-muted',
+                        )}
+                      >
+                        <HandIcon className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <Controls showInteractive={false} className="!static !m-0" />
+                  </div>
+                ) : null}
+              </Panel>
+            ) : null}
+
             <FlowchartLivePullOverlay
               cablePull={ws.edgeUx.cablePull}
               arrowStyle={ws.activeSnapshot.arrowStyle}
@@ -176,12 +338,16 @@ export function FlowchartCanvasWorkspace({
             onChangeEdgeColor={ws.handleChangeEdgeColor}
             onResetAllEdgeColors={ws.handleResetAllEdgeColors}
             onCloseEdgeColors={ws.dismissEdgeColors}
+            cleanViewActive={isCleanView}
           />
 
           <FlowchartCanvasContextMenu
             swapMenu={ws.swapMenu}
             contextMenu={ws.contextMenu}
             isFlowPlaying={ws.flowIt.isPlaying}
+            nodeViewMode={ws.viewModes.nodeViewMode}
+            canvasChromeMode={ws.viewModes.canvasChromeMode}
+            minimapOpen={ws.viewModes.minimapOpen}
             onConfirmSwap={ws.confirmSwapOrder}
             onDismissSwap={ws.clearSwapMenu}
             onDismissContext={ws.clearContextMenu}
@@ -192,20 +358,28 @@ export function FlowchartCanvasWorkspace({
             onOpenColorPicker={ws.handleOpenColorPicker}
             onDeleteQuestion={ws.handleDeleteQuestion}
             onToggleFlowIt={ws.handleToggleFlowIt}
+            onSpawnNodeAtPoint={ws.spawnAndOpenNodeDrawer}
+            onToggleSimpleView={ws.viewModes.toggleSimpleView}
+            onToggleCleanView={ws.viewModes.toggleCleanView}
+            onToggleMinimap={ws.viewModes.toggleMinimap}
+            onFitView={() => ws.handleFitView(240)}
+            onOpenShortcuts={() => ws.editorApi.openShortcuts?.()}
           />
         </BentoWorkspaceCanvas>
 
-        <FlowchartHistorySidebar
-          open={historySidebarOpen}
-          entries={ws.history.timelineEntries}
-          activeIndex={ws.history.activeTimelineIndex}
-          previewIndex={ws.history.previewIndex}
-          previewDiff={ws.previewDiff}
-          disabled={ws.flowIt.isPlaying}
-          onPreviewHistory={ws.handlePreviewHistory}
-          onCommitHistoryJump={ws.handleCommitHistoryJump}
-          onCollapseToPopper={() => setHistorySidebarOpen(false)}
-        />
+        {!isCleanView ? (
+          <FlowchartHistorySidebar
+            open={historySidebarOpen}
+            entries={ws.history.timelineEntries}
+            activeIndex={ws.history.activeTimelineIndex}
+            previewIndex={ws.history.previewIndex}
+            previewDiff={ws.previewDiff}
+            disabled={ws.flowIt.isPlaying}
+            onPreviewHistory={ws.handlePreviewHistory}
+            onCommitHistoryJump={ws.handleCommitHistoryJump}
+            onCollapseToPopper={() => setHistorySidebarOpen(false)}
+          />
+        ) : null}
       </BentoWorkspaceShell>
 
       <FlowchartSubdialogs

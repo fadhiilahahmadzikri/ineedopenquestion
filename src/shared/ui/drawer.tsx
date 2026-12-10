@@ -3,10 +3,12 @@
 import * as React from "react"
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 import { cn } from "cn"
+import { HotkeysScopeGate } from "@/shared/ui/app-hotkeys-provider"
 
 type DrawerContextProps = {
   hasSnapPoints: boolean
   modal: DrawerPrimitive.Root.Props["modal"]
+  open: boolean
   showSwipeHandle: boolean
   swipeDirection: NonNullable<DrawerPrimitive.Root.Props["swipeDirection"]>
 }
@@ -25,6 +27,9 @@ function useDrawer() {
 
 function Drawer({
   modal = true,
+  open,
+  defaultOpen,
+  onOpenChange,
   showSwipeHandle = false,
   snapPoints,
   swipeDirection = "down",
@@ -32,10 +37,12 @@ function Drawer({
 }: DrawerPrimitive.Root.Props & {
   showSwipeHandle?: boolean
 }) {
+  const [internalOpen, setInternalOpen] = React.useState(Boolean(defaultOpen))
+  const resolvedOpen = open !== undefined ? open : internalOpen
   const hasSnapPoints = snapPoints != null && snapPoints.length > 0
   const contextValue = React.useMemo(
-    () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection }),
-    [hasSnapPoints, modal, showSwipeHandle, swipeDirection]
+    () => ({ hasSnapPoints, modal, open: resolvedOpen, showSwipeHandle, swipeDirection }),
+    [hasSnapPoints, modal, resolvedOpen, showSwipeHandle, swipeDirection]
   )
 
   return (
@@ -43,6 +50,14 @@ function Drawer({
       <DrawerPrimitive.Root
         data-slot="drawer"
         modal={modal}
+        open={open}
+        defaultOpen={defaultOpen}
+        onOpenChange={(nextOpen, eventDetails) => {
+          if (open === undefined) {
+            setInternalOpen(nextOpen)
+          }
+          onOpenChange?.(nextOpen, eventDetails)
+        }}
         snapPoints={snapPoints}
         swipeDirection={swipeDirection}
         {...props}
@@ -101,9 +116,18 @@ function DrawerContent({
   children,
   ...props
 }: DrawerPrimitive.Popup.Props) {
-  const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
+  const { hasSnapPoints, modal, open, showSwipeHandle, swipeDirection } = useDrawer()
   const swipeAxis =
     swipeDirection === "down" || swipeDirection === "up" ? "y" : "x"
+
+  const innerContent = (
+    <DrawerPrimitive.Content
+      data-slot="drawer-content"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] select-text group-data-swiping/drawer-popup:select-none"
+    >
+      {children}
+    </DrawerPrimitive.Content>
+  )
 
   return (
     <DrawerPortal data-slot="drawer-portal">
@@ -136,12 +160,13 @@ function DrawerContent({
           {...props}
         >
           {showSwipeHandle && <DrawerSwipeHandle />}
-          <DrawerPrimitive.Content
-            data-slot="drawer-content"
-            className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] select-text group-data-swiping/drawer-popup:select-none"
-          >
-            {children}
-          </DrawerPrimitive.Content>
+          {modal === true ? (
+            <HotkeysScopeGate scope="drawer" exclusive enabled={open}>
+              {innerContent}
+            </HotkeysScopeGate>
+          ) : (
+            innerContent
+          )}
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
     </DrawerPortal>

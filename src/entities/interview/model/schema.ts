@@ -3,6 +3,9 @@ import { z } from 'zod';
 export const INTERVIEW_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const INTERVIEW_QID_REGEX = /^[a-z][a-z0-9_]*$/;
 export const QUESTION_NODE_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+export const FLOWCHART_NODE_SHAPES = ['rectangle', 'diamond', 'pill'] as const;
+export const flowchartNodeShapeSchema = z.enum(FLOWCHART_NODE_SHAPES);
+export type FlowchartNodeShape = z.infer<typeof flowchartNodeShapeSchema>;
 
 /**
  * Canonical DB-aligned + anti-bloat bounds for interview definitions (SSOT).
@@ -113,6 +116,7 @@ const baseQuestionFields = {
     .string()
     .regex(QUESTION_NODE_COLOR_REGEX, 'Warna node harus format hex #RRGGBB.')
     .optional(),
+  nodeShape: flowchartNodeShapeSchema.optional(),
 };
 
 export const openQuestionSchema = z.strictObject({

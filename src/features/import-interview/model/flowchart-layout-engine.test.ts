@@ -4,6 +4,7 @@ import { createEmptyBuilderDraft, END_NODE_ID } from './builder';
 import {
   computeArrangedFlowchartLayout,
   doesRectOverlapAny,
+  estimateSimpleQuestionCardHeight,
   FLOWCHART_QUESTION_HEIGHT,
   FLOWCHART_QUESTION_WIDTH,
   FLOWCHART_START_NODE_ID,
@@ -119,5 +120,58 @@ describe('flowchart-layout-engine', () => {
       'vertical',
     );
     expect(doesRectOverlapAny('q2', resolvedVertical, existing, 12)).toBe(false);
+  });
+
+  it('grows simple view card heights and keeps long scientific prompts collision-free', () => {
+    const longPrompt =
+      'Jelaskan secara terperinci bagaimana pengalaman Bapak atau Ibu saat mengurus rujukan BPJS berjenjang di fasilitas kesehatan tingkat pertama dan rumah sakit rujukan.';
+    const draft = createEmptyBuilderDraft();
+    draft.startId = 'q1';
+    draft.questions = [
+      {
+        id: 'q1',
+        type: 'open',
+        prompt: longPrompt,
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 120,
+        next: 'q2',
+      },
+      {
+        id: 'q2',
+        type: 'binary',
+        prompt: longPrompt,
+        helper: '',
+        promptAudioUrl: '',
+        positiveLabel: 'Ya',
+        positiveNext: 'q3',
+        negativeLabel: 'Tidak',
+        negativeNext: END_NODE_ID,
+      },
+      {
+        id: 'q3',
+        type: 'open',
+        prompt: longPrompt,
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 120,
+        next: END_NODE_ID,
+      },
+    ];
+
+    const simpleHeight = estimateSimpleQuestionCardHeight(longPrompt);
+    expect(simpleHeight).toBeGreaterThan(FLOWCHART_QUESTION_HEIGHT);
+
+    const heightMap = new Map(draft.questions.map((q) => [q.id, simpleHeight] as const));
+    for (const orientation of ['horizontal', 'vertical'] as const) {
+      const { positions } = computeArrangedFlowchartLayout(draft, orientation, {
+        nodeViewMode: 'simple',
+      });
+      for (const [id, pos] of Object.entries(positions)) {
+        expect(doesRectOverlapAny(id, pos, positions, 12, heightMap)).toBe(false);
+      }
+    }
   });
 });

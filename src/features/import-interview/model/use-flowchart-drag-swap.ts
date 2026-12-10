@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type Dispatch,
@@ -51,18 +50,6 @@ export function useFlowchartDragSwap({
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const [swapMenu, setSwapMenu] = useState<SwapMenuState | null>(null);
 
-  useEffect(() => {
-    if (!swapMenu) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setSwapMenu(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [swapMenu]);
-
   const clearSwapMenu = useCallback(() => {
     setSwapMenu(null);
   }, []);
@@ -72,15 +59,24 @@ export function useFlowchartDragSwap({
     setSwapMenu(null);
   }, []);
 
-  const handleNodeDragStart: OnNodeDrag<FlowchartNode> = useCallback((_event, node) => {
-    setIsDraggingNode(true);
-    setSwapMenu(null);
-    dragOriginRef.current.set(node.id, { ...node.position });
-  }, []);
+  const handleNodeDragStart: OnNodeDrag<FlowchartNode> = useCallback(
+    (_event, node, nodesList) => {
+      setIsDraggingNode(true);
+      setSwapMenu(null);
+      const draggedGroup = nodesList && nodesList.length > 0 ? nodesList : [node];
+      for (const item of draggedGroup) {
+        dragOriginRef.current.set(item.id, { ...item.position });
+      }
+    },
+    [],
+  );
 
   const handleNodeDrag: OnNodeDrag<FlowchartNode> = useCallback(
-    (_event, draggedNode) => {
-      if (draggedNode.type !== 'question') return;
+    (_event, draggedNode, nodesList) => {
+      if (draggedNode.type !== 'question' || (nodesList && nodesList.length > 1)) {
+        setDropTargetId(null);
+        return;
+      }
       const candidate = findOverlappingQuestionNode(draggedNode, nodes);
       setDropTargetId((prev) => (prev === (candidate?.id ?? null) ? prev : candidate?.id ?? null));
     },
@@ -88,9 +84,46 @@ export function useFlowchartDragSwap({
   );
 
   const handleNodeDragStop: OnNodeDrag<FlowchartNode> = useCallback(
-    (event, draggedNode) => {
+    (event, draggedNode, nodesList) => {
       setIsDraggingNode(false);
       setDropTargetId(null);
+
+      const movedGroup = nodesList && nodesList.length > 1 ? nodesList : [draggedNode];
+      if (movedGroup.length > 1) {
+        const movedEntries = movedGroup
+          .map((item) => {
+            const origin = dragOriginRef.current.get(item.id);
+            const movedDist = origin
+              ? Math.hypot(item.position.x - origin.x, item.position.y - origin.y)
+              : Infinity;
+            return {
+              id: item.id,
+              moved: movedDist >= 1,
+              pos: {
+                x: Math.round(item.position.x * 100) / 100,
+                y: Math.round(item.position.y * 100) / 100,
+              },
+            };
+          })
+          .filter((entry) => entry.moved);
+
+        if (movedEntries.length === 0) return;
+
+        commitSnapshot(
+          (curr) => {
+            const nextPositions: FlowchartNodePositions = { ...curr.positions };
+            for (const entry of movedEntries) {
+              nextPositions[entry.id] = entry.pos;
+            }
+            return {
+              ...curr,
+              positions: nextPositions,
+            };
+          },
+          { actionLabel: `Geser ${movedEntries.length} node terpilih`, kind: 'move' },
+        );
+        return;
+      }
 
       const candidate =
         draggedNode.type === 'question' ? findOverlappingQuestionNode(draggedNode, nodes) : null;

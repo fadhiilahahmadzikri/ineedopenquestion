@@ -41,7 +41,7 @@ interface DestinationRowProps {
   busy: boolean;
   onToggleEnabled: (enabled: boolean) => void;
   onToggleInterviewLink: (interviewId: string, isActive: boolean) => void;
-  onTest: () => void;
+  onTest: () => Promise<void> | void;
   onBackup: () => void;
   onCancelBackup?: () => void;
   onDelete: () => void;
@@ -172,8 +172,11 @@ export function DestinationRow({
                   </>
                 )}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={busy || isBackingUp || credentialBroken} onClick={onTest}>
-                <BellRingIcon aria-hidden="true" />
+              <DropdownMenuItem
+                disabled={busy || isBackingUp || credentialBroken}
+                icon={<BellRingIcon aria-hidden="true" />}
+                onAsyncClick={onTest}
+              >
                 Tes kirim
               </DropdownMenuItem>
               {destination.platform === 'google_drive' ? (

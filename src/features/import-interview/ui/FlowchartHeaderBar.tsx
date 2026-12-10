@@ -26,7 +26,7 @@ interface FlowchartHeaderBarProps {
   historySidebarOpen: boolean;
   onToggleHistorySidebar: () => void;
   exportingPng: boolean;
-  onDownloadPng: () => void;
+  onDownloadPng: () => Promise<void> | void;
   onDownloadSvg: () => void;
 }
 
@@ -97,8 +97,11 @@ export function FlowchartHeaderBar({
             }
           />
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem disabled={exportingPng} onClick={onDownloadPng}>
-              <ImageIcon aria-hidden="true" />
+            <DropdownMenuItem
+              disabled={exportingPng}
+              icon={<ImageIcon aria-hidden="true" />}
+              onAsyncClick={onDownloadPng}
+            >
               Unduh PNG
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onDownloadSvg}>

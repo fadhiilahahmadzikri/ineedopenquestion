@@ -164,7 +164,7 @@ export function DestinationManager({
             onToggleInterviewLink={(interviewId, isActive) =>
               void handleToggleInterviewLink(dest.id, interviewId, isActive)
             }
-            onTest={() => void handleTest(dest)}
+            onTest={() => handleTest(dest)}
             onBackup={() =>
               startDestinationBackup({
                 destinationId: dest.id,

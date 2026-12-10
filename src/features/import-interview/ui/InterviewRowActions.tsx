@@ -63,7 +63,6 @@ export function InterviewRowActions({
     busy,
     backingUp,
     copied,
-    copyingJson,
     confirmOpen,
     setConfirmOpen,
     pendingToggle,
@@ -173,11 +172,11 @@ export function InterviewRowActions({
           ) : null}
 
           <DropdownMenuItem
-            disabled={busy || copyingJson}
-            onClick={() => void handleCopyJson()}
+            disabled={busy}
+            icon={<FileJsonIcon aria-hidden="true" />}
+            onAsyncClick={handleCopyJson}
           >
-            <FileJsonIcon aria-hidden="true" />
-            {copyingJson ? 'Menyalin JSON...' : 'Salin Teks JSON'}
+            Salin Teks JSON
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />

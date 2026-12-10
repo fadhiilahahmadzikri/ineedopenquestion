@@ -32,6 +32,7 @@ export {
 export {
   FLOWCHART_ARROW_STYLES,
   FLOWCHART_EDGE_PATTERNS,
+  FLOWCHART_NODE_SHAPES,
   FLOWCHART_ORIENTATIONS,
   INTERVIEW_FIELD_LIMITS,
   INTERVIEW_QID_REGEX,
@@ -47,6 +48,7 @@ export {
   flowchartEdgeColorsSchema,
   flowchartEdgePatternSchema,
   flowchartNodePointSchema,
+  flowchartNodeShapeSchema,
   flowchartOrientationSchema,
   flowchartSettingsSchema,
   formatSelfieAspectLabel,
@@ -66,6 +68,7 @@ export {
   type FlowchartEdgeColorsConfig,
   type FlowchartEdgePattern,
   type FlowchartNodePositions,
+  type FlowchartNodeShape,
   type FlowchartOrientation,
   type InterviewDefinition,
   type Question,

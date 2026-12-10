@@ -80,4 +80,35 @@ describe('export-flowchart-image', () => {
     expect(straightSvg).toContain('<path d="M ');
     expect(straightSvg).not.toContain(' C ');
   });
+
+  it('exports unwrapped full scientific prompt without order badge or Suara label in simple view mode', () => {
+    const longPrompt =
+      'Bagaimana evaluasi Bapak/Ibu terhadap alur pendaftaran layanan rawat jalan terpadu di puskesmas kecamatan sepanjang enam bulan terakhir?';
+    const draft = createEmptyBuilderDraft();
+    draft.startId = 'q_sci';
+    draft.questions = [
+      {
+        id: 'q_sci',
+        type: 'open',
+        prompt: longPrompt,
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 120,
+        next: END_NODE_ID,
+      },
+    ];
+
+    const simpleGraph = buildFlowchartGraph(draft, undefined, { nodeViewMode: 'simple' });
+    const simpleSvg = buildFlowchartSvgString(simpleGraph.nodes, simpleGraph.edges, {
+      title: 'Versi Ilmiah',
+    });
+
+    expect(simpleSvg).toContain('Bagaimana evaluasi Bapak/Ibu');
+    expect(simpleSvg).toContain('sepanjang enam bulan');
+    expect(simpleSvg).toContain('terakhir?');
+    expect(simpleSvg).not.toContain('Suara');
+    expect(simpleSvg).not.toContain('>1</text>');
+    expect(simpleSvg).not.toContain('…');
+  });
 });

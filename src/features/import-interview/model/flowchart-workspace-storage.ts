@@ -8,6 +8,10 @@ import {
   type FlowchartOrientation,
 } from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
+import type {
+  FlowchartCanvasChromeMode,
+  FlowchartNodeViewMode,
+} from '@/shared/hotkeys';
 import type { InterviewBuilderDraft } from './builder';
 
 export interface PersistedFlowchartWorkspaceState {
@@ -18,6 +22,9 @@ export interface PersistedFlowchartWorkspaceState {
   edgePattern: FlowchartEdgePattern;
   animatedEdges: boolean;
   positions: FlowchartNodePositions;
+  nodeViewMode?: FlowchartNodeViewMode;
+  canvasChromeMode?: FlowchartCanvasChromeMode;
+  minimapOpen?: boolean;
   baselineFingerprint?: string;
   draft?: InterviewBuilderDraft;
   updatedAt: number;
@@ -26,6 +33,8 @@ export interface PersistedFlowchartWorkspaceState {
 const VALID_ORIENTATIONS = new Set<string>(FLOWCHART_ORIENTATIONS);
 const VALID_ARROW_STYLES = new Set<string>(FLOWCHART_ARROW_STYLES);
 const VALID_EDGE_PATTERNS = new Set<string>(FLOWCHART_EDGE_PATTERNS);
+const VALID_NODE_VIEW_MODES = new Set<string>(['standard', 'simple']);
+const VALID_CANVAS_CHROME_MODES = new Set<string>(['full', 'clean']);
 
 export function buildFlowchartStorageKey(interviewId?: string): string {
   const scope = interviewId?.trim() || 'new';
@@ -122,6 +131,16 @@ export function loadFlowchartWorkspaceFromStorage(
       typeof parsed.edgePattern === 'string' && VALID_EDGE_PATTERNS.has(parsed.edgePattern)
         ? (parsed.edgePattern as FlowchartEdgePattern)
         : 'dashed';
+    const nodeViewMode: FlowchartNodeViewMode =
+      typeof parsed.nodeViewMode === 'string' && VALID_NODE_VIEW_MODES.has(parsed.nodeViewMode)
+        ? (parsed.nodeViewMode as FlowchartNodeViewMode)
+        : 'standard';
+    const canvasChromeMode: FlowchartCanvasChromeMode =
+      typeof parsed.canvasChromeMode === 'string' &&
+      VALID_CANVAS_CHROME_MODES.has(parsed.canvasChromeMode)
+        ? (parsed.canvasChromeMode as FlowchartCanvasChromeMode)
+        : 'full';
+    const minimapOpen = typeof parsed.minimapOpen === 'boolean' ? parsed.minimapOpen : true;
 
     return {
       version: 1,
@@ -131,6 +150,9 @@ export function loadFlowchartWorkspaceFromStorage(
       edgePattern,
       animatedEdges: typeof parsed.animatedEdges === 'boolean' ? parsed.animatedEdges : true,
       positions: sanitizePositionsRecord(parsed.positions),
+      nodeViewMode,
+      canvasChromeMode,
+      minimapOpen,
       ...(typeof parsed.baselineFingerprint === 'string'
         ? { baselineFingerprint: parsed.baselineFingerprint }
         : {}),
@@ -150,6 +172,9 @@ export function saveFlowchartWorkspaceToStorage(
     edgePattern?: FlowchartEdgePattern;
     animatedEdges: boolean;
     positions: FlowchartNodePositions;
+    nodeViewMode?: FlowchartNodeViewMode;
+    canvasChromeMode?: FlowchartCanvasChromeMode;
+    minimapOpen?: boolean;
     baselineFingerprint?: string;
     draft?: InterviewBuilderDraft;
   },
@@ -165,6 +190,9 @@ export function saveFlowchartWorkspaceToStorage(
       edgePattern: payload.edgePattern ?? 'dashed',
       animatedEdges: payload.animatedEdges,
       positions: sanitizePositionsRecord(payload.positions),
+      ...(payload.nodeViewMode ? { nodeViewMode: payload.nodeViewMode } : {}),
+      ...(payload.canvasChromeMode ? { canvasChromeMode: payload.canvasChromeMode } : {}),
+      ...(typeof payload.minimapOpen === 'boolean' ? { minimapOpen: payload.minimapOpen } : {}),
       ...(payload.baselineFingerprint ? { baselineFingerprint: payload.baselineFingerprint } : {}),
       ...(payload.draft ? { draft: payload.draft } : {}),
       updatedAt: Date.now(),
@@ -207,6 +235,9 @@ export function markFlowchartStorageSynced(
     edgePattern: syncedDraft.flowchartEdgePattern ?? existing?.edgePattern ?? 'dashed',
     animatedEdges: syncedDraft.flowchartAnimateEdges ?? existing?.animatedEdges ?? true,
     positions: syncedDraft.flowchartPositions ?? existing?.positions ?? {},
+    nodeViewMode: existing?.nodeViewMode ?? 'standard',
+    canvasChromeMode: existing?.canvasChromeMode ?? 'full',
+    minimapOpen: existing?.minimapOpen ?? true,
     baselineFingerprint: computeDraftFingerprint(syncedDraft),
   });
 }
@@ -221,6 +252,9 @@ export function hydrateInitialFlowchartWorkspace(params: {
   arrowStyle: FlowchartArrowStyle;
   edgePattern: FlowchartEdgePattern;
   animatedEdges: boolean;
+  nodeViewMode: FlowchartNodeViewMode;
+  canvasChromeMode: FlowchartCanvasChromeMode;
+  minimapOpen: boolean;
   baselineFingerprint: string;
 } {
   const { interviewId, initialDraft } = params;
@@ -241,6 +275,9 @@ export function hydrateInitialFlowchartWorkspace(params: {
       arrowStyle: dbArrowStyle,
       edgePattern: dbEdgePattern,
       animatedEdges: dbAnimateEdges,
+      nodeViewMode: 'standard',
+      canvasChromeMode: 'full',
+      minimapOpen: true,
       baselineFingerprint,
     };
   }
@@ -270,6 +307,9 @@ export function hydrateInitialFlowchartWorkspace(params: {
     arrowStyle: stored.arrowStyle,
     edgePattern: stored.edgePattern,
     animatedEdges: stored.animatedEdges,
+    nodeViewMode: stored.nodeViewMode ?? 'standard',
+    canvasChromeMode: stored.canvasChromeMode ?? 'full',
+    minimapOpen: stored.minimapOpen ?? true,
     baselineFingerprint,
   };
 }

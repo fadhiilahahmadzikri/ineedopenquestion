@@ -5,10 +5,31 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { cn } from "cn"
 
 import { Button } from "@/shared/ui/button"
+import { HotkeysScopeGate } from "@/shared/ui/app-hotkeys-provider"
 import { partitionModalFooter } from "./partition-modal-footer"
 
-function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+const AlertDialogHotkeyStateContext = React.createContext<{ open: boolean }>({ open: true })
+
+function AlertDialog({ open, defaultOpen, onOpenChange, ...props }: AlertDialogPrimitive.Root.Props) {
+  const [internalOpen, setInternalOpen] = React.useState(Boolean(defaultOpen))
+  const resolvedOpen = open !== undefined ? open : internalOpen
+
+  return (
+    <AlertDialogHotkeyStateContext.Provider value={{ open: resolvedOpen }}>
+      <AlertDialogPrimitive.Root
+        data-slot="alert-dialog"
+        open={open}
+        defaultOpen={defaultOpen}
+        onOpenChange={(nextOpen, eventDetails) => {
+          if (open === undefined) {
+            setInternalOpen(nextOpen)
+          }
+          onOpenChange?.(nextOpen, eventDetails)
+        }}
+        {...props}
+      />
+    </AlertDialogHotkeyStateContext.Provider>
+  )
 }
 
 function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {
@@ -43,11 +64,27 @@ function AlertDialogContent({
   className,
   size = "default",
   children,
+  hotkeyScope,
+  hotkeyExclusive = true,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
   size?: "default" | "sm"
+  hotkeyScope?: string | null
+  hotkeyExclusive?: boolean
 }) {
+  const { open } = React.useContext(AlertDialogHotkeyStateContext)
   const { bodyNodes, footerNodes } = partitionModalFooter(children, AlertDialogFooter)
+  const innerContent = (
+    <>
+      <div
+        data-slot="alert-dialog-card"
+        className="grid min-h-0 flex-1 gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)] dark:ring-white/[0.08]"
+      >
+        {bodyNodes}
+      </div>
+      {footerNodes}
+    </>
+  )
 
   return (
     <AlertDialogPortal>
@@ -64,13 +101,13 @@ function AlertDialogContent({
         )}
         {...props}
       >
-        <div
-          data-slot="alert-dialog-card"
-          className="grid min-h-0 flex-1 gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)] dark:ring-white/[0.08]"
-        >
-          {bodyNodes}
-        </div>
-        {footerNodes}
+        {hotkeyScope === null ? (
+          innerContent
+        ) : (
+          <HotkeysScopeGate scope={hotkeyScope} exclusive={hotkeyExclusive} enabled={open}>
+            {innerContent}
+          </HotkeysScopeGate>
+        )}
       </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   )

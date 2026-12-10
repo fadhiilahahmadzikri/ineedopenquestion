@@ -10,10 +10,13 @@ import {
 } from 'lucide-react';
 import type { FlowchartEdgeColorKey, FlowchartEdgeColorsConfig } from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
+import { APP_HOTKEYS } from '@/shared/hotkeys';
 import { cn } from '@/shared/lib/utils';
+import { useHotkeyCheatSheetControl } from '@/shared/ui/app-hotkeys-provider';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
 import { FloatingDrawer } from '@/shared/ui/floating-drawer';
+import { ShortcutHint } from '@/shared/ui/shortcut-hint';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Spinner } from '@/shared/ui/spinner';
 import type { BuilderQuestion } from '../model/builder';
@@ -58,6 +61,7 @@ interface FlowchartOverlaysProps {
   onChangeEdgeColor: (key: FlowchartEdgeColorKey, hex: string | undefined) => void;
   onResetAllEdgeColors: () => void;
   onCloseEdgeColors: () => void;
+  cleanViewActive?: boolean;
 }
 
 function resolveFlowItStatusText(state: FlowItState): string {
@@ -128,7 +132,9 @@ export function FlowchartOverlays({
   onChangeEdgeColor,
   onResetAllEdgeColors,
   onCloseEdgeColors,
+  cleanViewActive = false,
 }: FlowchartOverlaysProps) {
+  const { openCheatSheet } = useHotkeyCheatSheetControl();
   const isPlaying = flowItState.phase !== 'idle';
   const isAwaitingBranch = flowItState.phase === 'awaiting_branch';
   const pickerHex =
@@ -158,22 +164,43 @@ export function FlowchartOverlays({
             Klik label cabang di kanvas untuk melanjutkan simulasi.
           </p>
         ) : (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground ring-1 ring-border/80">
-                Ctrl+Z
-              </kbd>
-              <span>Urungkan</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground ring-1 ring-border/80">
-                Ctrl+Y
-              </kbd>
-              <span>Ulangi</span>
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              Klik <strong>Simpan</strong> di kanan bawah untuk menerapkan perubahan.
-            </span>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1">
+                <ShortcutHint hotkey={APP_HOTKEYS['flowchart.undo']} />
+                <span>Urungkan</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ShortcutHint hotkey={APP_HOTKEYS['flowchart.redo']} />
+                <span>Ulangi</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ShortcutHint hotkey={APP_HOTKEYS['flowchart.copy']} />
+                <span>/</span>
+                <ShortcutHint hotkey={APP_HOTKEYS['flowchart.paste']} />
+                <span>Salin & Tempel</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ShortcutHint hotkey={APP_HOTKEYS['flowchart.delete']} />
+                <span>Hapus terpilih</span>
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <span className="text-[11px] text-muted-foreground">
+                Klik <strong>Simpan</strong> di kanan bawah untuk menerapkan perubahan.
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  onCloseGuide();
+                  openCheatSheet();
+                }}
+              >
+                Kelola Pintasan (?)
+              </Button>
+            </div>
           </div>
         )}
       </FloatingDrawer>
@@ -329,75 +356,92 @@ export function FlowchartOverlays({
         </div>
       </FloatingDrawer>
 
-      <FlowchartHistoryDock
-        entries={historyEntries}
-        activeIndex={activeTimelineIndex}
-        previewIndex={previewIndex}
-        unsavedActionCount={unsavedActionCount}
-        previewDiff={previewDiff}
-        expanded={historySidebarOpen}
-        disabled={isPlaying}
-        onExpandedChange={onHistorySidebarOpenChange}
-        onPreviewHistory={onPreviewHistory}
-        onCommitHistoryJump={onCommitHistoryJump}
-      />
+      {!cleanViewActive || isPlaying ? (
+        <>
+          <FlowchartHistoryDock
+            entries={historyEntries}
+            activeIndex={activeTimelineIndex}
+            previewIndex={previewIndex}
+            unsavedActionCount={unsavedActionCount}
+            previewDiff={previewDiff}
+            expanded={historySidebarOpen}
+            disabled={isPlaying}
+            onExpandedChange={onHistorySidebarOpenChange}
+            onPreviewHistory={onPreviewHistory}
+            onCommitHistoryJump={onCommitHistoryJump}
+          />
 
-      <div
-        role="toolbar"
-        aria-label="Kontrol riwayat dan simpan flowchart"
-        className="oq-bottom-toolbar-slide-up absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-xl bg-surface-tray/95 p-1 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] backdrop-blur-sm"
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          disabled={!canUndo || isPlaying}
-          onClick={onUndo}
-          aria-label="Urungkan (Ctrl+Z)"
-          title="Urungkan (Ctrl+Z)"
-        >
-          <Undo2Icon aria-hidden="true" />
-        </Button>
+          <div
+            role="toolbar"
+            aria-label="Kontrol riwayat dan simpan flowchart"
+            className="oq-bottom-toolbar-slide-up absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-xl bg-surface-tray/95 p-1 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] backdrop-blur-sm"
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!canUndo || isPlaying}
+              onClick={onUndo}
+              aria-label="Urungkan"
+              title="Urungkan"
+              className="relative"
+            >
+              <Undo2Icon aria-hidden="true" />
+              <ShortcutHint
+                hotkey={APP_HOTKEYS['flowchart.undo']}
+                revealOnMod
+                className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 shadow-xs"
+              />
+            </Button>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          disabled={!canRedo || isPlaying}
-          onClick={onRedo}
-          aria-label="Ulangi (Ctrl+Y)"
-          title="Ulangi (Ctrl+Y / Ctrl+R)"
-        >
-          <Redo2Icon aria-hidden="true" />
-        </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!canRedo || isPlaying}
+              onClick={onRedo}
+              aria-label="Ulangi"
+              title="Ulangi"
+              className="relative"
+            >
+              <Redo2Icon aria-hidden="true" />
+              <ShortcutHint
+                hotkey={APP_HOTKEYS['flowchart.redo']}
+                revealOnMod
+                className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 shadow-xs"
+              />
+            </Button>
 
-        <Button
-          type="button"
-          variant={guideOpen ? 'secondary' : 'ghost'}
-          size="icon-xs"
-          aria-pressed={guideOpen}
-          disabled={isPlaying}
-          onClick={onToggleGuide}
-          aria-label="Pintasan Undo dan Redo"
-          title="Pintasan Undo / Redo"
-        >
-          <InfoIcon aria-hidden="true" />
-        </Button>
+            <Button
+              type="button"
+              variant={guideOpen ? 'secondary' : 'ghost'}
+              size="icon-xs"
+              aria-pressed={guideOpen}
+              disabled={isPlaying}
+              onClick={onToggleGuide}
+              aria-label="Pintasan Editor dan Riwayat"
+              title="Pintasan Editor (?)"
+            >
+              <InfoIcon aria-hidden="true" />
+            </Button>
 
-        <span className="mx-0.5 h-4 w-px bg-border/70" aria-hidden="true" />
+            <span className="mx-0.5 h-4 w-px bg-border/70" aria-hidden="true" />
 
-        <Button
-          type="button"
-          variant={isDirty ? 'default' : 'secondary'}
-          size="sm"
-          disabled={!isDirty || isPlaying}
-          onClick={onSave}
-          className={cn('gap-1.5', isDirty && 'shadow-sm')}
-        >
-          <SaveIcon data-icon="inline-start" aria-hidden="true" />
-          Simpan
-        </Button>
-      </div>
+            <Button
+              type="button"
+              variant={isDirty ? 'default' : 'secondary'}
+              size="sm"
+              disabled={!isDirty || isPlaying}
+              onClick={onSave}
+              className={cn('gap-1.5', isDirty && 'shadow-sm')}
+            >
+              <SaveIcon data-icon="inline-start" aria-hidden="true" />
+              <span>Simpan</span>
+              <ShortcutHint hotkey={APP_HOTKEYS['flowchart.save']} revealOnMod />
+            </Button>
+          </div>
+        </>
+      ) : null}
     </>
   );
 }

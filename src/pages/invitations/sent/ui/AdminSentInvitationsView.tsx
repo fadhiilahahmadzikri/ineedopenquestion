@@ -318,7 +318,7 @@ export function AdminSentInvitationsView({
           currentSearchParams={currentSearchParams}
           showTenantColumn={showTenantColumn}
           resendingShareId={resendingShareId}
-          onResend={(item) => void handleResend(item)}
+          onResend={(item) => handleResend(item)}
           onRequestRevoke={(item) => setPendingRevoke(item)}
         />
       )}

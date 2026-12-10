@@ -2,7 +2,8 @@
 
 import { XIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useHotkey } from '@/shared/hotkeys';
 import { cn } from '@/shared/lib/utils';
 import { Button } from './button';
 
@@ -71,16 +72,20 @@ export function FloatingDrawer({
   const prefersReducedMotion = useReducedMotion();
   const offset = DIRECTION_OFFSETS[direction];
 
-  useEffect(() => {
-    if (!open || !onClose) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  useHotkey(
+    'Escape',
+    () => {
+      onClose?.();
+    },
+    {
+      enabled: Boolean(open && onClose),
+      capture: contained,
+      stopPropagation: contained,
+      preventDefault: contained,
+      conflictBehavior: 'allow',
+      ignoreDefaultPrevented: true,
+    },
+  );
 
   const initialMotion = prefersReducedMotion
     ? { opacity: 0 }

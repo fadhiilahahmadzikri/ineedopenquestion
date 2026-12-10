@@ -6,7 +6,9 @@ import {
   Position,
 } from '@xyflow/react';
 import type { FlowchartArrowStyle, FlowchartOrientation } from '@/entities/interview';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { triggerBlobDownload } from '@/shared/lib/utils';
+import { estimateSimpleQuestionCardHeight } from '../model/flowchart-layout-engine';
 import { resolveEdgePillColors, resolveExportNodeColors } from './node-color';
 import {
   computeConvergingTargetOffset,
@@ -34,12 +36,43 @@ function escapeXml(value: string): string {
 function nodeDimensions(node: FlowchartNode): { width: number; height: number } {
   const defaultWidth =
     node.type === 'boundary' ? FLOWCHART_BOUNDARY_WIDTH : FLOWCHART_QUESTION_WIDTH;
+  if (node.type === 'question' && node.data.nodeViewMode === 'simple') {
+    const simpleH = estimateSimpleQuestionCardHeight(node.data.question.prompt);
+    return {
+      width: node.measured?.width ?? node.width ?? defaultWidth,
+      height: Math.max(simpleH, node.measured?.height ?? node.height ?? simpleH),
+    };
+  }
   const defaultHeight =
     node.type === 'boundary' ? FLOWCHART_BOUNDARY_HEIGHT : FLOWCHART_QUESTION_HEIGHT;
   return {
     width: node.measured?.width ?? node.width ?? defaultWidth,
     height: node.measured?.height ?? node.height ?? defaultHeight,
   };
+}
+
+function wrapSvgTextLines(text: string, maxChars: number): string[] {
+  const clean = text.trim() || '(Belum ditulis)';
+  const out: string[] = [];
+  for (const paragraph of clean.split(/\r?\n/)) {
+    const words = paragraph.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) continue;
+    let current = '';
+    for (const word of words) {
+      if (!current) {
+        current = word;
+        continue;
+      }
+      if (current.length + 1 + word.length <= maxChars) {
+        current = `${current} ${word}`;
+      } else {
+        out.push(current);
+        current = word;
+      }
+    }
+    if (current) out.push(current);
+  }
+  return out.length > 0 ? out : ['(Belum ditulis)'];
 }
 
 function sourceHandleCoordinates(
@@ -200,7 +233,10 @@ export function buildFlowchartSvgString(
 
       const strokeColor = edge.data?.strokeColor ?? FLOWCHART_EDGE_COLORS.next;
       const markerId = `arrow-${strokeColor.replace('#', '')}`;
-      const dashAttr = edge.data?.disabled ? ' stroke-dasharray="4 4"' : '';
+      const dashAttr =
+        edge.data?.disabled || edge.data?.edgePattern === 'dashed'
+          ? ' stroke-dasharray="7 5"'
+          : '';
 
       const labelText = typeof edge.label === 'string' ? edge.label.trim() : '';
       const displayLabel = fitSvgLine(labelText, 16);
@@ -233,6 +269,26 @@ export function buildFlowchartSvgString(
         resolveExportNodeColors(q.nodeColor, isDisabled, q.type);
       const typeLabel = q.type === 'binary' ? 'Pilihan' : 'Suara';
       const opacityAttr = isDisabled ? ' opacity="0.6"' : '';
+
+      if (node.data.nodeViewMode === 'simple') {
+        const lines = wrapSvgTextLines(
+          q.prompt,
+          FLOWCHART_SIMULATION_CONFIG.SIMPLE_CARD_CHARS_PER_LINE,
+        );
+        const lineHeight = FLOWCHART_SIMULATION_CONFIG.SIMPLE_CARD_LINE_HEIGHT_PX;
+        const startY = Math.max(
+          22,
+          Math.round((dims.height - (lines.length - 1) * lineHeight) / 2 + 4),
+        );
+        const tspans = lines
+          .map(
+            (line, lineIdx) =>
+              `<tspan x="14" y="${startY + lineIdx * lineHeight}">${escapeXml(line)}</tspan>`,
+          )
+          .join('');
+        return `<g transform="translate(${x}, ${y})"${opacityAttr}><rect width="${dims.width}" height="${dims.height}" rx="12" fill="${escapeXml(cardFill)}" stroke="${escapeXml(cardStroke)}" stroke-opacity="${cardStrokeOpacity}" stroke-width="1"/><text fill="#f8fafc" font-size="11.5" font-weight="500">${tspans}</text></g>`;
+      }
+
       const line1 = fitSvgLine(q.prompt.trim() || '(Belum ditulis)', 26);
       const subMeta = isDisabled ? `${typeLabel} · Nonaktif` : typeLabel;
 

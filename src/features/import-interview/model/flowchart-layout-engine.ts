@@ -1,4 +1,6 @@
 import { Position } from '@xyflow/react';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
+import type { FlowchartNodeViewMode } from '@/shared/hotkeys';
 import type { FlowchartNodePositions, FlowchartOrientation } from '@/entities/interview';
 import {
   END_NODE_ID,
@@ -34,11 +36,32 @@ interface NodeDimensions {
   height: number;
 }
 
-export function getFlowchartNodeBoxDimensions(nodeId: string): NodeDimensions {
+export function estimateSimpleQuestionCardHeight(prompt: string): number {
+  const clean = prompt.trim() || '(Pertanyaan belum ditulis)';
+  const charsPerLine = FLOWCHART_SIMULATION_CONFIG.SIMPLE_CARD_CHARS_PER_LINE;
+  const lines = clean
+    .split(/\r?\n/)
+    .reduce(
+      (sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)),
+      0,
+    );
+  return Math.max(
+    FLOWCHART_SIMULATION_CONFIG.SIMPLE_CARD_MIN_HEIGHT_PX,
+    24 + lines * FLOWCHART_SIMULATION_CONFIG.SIMPLE_CARD_LINE_HEIGHT_PX,
+  );
+}
+
+export function getFlowchartNodeBoxDimensions(
+  nodeId: string,
+  heightById?: ReadonlyMap<string, number>,
+): NodeDimensions {
   if (nodeId === FLOWCHART_START_NODE_ID || nodeId === END_NODE_ID) {
     return { width: FLOWCHART_BOUNDARY_WIDTH, height: FLOWCHART_BOUNDARY_HEIGHT };
   }
-  return { width: FLOWCHART_QUESTION_WIDTH, height: FLOWCHART_QUESTION_HEIGHT };
+  return {
+    width: FLOWCHART_QUESTION_WIDTH,
+    height: heightById?.get(nodeId) ?? FLOWCHART_QUESTION_HEIGHT,
+  };
 }
 
 export function getOrientationHandles(orientation: FlowchartOrientation): {
@@ -198,11 +221,12 @@ export function doesRectOverlapAny(
   candidate: { x: number; y: number },
   existing: FlowchartNodePositions,
   clearance: number,
+  heightById?: ReadonlyMap<string, number>,
 ): boolean {
-  const dim = getFlowchartNodeBoxDimensions(id);
+  const dim = getFlowchartNodeBoxDimensions(id, heightById);
   for (const [otherId, otherPos] of Object.entries(existing)) {
     if (otherId === id) continue;
-    const otherDim = getFlowchartNodeBoxDimensions(otherId);
+    const otherDim = getFlowchartNodeBoxDimensions(otherId, heightById);
     const separated =
       candidate.x + dim.width + clearance <= otherPos.x ||
       otherPos.x + otherDim.width + clearance <= candidate.x ||
@@ -218,11 +242,12 @@ export function resolveNonOverlappingPosition(
   preferred: { x: number; y: number },
   existing: FlowchartNodePositions,
   orientation: FlowchartOrientation,
+  heightById?: ReadonlyMap<string, number>,
 ): { x: number; y: number } {
   const metrics = orientation === 'vertical' ? VERTICAL_METRICS : HORIZONTAL_METRICS;
   const candidate = { x: Math.round(preferred.x), y: Math.round(preferred.y) };
   for (let step = 0; step < 30; step += 1) {
-    if (!doesRectOverlapAny(id, candidate, existing, metrics.clearance)) {
+    if (!doesRectOverlapAny(id, candidate, existing, metrics.clearance, heightById)) {
       return candidate;
     }
     if (orientation === 'vertical') {
@@ -236,16 +261,27 @@ export function resolveNonOverlappingPosition(
 
 /**
  * Computes a collision-free horizontal or vertical DAG layout minimizing crossing arrows.
+ * Dynamically honors taller scientific Simple cards so wrapped nodes never overlap.
  */
 export function computeArrangedFlowchartLayout(
   draft: InterviewBuilderDraft,
   orientation: FlowchartOrientation = 'horizontal',
+  options?: { nodeViewMode?: FlowchartNodeViewMode },
 ): {
   positions: FlowchartNodePositions;
   rankById: Map<string, number>;
   reachable: Set<string>;
 } {
+  const nodeViewMode = options?.nodeViewMode ?? 'standard';
   const byId = new Map(draft.questions.map((q) => [q.id, q] as const));
+  const heightById = new Map<string, number>(
+    draft.questions.map((q) => [
+      q.id,
+      nodeViewMode === 'simple'
+        ? estimateSimpleQuestionCardHeight(q.prompt)
+        : FLOWCHART_QUESTION_HEIGHT,
+    ] as const),
+  );
   const { layerById, reachable, maxLayer } = computeQuestionDagLayers(draft, byId);
 
   const buckets = new Map<number, BuilderQuestion[]>();
@@ -264,9 +300,17 @@ export function computeArrangedFlowchartLayout(
 
   orderBucketsWithBarycenter(buckets, maxLayer, draft.questions, reachable);
 
+  let maxBucketSpanY = FLOWCHART_QUESTION_HEIGHT;
   let maxBucketSize = 1;
+  const verticalGapH = HORIZONTAL_METRICS.rowStride - FLOWCHART_QUESTION_HEIGHT;
   for (const list of buckets.values()) {
     maxBucketSize = Math.max(maxBucketSize, list.length);
+    if (list.length > 0) {
+      const colHeight =
+        list.reduce((sum, q) => sum + (heightById.get(q.id) ?? FLOWCHART_QUESTION_HEIGHT), 0) +
+        (list.length - 1) * verticalGapH;
+      maxBucketSpanY = Math.max(maxBucketSpanY, colHeight);
+    }
   }
 
   const positions: FlowchartNodePositions = {};
@@ -275,27 +319,30 @@ export function computeArrangedFlowchartLayout(
 
   if (orientation === 'horizontal') {
     const H = HORIZONTAL_METRICS;
-    const centerY = ((maxBucketSize - 1) * H.rowStride) / 2;
+    const centerY = (maxBucketSpanY - FLOWCHART_QUESTION_HEIGHT) / 2;
     positions[FLOWCHART_START_NODE_ID] = {
       x: 0,
       y: Math.round(centerY + (FLOWCHART_QUESTION_HEIGHT - FLOWCHART_BOUNDARY_HEIGHT) / 2),
     };
 
+    let deepestReachableBottom = centerY + FLOWCHART_QUESTION_HEIGHT;
     for (let layer = 1; layer <= maxLayer; layer += 1) {
       const bucket = buckets.get(layer) ?? [];
-      const colHeight = (bucket.length - 1) * H.rowStride;
-      const startY = centerY - colHeight / 2;
-      bucket.forEach((q, rowIdx) => {
+      const colHeight =
+        bucket.reduce((sum, q) => sum + (heightById.get(q.id) ?? FLOWCHART_QUESTION_HEIGHT), 0) +
+        Math.max(0, bucket.length - 1) * verticalGapH;
+      let cursorY = centerY + FLOWCHART_QUESTION_HEIGHT / 2 - colHeight / 2;
+      for (const q of bucket) {
+        const cardH = heightById.get(q.id) ?? FLOWCHART_QUESTION_HEIGHT;
         rankById.set(q.id, layer);
         positions[q.id] = {
           x: (layer - 1) * H.colStride + (FLOWCHART_BOUNDARY_WIDTH + H.boundaryLeadGap),
-          y: Math.round(startY + rowIdx * H.rowStride),
+          y: Math.round(cursorY),
         };
-      });
+        deepestReachableBottom = Math.max(deepestReachableBottom, cursorY + cardH);
+        cursorY += cardH + verticalGapH;
+      }
     }
-
-    const reachableBottomY =
-      centerY + ((maxBucketSize - 1) * H.rowStride) / 2 + FLOWCHART_QUESTION_HEIGHT;
 
     unreachableQuestions.forEach((q, idx) => {
       rankById.set(q.id, maxLayer + 1);
@@ -303,10 +350,11 @@ export function computeArrangedFlowchartLayout(
         q.id,
         {
           x: idx * (FLOWCHART_QUESTION_WIDTH + 40) + (FLOWCHART_BOUNDARY_WIDTH + H.boundaryLeadGap),
-          y: Math.round(reachableBottomY + H.unreachableGap),
+          y: Math.round(deepestReachableBottom + H.unreachableGap),
         },
         positions,
         orientation,
+        heightById,
       );
     });
 
@@ -320,45 +368,55 @@ export function computeArrangedFlowchartLayout(
   }
 
   const V = VERTICAL_METRICS;
+  const verticalGapV = V.rowStride - FLOWCHART_QUESTION_HEIGHT;
   const centerX = ((maxBucketSize - 1) * V.colStride) / 2;
   positions[FLOWCHART_START_NODE_ID] = {
     x: Math.round(centerX + (FLOWCHART_QUESTION_WIDTH - FLOWCHART_BOUNDARY_WIDTH) / 2),
     y: 0,
   };
 
+  let cursorLayerY = FLOWCHART_BOUNDARY_HEIGHT + V.boundaryLeadGap;
   for (let layer = 1; layer <= maxLayer; layer += 1) {
     const bucket = buckets.get(layer) ?? [];
     const rowWidth = (bucket.length - 1) * V.colStride;
     const startX = centerX - rowWidth / 2;
+    let layerHeight = FLOWCHART_QUESTION_HEIGHT;
     bucket.forEach((q, colIdx) => {
+      const cardH = heightById.get(q.id) ?? FLOWCHART_QUESTION_HEIGHT;
+      layerHeight = Math.max(layerHeight, cardH);
       rankById.set(q.id, layer);
       positions[q.id] = {
         x: Math.round(startX + colIdx * V.colStride),
-        y: (layer - 1) * V.rowStride + (FLOWCHART_BOUNDARY_HEIGHT + V.boundaryLeadGap),
+        y: Math.round(cursorLayerY),
       };
     });
+    cursorLayerY += layerHeight + verticalGapV;
   }
 
   const reachableRightX =
     centerX + ((maxBucketSize - 1) * V.colStride) / 2 + FLOWCHART_QUESTION_WIDTH;
 
-  unreachableQuestions.forEach((q, idx) => {
+  let unreachableY = FLOWCHART_BOUNDARY_HEIGHT + V.boundaryLeadGap;
+  for (const q of unreachableQuestions) {
     rankById.set(q.id, maxLayer + 1);
+    const cardH = heightById.get(q.id) ?? FLOWCHART_QUESTION_HEIGHT;
     positions[q.id] = resolveNonOverlappingPosition(
       q.id,
       {
         x: Math.round(reachableRightX + V.unreachableGap),
-        y: (FLOWCHART_BOUNDARY_HEIGHT + V.boundaryLeadGap) + idx * V.rowStride,
+        y: Math.round(unreachableY),
       },
       positions,
       orientation,
+      heightById,
     );
-  });
+    unreachableY += cardH + verticalGapV;
+  }
 
   rankById.set(END_NODE_ID, maxLayer + 1);
   positions[END_NODE_ID] = {
     x: Math.round(centerX + (FLOWCHART_QUESTION_WIDTH - FLOWCHART_BOUNDARY_WIDTH) / 2),
-    y: maxLayer * V.rowStride + (FLOWCHART_BOUNDARY_HEIGHT + V.boundaryLeadGap),
+    y: Math.round(cursorLayerY),
   };
 
   return { positions, rankById, reachable };

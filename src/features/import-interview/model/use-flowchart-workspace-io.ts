@@ -74,6 +74,11 @@ export function useFlowchartWorkspaceIo(params: {
   activeSnapshot: FlowchartWorkspaceSnapshot;
   nodes: FlowchartNode[];
   edges: FlowchartEdge[];
+  viewPreferences?: {
+    nodeViewMode: 'standard' | 'simple';
+    canvasChromeMode: 'full' | 'clean';
+    minimapOpen: boolean;
+  };
   onCommitDraftToForm: (nextDraft: InterviewBuilderDraft) => void;
   markHistorySaved: (saved?: FlowchartWorkspaceSnapshot) => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -84,6 +89,7 @@ export function useFlowchartWorkspaceIo(params: {
     activeSnapshot,
     nodes,
     edges,
+    viewPreferences,
     onCommitDraftToForm,
     markHistorySaved,
     onDirtyChange,
@@ -98,10 +104,13 @@ export function useFlowchartWorkspaceIo(params: {
       edgePattern: activeSnapshot.edgePattern,
       animatedEdges: activeSnapshot.animateEdges,
       positions: activeSnapshot.positions,
+      nodeViewMode: viewPreferences?.nodeViewMode,
+      canvasChromeMode: viewPreferences?.canvasChromeMode,
+      minimapOpen: viewPreferences?.minimapOpen,
       baselineFingerprint,
       draft: activeSnapshot.draft,
     });
-  }, [activeSnapshot, baselineFingerprint, interviewId]);
+  }, [activeSnapshot, baselineFingerprint, interviewId, viewPreferences]);
 
   const handleSaveToForm = useCallback(() => {
     const syncedDraft: InterviewBuilderDraft = {

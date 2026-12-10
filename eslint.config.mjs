@@ -31,6 +31,8 @@ export default defineConfig([
                 '@/shared/i18n/*',
                 '@/shared/api/*',
                 '!@/shared/api/server',
+                '@/shared/hotkeys/*',
+                '!@/shared/hotkeys/platform',
               ],
               message:
                 'Import a slice or shared segment only through its public API (index.ts, server.ts, or @x/*).',

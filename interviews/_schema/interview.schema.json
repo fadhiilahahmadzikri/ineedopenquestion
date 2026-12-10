@@ -51,7 +51,6 @@
               "type": "boolean"
             },
             "skepticismMode": {
-              "default": "global",
               "type": "string",
               "enum": [
                 "off",
@@ -106,6 +105,87 @@
             "mode",
             "aspectRatio"
           ],
+          "additionalProperties": false
+        },
+        "flowchart": {
+          "type": "object",
+          "properties": {
+            "edgeColors": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "next": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "positiveNext": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "negativeNext": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "disabled": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "orientation": {
+              "type": "string",
+              "enum": [
+                "horizontal",
+                "vertical"
+              ]
+            },
+            "arrowStyle": {
+              "type": "string",
+              "enum": [
+                "orthogonal",
+                "curved",
+                "straight"
+              ]
+            },
+            "edgePattern": {
+              "type": "string",
+              "enum": [
+                "dashed",
+                "solid"
+              ]
+            },
+            "animateEdges": {
+              "type": "boolean"
+            },
+            "positions": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
           "additionalProperties": false
         },
         "maxAnswerSeconds": {
@@ -199,6 +279,18 @@
               "disabled": {
                 "type": "boolean"
               },
+              "nodeColor": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "nodeShape": {
+                "type": "string",
+                "enum": [
+                  "rectangle",
+                  "diamond",
+                  "pill"
+                ]
+              },
               "type": {
                 "type": "string",
                 "const": "open"
@@ -260,6 +352,18 @@
               },
               "disabled": {
                 "type": "boolean"
+              },
+              "nodeColor": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "nodeShape": {
+                "type": "string",
+                "enum": [
+                  "rectangle",
+                  "diamond",
+                  "pill"
+                ]
               },
               "type": {
                 "type": "string",

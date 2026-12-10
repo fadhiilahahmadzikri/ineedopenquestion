@@ -4,6 +4,7 @@ import { doesRectOverlapAny } from './flowchart-layout-engine';
 import {
   createBlankWorkspaceUseCase,
   detachFlowchartEdgeUseCase,
+  removeFlowchartNodesBatchUseCase,
   removeFlowchartNodeUseCase,
   setFlowchartStartNodeUseCase,
   spawnOrphanNodeUseCase,
@@ -103,5 +104,34 @@ describe('flowchart-workspace use cases', () => {
 
     const resetStart = setFlowchartStartNodeUseCase.execute(detachedStart, 'p2');
     expect(resetStart.startId).toBe('p2');
+  });
+
+  it('batch-deletes multiple selected nodes non-bridgingly and refuses deleting all remaining questions', () => {
+    const base = createBlankWorkspaceUseCase.execute('Uji Batch Delete');
+    base.draft.questions = [
+      { id: 'p1', type: 'open', prompt: 'Q1', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'p2' },
+      { id: 'p2', type: 'open', prompt: 'Q2', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'p3' },
+      { id: 'p3', type: 'open', prompt: 'Q3', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'p4' },
+      { id: 'p4', type: 'open', prompt: 'Q4', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'p5' },
+      { id: 'p5', type: 'open', prompt: 'Q5', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: END_NODE_ID },
+    ];
+    base.draft.startId = 'p1';
+    base.positions = {
+      p1: { x: 100, y: 100 },
+      p2: { x: 300, y: 100 },
+      p3: { x: 500, y: 100 },
+      p4: { x: 700, y: 100 },
+      p5: { x: 900, y: 100 },
+    };
+
+    const batchRes = removeFlowchartNodesBatchUseCase.execute(base, ['p1', 'p2', 'p3', 'p4']);
+    expect(batchRes).not.toBeNull();
+    expect(batchRes!.removedIds).toEqual(['p1', 'p2', 'p3', 'p4']);
+    expect(batchRes!.snapshot.draft.questions.map((q) => q.id)).toEqual(['p5']);
+    expect(batchRes!.snapshot.draft.startId).toBe('');
+    expect(batchRes!.snapshot.positions).toEqual({ p5: { x: 900, y: 100 } });
+
+    // Deleting the very last remaining node must return null
+    expect(removeFlowchartNodesBatchUseCase.execute(batchRes!.snapshot, ['p5'])).toBeNull();
   });
 });

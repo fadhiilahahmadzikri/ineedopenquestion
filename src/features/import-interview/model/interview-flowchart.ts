@@ -10,6 +10,7 @@ import type {
   FlowchartNodePositions,
   FlowchartOrientation,
 } from '@/entities/interview';
+import type { FlowchartNodeViewMode } from '@/shared/hotkeys';
 import {
   END_NODE_ID,
   resolveDraftStartId,
@@ -18,6 +19,7 @@ import {
 } from './builder';
 import {
   computeArrangedFlowchartLayout,
+  estimateSimpleQuestionCardHeight,
   FLOWCHART_BOUNDARY_HEIGHT,
   FLOWCHART_BOUNDARY_WIDTH,
   FLOWCHART_QUESTION_HEIGHT,
@@ -55,6 +57,7 @@ interface FlowchartQuestionNodeData extends Record<string, unknown> {
   unreachable: boolean;
   hasDetachedOutgoing?: boolean;
   orientation?: FlowchartOrientation;
+  nodeViewMode?: FlowchartNodeViewMode;
   isDropTarget?: boolean;
   isConnectTarget?: boolean;
   isFlowDimmed?: boolean;
@@ -75,6 +78,7 @@ interface FlowchartBoundaryNodeData extends Record<string, unknown> {
   label: string;
   subtitle: string;
   orientation?: FlowchartOrientation;
+  nodeViewMode?: FlowchartNodeViewMode;
   isConnectTarget?: boolean;
   isFlowPlaying?: boolean;
   isFlowActive?: boolean;
@@ -255,6 +259,7 @@ export function buildFlowchartGraph(
     edgePattern?: FlowchartEdgePattern;
     orientation?: FlowchartOrientation;
     arrowStyle?: FlowchartArrowStyle;
+    nodeViewMode?: FlowchartNodeViewMode;
   },
 ): {
   nodes: FlowchartNode[];
@@ -268,6 +273,7 @@ export function buildFlowchartGraph(
     options?.orientation ?? draft.flowchartOrientation ?? 'horizontal';
   const arrowStyle: FlowchartArrowStyle =
     options?.arrowStyle ?? draft.flowchartArrowStyle ?? 'orthogonal';
+  const nodeViewMode: FlowchartNodeViewMode = options?.nodeViewMode ?? 'standard';
 
   const byId = new Map<string, BuilderQuestion>();
   const indexById = new Map<string, number>();
@@ -280,6 +286,7 @@ export function buildFlowchartGraph(
   const { positions: autoPositions, rankById, reachable } = computeArrangedFlowchartLayout(
     draft,
     orientation,
+    { nodeViewMode },
   );
   const { sourcePosition, targetPosition } = getOrientationHandles(orientation);
 
@@ -297,11 +304,13 @@ export function buildFlowchartGraph(
       targetPosition,
       draggable: true,
       selectable: true,
+      deletable: false,
       data: {
         kind: 'start',
         label: 'Mulai',
-        subtitle: 'Awal sesi',
+        subtitle: 'Start Flow',
         orientation,
+        nodeViewMode,
       },
     },
   ];
@@ -309,12 +318,16 @@ export function buildFlowchartGraph(
   draft.questions.forEach((q, idx) => {
     const hasDetachedOutgoing =
       q.type === 'open' ? !q.next.trim() : !q.positiveNext.trim() || !q.negativeNext.trim();
+    const cardHeight =
+      nodeViewMode === 'simple'
+        ? estimateSimpleQuestionCardHeight(q.prompt)
+        : FLOWCHART_QUESTION_HEIGHT;
     nodes.push({
       id: q.id,
       type: 'question',
       position: positionOf(q.id),
       width: FLOWCHART_QUESTION_WIDTH,
-      height: FLOWCHART_QUESTION_HEIGHT,
+      height: cardHeight,
       sourcePosition,
       targetPosition,
       data: {
@@ -326,6 +339,7 @@ export function buildFlowchartGraph(
         unreachable: !reachable.has(q.id),
         hasDetachedOutgoing,
         orientation,
+        nodeViewMode,
       },
     });
   });
@@ -340,11 +354,13 @@ export function buildFlowchartGraph(
     targetPosition,
     draggable: true,
     selectable: true,
+    deletable: false,
     data: {
       kind: 'end',
       label: 'Selesai',
-      subtitle: 'Halaman akhir',
+      subtitle: 'End Flow',
       orientation,
+      nodeViewMode,
     },
   });
 

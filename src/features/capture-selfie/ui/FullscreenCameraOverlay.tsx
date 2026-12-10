@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type CSSProperties, type RefObject } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 import {
   AlertTriangleIcon,
   CheckIcon,
@@ -10,7 +10,9 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useT } from '@/shared/i18n';
+import { useHotkey } from '@/shared/hotkeys';
 import { cn } from '@/shared/lib/utils';
+import { HotkeysScopeGate } from '@/shared/ui/app-hotkeys-provider';
 import { Button } from '@/shared/ui/button';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
@@ -37,6 +39,13 @@ interface FullscreenCameraOverlayProps {
   onConfirm: () => void;
 }
 
+function CameraEscapeHotkey({ onClose }: { onClose: () => void }) {
+  useHotkey('Escape', () => {
+    onClose();
+  });
+  return null;
+}
+
 export function FullscreenCameraOverlay({
   open,
   stage,
@@ -57,18 +66,6 @@ export function FullscreenCameraOverlay({
   onConfirm,
 }: FullscreenCameraOverlayProps) {
   const t = useT(locale);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, open]);
 
   if (!open) return null;
 
@@ -91,8 +88,10 @@ export function FullscreenCameraOverlay({
   }
 
   return (
-    <div
-      role="dialog"
+    <HotkeysScopeGate scope="camera-overlay" exclusive enabled={open}>
+      <CameraEscapeHotkey onClose={onClose} />
+      <div
+        role="dialog"
       aria-modal="true"
       aria-label={t.selfieTitle}
       className="fixed inset-0 z-50 flex flex-col justify-between bg-black text-white select-none"
@@ -246,6 +245,7 @@ export function FullscreenCameraOverlay({
           <div className="h-[72px]" aria-hidden="true" />
         ) : null}
       </div>
-    </div>
+      </div>
+    </HotkeysScopeGate>
   );
 }

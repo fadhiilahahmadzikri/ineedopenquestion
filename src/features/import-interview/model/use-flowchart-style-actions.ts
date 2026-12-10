@@ -7,6 +7,7 @@ import type {
   FlowchartEdgePattern,
   FlowchartOrientation,
 } from '@/entities/interview';
+import type { FlowchartNodeViewMode } from '@/shared/hotkeys';
 import type { InterviewBuilderDraft } from './builder';
 import type {
   FlowchartHistoryActionMeta,
@@ -22,6 +23,7 @@ import type { FlowchartPositionTransitionMode } from './use-flowchart-position-t
 
 interface UseFlowchartStyleActionsOptions {
   activeSnapshot: FlowchartWorkspaceSnapshot;
+  nodeViewMode?: FlowchartNodeViewMode;
   commitDraft: (
     nextOrUpdater:
       | InterviewBuilderDraft
@@ -46,6 +48,7 @@ interface UseFlowchartStyleActionsOptions {
  */
 export function useFlowchartStyleActions({
   activeSnapshot,
+  nodeViewMode = 'standard',
   commitDraft,
   commitSnapshot,
   resetDragMenuState,
@@ -85,11 +88,11 @@ export function useFlowchartStyleActions({
     clearContextMenu();
     setTransitionMode('rearrange-stagger');
     commitSnapshot(
-      (curr) => rearrangeFlowchartUseCase.execute(curr),
+      (curr) => rearrangeFlowchartUseCase.execute(curr, undefined, nodeViewMode),
       { actionLabel: 'Rapikan layout diagram', kind: 'layout' },
     );
     requestAnimationFrame(() => onFitView(320));
-  }, [clearContextMenu, commitSnapshot, onFitView, resetDragMenuState, setTransitionMode]);
+  }, [clearContextMenu, commitSnapshot, nodeViewMode, onFitView, resetDragMenuState, setTransitionMode]);
 
   const handleChangeOrientation = useCallback(
     (nextOrientation: FlowchartOrientation) => {
@@ -98,7 +101,7 @@ export function useFlowchartStyleActions({
       clearContextMenu();
       setTransitionMode('rearrange-stagger');
       commitSnapshot(
-        (curr) => rearrangeFlowchartUseCase.execute(curr, nextOrientation),
+        (curr) => rearrangeFlowchartUseCase.execute(curr, nextOrientation, nodeViewMode),
         {
           actionLabel:
             nextOrientation === 'vertical'
@@ -113,6 +116,7 @@ export function useFlowchartStyleActions({
       activeSnapshot.orientation,
       clearContextMenu,
       commitSnapshot,
+      nodeViewMode,
       onFitView,
       resetDragMenuState,
       setTransitionMode,

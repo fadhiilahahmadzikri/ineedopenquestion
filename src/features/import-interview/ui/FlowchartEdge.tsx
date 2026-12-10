@@ -130,7 +130,8 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
     ? animateRail
       ? 'oq-edge-dash-animate'
       : 'oq-edge-pattern-dashed'
-    : undefined;
+    : 'oq-edge-pattern-solid';
+  const showSolidBeam = animateRail && !useDashedPath;
   const strokeColor =
     typeof style?.stroke === 'string'
       ? style.stroke
@@ -191,7 +192,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
           strokeWidth={isFlickerActive ? 11 : 9}
           strokeLinecap="round"
           pointerEvents="none"
-          className={isDiffHighlighted ? 'oq-diff-flicker-edge' : undefined}
+          className={isDiffHighlighted ? 'oq-diff-flicker-edge' : 'oq-edge-halo'}
         />
       ) : null}
 
@@ -209,17 +210,31 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         }}
       />
 
-      {animateRail ? (
-        <path
-          d={edgePath}
-          fill="none"
-          stroke="#ffffff"
-          strokeOpacity={edgePattern === 'solid' ? 0.72 : 0.45}
-          strokeWidth={highlighted ? 2.8 : 2}
-          strokeLinecap="round"
-          pointerEvents="none"
-          className="oq-edge-rail-pulse"
-        />
+      {showSolidBeam ? (
+        <>
+          <path
+            d={edgePath}
+            pathLength={100}
+            fill="none"
+            stroke={strokeColor}
+            strokeOpacity={0.55}
+            strokeWidth={highlighted ? 6.5 : 5}
+            strokeLinecap="round"
+            pointerEvents="none"
+            className="oq-edge-beam-glow"
+          />
+          <path
+            d={edgePath}
+            pathLength={100}
+            fill="none"
+            stroke="#ffffff"
+            strokeOpacity={0.92}
+            strokeWidth={highlighted ? 2.8 : 2}
+            strokeLinecap="round"
+            pointerEvents="none"
+            className="oq-edge-beam-core"
+          />
+        </>
       ) : null}
 
       <path
@@ -227,7 +242,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         fill="none"
         stroke="transparent"
         strokeWidth={interactionWidth}
-        className={cn('nopan cursor-grab active:cursor-grabbing')}
+        className={cn('react-flow__edge-interaction nopan cursor-grab active:cursor-grabbing')}
         onMouseEnter={() => data?.onHoverBranch?.(id)}
         onMouseLeave={() => data?.onHoverBranch?.(null)}
         onMouseDown={(e) => {
@@ -341,8 +356,7 @@ export function FlowchartLivePullOverlay({
           fill="none"
           stroke={cablePull.strokeColor}
           strokeWidth={3}
-          strokeDasharray="6 5"
-          style={{ animation: 'oqEdgeDashDraw 0.65s linear infinite' }}
+          className="oq-edge-live-pull"
         />
         <circle
           cx={cablePull.targetX}

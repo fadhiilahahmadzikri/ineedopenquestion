@@ -114,13 +114,26 @@ describe('InterviewRowActions', () => {
     expect(onOpenShareDialog).toHaveBeenCalledTimes(1);
   });
 
-  it('fetches interview definition JSON and copies formatted text via Salin Teks JSON action', async () => {
+  it('keeps menu open showing Memproses... + trailing spinner while Salin Teks JSON fetches and closes after copy', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText },
     });
+
+    let resolveFetch!: (val: {
+      interviewId: string;
+      slug: string;
+      title: string;
+      definition: Record<string, unknown>;
+    }) => void;
+    mockFetchInterviewDefinitionClient.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
 
     render(
       <TooltipProvider>
@@ -137,13 +150,24 @@ describe('InterviewRowActions', () => {
     await user.click(screen.getByRole('button', { name: 'Menu aksi Survei Pasien' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Salin Teks JSON' }));
 
+    const pendingItem = await screen.findByRole('menuitem', { name: /Memproses.../i });
+    expect(pendingItem).toBeInTheDocument();
+    expect(
+      pendingItem.querySelector('[data-slot="dropdown-menu-item-spinner"]'),
+    ).not.toBeNull();
+
+    resolveFetch({
+      interviewId: '11111111-1111-4111-8111-111111111111',
+      slug: 'survei-pasien',
+      title: 'Survei Pasien',
+      definition: { schemaVersion: 1, slug: 'survei-pasien' },
+    });
+
     await waitFor(() => {
-      expect(mockFetchInterviewDefinitionClient).toHaveBeenCalledWith(
-        '11111111-1111-4111-8111-111111111111',
-      );
       expect(writeText).toHaveBeenCalledWith(
         JSON.stringify({ schemaVersion: 1, slug: 'survei-pasien' }, null, 2),
       );
+      expect(screen.queryByRole('menuitem', { name: /Memproses.../i })).not.toBeInTheDocument();
     });
   });
 });

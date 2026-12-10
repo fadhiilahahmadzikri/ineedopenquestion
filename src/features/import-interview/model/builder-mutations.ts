@@ -77,6 +77,36 @@ export function patchBuilderQuestionAtIndex(
   });
 }
 
+export function removeBuilderQuestionsByIds<
+  T extends Pick<InterviewBuilderDraft, 'startId' | 'questions'>,
+>(draft: T, questionIds: ReadonlySet<string>): T {
+  if (questionIds.size === 0) return draft;
+  const remaining = draft.questions.filter((q) => !questionIds.has(q.id));
+  if (remaining.length === draft.questions.length || remaining.length < 1) {
+    return draft;
+  }
+
+  const nextQuestions = remaining.map((q) => {
+    if (q.type === 'open') {
+      return questionIds.has(q.next) ? { ...q, next: '' } : q;
+    }
+    const nextPos = questionIds.has(q.positiveNext) ? '' : q.positiveNext;
+    const nextNeg = questionIds.has(q.negativeNext) ? '' : q.negativeNext;
+    return nextPos === q.positiveNext && nextNeg === q.negativeNext
+      ? q
+      : { ...q, positiveNext: nextPos, negativeNext: nextNeg };
+  });
+
+  const nextStartId =
+    draft.startId && questionIds.has(draft.startId) ? '' : draft.startId;
+
+  return {
+    ...draft,
+    startId: nextStartId,
+    questions: nextQuestions,
+  };
+}
+
 export function removeBuilderQuestionAtIndex<
   T extends Pick<InterviewBuilderDraft, 'startId' | 'questions'>,
 >(
@@ -88,8 +118,10 @@ export function removeBuilderQuestionAtIndex<
   const removed = draft.questions[index];
   if (!removed) return draft;
   const policy = options?.relinkPolicy ?? 'bridge';
-  const fallbackNext =
-    policy === 'detach' ? '' : (draft.questions[index + 1]?.id ?? END_NODE_ID);
+  if (policy === 'detach') {
+    return removeBuilderQuestionsByIds(draft, new Set([removed.id]));
+  }
+  const fallbackNext = draft.questions[index + 1]?.id ?? END_NODE_ID;
   const nextQuestions = draft.questions
     .filter((_, i) => i !== index)
     .map((q) => {
@@ -105,11 +137,9 @@ export function removeBuilderQuestionAtIndex<
 
   const nextStartId =
     draft.startId === removed.id
-      ? policy === 'detach'
-        ? ''
-        : fallbackNext !== END_NODE_ID
-          ? fallbackNext
-          : nextQuestions[0]?.id
+      ? fallbackNext !== END_NODE_ID
+        ? fallbackNext
+        : nextQuestions[0]?.id
       : draft.startId;
 
   return {

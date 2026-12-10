@@ -12,6 +12,7 @@ import {
   type FlowchartEdgeColorsConfig,
   type FlowchartEdgePattern,
   type FlowchartNodePositions,
+  type FlowchartNodeShape,
   type FlowchartOrientation,
   type InterviewDefinition,
   type Question,
@@ -28,6 +29,7 @@ import {
   normalizeFlowchartPositions,
   patchBuilderQuestionAtIndex,
   removeBuilderQuestionAtIndex,
+  removeBuilderQuestionsByIds,
   withQuestionActiveState,
 } from './builder-mutations';
 
@@ -38,6 +40,7 @@ export {
   nextAvailableQuestionId,
   patchBuilderQuestionAtIndex,
   removeBuilderQuestionAtIndex,
+  removeBuilderQuestionsByIds,
   withQuestionActiveState,
 };
 
@@ -51,6 +54,7 @@ export interface BuilderOpenQuestion {
   promptAudioCacheKey?: string;
   disabled?: boolean;
   nodeColor?: string;
+  nodeShape?: FlowchartNodeShape;
   optional: boolean;
   skepticismEnabled?: boolean;
   maxAnswerSeconds: number;
@@ -67,6 +71,7 @@ export interface BuilderBinaryQuestion {
   promptAudioCacheKey?: string;
   disabled?: boolean;
   nodeColor?: string;
+  nodeShape?: FlowchartNodeShape;
   positiveLabel: string;
   positiveNext: string;
   negativeLabel: string;
@@ -199,6 +204,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
         ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
         ...(q.disabled ? { disabled: true } : {}),
         ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
+        ...(q.nodeShape ? { nodeShape: q.nodeShape } : {}),
         optional: Boolean(q.optional),
         ...(q.skepticismEnabled ? { skepticismEnabled: true } : {}),
         maxAnswerSeconds: q.maxAnswerSeconds ?? def.settings.maxAnswerSeconds,
@@ -215,6 +221,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
       ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
       ...(q.disabled ? { disabled: true } : {}),
       ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
+      ...(q.nodeShape ? { nodeShape: q.nodeShape } : {}),
       positiveLabel: q.positive.label,
       positiveNext: q.positive.next === endId ? END_NODE_ID : q.positive.next,
       negativeLabel: q.negative.label,
@@ -297,6 +304,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     const srtTrimmed = q.promptAudioSrt?.trim() ?? '';
     const cacheKeyTrimmed = q.promptAudioCacheKey?.trim() ?? '';
     const nodeColorTrimmed = q.nodeColor?.trim();
+    const nodeShape = q.nodeShape;
     if (q.type === 'open') {
       return {
         id: q.id,
@@ -308,6 +316,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
         ...(q.disabled ? { disabled: true } : {}),
         ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
+        ...(nodeShape ? { nodeShape } : {}),
         ...(q.optional ? { optional: true } : {}),
         ...(q.skepticismEnabled ? { skepticismEnabled: true } : {}),
         ...(q.maxAnswerSeconds !== draft.defaultMaxAnswerSeconds
@@ -327,6 +336,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
       ...(q.disabled ? { disabled: true } : {}),
       ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
+      ...(nodeShape ? { nodeShape } : {}),
       positive: {
         label: q.positiveLabel.trim() || 'Ya',
         next: mapTarget(q.positiveNext),

@@ -51,7 +51,7 @@ interface AdminSentInvitationsTableProps {
   currentSearchParams: URLSearchParams;
   showTenantColumn: boolean;
   resendingShareId: string | null;
-  onResend: (item: SentInvitationListItem) => void;
+  onResend: (item: SentInvitationListItem) => Promise<void> | void;
   onRequestRevoke: (item: SentInvitationListItem) => void;
 }
 
@@ -217,14 +217,10 @@ export function AdminSentInvitationsTable({
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             disabled={!canResend}
-                            onClick={() => onResend(item)}
+                            icon={<RefreshCwIcon aria-hidden="true" />}
+                            onAsyncClick={() => onResend(item)}
                           >
-                            <RefreshCwIcon aria-hidden="true" />
-                            <span>
-                              {resendingShareId === item.shareId
-                                ? 'Menjadwalkan...'
-                                : cooldown.label}
-                            </span>
+                            {cooldown.label}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             variant="destructive"

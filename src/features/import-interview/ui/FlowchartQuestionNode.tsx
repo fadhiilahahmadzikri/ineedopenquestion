@@ -18,6 +18,10 @@ import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { buildCustomNodeStyleProps } from '../lib/node-color';
+import {
+  getFlowchartNodeShapeDescriptor,
+  resolveEffectiveNodeShape,
+} from '../lib/node-shape';
 import { useFlowItSpectrum } from '../model/flow-it-spectrum-context';
 import type {
   FlowchartBoundaryNode,
@@ -39,6 +43,7 @@ function NodeCardInlineSpectrum() {
 
 const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
   data,
+  selected,
 }: NodeProps<FlowchartBoundaryNode>) {
   const isStart = data.kind === 'start';
   const isVertical = data.orientation === 'vertical';
@@ -52,6 +57,8 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
 
   return (
     <div
+      data-shape="pill"
+      data-testid={isStart ? 'flowchart-boundary-start' : 'flowchart-boundary-end'}
       className={cn(
         'relative w-[132px] transition-all',
         visuallyDimmed && 'pointer-events-none opacity-30 grayscale',
@@ -65,15 +72,17 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
 
       <div
         className={cn(
-          'relative flex h-[44px] w-[132px] items-center gap-2 rounded-xl bg-surface-tray px-3 py-2 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] transition-all',
+          'relative flex h-[44px] w-[132px] items-center gap-2 rounded-full bg-surface-tray px-3 py-2 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] transition-all',
           isDiffHighlighted && 'oq-diff-flicker-node ring-2 ring-sky-400',
           isFlowActive
             ? 'ring-2 ring-emerald-400 shadow-[0_0_0_4px_rgba(16,185,129,0.22)]'
             : isConnectTarget
               ? 'ring-2 ring-sky-400 shadow-[0_0_0_4px_oklch(0.6_0.19_255/22%)]'
-              : isStart
-                ? 'ring-sky-500/35'
-                : 'ring-border/80',
+              : selected
+                ? 'ring-2 ring-sky-400 shadow-[0_0_0_3px_rgba(56,189,248,0.22)]'
+                : isStart
+                  ? 'ring-sky-500/45'
+                  : 'ring-indigo-400/40',
         )}
       >
         {!isStart ? (
@@ -127,7 +136,9 @@ const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard({
         )}
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold leading-tight text-foreground">{data.label}</p>
-          <p className="truncate text-[10px] leading-tight text-muted-foreground">{data.subtitle}</p>
+          {data.nodeViewMode !== 'simple' ? (
+            <p className="truncate text-[10px] leading-tight text-muted-foreground">{data.subtitle}</p>
+          ) : null}
         </div>
 
         {isStart ? (
@@ -173,11 +184,14 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     onOpenColorPicker,
   } = data;
   const isVertical = orientation === 'vertical';
+  const isSimpleView = data.nodeViewMode === 'simple';
+  const fullPromptText = question.prompt.trim() || '(Pertanyaan belum ditulis)';
   const isDisabled = Boolean(question.disabled);
   const visuallyDimmed = Boolean(isFlowDimmed || isBranchDimmed);
   const isBinary = question.type === 'binary';
   const hasAudio = Boolean(question.promptAudioUrl.trim());
   const hasSrt = Boolean(question.promptAudioSrt?.trim());
+  const nodeShape = resolveEffectiveNodeShape(question.nodeShape);
   const canDelete = totalQuestions > 1;
   const [tooltipOpen, setTooltipOpen] = useState(false);
 
@@ -225,6 +239,8 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
           render={
             <div
               data-testid={`flowchart-node-${question.id}`}
+              data-shape={nodeShape}
+              data-view-mode={isSimpleView ? 'simple' : 'standard'}
               className={cn(
                 'relative w-[224px] rounded-xl bg-surface-tray p-1 ring-1 transition-all',
                 isDiffHighlighted
@@ -238,7 +254,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
                         : isConnectTarget
                           ? 'ring-2 ring-sky-400 shadow-[0_0_0_4px_oklch(0.6_0.19_255/24%)]'
                           : selected
-                            ? 'ring-sky-400/70 shadow-[var(--shadow-clerk-tray)]'
+                            ? 'ring-2 ring-sky-400 shadow-[0_0_0_3px_rgba(56,189,248,0.24)]'
                             : 'ring-border/80 shadow-[var(--shadow-clerk-tray)] hover:ring-sky-400/40',
                 isDisabled && 'opacity-55',
               )}
@@ -255,19 +271,18 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
           <div
             style={cardStyle}
             className={cn(
-              'flex min-h-[68px] items-center gap-2.5 rounded-[9px] border border-border/75 bg-card px-2.5 py-2 shadow-[var(--shadow-clerk-card)] transition-colors',
+              'flex rounded-[9px] border border-border/75 bg-card shadow-[var(--shadow-clerk-card)] transition-colors',
+              isSimpleView
+                ? 'min-h-[54px] items-center px-3 py-2.5'
+                : 'min-h-[68px] items-center gap-2.5 px-2.5 py-2',
               isFlowLoadingAudio && 'skeleton-shimmer',
             )}
           >
-            <SkeuomorphicShelter size="sm" tone={shelterTone} style={shelterStyle}>
-              {orderNumber}
-            </SkeuomorphicShelter>
-
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-[11px] leading-snug font-medium text-foreground">
-                {promptPreview}
-              </p>
-              <div className="mt-1 flex items-center justify-between gap-1">
+            {isSimpleView ? (
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="whitespace-pre-wrap break-words text-[11.5px] leading-relaxed font-medium text-foreground">
+                  {fullPromptText}
+                </p>
                 {isFlowLoadingAudio ? (
                   <span className="inline-flex min-w-0 items-center gap-1 text-[10px] font-medium text-foreground">
                     <Spinner className="size-3 shrink-0 text-sky-400" aria-hidden="true" />
@@ -275,87 +290,109 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
                   </span>
                 ) : isFlowPlayingAudio ? (
                   <NodeCardInlineSpectrum />
-                ) : (
-                  <p
-                    className={cn(
-                      'truncate text-[10px]',
-                      isDetached ? 'font-medium text-rose-700 dark:text-rose-400' : 'text-muted-foreground',
-                    )}
-                  >
-                    {subStatusLabel}
-                  </p>
-                )}
-
-                {onOpenColorPicker || onEditQuestion || onDeleteQuestion ? (
-                  <div
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    className={cn(
-                      'nodrag nopan flex shrink-0 items-center gap-0.5 transition-opacity duration-150',
-                      selected
-                        ? 'opacity-100'
-                        : 'opacity-0 group-hover/fnode:opacity-100 group-focus-within/fnode:opacity-100 [@media(hover:none)]:opacity-100',
-                    )}
-                  >
-                    {onOpenColorPicker ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`Ubah warna pertanyaan #${orderNumber}`}
-                        title={`Ubah warna node #${orderNumber}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenColorPicker(question.id);
-                        }}
-                        className="size-5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                      >
-                        <PaletteIcon className="size-3" aria-hidden="true" />
-                      </Button>
-                    ) : null}
-
-                    {onEditQuestion ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`Edit pertanyaan #${orderNumber}`}
-                        title={`Edit pertanyaan #${orderNumber}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditQuestion(question.id);
-                        }}
-                        className="size-5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                      >
-                        <PencilIcon className="size-3" aria-hidden="true" />
-                      </Button>
-                    ) : null}
-
-                    {onDeleteQuestion ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`Hapus pertanyaan #${orderNumber}`}
-                        title={
-                          canDelete
-                            ? `Hapus pertanyaan #${orderNumber}`
-                            : 'Minimal harus ada 1 pertanyaan'
-                        }
-                        disabled={!canDelete}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteQuestion(question.id);
-                        }}
-                        className="size-5 rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-                      >
-                        <Trash2Icon className="size-3" aria-hidden="true" />
-                      </Button>
-                    ) : null}
-                  </div>
                 ) : null}
               </div>
-            </div>
+            ) : (
+              <>
+                <SkeuomorphicShelter size="sm" tone={shelterTone} style={shelterStyle}>
+                  {orderNumber}
+                </SkeuomorphicShelter>
+
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-[11px] leading-snug font-medium text-foreground">
+                    {promptPreview}
+                  </p>
+                  <div className="mt-1 flex items-center justify-between gap-1">
+                    {isFlowLoadingAudio ? (
+                      <span className="inline-flex min-w-0 items-center gap-1 text-[10px] font-medium text-foreground">
+                        <Spinner className="size-3 shrink-0 text-sky-400" aria-hidden="true" />
+                        <span className="truncate">Memproses audio...</span>
+                      </span>
+                    ) : isFlowPlayingAudio ? (
+                      <NodeCardInlineSpectrum />
+                    ) : (
+                      <p
+                        className={cn(
+                          'truncate text-[10px]',
+                          isDetached ? 'font-medium text-rose-700 dark:text-rose-400' : 'text-muted-foreground',
+                        )}
+                      >
+                        {subStatusLabel}
+                      </p>
+                    )}
+
+                    {onOpenColorPicker || onEditQuestion || onDeleteQuestion ? (
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        className={cn(
+                          'nodrag nopan flex shrink-0 items-center gap-0.5 transition-opacity duration-150',
+                          selected
+                            ? 'opacity-100'
+                            : 'opacity-0 group-hover/fnode:opacity-100 group-focus-within/fnode:opacity-100 [@media(hover:none)]:opacity-100',
+                        )}
+                      >
+                        {onOpenColorPicker ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Ubah warna pertanyaan #${orderNumber}`}
+                            title={`Ubah warna node #${orderNumber}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenColorPicker(question.id);
+                            }}
+                            className="size-5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <PaletteIcon className="size-3" aria-hidden="true" />
+                          </Button>
+                        ) : null}
+
+                        {onEditQuestion ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Edit pertanyaan #${orderNumber}`}
+                            title={`Edit pertanyaan #${orderNumber}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditQuestion(question.id);
+                            }}
+                            className="size-5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <PencilIcon className="size-3" aria-hidden="true" />
+                          </Button>
+                        ) : null}
+
+                        {onDeleteQuestion ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Hapus pertanyaan #${orderNumber}`}
+                            title={
+                              canDelete
+                                ? `Hapus pertanyaan #${orderNumber}`
+                                : 'Minimal harus ada 1 pertanyaan'
+                            }
+                            disabled={!canDelete}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteQuestion(question.id);
+                            }}
+                            className="size-5 rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                          >
+                            <Trash2Icon className="size-3" aria-hidden="true" />
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           {isBinary ? (
@@ -412,6 +449,9 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-1.5 border-t border-background/15 pt-2">
+          <Badge className="bg-background/14 text-background dark:bg-slate-900/12 dark:text-slate-900">
+            {getFlowchartNodeShapeDescriptor(nodeShape).topologyName}
+          </Badge>
           {question.type === 'open' ? (
             <Badge className="bg-background/14 text-background dark:bg-slate-900/12 dark:text-slate-900">
               Batas {question.maxAnswerSeconds} dtk
