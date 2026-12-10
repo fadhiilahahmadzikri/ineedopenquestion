@@ -29,8 +29,8 @@ describe('export-flowchart-image', () => {
     expect(svg).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
     expect(svg).toContain('<title>Uji &lt;Flow&gt; &amp; Arsip</title>');
     expect(svg).toContain('rgba(165, 180, 212, 0.14)');
-    expect(svg).toContain('Mulai');
-    expect(svg).toContain('Selesai');
+    expect(svg).toContain('Start Flow');
+    expect(svg).toContain('End Flow');
     expect(svg).toContain('Apakah Anda memakai BPJS');
     expect(svg).toContain('<path ');
     // Borderless pastel branch pills without stroke border

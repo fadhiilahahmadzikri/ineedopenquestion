@@ -13,7 +13,8 @@ import {
 import { toast } from 'sonner';
 import type { WorkspaceSummary } from '@/entities/workspace';
 import { ApiHttpError } from '@/shared/api';
-import { PAGE_ROUTES } from '@/shared/config';
+import { ADMIN_TABLE_DEFAULT_PAGE_SIZE, PAGE_ROUTES } from '@/shared/config';
+import { useClientPagination } from '@/shared/lib/hooks';
 import { formatBytes } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -34,6 +35,7 @@ import {
 } from '@/shared/ui/dialog';
 import { Facet } from '@/shared/ui/facet';
 import { Input } from '@/shared/ui/input';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import { Spinner } from '@/shared/ui/spinner';
 import {
   fetchTenantsOverviewClient,
@@ -66,6 +68,10 @@ export function TenantsManagementConsole({
       );
     });
   }, [query, statusFilter, tenants]);
+
+  const pagination = useClientPagination(filtered, {
+    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
+  });
 
   const totals = useMemo(() => {
     let activeCount = 0;
@@ -233,7 +239,7 @@ export function TenantsManagementConsole({
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {filtered.map((item) => {
+          {pagination.visibleItems.map((item) => {
             const isSuspended = item.status === 'suspended';
             const isBusy = busyId === item.id;
 
@@ -330,6 +336,15 @@ export function TenantsManagementConsole({
               </Card>
             );
           })}
+          <DataTablePagination
+            variant="inline"
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalCount={pagination.totalCount}
+            totalPages={pagination.totalPages}
+            itemLabel="tenant"
+            onPageChange={pagination.setPage}
+          />
         </div>
       )}
 

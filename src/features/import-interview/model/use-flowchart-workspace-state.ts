@@ -19,15 +19,12 @@ import type { InterviewBuilderDraft } from './builder';
 import { computeBranchPathIsolation, computeFlowchartSnapshotDiff } from './flowchart-diff';
 import {
   collectFlowchartNodePositions,
-  decorateFlowchartEdges,
-  decorateFlowchartNodes,
   focusFlowchartNodeInViewport,
-  mergeFlowchartEdgesState,
-  mergeFlowchartNodesState,
   resolveFlowchartViewportMotionMs,
   resolveFlowItNodeLabel,
   resolveViewportCenterFlowPoint,
 } from './flowchart-workspace-decorations';
+import { useFlowchartGraphSync } from './use-flowchart-graph-sync';
 import {
   buildFlowchartGraph,
   type FlowchartEdge,
@@ -304,13 +301,78 @@ export function useFlowchartWorkspaceState({
     onBatchDetachEdges: dialogs.handleBatchDetachEdges,
   });
 
-  const pendingSelectedIdsRef = selectionPalette.pendingSelectedIdsRef;
-  useEffect(() => {
-    setNodes((prev) =>
-      mergeFlowchartNodesState(prev, targetLayout.nodes, tweenedPositions, pendingSelectedIdsRef),
-    );
-    setEdges((prev) => mergeFlowchartEdgesState(prev, targetLayout.edges));
-  }, [pendingSelectedIdsRef, setEdges, setNodes, targetLayout.edges, targetLayout.nodes, tweenedPositions]);
+  const {
+    closeOverlayPanels,
+    handleEditQuestion,
+    handleDeleteQuestion,
+    handleOpenColorPicker,
+  } = dialogs;
+  const {
+    isPlaying: isFlowPlaying,
+    state: flowItState,
+    startFlowIt,
+    stopFlowIt,
+    chooseBranch,
+  } = flowIt;
+
+  const isPreviewing = Boolean(history.previewEntry);
+  const handleToggleFlowIt = useCallback(() => {
+    clearContextMenu();
+    if (isFlowPlaying) {
+      stopFlowIt();
+      return;
+    }
+    closeOverlayPanels();
+    setBranchHoverEdgeId(null);
+    startFlowIt();
+  }, [clearContextMenu, closeOverlayPanels, isFlowPlaying, startFlowIt, stopFlowIt]);
+
+  const nodeDecorationOptions = useMemo(
+    () => ({
+      dropTargetId: dragSwap.dropTargetId,
+      connectHoverNodeId: edgeUx.connectHoverNodeId,
+      isPlaying: isFlowPlaying,
+      isPreviewing,
+      orientation: displayedSnapshot.orientation,
+      nodeViewMode: viewModes.nodeViewMode,
+      flowItState,
+      isolatedNodeIds: branchIsolation?.activeNodeIds ?? null,
+      previewDiff,
+      onEditQuestion: handleEditQuestion,
+      onDeleteQuestion: handleDeleteQuestion,
+      onOpenColorPicker: handleOpenColorPicker,
+      onToggleFlowIt: handleToggleFlowIt,
+    }),
+    [branchIsolation?.activeNodeIds, displayedSnapshot.orientation, dragSwap.dropTargetId, edgeUx.connectHoverNodeId, flowItState, handleDeleteQuestion, handleEditQuestion, handleOpenColorPicker, handleToggleFlowIt, isFlowPlaying, isPreviewing, previewDiff, viewModes.nodeViewMode],
+  );
+
+  const edgeDecorationOptions = useMemo(
+    () => ({
+      animatedEdges: displayedSnapshot.animateEdges,
+      edgePattern: displayedSnapshot.edgePattern,
+      hoveredEdgeId: activeHoveredEdgeId,
+      isPlaying: isFlowPlaying,
+      isPreviewing,
+      flowItState,
+      isolatedEdgeIds: branchIsolation?.activeEdgeIds ?? null,
+      previewDiff,
+      onHoverBranch: setBranchHoverEdgeId,
+      onChooseBranch: chooseBranch,
+      onStartTargetPull: edgeUx.startEdgeTargetPull,
+    }),
+    [activeHoveredEdgeId, branchIsolation?.activeEdgeIds, chooseBranch, displayedSnapshot.animateEdges, displayedSnapshot.edgePattern, edgeUx.startEdgeTargetPull, flowItState, isFlowPlaying, isPreviewing, previewDiff],
+  );
+
+  useFlowchartGraphSync({
+    targetNodes: targetLayout.nodes,
+    targetEdges: targetLayout.edges,
+    tweenedPositions,
+    pendingSelectedIdsRef: selectionPalette.pendingSelectedIdsRef,
+    nodeDecorationOptions,
+    edgeDecorationOptions,
+    setNodes,
+    setEdges,
+  });
 
   const handleUndo = useCallback(() => {
     clearContextMenu();
@@ -341,17 +403,6 @@ export function useFlowchartWorkspaceState({
     [clearContextMenu, history],
   );
 
-    const handleToggleFlowIt = useCallback(() => {
-    clearContextMenu();
-    if (flowIt.isPlaying) {
-      flowIt.stopFlowIt();
-      return;
-    }
-    dialogs.closeOverlayPanels();
-    setBranchHoverEdgeId(null);
-    flowIt.startFlowIt();
-  }, [clearContextMenu, dialogs, flowIt]);
-
   const styleActions = useFlowchartStyleActions({
     activeSnapshot,
     nodeViewMode: viewModes.nodeViewMode,
@@ -362,45 +413,6 @@ export function useFlowchartWorkspaceState({
     setTransitionMode,
     onFitView: handleFitView,
   });
-
-  const isPreviewing = Boolean(history.previewEntry);
-  const decoratedNodes = useMemo(
-    () =>
-      decorateFlowchartNodes(nodes, {
-        dropTargetId: dragSwap.dropTargetId,
-        connectHoverNodeId: edgeUx.connectHoverNodeId,
-        isPlaying: flowIt.isPlaying,
-        isPreviewing,
-        orientation: displayedSnapshot.orientation,
-        nodeViewMode: viewModes.nodeViewMode,
-        flowItState: flowIt.state,
-        isolatedNodeIds: branchIsolation?.activeNodeIds ?? null,
-        previewDiff,
-        onEditQuestion: dialogs.handleEditQuestion,
-        onDeleteQuestion: dialogs.handleDeleteQuestion,
-        onOpenColorPicker: dialogs.handleOpenColorPicker,
-        onToggleFlowIt: handleToggleFlowIt,
-      }),
-    [branchIsolation?.activeNodeIds, dialogs.handleDeleteQuestion, dialogs.handleEditQuestion, dialogs.handleOpenColorPicker, displayedSnapshot.orientation, dragSwap.dropTargetId, edgeUx.connectHoverNodeId, flowIt.isPlaying, flowIt.state, handleToggleFlowIt, isPreviewing, nodes, previewDiff, viewModes.nodeViewMode],
-  );
-
-  const decoratedEdges = useMemo(
-    () =>
-      decorateFlowchartEdges(edges, {
-        animatedEdges: displayedSnapshot.animateEdges,
-        edgePattern: displayedSnapshot.edgePattern,
-        hoveredEdgeId: activeHoveredEdgeId,
-        isPlaying: flowIt.isPlaying,
-        isPreviewing,
-        flowItState: flowIt.state,
-        isolatedEdgeIds: branchIsolation?.activeEdgeIds ?? null,
-        previewDiff,
-        onHoverBranch: setBranchHoverEdgeId,
-        onChooseBranch: flowIt.chooseBranch,
-        onStartTargetPull: edgeUx.startEdgeTargetPull,
-      }),
-    [activeHoveredEdgeId, branchIsolation?.activeEdgeIds, displayedSnapshot.animateEdges, displayedSnapshot.edgePattern, edgeUx.startEdgeTargetPull, edges, flowIt.chooseBranch, flowIt.isPlaying, flowIt.state, isPreviewing, previewDiff],
-  );
 
   const flowItNodeLabel = useMemo(
     () => resolveFlowItNodeLabel(activeDraft, flowIt.state.currentNodeId),
@@ -451,8 +463,8 @@ export function useFlowchartWorkspaceState({
     confirmSwapOrder: dragSwap.confirmSwapOrder,
     contextMenu: contextMenuCtrl.contextMenu,
     clearContextMenu,
-    decoratedNodes,
-    decoratedEdges,
+    decoratedNodes: nodes,
+    decoratedEdges: edges,
     onNodesChange,
     onEdgesChange,
     edgeUx,

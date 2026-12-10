@@ -1,8 +1,11 @@
 'use client';
 
+import { ADMIN_TABLE_DEFAULT_PAGE_SIZE } from '@/shared/config';
 import { formatArchiveStatusLabel } from '@/shared/i18n';
+import { useClientPagination } from '@/shared/lib/hooks';
 import { formatBytes } from '@/shared/lib/utils';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import type { ArchiveBatchSummary } from '../model/types';
 
 function batchDotClass(status: ArchiveBatchSummary['status']): string {
@@ -12,6 +15,10 @@ function batchDotClass(status: ArchiveBatchSummary['status']): string {
 }
 
 export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[] }) {
+  const pagination = useClientPagination(batches, {
+    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
+  });
+
   if (batches.length === 0) {
     return null;
   }
@@ -19,7 +26,7 @@ export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[
   return (
     <GroupedSection title={`Riwayat Pengiriman Arsip (${batches.length})`}>
       <GroupedList>
-        {batches.map((b) => (
+        {pagination.visibleItems.map((b) => (
           <GroupedListItem
             key={b.id}
             className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between"
@@ -48,6 +55,16 @@ export function ArchiveBatchHistory({ batches }: { batches: ArchiveBatchSummary[
           </GroupedListItem>
         ))}
       </GroupedList>
+
+      <DataTablePagination
+        variant="inline"
+        page={pagination.page}
+        pageSize={pagination.pageSize}
+        totalCount={pagination.totalCount}
+        totalPages={pagination.totalPages}
+        itemLabel="riwayat"
+        onPageChange={pagination.setPage}
+      />
     </GroupedSection>
   );
 }

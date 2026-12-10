@@ -99,7 +99,7 @@ export const PUML_MILESTONE_TITLES: Record<PumlMilestoneKey, string> = {
   envelope: '1. Bingkai & Sintaks @startuml',
   nodes_and_attributes: '2. Deklarasi ID, Tipe & Batas Karakter',
   edges_and_dag: '3. Koneksi Kabel & Validasi Graf DAG',
-  reconcile_diff: '4. Rekonsiliasi & Diff terhadap Draf',
+  reconcile_diff: '4. Pembaruan & Diff terhadap Draf',
 };
 
 export type PumlDiffChangeKind = 'added' | 'modified' | 'reordered' | 'removed';

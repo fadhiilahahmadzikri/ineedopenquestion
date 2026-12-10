@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/utils';
 import { HorizontalScrollStrip } from '@/shared/ui/horizontal-scroll-strip';
 import { TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -55,12 +54,10 @@ function StepperDiamondConnector({ active }: { active?: boolean }) {
 export function InterviewStepperTabs({
   activeSection,
   questionCount,
-  aboveTabsSlot,
   stickyTopClassName = 'top-14',
 }: {
   activeSection: BuilderSectionTab;
   questionCount: number;
-  aboveTabsSlot?: ReactNode;
   stickyTopClassName?: string;
 }) {
   return (
@@ -71,7 +68,6 @@ export function InterviewStepperTabs({
       )}
     >
       <div className="flex flex-col gap-2">
-        {aboveTabsSlot ? <div>{aboveTabsSlot}</div> : null}
         <HorizontalScrollStrip
           activeKey={activeSection}
           fadeSurface="background"

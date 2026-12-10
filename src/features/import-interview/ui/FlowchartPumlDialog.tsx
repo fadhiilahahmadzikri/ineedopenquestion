@@ -99,8 +99,8 @@ export function FlowchartPumlDialog({
     const diff = reconciliationPlan.diff;
     toast.success(
       diff
-        ? `Rekonsiliasi PUML diterapkan (+${diff.addedCount} baru, ~${diff.modifiedCount} diubah, -${diff.removedCount} dihapus).`
-        : 'Rekonsiliasi PUML diterapkan ke draf.',
+        ? `Perubahan PUML diterapkan (+${diff.addedCount} baru, ~${diff.modifiedCount} diubah, -${diff.removedCount} dihapus).`
+        : 'Perubahan PUML diterapkan ke draf.',
     );
     setImportText('');
     onOpenChange(false);
@@ -112,7 +112,7 @@ export function FlowchartPumlDialog({
         <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12">
           <DialogTitle className="flex items-center gap-2 text-base">
             <FileCode2Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-            Kode PlantUML (PUML) &amp; Rekonsiliasi
+            Kode PlantUML (PUML) &amp; Impor
           </DialogTitle>
           <DialogDescription>
             Salin diagram sebagai kode PUML beserta prompt AI berbahasa Inggris, lalu tempel balik
@@ -130,7 +130,7 @@ export function FlowchartPumlDialog({
           <div className="border-b border-border/50 px-5 py-2.5">
             <TabsList>
               <TabsTrigger value="export">Ekspor &amp; Prompt AI</TabsTrigger>
-              <TabsTrigger value="import">Impor &amp; Rekonsiliasi</TabsTrigger>
+              <TabsTrigger value="import">Impor &amp; Perbarui Alur</TabsTrigger>
             </TabsList>
           </div>
 
@@ -222,7 +222,7 @@ export function FlowchartPumlDialog({
               disabled={!reconciliationPlan.isReady || !reconciliationPlan.diff?.hasAnyChange}
               onClick={handleApplyReconciliation}
             >
-              Terapkan Rekonsiliasi
+              Terapkan Perubahan PUML
             </Button>
           ) : null}
         </DialogFooter>

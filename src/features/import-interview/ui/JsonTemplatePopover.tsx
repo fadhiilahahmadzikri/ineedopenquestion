@@ -70,7 +70,7 @@ function useTemplateActionDescriptors(
     {
       key: 'puml',
       label: 'Kode Diagram (.puml)',
-      description: 'PlantUML ringkas untuk diedit AI lalu direkonsiliasi ulang',
+      description: 'PlantUML ringkas untuk diedit AI lalu dimuat kembali',
       icon: <FileCode2Icon className="size-4 shrink-0 text-sky-400" aria-hidden="true" />,
       onSelect: () => {
         const sourceDraft = currentDraft ?? createEmptyBuilderDraft();
@@ -165,8 +165,10 @@ function useTemplateActionDescriptors(
 
 export function JsonTemplateMenuItems({
   currentDraft,
+  onActionComplete,
 }: {
   currentDraft?: InterviewBuilderDraft;
+  onActionComplete?: () => void;
 }) {
   const items = useTemplateActionDescriptors(currentDraft);
 
@@ -178,7 +180,13 @@ export function JsonTemplateMenuItems({
           Unduh Template &amp; Panduan
         </DropdownMenuLabel>
         {items.map((item) => (
-          <DropdownMenuItem key={item.key} onClick={item.onSelect}>
+          <DropdownMenuItem
+            key={item.key}
+            onClick={() => {
+              item.onSelect();
+              onActionComplete?.();
+            }}
+          >
             {item.icon}
             {item.label}
           </DropdownMenuItem>
@@ -190,9 +198,13 @@ export function JsonTemplateMenuItems({
 
 interface JsonTemplatePopoverProps {
   currentDraft?: InterviewBuilderDraft;
+  onActionComplete?: () => void;
 }
 
-export function JsonTemplatePopover({ currentDraft }: JsonTemplatePopoverProps) {
+export function JsonTemplatePopover({
+  currentDraft,
+  onActionComplete,
+}: JsonTemplatePopoverProps) {
   const items = useTemplateActionDescriptors(currentDraft);
 
   return (
@@ -213,7 +225,10 @@ export function JsonTemplatePopover({ currentDraft }: JsonTemplatePopoverProps) 
               key={item.key}
               type="button"
               className="flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-              onClick={item.onSelect}
+              onClick={() => {
+                item.onSelect();
+                onActionComplete?.();
+              }}
             >
               <span className={item.description ? 'mt-0.5' : undefined}>{item.icon}</span>
               {item.description ? (

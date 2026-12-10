@@ -23,7 +23,7 @@ vi.mock('@/entities/session', async (importOriginal) => {
 const INITIAL_DATA: AdminSessionListResponse = {
   totalCount: 1,
   page: 1,
-  pageSize: 20,
+  pageSize: 10,
   totalPages: 1,
   items: [
     {
@@ -79,7 +79,7 @@ describe('AdminSessionsView', () => {
     renderSessionsView();
 
     expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
-    expect(screen.getByText('Menampilkan 1-1 dari 1 sesi')).toBeInTheDocument();
+    expect(screen.queryByText('Menampilkan 1-1 dari 1 sesi')).not.toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

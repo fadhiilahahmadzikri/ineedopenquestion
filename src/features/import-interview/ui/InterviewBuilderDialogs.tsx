@@ -1,13 +1,11 @@
 'use client';
 
 import type { InterviewDefinition } from '@/entities/interview';
-import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -75,25 +73,14 @@ export function InterviewBuilderDialogs({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto px-5 py-4">
-            <JsonDropzoneImporter
-              embedded
-              currentDraft={draft}
-              submitting={submitting}
-              onLoadToVisual={onLoadJsonToVisual}
-              onApplyPartialPatch={onApplyPartialPatch}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onJsonModalOpenChange(false)}
-            >
-              Tutup
-            </Button>
-          </DialogFooter>
+          <JsonDropzoneImporter
+            embedded
+            currentDraft={draft}
+            submitting={submitting}
+            onLoadToVisual={onLoadJsonToVisual}
+            onApplyPartialPatch={onApplyPartialPatch}
+            onDismiss={() => onJsonModalOpenChange(false)}
+          />
         </DialogContent>
       </Dialog>
 

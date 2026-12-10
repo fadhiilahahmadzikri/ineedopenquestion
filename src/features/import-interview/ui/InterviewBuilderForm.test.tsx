@@ -6,10 +6,7 @@ import { TooltipProvider } from '@/shared/ui/tooltip';
 import { buildStarterJsonTemplate } from '../model/json-template';
 import { InterviewActionsMenu } from './InterviewActionsMenu';
 import { InterviewBuilderForm } from './InterviewBuilderForm';
-import {
-  InterviewBuilderImportButton,
-  InterviewFlowchartCoordinator,
-} from './InterviewFlowchartCoordinator';
+import { InterviewFlowchartCoordinator } from './InterviewFlowchartCoordinator';
 import { InterviewStepperTabs } from './InterviewStepperTabs';
 
 const pushMock = vi.fn();
@@ -239,7 +236,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(await screen.findByRole('button', { name: 'Copy AI Prompt' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salin PUML' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: /Impor & Rekonsiliasi/i }));
+    await user.click(screen.getByRole('tab', { name: /Impor & Perbarui Alur/i }));
     const pumlInput = await screen.findByLabelText('Tempel kode PlantUML hasil edit');
     fireEvent.change(pumlInput, {
       target: {
@@ -254,7 +251,7 @@ p_ai --> [*]
       },
     });
 
-    await user.click(await screen.findByRole('button', { name: 'Terapkan Rekonsiliasi' }));
+    await user.click(await screen.findByRole('button', { name: 'Terapkan Perubahan PUML' }));
 
     const flowchartToolbar = screen.getByRole('toolbar', {
       name: 'Kontrol riwayat dan simpan flowchart',
@@ -408,20 +405,16 @@ p_ai --> [*]
           <InterviewFlowchartCoordinator>
             <InterviewBuilderForm
               availableDestinations={[]}
-              stickyAboveTabsSlot={<InterviewBuilderImportButton variant="fluid" />}
               stepperStickyTopClassName="top-0"
             />
           </InterviewFlowchartCoordinator>
         </TooltipProvider>,
       );
 
-      const fluidImportBtn = screen.getByRole('button', { name: 'Impor & Patch Massal' });
-      expect(fluidImportBtn).toHaveClass('w-full');
-      expect(fluidImportBtn.closest('div[class*="sticky"]')?.className).toContain('top-0');
-
       const createSnack = screen.getByRole('toolbar', {
         name: 'Bilah navigasi dan aksi formulir',
       });
+      expect(within(createSnack).getByRole('button', { name: 'Impor & Patch Massal' })).toBeInTheDocument();
       expect(within(createSnack).getByRole('button', { name: 'Terbitkan' })).toBeInTheDocument();
       expect(document.querySelector('[data-slot="builder-mobile-dock"]')).toBeNull();
     });

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { FileSlidersIcon, WorkflowIcon } from 'lucide-react';
+import { WorkflowIcon } from 'lucide-react';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 
@@ -81,45 +81,6 @@ export function InterviewFlowchartCoordinator({
  */
 export function useOptionalFlowchartCoordinator(): FlowchartCoordinatorContextValue | null {
   return useContext(FlowchartCoordinatorContext);
-}
-
-/**
- * Import & Patch trigger shown on compact viewports (< lg), supporting compact header
- * icon mode or fluid full-width button mode above stepper tabs.
- */
-export function InterviewBuilderImportButton({
-  variant = 'icon',
-}: {
-  variant?: 'icon' | 'fluid';
-}) {
-  const coordinator = useOptionalFlowchartCoordinator();
-  if (!coordinator) return null;
-
-  if (variant === 'fluid') {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        onClick={coordinator.openImport}
-        className="h-10 w-full justify-center gap-2 max-md:h-11 lg:hidden"
-      >
-        <FileSlidersIcon data-icon="inline-start" aria-hidden="true" />
-        Impor &amp; Patch Massal
-      </Button>
-    );
-  }
-
-  return (
-    <div className="lg:hidden">
-      <ActionIconButton
-        label="Impor & Patch Massal"
-        variant="outline"
-        size="icon"
-        onClick={coordinator.openImport}
-        icon={<FileSlidersIcon aria-hidden="true" />}
-      />
-    </div>
-  );
 }
 
 /**

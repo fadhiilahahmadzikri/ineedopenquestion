@@ -4,7 +4,6 @@ import { listMaskedDestinations } from '@/features/archive-audio/server';
 import {
   InterviewBuilderFlowchartButton,
   InterviewBuilderForm,
-  InterviewBuilderImportButton,
   InterviewFlowchartCoordinator,
 } from '@/features/import-interview';
 import { PAGE_ROUTES } from '@/shared/config';
@@ -45,7 +44,6 @@ export async function AdminInterviewNewPage({
 
         <InterviewBuilderForm
           availableDestinations={destinations}
-          stickyAboveTabsSlot={<InterviewBuilderImportButton variant="fluid" />}
           stepperStickyTopClassName="top-0"
         />
       </div>

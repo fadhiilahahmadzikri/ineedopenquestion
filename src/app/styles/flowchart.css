@@ -27,7 +27,7 @@
 
 .oq-flowchart-canvas .react-flow__handle {
   cursor: crosshair;
-  transition: transform 150ms ease, background-color 150ms ease;
+  transition: background-color 150ms ease;
 }
 
 .oq-flowchart-canvas .react-flow__handle:hover {
@@ -207,28 +207,7 @@
 
 .oq-gta-minimap {
   background-image:
-    radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.08), transparent 68%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
-  background-size: 100% 100%, 22px 22px, 22px 22px;
-}
-
-.oq-gta-minimap-reticle {
-  background-image:
-    linear-gradient(to right, transparent calc(50% - 0.5px), rgba(16, 185, 129, 0.22) calc(50% - 0.5px), rgba(16, 185, 129, 0.22) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    linear-gradient(to bottom, transparent calc(50% - 0.5px), rgba(16, 185, 129, 0.22) calc(50% - 0.5px), rgba(16, 185, 129, 0.22) calc(50% + 0.5px), transparent calc(50% + 0.5px));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .oq-flow-animated-dots,
-  .oq-flowchart-canvas .react-flow__edge path.oq-edge-dash-animate,
-  .oq-flowchart-canvas .react-flow__edge path.oq-edge-beam-glow,
-  .oq-flowchart-canvas .react-flow__edge path.oq-edge-beam-core,
-  .oq-flowchart-canvas .oq-edge-live-pull,
-  .oq-workflow-flow .react-flow__controls,
-  .oq-bottom-toolbar-slide-up,
-  .oq-diff-flicker-node,
-  .oq-flowchart-canvas .react-flow__edge path.oq-diff-flicker-edge {
-    animation: none !important;
-  }
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 20px 20px;
 }

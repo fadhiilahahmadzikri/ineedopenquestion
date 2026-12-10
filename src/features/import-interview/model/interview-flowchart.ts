@@ -307,8 +307,8 @@ export function buildFlowchartGraph(
       deletable: false,
       data: {
         kind: 'start',
-        label: 'Mulai',
-        subtitle: 'Start Flow',
+        label: 'Start Flow',
+        subtitle: 'Titik awal alur wawancara. Klik ikon Putar untuk Flow It.',
         orientation,
         nodeViewMode,
       },
@@ -357,8 +357,8 @@ export function buildFlowchartGraph(
     deletable: false,
     data: {
       kind: 'end',
-      label: 'Selesai',
-      subtitle: 'End Flow',
+      label: 'End Flow',
+      subtitle: 'Titik akhir alur wawancara.',
       orientation,
       nodeViewMode,
     },

@@ -67,9 +67,9 @@ describe('HotkeyCheatSheetDialog & exclusive overlay scoping', () => {
 
     const searchInput = screen.getByRole('textbox', { name: 'Cari pintasan keyboard' });
     act(() => {
-      fireEvent.change(searchInput, { target: { value: 'Minimap' } });
+      fireEvent.change(searchInput, { target: { value: 'Peta Kanvas' } });
     });
-    expect(screen.getByText('Tampilkan/Sembunyikan Minimap Radar')).toBeInTheDocument();
+    expect(screen.getByText('Tampilkan/Sembunyikan Peta Kanvas')).toBeInTheDocument();
     expect(screen.queryByText('Simpan Perubahan Flowchart')).not.toBeInTheDocument();
   });
 

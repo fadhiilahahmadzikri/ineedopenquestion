@@ -24,21 +24,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-  buildPaginationPages,
-} from '@/shared/ui/pagination';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import {
   Table,
   TableBody,
   TableCard,
-  TableCardFooter,
   TableCell,
   TableHead,
   TableHeader,
@@ -88,10 +78,6 @@ export function AdminSentInvitationsTable({
   onResend,
   onRequestRevoke,
 }: AdminSentInvitationsTableProps) {
-  const rangeStart = (overview.page - 1) * overview.pageSize + 1;
-  const rangeEnd = Math.min(overview.totalCount, overview.page * overview.pageSize);
-  const pageItems = buildPaginationPages(overview.page, overview.totalPages);
-
   return (
     <TableCard>
       <Table className="text-left">
@@ -240,54 +226,16 @@ export function AdminSentInvitationsTable({
         </TableBody>
       </Table>
 
-      {overview.totalPages > 1 ? (
-        <TableCardFooter className="sm:px-5">
-          <span>
-            Menampilkan {rangeStart}-{rangeEnd} dari {overview.totalCount} undangan
-          </span>
-
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  disabled={overview.page <= 1}
-                  href={buildPageHref(
-                    pathname,
-                    currentSearchParams,
-                    Math.max(1, overview.page - 1),
-                  )}
-                />
-              </PaginationItem>
-              {pageItems.map((entry, idx) =>
-                entry === 'ellipsis' ? (
-                  <PaginationItem key={`el-${idx}`}>
-                    <PaginationEllipsis />
-                  </PaginationItem>
-                ) : (
-                  <PaginationItem key={entry}>
-                    <PaginationLink
-                      isActive={entry === overview.page}
-                      href={buildPageHref(pathname, currentSearchParams, entry)}
-                    >
-                      {entry}
-                    </PaginationLink>
-                  </PaginationItem>
-                ),
-              )}
-              <PaginationItem>
-                <PaginationNext
-                  disabled={overview.page >= overview.totalPages}
-                  href={buildPageHref(
-                    pathname,
-                    currentSearchParams,
-                    Math.min(overview.totalPages, overview.page + 1),
-                  )}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        </TableCardFooter>
-      ) : null}
+      <DataTablePagination
+        page={overview.page}
+        pageSize={overview.pageSize}
+        totalCount={overview.totalCount}
+        totalPages={overview.totalPages}
+        itemLabel="undangan"
+        getPageHref={(targetPage) =>
+          buildPageHref(pathname, currentSearchParams, targetPage)
+        }
+      />
     </TableCard>
   );
 }

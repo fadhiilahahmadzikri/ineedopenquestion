@@ -10,18 +10,6 @@ export type FlowchartPositionTransitionMode =
   | 'rearrange-stagger'
   | 'preview';
 
-function prefersReducedMotionNow(): boolean {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-  } catch {
-    return false;
-  }
-}
-
 function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
 }
@@ -53,7 +41,6 @@ export function useFlowchartPositionTween(params: {
     if (
       isManualDragging ||
       transitionMode === 'instant' ||
-      prefersReducedMotionNow() ||
       typeof window === 'undefined' ||
       typeof window.requestAnimationFrame !== 'function'
     ) {

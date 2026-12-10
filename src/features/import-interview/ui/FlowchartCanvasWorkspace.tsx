@@ -249,7 +249,7 @@ export function FlowchartCanvasWorkspace({
             ) : null}
 
             {(ws.viewModes.minimapOpen || !isCleanView) ? (
-              <Panel position="bottom-left" className="!m-3 flex flex-col items-start gap-2">
+              <Panel position="bottom-left" className="!m-3 hidden flex-col items-start gap-2 md:flex">
                 {ws.viewModes.minimapOpen ? (
                   <FlowchartMiniMap
                     onHide={() => ws.viewModes.setMinimapOpen(false)}

@@ -33,23 +33,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/shared/ui/empty';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-  buildPaginationPages,
-} from '@/shared/ui/pagination';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import { RetroGhostMiniAvatar } from '@/shared/ui/retro-ghost';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import {
   Table,
   TableBody,
   TableCard,
-  TableCardFooter,
   TableCell,
   TableHead,
   TableHeader,
@@ -387,10 +377,7 @@ export function AdminSessionsTable({
     return <TableCard>{emptySurface}</TableCard>;
   }
 
-  const rangeStart = (page - 1) * pageSize + 1;
-  const rangeEnd = Math.min(totalCount, page * pageSize);
   const safeTotalPages = Math.max(1, totalPages);
-  const pageItems = buildPaginationPages(page, safeTotalPages);
 
   const tableContent = (
     <>
@@ -485,55 +472,19 @@ export function AdminSessionsTable({
         </TableBody>
       </Table>
 
-      <TableCardFooter className="sm:px-5">
-        <span>
-          Menampilkan {rangeStart}-{rangeEnd} dari {totalCount} sesi
-        </span>
-
-        <Pagination>
-          <PaginationContent>
-            <PaginationItem>
-              <PaginationPrevious
-                disabled={page <= 1}
-                href={onPageChange ? undefined : buildPageHref(basePath, Math.max(1, page - 1), queryParams)}
-                onClick={onPageChange ? () => onPageChange(Math.max(1, page - 1)) : undefined}
-              />
-            </PaginationItem>
-
-            {pageItems.map((item, idx) =>
-              item === 'ellipsis' ? (
-                <PaginationItem key={`el-${idx}`}>
-                  <PaginationEllipsis />
-                </PaginationItem>
-              ) : (
-                <PaginationItem key={item}>
-                  <PaginationLink
-                    isActive={item === page}
-                    href={onPageChange ? undefined : buildPageHref(basePath, item, queryParams)}
-                    onClick={onPageChange ? () => onPageChange(item) : undefined}
-                  >
-                    {item}
-                  </PaginationLink>
-                </PaginationItem>
-              ),
-            )}
-
-            <PaginationItem>
-              <PaginationNext
-                disabled={page >= safeTotalPages}
-                href={
-                  onPageChange
-                    ? undefined
-                    : buildPageHref(basePath, Math.min(safeTotalPages, page + 1), queryParams)
-                }
-                onClick={
-                  onPageChange ? () => onPageChange(Math.min(safeTotalPages, page + 1)) : undefined
-                }
-              />
-            </PaginationItem>
-          </PaginationContent>
-        </Pagination>
-      </TableCardFooter>
+      <DataTablePagination
+        page={page}
+        pageSize={pageSize}
+        totalCount={totalCount}
+        totalPages={safeTotalPages}
+        itemLabel="sesi"
+        onPageChange={onPageChange}
+        getPageHref={
+          onPageChange
+            ? undefined
+            : (targetPage) => buildPageHref(basePath, targetPage, queryParams)
+        }
+      />
     </>
   );
 

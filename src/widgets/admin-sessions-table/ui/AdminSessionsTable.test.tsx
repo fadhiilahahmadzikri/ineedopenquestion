@@ -4,7 +4,7 @@ import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AdminSessionsTable } from './AdminSessionsTable';
 
 describe('AdminSessionsTable', () => {
-  it('renders compact session rows with lg ghost shelter, split date/time columns, sticky action, and pagination', () => {
+  it('renders compact session rows with lg ghost shelter, split date/time columns, sticky action, and hides pagination when <= pageSize', () => {
     const { container } = render(
       <TooltipProvider>
         <AdminSessionsTable
@@ -21,7 +21,7 @@ describe('AdminSessionsTable', () => {
           ]}
           totalCount={1}
           page={1}
-          pageSize={20}
+          pageSize={10}
           totalPages={1}
           basePath="/admin/sessions"
         />
@@ -37,17 +37,46 @@ describe('AdminSessionsTable', () => {
     expect(screen.getByText('4 pertanyaan')).toBeInTheDocument();
     expect(screen.getByText('Tanggal')).toBeInTheDocument();
     expect(screen.getByText('Jam')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Navigasi halaman' })).toBeInTheDocument();
     expect(container.querySelector('[data-slot="table-card"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="table-header"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="table-body"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-slot="table-card-footer"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="skeuomorphic-shelter"]')).toHaveClass('size-12');
     expect(screen.getByRole('link', { name: 'Lihat detail jawaban' })).toHaveAttribute(
       'href',
       '/admin/sessions/11111111-1111-4111-8111-111111111111',
     );
-    expect(screen.getByText('Menampilkan 1-1 dari 1 sesi')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Navigasi halaman' })).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="table-card-footer"]')).not.toBeInTheDocument();
+    expect(screen.queryByText('Menampilkan 1-1 dari 1 sesi')).not.toBeInTheDocument();
+  });
+
+  it('renders pagination navigation and editable page jump when totalPages > 1', () => {
+    render(
+      <TooltipProvider>
+        <AdminSessionsTable
+          sessions={[
+            {
+              id: '11111111-1111-4111-8111-111111111111',
+              interviewTitle: 'Survei Klinik',
+              status: 'completed',
+              respondentName: 'Budi Santoso',
+              firstAnswerPreview: 'Pelayanan cepat',
+              activeAnswerCount: 4,
+              startedAt: '2026-12-07T09:00:00.000Z',
+            },
+          ]}
+          totalCount={15}
+          page={1}
+          pageSize={10}
+          totalPages={2}
+          basePath="/admin/sessions"
+        />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByRole('navigation', { name: 'Navigasi halaman' })).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Loncat ke halaman' })).toHaveValue(1);
+    expect(screen.getByText('Menampilkan 1-10 dari 15 sesi')).toBeInTheDocument();
   });
 
   it('distinguishes unfinished offline sessions as Belum selesai', () => {

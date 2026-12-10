@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { BellRingIcon, PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
+import { ADMIN_TABLE_DEFAULT_PAGE_SIZE } from '@/shared/config';
+import { useClientPagination } from '@/shared/lib/hooks';
 import { Button } from '@/shared/ui/button';
 import {
   Empty,
@@ -14,6 +16,7 @@ import {
   EmptyTitle,
 } from '@/shared/ui/empty';
 import { GroupedList } from '@/shared/ui/grouped-list';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import { TableCard } from '@/shared/ui/table';
 import {
   deleteDestinationClient,
@@ -117,6 +120,10 @@ export function DestinationManager({
     }
   }
 
+  const pagination = useClientPagination(destinations, {
+    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
+  });
+
   if (destinations.length === 0) {
     return (
       <TableCard>
@@ -145,39 +152,49 @@ export function DestinationManager({
   }
 
   return (
-    <GroupedList>
-      {destinations.map((dest) => {
-        const linkedInterviewIds = interviewLinks
-          .filter((link) => link.destinationId === dest.id && link.isActive)
-          .map((link) => link.interviewId);
+    <TableCard>
+      <GroupedList className="rounded-none bg-transparent p-0 ring-0 shadow-none">
+        {pagination.visibleItems.map((dest) => {
+          const linkedInterviewIds = interviewLinks
+            .filter((link) => link.destinationId === dest.id && link.isActive)
+            .map((link) => link.interviewId);
 
-        return (
-          <DestinationRow
-            key={dest.id}
-            destination={dest}
-            interviews={interviews}
-            interviewLinks={interviewLinks}
-            pendingCount={pendingCounts[dest.id]?.files}
-            backupJob={jobsByDestinationId[dest.id] ?? null}
-            busy={busyId === dest.id}
-            onToggleEnabled={(enabled) => void handleToggle(dest, enabled)}
-            onToggleInterviewLink={(interviewId, isActive) =>
-              void handleToggleInterviewLink(dest.id, interviewId, isActive)
-            }
-            onTest={() => handleTest(dest)}
-            onBackup={() =>
-              startDestinationBackup({
-                destinationId: dest.id,
-                destinationName: dest.name,
-                linkedInterviewIds,
-                initialPendingFiles: pendingCounts[dest.id]?.files ?? 0,
-              })
-            }
-            onCancelBackup={() => cancelDestinationBackup(dest.id)}
-            onDelete={() => void handleDelete(dest)}
-          />
-        );
-      })}
-    </GroupedList>
+          return (
+            <DestinationRow
+              key={dest.id}
+              destination={dest}
+              interviews={interviews}
+              interviewLinks={interviewLinks}
+              pendingCount={pendingCounts[dest.id]?.files}
+              backupJob={jobsByDestinationId[dest.id] ?? null}
+              busy={busyId === dest.id}
+              onToggleEnabled={(enabled) => void handleToggle(dest, enabled)}
+              onToggleInterviewLink={(interviewId, isActive) =>
+                void handleToggleInterviewLink(dest.id, interviewId, isActive)
+              }
+              onTest={() => handleTest(dest)}
+              onBackup={() =>
+                startDestinationBackup({
+                  destinationId: dest.id,
+                  destinationName: dest.name,
+                  linkedInterviewIds,
+                  initialPendingFiles: pendingCounts[dest.id]?.files ?? 0,
+                })
+              }
+              onCancelBackup={() => cancelDestinationBackup(dest.id)}
+              onDelete={() => void handleDelete(dest)}
+            />
+          );
+        })}
+      </GroupedList>
+      <DataTablePagination
+        page={pagination.page}
+        pageSize={pagination.pageSize}
+        totalCount={pagination.totalCount}
+        totalPages={pagination.totalPages}
+        itemLabel="saluran"
+        onPageChange={pagination.setPage}
+      />
+    </TableCard>
   );
 }

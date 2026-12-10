@@ -28,8 +28,8 @@ function makeInterviews(count: number): AdminInterviewListRowItem[] {
   }));
 }
 
-describe('AdminInterviewsList pagination and pastel status badge', () => {
-  it('renders per-record KPI stat tiles including selfie status, borderless status badges, and paginates interview items in footer', async () => {
+describe('AdminInterviewsList accordion KPIs, top row actions, and pagination threshold', () => {
+  it('keeps KPIs collapsed behind accordion, places row actions beside pills without Bagikan button, and paginates above 10 items', async () => {
     const user = userEvent.setup();
 
     render(
@@ -38,22 +38,36 @@ describe('AdminInterviewsList pagination and pastel status badge', () => {
       </TooltipProvider>,
     );
 
+    expect(screen.queryByRole('button', { name: 'Bagikan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Kelola wawancara' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Statistik & Detail/i })).toHaveLength(10);
+    expect(screen.queryByText('Wajib · 1:1')).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: /Statistik & Detail/i })[0]!);
     expect(screen.getByText('/i/survei-1')).toBeInTheDocument();
-    expect(screen.getAllByText('5 pertanyaan (3 mnt)')).toHaveLength(10);
+    expect(screen.getByText('5 pertanyaan (3 mnt)')).toBeInTheDocument();
     expect(screen.getByText('0 sesi (0 selesai)')).toBeInTheDocument();
     expect(screen.getByText('Wajib · 1:1')).toBeInTheDocument();
-    expect(screen.getByText('Opsional · 16:9')).toBeInTheDocument();
-    expect(screen.getAllByText('Tidak aktif')).toHaveLength(8);
 
     expect(screen.getByText('Menampilkan 1-10 dari 12 wawancara')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navigasi halaman' })).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Loncat ke halaman' })).toHaveValue(1);
     expect(screen.getByRole('link', { name: 'Survei ke-1' })).toHaveClass('after:absolute', 'after:inset-0');
-    expect(screen.queryByRole('link', { name: 'Kelola wawancara' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Bagikan' })).toHaveLength(10);
     expect(screen.queryByRole('link', { name: 'Survei ke-11' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '2' }));
     expect(screen.getByText('Menampilkan 11-12 dari 12 wawancara')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Survei ke-11' })).toBeInTheDocument();
+  });
+
+  it('hides pagination navigation and summary count when item count is 10 or fewer', () => {
+    render(
+      <TooltipProvider>
+        <AdminInterviewsList interviews={makeInterviews(8)} />
+      </TooltipProvider>,
+    );
+
+    expect(screen.queryByText(/Menampilkan/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Navigasi halaman' })).not.toBeInTheDocument();
   });
 });

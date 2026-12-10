@@ -374,7 +374,7 @@ export function FlowchartOverlays({
           <div
             role="toolbar"
             aria-label="Kontrol riwayat dan simpan flowchart"
-            className="oq-bottom-toolbar-slide-up absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-xl bg-surface-tray/95 p-1 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] backdrop-blur-sm"
+            className="oq-bottom-toolbar-slide-up absolute right-3 bottom-3 left-3 z-20 flex items-center gap-1 rounded-xl bg-surface-tray/95 p-1 ring-1 ring-border/80 shadow-[var(--shadow-clerk-tray)] backdrop-blur-sm md:left-auto"
           >
             <Button
               type="button"
@@ -384,7 +384,7 @@ export function FlowchartOverlays({
               onClick={onUndo}
               aria-label="Urungkan"
               title="Urungkan"
-              className="relative"
+              className="relative hidden md:inline-flex"
             >
               <Undo2Icon aria-hidden="true" />
               <ShortcutHint
@@ -402,7 +402,7 @@ export function FlowchartOverlays({
               onClick={onRedo}
               aria-label="Ulangi"
               title="Ulangi"
-              className="relative"
+              className="relative hidden md:inline-flex"
             >
               <Redo2Icon aria-hidden="true" />
               <ShortcutHint
@@ -421,11 +421,12 @@ export function FlowchartOverlays({
               onClick={onToggleGuide}
               aria-label="Pintasan Editor dan Riwayat"
               title="Pintasan Editor (?)"
+              className="hidden md:inline-flex"
             >
               <InfoIcon aria-hidden="true" />
             </Button>
 
-            <span className="mx-0.5 h-4 w-px bg-border/70" aria-hidden="true" />
+            <span className="mx-0.5 hidden h-4 w-px bg-border/70 md:block" aria-hidden="true" />
 
             <Button
               type="button"
@@ -433,7 +434,7 @@ export function FlowchartOverlays({
               size="sm"
               disabled={!isDirty || isPlaying}
               onClick={onSave}
-              className={cn('gap-1.5', isDirty && 'shadow-sm')}
+              className={cn('w-full justify-center gap-1.5 md:w-auto', isDirty && 'shadow-sm')}
             >
               <SaveIcon data-icon="inline-start" aria-hidden="true" />
               <span>Simpan</span>

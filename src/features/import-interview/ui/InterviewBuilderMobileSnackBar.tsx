@@ -99,7 +99,7 @@ export function InterviewBuilderMobileSnackBar({
         <ChevronLeftIcon className="size-4" aria-hidden="true" />
       </SnackBarAction>
 
-      {isEditingExisting && onOpenImport ? (
+      {onOpenImport ? (
         <SnackBarAction
           variant="secondary"
           onClick={onOpenImport}

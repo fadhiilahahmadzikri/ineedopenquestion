@@ -366,7 +366,7 @@ export function useFlowchartWorkspaceDialogs({
           const { positions } = computeArrangedFlowchartLayout(nextDraft, curr.orientation);
           return { ...curr, draft: nextDraft, positions };
         },
-        { actionLabel: 'Rekonsiliasi kode PUML', kind: 'question' },
+        { actionLabel: 'Perbarui alur via kode PUML', kind: 'question' },
       );
       requestAnimationFrame(() => onFitView(240));
     },

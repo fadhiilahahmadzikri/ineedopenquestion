@@ -172,10 +172,10 @@ export function FlowchartCanvasContextMenu({
           icon={<EyeIcon className="size-3.5" aria-hidden="true" />}
           label={
             nodeViewMode === 'simple'
-              ? 'Kembalikan Node Standar'
+              ? 'Keluar dari Mode Simple'
               : 'Mode Simple (Teks Penuh)'
           }
-          description={nodeViewMode === 'simple' ? 'Aktif saat ini' : 'Hapus nomor & label suara'}
+          description={nodeViewMode === 'simple' ? 'Tampilkan nomor & label node' : 'Hapus nomor & label suara'}
           onSelect={() => {
             onToggleSimpleView?.();
             onDismissContext();
@@ -191,7 +191,7 @@ export function FlowchartCanvasContextMenu({
           }
           label={
             canvasChromeMode === 'clean'
-              ? 'Kembalikan Tampilan Standar'
+              ? 'Keluar dari Mode Clean'
               : 'Mode Clean (Kanvas Saja)'
           }
           description={
@@ -204,7 +204,7 @@ export function FlowchartCanvasContextMenu({
         />
         <FloatingContextMenuItem
           icon={<MapIcon className="size-3.5" aria-hidden="true" />}
-          label={minimapOpen ? 'Sembunyikan Minimap Radar' : 'Tampilkan Minimap Radar'}
+          label={minimapOpen ? 'Sembunyikan Peta Kanvas' : 'Tampilkan Peta Kanvas'}
           onSelect={() => {
             onToggleMinimap?.();
             onDismissContext();

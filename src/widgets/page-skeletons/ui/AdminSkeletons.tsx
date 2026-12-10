@@ -1,7 +1,7 @@
 import { Card } from '@/shared/ui/card';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { TableCard, TableCardFooter } from '@/shared/ui/table';
+import { TableCard } from '@/shared/ui/table';
 import { TableSkeleton } from '@/shared/ui/table-skeleton';
 import {
   AdminFilterToolbarSkeleton,
@@ -60,46 +60,23 @@ export function AdminInterviewsSkeleton() {
       <TableCard>
         <GroupedList className="rounded-none bg-transparent p-0 ring-0 shadow-none">
           {Array.from({ length: 3 }).map((_, idx) => (
-            <GroupedListItem key={idx} className="space-y-3.5 p-4 sm:p-5">
+            <GroupedListItem key={idx} className="space-y-2.5 p-4 sm:p-5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                 <Skeleton className="h-5 w-60 max-w-[75vw]" />
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
                   <Skeleton className="h-5.5 w-16 rounded-md" />
                   <Skeleton className="h-5.5 w-20 rounded-md" />
+                  <Skeleton className="size-8 rounded-lg" />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                {Array.from({ length: 5 }).map((__, tileIdx) => (
-                  <div
-                    key={tileIdx}
-                    className="flex min-w-0 items-center gap-3 rounded-xl border border-border/65 bg-muted/20 p-3 shadow-[var(--shadow-clerk-card)]"
-                  >
-                    <Skeleton className="size-10 shrink-0 rounded-xl" />
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <Skeleton className="h-3 w-20" />
-                      <Skeleton className="h-4 w-24" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-border/50 pt-3">
-                <Skeleton className="h-10 w-24 rounded-xl max-md:h-11" />
-                <Skeleton className="size-10 rounded-xl max-md:size-11" />
+              <div className="flex items-center justify-between border-t border-border/50 pt-2">
+                <Skeleton className="h-4 w-56 max-w-[70vw]" />
+                <Skeleton className="size-4 rounded" />
               </div>
             </GroupedListItem>
           ))}
         </GroupedList>
-
-        <TableCardFooter className="sm:px-5">
-          <Skeleton className="h-4 w-48" />
-          <div className="flex items-center gap-1.5">
-            <Skeleton className="size-8 rounded-lg" />
-            <Skeleton className="size-8 rounded-lg" />
-            <Skeleton className="size-8 rounded-lg" />
-          </div>
-        </TableCardFooter>
       </TableCard>
     </div>
   );

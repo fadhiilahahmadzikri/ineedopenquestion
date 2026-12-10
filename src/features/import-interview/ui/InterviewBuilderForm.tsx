@@ -63,7 +63,6 @@ interface InterviewBuilderFormProps {
   initialLinkedDestinationIds?: string[];
   editLifecycleMeta?: InterviewEditLifecycleMeta;
   actionsSlot?: ReactNode;
-  stickyAboveTabsSlot?: ReactNode;
   stepperStickyTopClassName?: string;
 }
 
@@ -75,7 +74,6 @@ export function InterviewBuilderForm({
   initialLinkedDestinationIds = [],
   editLifecycleMeta,
   actionsSlot,
-  stickyAboveTabsSlot,
   stepperStickyTopClassName,
 }: InterviewBuilderFormProps) {
   const router = useRouter();
@@ -325,7 +323,6 @@ export function InterviewBuilderForm({
             <InterviewStepperTabs
               activeSection={activeSection}
               questionCount={draft.questions.length}
-              aboveTabsSlot={stickyAboveTabsSlot}
               stickyTopClassName={stepperStickyTopClassName}
             />
 

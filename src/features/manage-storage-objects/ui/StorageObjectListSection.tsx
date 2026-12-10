@@ -9,11 +9,14 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
+import { ADMIN_TABLE_DEFAULT_PAGE_SIZE } from '@/shared/config';
+import { useClientPagination } from '@/shared/lib/hooks';
 import { formatBytes } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import { ShimmerImage } from '@/shared/ui/shimmer-image';
 import { TableSkeleton } from '@/shared/ui/table-skeleton';
 import {
@@ -68,6 +71,10 @@ export function StorageObjectListSection({
   onEdit,
   onDelete,
 }: StorageObjectListSectionProps) {
+  const pagination = useClientPagination(filteredItems, {
+    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
+  });
+
   return (
     <>
       {previewItem ? (
@@ -165,7 +172,7 @@ export function StorageObjectListSection({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredItems.map((item) => {
+              {pagination.visibleItems.map((item) => {
                 const id = buildStorageObjectId(item);
                 const checked = selectedSet.has(id);
                 return (
@@ -271,6 +278,14 @@ export function StorageObjectListSection({
               })}
             </TableBody>
             </Table>
+            <DataTablePagination
+              page={pagination.page}
+              pageSize={pagination.pageSize}
+              totalCount={pagination.totalCount}
+              totalPages={pagination.totalPages}
+              itemLabel="file"
+              onPageChange={pagination.setPage}
+            />
           </TableCard>
         )}
       </div>

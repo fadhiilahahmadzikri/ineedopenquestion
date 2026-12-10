@@ -12,7 +12,8 @@ import {
   WebhookIcon,
 } from 'lucide-react';
 import type { WorkspaceSummary } from '@/entities/workspace';
-import { PAGE_ROUTES } from '@/shared/config';
+import { ADMIN_TABLE_DEFAULT_PAGE_SIZE, PAGE_ROUTES } from '@/shared/config';
+import { useClientPagination } from '@/shared/lib/hooks';
 import { cn, formatBytes } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button, buttonVariants } from '@/shared/ui/button';
@@ -33,6 +34,7 @@ import {
   EmptyTitle,
 } from '@/shared/ui/empty';
 import { Input } from '@/shared/ui/input';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 
 export type MasterTenantBentoMode = 'interviews' | 'sessions';
@@ -70,6 +72,10 @@ export function MasterTenantBentoGrid({
         tenant.id.toLowerCase().includes(q),
     );
   }, [query, tenants]);
+
+  const pagination = useClientPagination(filteredTenants, {
+    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
+  });
 
   const primaryActionLabel =
     mode === 'interviews' ? 'Buka Daftar Wawancara' : 'Lihat Jawaban Masuk';
@@ -176,7 +182,7 @@ export function MasterTenantBentoGrid({
             data-slot="master-tenant-bento-grid"
             className="grid grid-cols-1 gap-1 md:grid-cols-2 lg:grid-cols-3"
           >
-            {filteredTenants.map((tenant) => {
+            {pagination.visibleItems.map((tenant) => {
               const isSuspended = tenant.status === 'suspended';
               const targetHref = buildTenantTargetHref(baseHref, tenant.id);
 
@@ -316,6 +322,16 @@ export function MasterTenantBentoGrid({
               );
             })}
           </div>
+          <DataTablePagination
+            variant="inline"
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalCount={pagination.totalCount}
+            totalPages={pagination.totalPages}
+            itemLabel="tenant"
+            className="px-2 pb-1.5"
+            onPageChange={pagination.setPage}
+          />
         </section>
       )}
     </div>

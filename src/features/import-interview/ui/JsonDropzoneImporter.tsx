@@ -5,6 +5,7 @@ import {
   CheckCircle2Icon,
   FileCode2Icon,
   MoreVerticalIcon,
+  RotateCcwIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
   UploadCloudIcon,
@@ -12,10 +13,23 @@ import {
 import { toast } from 'sonner';
 import { type InterviewDefinition } from '@/entities/interview';
 import { useIsMobile } from '@/shared/lib/hooks';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/shared/ui/accordion';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/shared/ui/card';
+import { DialogFooter } from '@/shared/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,6 +38,7 @@ import {
 } from '@/shared/ui/dropdown-menu';
 import type { InterviewBuilderDraft } from '../model/builder';
 import { evaluateImportCodeInput, type ImportParseState } from '../model/import-code-parser';
+import { ImportLogsAccordion } from './ImportLogsAccordion';
 import { JsonManualPasteDialog } from './JsonManualPasteDialog';
 import { JsonPatchDialog } from './JsonPatchDialog';
 import { JsonTemplateMenuItems, JsonTemplatePopover } from './JsonTemplatePopover';
@@ -35,6 +50,7 @@ interface JsonDropzoneImporterProps {
   submitting: boolean;
   onLoadToVisual: (def: InterviewDefinition) => void;
   onApplyPartialPatch?: (nextDraft: InterviewBuilderDraft) => void;
+  onDismiss?: () => void;
 }
 
 /**
@@ -48,10 +64,12 @@ export function JsonDropzoneImporter({
   submitting,
   onLoadToVisual,
   onApplyPartialPatch,
+  onDismiss,
 }: JsonDropzoneImporterProps) {
   const isMobile = useIsMobile();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [dropzoneOpen, setDropzoneOpen] = useState(true);
   const [manualText, setManualText] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
   const [patchDialogOpen, setPatchDialogOpen] = useState(false);
@@ -66,6 +84,7 @@ export function JsonDropzoneImporter({
       toast.error(nextState.issues[0] ?? nextState.title);
       return false;
     }
+    setDropzoneOpen(false);
     if (nextState.status === 'valid-patch') {
       toast.success(
         `Patch siap: ${nextState.summary.updatedQuestionIds.length} pertanyaan dapat diterapkan.`,
@@ -121,6 +140,7 @@ export function JsonDropzoneImporter({
   function clearLoadedPayload() {
     setManualText('');
     setParseState({ status: 'empty' });
+    setDropzoneOpen(true);
   }
 
   const actionControls = isMobile ? (
@@ -151,7 +171,10 @@ export function JsonDropzoneImporter({
             <FileCode2Icon aria-hidden="true" />
             Tempel Kode Manual
           </DropdownMenuItem>
-          <JsonTemplateMenuItems currentDraft={currentDraft} />
+          <JsonTemplateMenuItems
+            currentDraft={currentDraft}
+            onActionComplete={() => setDropzoneOpen(false)}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -179,9 +202,77 @@ export function JsonDropzoneImporter({
         Tempel Kode Manual
       </Button>
 
-      <JsonTemplatePopover currentDraft={currentDraft} />
+      <JsonTemplatePopover
+        currentDraft={currentDraft}
+        onActionComplete={() => setDropzoneOpen(false)}
+      />
     </div>
   );
+
+  const isPayloadReady =
+    parseState.status === 'valid-full' ||
+    parseState.status === 'valid-patch' ||
+    parseState.status === 'valid-puml';
+
+  const primaryCtaButton =
+    parseState.status === 'valid-full' ? (
+      <Button
+        type="button"
+        size="sm"
+        disabled={submitting}
+        onClick={() => onLoadToVisual(parseState.definition)}
+        className="max-md:h-10"
+      >
+        <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
+        Muat ke Draf Editor
+      </Button>
+    ) : parseState.status === 'valid-patch' && onApplyPartialPatch ? (
+      <Button
+        type="button"
+        size="sm"
+        disabled={submitting}
+        onClick={() => {
+          onApplyPartialPatch(parseState.summary.nextDraft);
+          toast.success('Patch berhasil diterapkan ke draf.');
+        }}
+        className="max-md:h-10"
+      >
+        <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
+        Terapkan Patch ke Draf
+      </Button>
+    ) : parseState.status === 'valid-puml' ? (
+      onApplyPartialPatch && parseState.plan.nextDraft ? (
+        <Button
+          type="button"
+          size="sm"
+          disabled={submitting || !parseState.plan.diff?.hasAnyChange}
+          onClick={() => {
+            if (!parseState.plan.nextDraft) return;
+            onApplyPartialPatch(parseState.plan.nextDraft);
+            toast.success('Perubahan PlantUML berhasil diterapkan ke draf.');
+          }}
+          className="max-md:h-10"
+        >
+          <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
+          Terapkan Perubahan PUML
+        </Button>
+      ) : parseState.plan.nextDefinition ? (
+        <Button
+          type="button"
+          size="sm"
+          disabled={submitting}
+          onClick={() => {
+            if (parseState.plan.nextDefinition) {
+              onLoadToVisual(parseState.plan.nextDefinition);
+            }
+          }}
+          className="max-md:h-10"
+        >
+          <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
+          Muat ke Draf Editor
+        </Button>
+      ) : null
+    ) : null;
 
   const dropzoneAndResult = (
     <>
@@ -193,50 +284,81 @@ export function JsonDropzoneImporter({
         onChange={handleFileChange}
       />
 
-      <button
-        type="button"
-        onClick={() => fileInputRef.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={handleDrop}
-        className={`flex min-h-40 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
-          dragging
-            ? 'border-primary bg-accent/50'
-            : 'border-border bg-muted/20 hover:border-foreground/40 hover:bg-muted/35'
-        }`}
+      <Accordion
+        value={dropzoneOpen ? ['dropzone'] : []}
+        onValueChange={(next) => setDropzoneOpen(next.includes('dropzone'))}
       >
-        <UploadCloudIcon className="size-7 text-muted-foreground" aria-hidden="true" />
-        <span className="text-sm font-medium text-foreground">
-          Jatuhkan file .json atau .puml di sini, atau klik untuk memilih
-        </span>
-        <span className="text-xs text-muted-foreground">
-          Mendukung definisi JSON penuh, patch parsial per ID, dan kode PlantUML (.puml)
-        </span>
-      </button>
+        <AccordionItem
+          value="dropzone"
+          className="rounded-xl border border-border/75 bg-muted/15 px-3"
+        >
+          <AccordionTrigger className="py-2.5 text-xs hover:no-underline">
+            <span className="flex items-center gap-2">
+              <UploadCloudIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span className="font-semibold text-foreground">
+                {dropzoneOpen ? 'Area Unggah File (.json / .puml)' : 'Unggah File Baru (.json / .puml)'}
+              </span>
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="pb-3">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={handleDrop}
+              className={`flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-7 text-center transition-colors ${
+                dragging
+                  ? 'border-primary bg-accent/50'
+                  : 'border-border bg-muted/20 hover:border-foreground/40 hover:bg-muted/35'
+              }`}
+            >
+              <UploadCloudIcon className="size-7 text-muted-foreground" aria-hidden="true" />
+              <span className="text-sm font-medium text-foreground">
+                Jatuhkan file .json atau .puml di sini, atau klik untuk memilih
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Mendukung definisi JSON penuh, patch parsial per ID, dan kode PlantUML (.puml)
+              </span>
+            </button>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+
+      {!dropzoneOpen && !isPayloadReady && parseState.status !== 'error' ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5 text-xs">
+          <span className="text-muted-foreground">
+            Template siap. Buka area unggah lagi jika ingin memuat file atau mengulang proses.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => setDropzoneOpen(true)}
+          >
+            <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
+            Buka Area Unggah
+          </Button>
+        </div>
+      ) : null}
 
       {parseState.status === 'error' ? (
         parseState.pumlPlan ? (
           <PumlReconciliationPreview plan={parseState.pumlPlan} />
         ) : (
-          <Alert variant="destructive">
-            <AlertDescription className="space-y-1 text-xs">
-              <p className="font-medium">{parseState.title}</p>
-              {parseState.issues.map((issue) => (
-                <p key={issue}>{issue}</p>
-              ))}
-            </AlertDescription>
-          </Alert>
+          <ImportLogsAccordion
+            errors={[parseState.title, ...parseState.issues]}
+            defaultOpen
+          />
         )
       ) : null}
 
-      {parseState.status === 'valid-full' ||
-      parseState.status === 'valid-patch' ||
-      parseState.status === 'valid-puml' ? (
+      {isPayloadReady ? (
         <div className="space-y-3">
-          <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 p-3.5">
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
               <CheckCircle2Icon className="size-4 shrink-0 text-emerald-400" aria-hidden="true" />
               {parseState.fileName ? (
@@ -259,78 +381,15 @@ export function JsonDropzoneImporter({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={submitting}
-                onClick={clearLoadedPayload}
-                className="max-md:h-10"
-              >
-                <Trash2Icon data-icon="inline-start" aria-hidden="true" />
-                Bersihkan
-              </Button>
-
-              {parseState.status === 'valid-full' ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={submitting}
-                  onClick={() => onLoadToVisual(parseState.definition)}
-                  className="max-md:h-10"
-                >
-                  <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
-                  Muat ke Draf Editor
-                </Button>
-              ) : parseState.status === 'valid-patch' && onApplyPartialPatch ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={submitting}
-                  onClick={() => {
-                    onApplyPartialPatch(parseState.summary.nextDraft);
-                    toast.success('Patch berhasil diterapkan ke draf.');
-                  }}
-                  className="max-md:h-10"
-                >
-                  <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
-                  Terapkan Patch ke Draf
-                </Button>
-              ) : parseState.status === 'valid-puml' ? (
-                onApplyPartialPatch && parseState.plan.nextDraft ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={submitting || !parseState.plan.diff?.hasAnyChange}
-                    onClick={() => {
-                      if (!parseState.plan.nextDraft) return;
-                      onApplyPartialPatch(parseState.plan.nextDraft);
-                      toast.success('Rekonsiliasi PlantUML berhasil diterapkan ke draf.');
-                    }}
-                    className="max-md:h-10"
-                  >
-                    <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
-                    Terapkan Rekonsiliasi PUML
-                  </Button>
-                ) : parseState.plan.nextDefinition ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={submitting}
-                    onClick={() => {
-                      if (parseState.plan.nextDefinition) {
-                        onLoadToVisual(parseState.plan.nextDefinition);
-                      }
-                    }}
-                    className="max-md:h-10"
-                  >
-                    <FileCode2Icon data-icon="inline-start" aria-hidden="true" />
-                    Muat ke Draf Editor
-                  </Button>
-                ) : null
-              ) : null}
-            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => setDropzoneOpen((prev) => !prev)}
+            >
+              <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
+              {dropzoneOpen ? 'Tutup Area Unggah' : 'Unggah Ulang'}
+            </Button>
           </div>
 
           {parseState.status === 'valid-puml' ? (
@@ -338,6 +397,30 @@ export function JsonDropzoneImporter({
           ) : null}
         </div>
       ) : null}
+    </>
+  );
+
+  const footerActions = (
+    <>
+      {isPayloadReady ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={submitting}
+          onClick={clearLoadedPayload}
+          className="max-md:h-10"
+        >
+          <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+          Bersihkan
+        </Button>
+      ) : null}
+      {onDismiss ? (
+        <Button type="button" variant="outline" size="sm" onClick={onDismiss}>
+          Tutup
+        </Button>
+      ) : null}
+      {primaryCtaButton}
     </>
   );
 
@@ -365,11 +448,14 @@ export function JsonDropzoneImporter({
 
   if (embedded) {
     return (
-      <div className="flex flex-col gap-3">
-        {actionControls}
-        {dropzoneAndResult}
+      <>
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
+          {actionControls}
+          {dropzoneAndResult}
+        </div>
+        <DialogFooter className="gap-2">{footerActions}</DialogFooter>
         {dialogs}
-      </div>
+      </>
     );
   }
 
@@ -387,6 +473,12 @@ export function JsonDropzoneImporter({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3">{dropzoneAndResult}</CardContent>
+
+      {isPayloadReady ? (
+        <CardFooter className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-4">
+          {footerActions}
+        </CardFooter>
+      ) : null}
       {dialogs}
     </Card>
   );

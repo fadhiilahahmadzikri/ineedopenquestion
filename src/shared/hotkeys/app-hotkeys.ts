@@ -208,8 +208,8 @@ const APP_HOTKEY_DEFINITIONS = {
     hotkey: '[KeyM]',
     scope: 'flowchart-workspace',
     meta: {
-      name: 'Tampilkan/Sembunyikan Minimap Radar',
-      description: 'Alihkan panel minimap navigasi di pojok kiri bawah',
+      name: 'Tampilkan/Sembunyikan Peta Kanvas',
+      description: 'Alihkan panel peta navigasi kanvas di pojok kiri bawah',
       group: 'Tampilan Kanvas',
     },
   },

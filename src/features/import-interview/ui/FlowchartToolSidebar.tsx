@@ -29,6 +29,7 @@ import { cn } from '@/shared/lib/utils';
 import { BentoWorkspaceSidebar } from '@/shared/ui/bento-workspace-shell';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
   FLOWCHART_DIAGRAM_PALETTE_ITEMS,
   FLOWCHART_PALETTE_DRAG_MIME,
@@ -172,36 +173,33 @@ export function FlowchartToolSidebar({
             {FLOWCHART_DIAGRAM_PALETTE_ITEMS.map((item) => {
               const isProcess = item.kind === 'process_rect';
               return (
-                <button
-                  key={item.kind}
-                  type="button"
-                  draggable={!isFlowPlaying}
-                  disabled={isFlowPlaying}
-                  onDragStart={(e) => handlePaletteDragStart(e, item.kind)}
-                  onClick={() => onPaletteAction(item.kind)}
-                  title={`${item.label} (Klik atau seret ke kanvas)`}
-                  className={cn(
-                    'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45',
-                    isProcess
-                      ? 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90'
-                      : 'bg-card text-foreground ring-1 ring-border/75 hover:bg-muted/70',
-                  )}
-                >
-                  <DiagramShapeGlyph kind={item.kind} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold leading-tight">
+                <Tooltip key={item.kind}>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        draggable={!isFlowPlaying}
+                        disabled={isFlowPlaying}
+                        onDragStart={(e) => handlePaletteDragStart(e, item.kind)}
+                        onClick={() => onPaletteAction(item.kind)}
+                        className={cn(
+                          'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45',
+                          isProcess
+                            ? 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90'
+                            : 'bg-card text-foreground ring-1 ring-border/75 hover:bg-muted/70',
+                        )}
+                      />
+                    }
+                  >
+                    <DiagramShapeGlyph kind={item.kind} />
+                    <span className="min-w-0 flex-1 truncate text-xs font-semibold leading-tight">
                       {item.label}
                     </span>
-                    <span
-                      className={cn(
-                        'block truncate text-[10px] leading-tight',
-                        isProcess ? 'text-primary-foreground/80' : 'text-muted-foreground',
-                      )}
-                    >
-                      {item.subtitle}
-                    </span>
-                  </span>
-                </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right" sideOffset={8}>
+                    {item.subtitle}. Klik atau seret ke kanvas.
+                  </TooltipContent>
+                </Tooltip>
               );
             })}
           </div>
@@ -441,12 +439,12 @@ export function FlowchartToolSidebar({
           <div className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-2 ring-1 ring-border/75">
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
               <MapIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              Minimap Radar
+              Peta Kanvas
             </span>
             <Switch
               checked={minimapOpen}
               onCheckedChange={onToggleMinimap}
-              aria-label="Tampilkan minimap radar"
+              aria-label="Tampilkan peta kanvas"
             />
           </div>
         </section>

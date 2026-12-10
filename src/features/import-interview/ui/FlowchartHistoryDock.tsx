@@ -56,7 +56,7 @@ export function FlowchartHistoryDock({
         if (!disabled) setOpen(true);
       }}
       onMouseLeave={handleClosePopper}
-      className="oq-bottom-toolbar-slide-up absolute inset-x-0 bottom-3 z-20 mx-auto w-fit max-w-[calc(100%-1.5rem)]"
+      className="oq-bottom-toolbar-slide-up absolute inset-x-0 bottom-3 z-20 mx-auto hidden w-fit max-w-[calc(100%-1.5rem)] md:block"
     >
       {open && !disabled ? (
         <div className="pb-2">

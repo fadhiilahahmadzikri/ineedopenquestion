@@ -190,7 +190,7 @@ describe('FlowchartCanvasWorkspace hotkeys, view modes, GTA minimap & pane menu'
     expect(FLOWCHART_SIMULATION_CONFIG.PASTE_OFFSET_PX).toBeGreaterThan(0);
   }, 30_000);
 
-  it('switches Simple scientific view (V S), Clean canvas view (V C / Esc / Pane Menu), and GTA radar Minimap (M)', async () => {
+  it('switches Simple scientific view (V S), Clean canvas view (V C / Esc / Pane Menu), and Peta Kanvas overview (M)', async () => {
     const user = userEvent.setup();
     const draft = buildMultiNodeScientificDraft();
 
@@ -200,24 +200,27 @@ describe('FlowchartCanvasWorkspace hotkeys, view modes, GTA minimap & pane menu'
       </AppHotkeysProvider>,
     );
 
-    // 1. GTA Radar Minimap starts visible above bottom-left cursor/controls
-    expect(screen.getByRole('region', { name: 'Minimap radar navigasi flowchart' })).toBeInTheDocument();
-    expect(screen.getByText('RADAR')).toBeInTheDocument();
+    // 1. Peta Kanvas starts visible above bottom-left cursor/controls
+    const overviewRegion = screen.getByRole('region', {
+      name: 'Peta kanvas navigasi flowchart',
+    });
+    expect(overviewRegion).toBeInTheDocument();
+    expect(within(overviewRegion).getByText('Peta Kanvas')).toBeInTheDocument();
 
-    // [KeyM] toggles minimap visibility
+    // [KeyM] toggles Peta Kanvas visibility
     act(() => {
       fireEvent.keyDown(document, { key: 'm', code: 'KeyM' });
       fireEvent.keyUp(document, { key: 'm', code: 'KeyM' });
     });
     expect(
-      screen.queryByRole('region', { name: 'Minimap radar navigasi flowchart' }),
+      screen.queryByRole('region', { name: 'Peta kanvas navigasi flowchart' }),
     ).not.toBeInTheDocument();
 
     act(() => {
       fireEvent.keyDown(document, { key: 'm', code: 'KeyM' });
       fireEvent.keyUp(document, { key: 'm', code: 'KeyM' });
     });
-    expect(screen.getByRole('region', { name: 'Minimap radar navigasi flowchart' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Peta kanvas navigasi flowchart' })).toBeInTheDocument();
 
     // 2. Sequence V then S toggles Scientific Simple view (no numbers, no "Suara", no ellipsis)
     const q1Card = baseElement.querySelector('[data-testid="flowchart-node-q1"]') as HTMLElement;
@@ -252,11 +255,11 @@ describe('FlowchartCanvasWorkspace hotkeys, view modes, GTA minimap & pane menu'
       expect(screen.queryByRole('toolbar', { name: 'Kontrol riwayat dan simpan flowchart' })).not.toBeInTheDocument();
     });
 
-    // Right-clicking empty canvas opens Menu Kanvas with Kembalikan Tampilan Standar
+    // Right-clicking empty canvas opens Menu Kanvas with Keluar dari Mode Clean
     const pane = baseElement.querySelector('.react-flow__pane') as HTMLElement;
     fireEvent.contextMenu(pane, { clientX: 280, clientY: 220 });
     const paneMenu = await screen.findByRole('menu', { name: 'Menu konteks kanvas flowchart' });
-    await user.click(within(paneMenu).getByRole('menuitem', { name: /Kembalikan Tampilan Standar/i }));
+    await user.click(within(paneMenu).getByRole('menuitem', { name: /Keluar dari Mode Clean/i }));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Bilah alat kanvas flowchart')).toBeInTheDocument();

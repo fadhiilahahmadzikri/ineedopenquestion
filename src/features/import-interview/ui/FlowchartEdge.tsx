@@ -267,7 +267,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
                 filter: isFlickerDimmed ? 'grayscale(0.85)' : undefined,
                 ...pillStyle,
               }}
-              className="nodrag nopan pointer-events-auto cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="nodrag nopan pointer-events-auto cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               {label}
             </button>

@@ -135,9 +135,10 @@ p3_ai --> [*]
     await waitFor(() => {
       expect(screen.getByText('revisi.puml')).toBeInTheDocument();
     });
+    await user.click(screen.getByRole('button', { name: /Ringkasan Perubahan/i }));
     expect(screen.getByText('+1 baru')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Terapkan Rekonsiliasi PUML' }));
+    await user.click(screen.getByRole('button', { name: 'Terapkan Perubahan PUML' }));
     expect(onApplyPartialPatch).toHaveBeenLastCalledWith(
       expect.objectContaining({
         questions: expect.arrayContaining([

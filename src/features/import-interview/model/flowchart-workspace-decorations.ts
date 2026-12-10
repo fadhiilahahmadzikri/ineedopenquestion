@@ -96,7 +96,8 @@ export function decorateFlowchartNodes(
     onToggleFlowIt,
   } = options;
 
-  return nodes.map((node) => {
+  let anyNodeChanged = false;
+  const nextNodes = nodes.map((node) => {
     const isConnectTarget = connectHoverNodeId === node.id;
     const isFlowActive = flowItState.currentNodeId === node.id;
     const isFlowDimmed =
@@ -120,48 +121,95 @@ export function decorateFlowchartNodes(
       }
     }
 
+    const nextNodeViewMode = nodeViewMode ?? node.data.nodeViewMode;
     if (node.type === 'boundary') {
       const isStart = node.data.kind === 'start';
+      const nextDraggable = !isPlaying && !isPreviewing;
+      const nextIsFlowPlaying = isStart ? isPlaying : false;
+      const nextIsFlowDimmed = isStart ? false : isFlowDimmed;
+      const nextToggle = isStart && !isPreviewing ? onToggleFlowIt : undefined;
+      if (
+        node.draggable === nextDraggable &&
+        node.data.isConnectTarget === isConnectTarget &&
+        node.data.isFlowPlaying === nextIsFlowPlaying &&
+        node.data.isFlowActive === isFlowActive &&
+        node.data.isFlowDimmed === nextIsFlowDimmed &&
+        node.data.isBranchDimmed === isBranchDimmed &&
+        node.data.isDiffHighlighted === isDiffHighlighted &&
+        node.data.nodeViewMode === nextNodeViewMode &&
+        node.data.onToggleFlowIt === nextToggle
+      ) {
+        return node;
+      }
+      anyNodeChanged = true;
       return {
         ...node,
-        draggable: !isPlaying && !isPreviewing,
+        draggable: nextDraggable,
         data: {
           ...node.data,
           isConnectTarget,
-          isFlowPlaying: isStart ? isPlaying : false,
+          isFlowPlaying: nextIsFlowPlaying,
           isFlowActive,
-          isFlowDimmed: isStart ? false : isFlowDimmed,
+          isFlowDimmed: nextIsFlowDimmed,
           isBranchDimmed,
           isDiffHighlighted,
-          nodeViewMode: nodeViewMode ?? node.data.nodeViewMode,
-          onToggleFlowIt: isStart && !isPreviewing ? onToggleFlowIt : undefined,
+          nodeViewMode: nextNodeViewMode,
+          onToggleFlowIt: nextToggle,
         },
       };
     }
 
     const actionsLocked = isPlaying || isPreviewing;
+    const nextDraggable = !actionsLocked;
+    const nextDropTarget = dropTargetId === node.id;
+    const nextLoadingAudio = isFlowActive && flowItState.phase === 'loading_audio';
+    const nextPlayingAudio = isFlowActive && flowItState.phase === 'playing_audio';
+    const nextEdit = actionsLocked ? undefined : onEditQuestion;
+    const nextDelete = actionsLocked ? undefined : onDeleteQuestion;
+    const nextColor = actionsLocked ? undefined : onOpenColorPicker;
+    if (
+      node.draggable === nextDraggable &&
+      node.data.nodeViewMode === nextNodeViewMode &&
+      node.data.isDropTarget === nextDropTarget &&
+      node.data.isConnectTarget === isConnectTarget &&
+      node.data.isFlowActive === isFlowActive &&
+      node.data.isFlowLoadingAudio === nextLoadingAudio &&
+      node.data.isFlowPlayingAudio === nextPlayingAudio &&
+      node.data.isFlowDimmed === isFlowDimmed &&
+      node.data.isBranchDimmed === isBranchDimmed &&
+      node.data.isBranchHighlighted === isBranchHighlighted &&
+      node.data.diffBadge === diffBadge &&
+      node.data.isDiffHighlighted === isDiffHighlighted &&
+      node.data.onEditQuestion === nextEdit &&
+      node.data.onDeleteQuestion === nextDelete &&
+      node.data.onOpenColorPicker === nextColor
+    ) {
+      return node;
+    }
+    anyNodeChanged = true;
     return {
       ...node,
-      draggable: !actionsLocked,
+      draggable: nextDraggable,
       data: {
         ...node.data,
-        nodeViewMode: nodeViewMode ?? node.data.nodeViewMode,
-        isDropTarget: dropTargetId === node.id,
+        nodeViewMode: nextNodeViewMode,
+        isDropTarget: nextDropTarget,
         isConnectTarget,
         isFlowActive,
-        isFlowLoadingAudio: isFlowActive && flowItState.phase === 'loading_audio',
-        isFlowPlayingAudio: isFlowActive && flowItState.phase === 'playing_audio',
+        isFlowLoadingAudio: nextLoadingAudio,
+        isFlowPlayingAudio: nextPlayingAudio,
         isFlowDimmed,
         isBranchDimmed,
         isBranchHighlighted,
         diffBadge,
         isDiffHighlighted,
-        onEditQuestion: actionsLocked ? undefined : onEditQuestion,
-        onDeleteQuestion: actionsLocked ? undefined : onDeleteQuestion,
-        onOpenColorPicker: actionsLocked ? undefined : onOpenColorPicker,
+        onEditQuestion: nextEdit,
+        onDeleteQuestion: nextDelete,
+        onOpenColorPicker: nextColor,
       },
     };
   });
+  return anyNodeChanged ? nextNodes : (nodes as FlowchartNode[]);
 }
 
 export function decorateFlowchartEdges(
@@ -194,7 +242,8 @@ export function decorateFlowchartEdges(
     onStartTargetPull,
   } = options;
 
-  return edges.map((edge) => {
+  let anyEdgeChanged = false;
+  const nextEdges = edges.map((edge) => {
     const sourceHandleKind = edge.data?.sourceHandleKind ?? 'next';
     const edgeKey = makeFlowEdgeKey(edge.source, sourceHandleKind, edge.target);
     const isBranchChoicePending =
@@ -222,12 +271,37 @@ export function decorateFlowchartEdges(
     const animateThisEdge =
       (animatedEdges && !edge.data?.disabled) || isFlowHighlighted || isBranchHighlighted;
 
+    const nextZIndex =
+      isHovered || edge.selected || isFlowHighlighted || isBranchHighlighted || isDiffHighlighted
+        ? 1000
+        : 1;
+    const nextStartTargetPull = isPlaying || isPreviewing ? undefined : onStartTargetPull;
+
+    if (
+      edge.zIndex === nextZIndex &&
+      edge.animated === animateThisEdge &&
+      edge.data?.edgePattern === edgePattern &&
+      edge.data?.animateEdges === animateThisEdge &&
+      edge.data?.isHovered === isHovered &&
+      edge.data?.isDimmed === isDimmed &&
+      edge.data?.isFlowDimmed === isFlowDimmed &&
+      edge.data?.isFlowHighlighted === isFlowHighlighted &&
+      edge.data?.isBranchHighlighted === isBranchHighlighted &&
+      edge.data?.isBranchChoicePending === isBranchChoicePending &&
+      edge.data?.flickerActive === flickerActive &&
+      edge.data?.flickerDimmed === flickerDimmed &&
+      edge.data?.isDiffHighlighted === isDiffHighlighted &&
+      edge.data?.onHoverBranch === onHoverBranch &&
+      edge.data?.onStartTargetPull === nextStartTargetPull &&
+      (isBranchChoicePending ? Boolean(edge.data?.onChooseBranch) : !edge.data?.onChooseBranch)
+    ) {
+      return edge;
+    }
+
+    anyEdgeChanged = true;
     return {
       ...edge,
-      zIndex:
-        isHovered || edge.selected || isFlowHighlighted || isBranchHighlighted || isDiffHighlighted
-          ? 1000
-          : 1,
+      zIndex: nextZIndex,
       animated: animateThisEdge,
       data: {
         ...edge.data!,
@@ -246,10 +320,11 @@ export function decorateFlowchartEdges(
         onChooseBranch: isBranchChoicePending
           ? () => onChooseBranch(edge.source, polarity)
           : undefined,
-        onStartTargetPull: isPlaying || isPreviewing ? undefined : onStartTargetPull,
+        onStartTargetPull: nextStartTargetPull,
       },
     };
   });
+  return anyEdgeChanged ? nextEdges : (edges as FlowchartEdge[]);
 }
 
 export function applyQuestionNodeColor(

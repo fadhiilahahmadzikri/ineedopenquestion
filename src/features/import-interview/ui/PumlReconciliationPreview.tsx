@@ -1,17 +1,22 @@
 'use client';
 
 import {
-  AlertCircleIcon,
   ArrowLeftRightIcon,
-  CheckCircle2Icon,
+  ListChecksIcon,
   MinusIcon,
   PencilIcon,
   PlusIcon,
 } from 'lucide-react';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/shared/ui/accordion';
 import { Badge } from '@/shared/ui/badge';
 import type { PumlDiffChangeKind } from '../model/puml-contract';
 import type { PumlReconciliationPlan } from '../model/reconcile-puml.use-case';
+import { ImportLogsAccordion } from './ImportLogsAccordion';
 
 function renderDiffBadge(kind: PumlDiffChangeKind) {
   switch (kind) {
@@ -51,123 +56,99 @@ interface PumlReconciliationPreviewProps {
 }
 
 /**
- * Displays the 4-milestone PUML verification checklist, constraint rejection diagnostics,
- * and granular diff items before bulk reconciliation is committed.
+ * Displays copyable diagnostic Logs on error/warning and a collapsed-by-default
+ * Accordion summary of granular PUML changes to preserve modal focus and retention.
  */
 export function PumlReconciliationPreview({ plan }: PumlReconciliationPreviewProps) {
+  const hasLogs = plan.errors.length > 0 || plan.warnings.length > 0;
+  const showSummary = Boolean(plan.isReady && plan.diff);
+
+  if (!hasLogs && !showSummary) {
+    return null;
+  }
+
   return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-border/70 bg-muted/20 p-3">
-        <p className="mb-2 text-xs font-semibold text-foreground">
-          Verifikasi Format &amp; Aturan Graf
-        </p>
-        <div className="grid gap-1.5 sm:grid-cols-2">
-          {plan.milestones.map((m) => (
-            <div
-              key={m.key}
-              className="flex items-start gap-2 rounded-lg bg-card/80 px-2.5 py-2 ring-1 ring-border/60"
-            >
-              {m.status === 'passed' ? (
-                <CheckCircle2Icon className="mt-0.5 size-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-              ) : m.status === 'failed' ? (
-                <AlertCircleIcon className="mt-0.5 size-3.5 shrink-0 text-destructive" aria-hidden="true" />
-              ) : (
-                <span
+    <div className="space-y-2.5">
+      {hasLogs ? (
+        <ImportLogsAccordion
+          errors={plan.errors}
+          warnings={plan.warnings}
+          defaultOpen={plan.errors.length > 0}
+        />
+      ) : null}
+
+      {showSummary && plan.diff ? (
+        <Accordion defaultValue={[]}>
+          <AccordionItem
+            value="summary"
+            className="rounded-xl border border-border/75 bg-muted/15 px-3"
+          >
+            <AccordionTrigger className="py-2.5 text-xs hover:no-underline">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <ListChecksIcon
+                  className="size-3.5 shrink-0 text-muted-foreground"
                   aria-hidden="true"
-                  className="mt-1 size-2.5 shrink-0 rounded-full border border-muted-foreground/50"
                 />
-              )}
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium text-foreground">{m.label}</p>
-                <p className="text-[11px] leading-snug text-muted-foreground">{m.detail}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+                <span className="font-semibold text-foreground">Ringkasan Perubahan</span>
+                {plan.diff.addedCount > 0 ? (
+                  <Badge variant="squircleEmerald">+{plan.diff.addedCount} baru</Badge>
+                ) : null}
+                {plan.diff.modifiedCount > 0 ? (
+                  <Badge variant="squircleAmber">~{plan.diff.modifiedCount} diubah</Badge>
+                ) : null}
+                {plan.diff.reorderedCount > 0 ? (
+                  <Badge variant="squircleNeutral">{plan.diff.reorderedCount} bergeser</Badge>
+                ) : null}
+                {plan.diff.removedCount > 0 ? (
+                  <Badge variant="destructive">-{plan.diff.removedCount} dihapus</Badge>
+                ) : null}
+              </span>
+            </AccordionTrigger>
 
-      {plan.errors.length > 0 ? (
-        <Alert variant="destructive">
-          <AlertDescription className="space-y-1 text-xs">
-            <p className="font-medium">Kode PUML ditolak karena melanggar kendala sistem:</p>
-            {plan.errors.slice(0, 6).map((errMsg) => (
-              <p key={errMsg}>{errMsg}</p>
-            ))}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {plan.warnings.length > 0 ? (
-        <Alert>
-          <AlertDescription className="space-y-1 text-xs">
-            {plan.warnings.slice(0, 3).map((warnMsg) => (
-              <p key={warnMsg}>{warnMsg}</p>
-            ))}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {plan.isReady && plan.diff ? (
-        <div className="space-y-2 rounded-xl border border-border/70 bg-muted/15 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-foreground">Ringkasan Rekonsiliasi</span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {plan.diff.addedCount > 0 ? (
-                <Badge variant="squircleEmerald">+{plan.diff.addedCount} baru</Badge>
+            <AccordionContent className="space-y-2 pb-3">
+              {plan.diff.preservedAudioCount > 0 ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Audio dan teks SRT pada {plan.diff.preservedAudioCount} pertanyaan dengan ID tetap
+                  otomatis dipertahankan.
+                </p>
               ) : null}
-              {plan.diff.modifiedCount > 0 ? (
-                <Badge variant="squircleAmber">~{plan.diff.modifiedCount} diubah</Badge>
-              ) : null}
-              {plan.diff.reorderedCount > 0 ? (
-                <Badge variant="squircleNeutral">{plan.diff.reorderedCount} bergeser</Badge>
-              ) : null}
-              {plan.diff.removedCount > 0 ? (
-                <Badge variant="destructive">-{plan.diff.removedCount} dihapus</Badge>
-              ) : null}
-            </div>
-          </div>
 
-          {plan.diff.preservedAudioCount > 0 ? (
-            <p className="text-[11px] text-muted-foreground">
-              Audio dan teks SRT pada {plan.diff.preservedAudioCount} pertanyaan dengan ID tetap
-              otomatis dipertahankan.
-            </p>
-          ) : null}
+              {plan.diff.removedAudioIds.length > 0 ? (
+                <p className="text-[11px] font-medium text-amber-400">
+                  Perhatian: ID berikut memiliki audio/SRT dan akan ikut terhapus:{' '}
+                  {plan.diff.removedAudioIds.join(', ')}.
+                </p>
+              ) : null}
 
-          {plan.diff.removedAudioIds.length > 0 ? (
-            <p className="text-[11px] font-medium text-amber-400">
-              Perhatian: ID berikut memiliki audio/SRT dan akan ikut terhapus:{' '}
-              {plan.diff.removedAudioIds.join(', ')}.
-            </p>
-          ) : null}
-
-          {plan.diff.items.length > 0 ? (
-            <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
-              {plan.diff.items.map((item) => (
-                <div
-                  key={`${item.kind}-${item.id}`}
-                  className="flex items-start justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-xs ring-1 ring-border/60"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-foreground">
-                      #{item.orderNumber} · {item.id}: {item.promptPreview}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {item.changedFields.join(', ')}
-                    </p>
-                  </div>
-                  <div className="shrink-0">{renderDiffBadge(item.kind)}</div>
+              {plan.diff.items.length > 0 ? (
+                <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                  {plan.diff.items.map((item) => (
+                    <div
+                      key={`${item.kind}-${item.id}`}
+                      className="flex items-start justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-xs ring-1 ring-border/60"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">
+                          #{item.orderNumber} · {item.id}: {item.promptPreview}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {item.changedFields.join(', ')}
+                        </p>
+                      </div>
+                      <div className="shrink-0">{renderDiffBadge(item.kind)}</div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {plan.diff.hasAnyChange
-                ? 'Judul atau pertanyaan awal berubah.'
-                : 'Tidak ada perubahan terhadap draf aktif saat ini.'}
-            </p>
-          )}
-        </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {plan.diff.hasAnyChange
+                    ? 'Judul atau pertanyaan awal berubah.'
+                    : 'Tidak ada perubahan terhadap draf aktif saat ini.'}
+                </p>
+              )}
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
       ) : null}
     </div>
   );

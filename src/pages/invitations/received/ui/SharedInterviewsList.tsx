@@ -10,7 +10,8 @@ import {
   XIcon,
 } from 'lucide-react';
 import type { SharedWithMeItem } from '@/features/share-interview';
-import { PAGE_ROUTES } from '@/shared/config';
+import { ADMIN_TABLE_DEFAULT_PAGE_SIZE, PAGE_ROUTES } from '@/shared/config';
+import { useClientPagination } from '@/shared/lib/hooks';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
@@ -22,18 +23,8 @@ import {
   EmptyTitle,
 } from '@/shared/ui/empty';
 import { Input } from '@/shared/ui/input';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-  buildPaginationPages,
-} from '@/shared/ui/pagination';
+import { DataTablePagination } from '@/shared/ui/pagination';
 
-const PAGE_SIZE = 20;
 const SEARCH_THRESHOLD = 5;
 
 function formatExpiryDateId(iso: string): string {
@@ -46,7 +37,6 @@ function formatExpiryDateId(iso: string): string {
 
 export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
   const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
 
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = useMemo(() => {
@@ -58,11 +48,9 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
     );
   }, [items, normalizedQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const startIndex = (safePage - 1) * PAGE_SIZE;
-  const pageItems = filtered.slice(startIndex, startIndex + PAGE_SIZE);
-  const paginationPages = buildPaginationPages(safePage, totalPages);
+  const pagination = useClientPagination(filtered, {
+    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
+  });
   const showSearch = items.length > SEARCH_THRESHOLD || normalizedQuery.length > 0;
 
   return (
@@ -78,7 +66,7 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              setPage(1);
+              pagination.resetPage();
             }}
             placeholder="Cari judul wawancara atau penyelenggara..."
             aria-label="Cari undangan wawancara"
@@ -89,7 +77,7 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
               type="button"
               onClick={() => {
                 setQuery('');
-                setPage(1);
+                pagination.resetPage();
               }}
               aria-label="Hapus pencarian"
               className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -100,7 +88,7 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
         </div>
       ) : null}
 
-      {pageItems.length === 0 ? (
+      {pagination.visibleItems.length === 0 ? (
         <Empty className="rounded-2xl border border-dashed border-border bg-card/60 py-10">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -117,7 +105,7 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
               variant="outline"
               onClick={() => {
                 setQuery('');
-                setPage(1);
+                pagination.resetPage();
               }}
               className="max-md:h-11"
             >
@@ -127,7 +115,7 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
         </Empty>
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Daftar undangan wawancara">
-          {pageItems.map((item) => (
+          {pagination.visibleItems.map((item) => (
             <li key={item.interviewId}>
               <Link
                 href={PAGE_ROUTES.INTERVIEW_LANDING(item.slug)}
@@ -168,46 +156,15 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
         </ul>
       )}
 
-      {totalPages > 1 ? (
-        <div className="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
-          <p className="text-xs text-muted-foreground tabular-nums">
-            Menampilkan {startIndex + 1} sampai{' '}
-            {Math.min(startIndex + PAGE_SIZE, filtered.length)} dari {filtered.length} undangan
-          </p>
-          <Pagination className="mx-0 w-auto justify-center">
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                  disabled={safePage <= 1}
-                />
-              </PaginationItem>
-              {paginationPages.map((entry, idx) =>
-                entry === 'ellipsis' ? (
-                  <PaginationItem key={`ellipsis-${idx}`}>
-                    <PaginationEllipsis />
-                  </PaginationItem>
-                ) : (
-                  <PaginationItem key={entry}>
-                    <PaginationLink
-                      isActive={entry === safePage}
-                      onClick={() => setPage(entry)}
-                    >
-                      {entry}
-                    </PaginationLink>
-                  </PaginationItem>
-                ),
-              )}
-              <PaginationItem>
-                <PaginationNext
-                  onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                  disabled={safePage >= totalPages}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        </div>
-      ) : null}
+      <DataTablePagination
+        variant="inline"
+        page={pagination.page}
+        pageSize={pagination.pageSize}
+        totalCount={pagination.totalCount}
+        totalPages={pagination.totalPages}
+        itemLabel="undangan"
+        onPageChange={pagination.setPage}
+      />
     </div>
   );
 }

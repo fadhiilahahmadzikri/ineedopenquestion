@@ -153,21 +153,17 @@ export function useFlowchartFlowIt({
 
       clearBranchFlickerTimers();
       const totalAlternations = FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_CYCLES * 2;
-      const reducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       setSpectrumBars([]);
       setState((prev) => ({
         ...prev,
         phase: 'awaiting_branch',
         pendingBinaryNodeId: question.id,
-        branchFlickerPolarity: reducedMotion ? null : 'positive',
+        branchFlickerPolarity: 'positive',
         audioError: null,
       }));
 
-      if (!reducedMotion) {
+      if (typeof window !== 'undefined') {
         for (let step = 1; step < totalAlternations; step += 1) {
           const polarity: BranchFlickerPolarity = step % 2 === 0 ? 'positive' : 'negative';
           const tid = window.setTimeout(() => {

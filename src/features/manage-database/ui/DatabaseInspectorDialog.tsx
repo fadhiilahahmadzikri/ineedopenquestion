@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
   PlusIcon,
   RefreshCwIcon,
   SearchIcon,
@@ -12,6 +10,7 @@ import {
 import { toast } from 'sonner';
 import type { SupabaseDatabaseQuotaStats } from '@/entities/answer';
 import { ApiHttpError } from '@/shared/api';
+import { ADMIN_TABLE_DEFAULT_PAGE_SIZE } from '@/shared/config';
 import { formatBytes, triggerJsonDownload } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -27,6 +26,7 @@ import {
 } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import { Progress } from '@/shared/ui/progress';
 import { Spinner } from '@/shared/ui/spinner';
 import type {
@@ -93,7 +93,7 @@ export function DatabaseInspectorDialog({
       const res = await fetchDatabaseTableRowsClient({
         table: tableName,
         page: targetPage,
-        pageSize: 25,
+        pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
         query: query || undefined,
       });
       setRowsData(res);
@@ -124,7 +124,7 @@ export function DatabaseInspectorDialog({
           const rowsRes = await fetchDatabaseTableRowsClient({
             table: nextTable,
             page: 1,
-            pageSize: 25,
+            pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
           });
           if (!cancelled) {
             setRowsData(rowsRes);
@@ -391,42 +391,25 @@ export function DatabaseInspectorDialog({
           />
 
           <DialogFooter className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              {rowsData ? (
-                <span>
-                  Halaman {rowsData.page} dari {rowsData.totalPages} · Total {rowsData.totalCount}{' '}
-                  baris
-                </span>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!rowsData || page <= 1 || loadingRows}
-                onClick={() => {
-                  const next = Math.max(1, page - 1);
-                  setPage(next);
-                  void loadRows(selectedTable, next, appliedQuery);
+            {rowsData ? (
+              <DataTablePagination
+                variant="inline"
+                className="flex-1 pt-0"
+                page={rowsData.page}
+                pageSize={rowsData.pageSize}
+                totalCount={rowsData.totalCount}
+                totalPages={rowsData.totalPages}
+                itemLabel="baris"
+                onPageChange={(nextPage) => {
+                  setPage(nextPage);
+                  if (selectedTable) {
+                    void loadRows(selectedTable, nextPage, appliedQuery);
+                  }
                 }}
-              >
-                <ChevronLeftIcon className="size-4" aria-hidden="true" />
-                Sebelumnya
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!rowsData || page >= rowsData.totalPages || loadingRows}
-                onClick={() => {
-                  const next = page + 1;
-                  setPage(next);
-                  void loadRows(selectedTable, next, appliedQuery);
-                }}
-              >
-                Berikutnya
-                <ChevronRightIcon className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
+              />
+            ) : (
+              <div />
+            )}
 
             <Button type="button" variant="outline" onClick={() => handleDialogOpenChange(false)}>
               Tutup

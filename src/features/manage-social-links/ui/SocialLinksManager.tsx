@@ -5,6 +5,8 @@ import { PlusIcon, Share2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SocialLinkRecord } from '@/entities/social-link';
 import { ApiHttpError } from '@/shared/api';
+import { ADMIN_TABLE_DEFAULT_PAGE_SIZE } from '@/shared/config';
+import { useClientPagination } from '@/shared/lib/hooks';
 import { Button } from '@/shared/ui/button';
 import {
   Empty,
@@ -15,6 +17,7 @@ import {
   EmptyTitle,
 } from '@/shared/ui/empty';
 import { GroupedList, GroupedSection } from '@/shared/ui/grouped-list';
+import { DataTablePagination } from '@/shared/ui/pagination';
 import { TableCard } from '@/shared/ui/table';
 import { deleteSocialLinkClient, updateSocialLinkClient } from '../api/social-links.client';
 import { SocialLinkRow, type SocialRowActionKind } from './SocialLinkRow';
@@ -97,6 +100,10 @@ export function SocialLinksManager({
     }
   }
 
+  const pagination = useClientPagination(items, {
+    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
+  });
+
   if (items.length === 0) {
     return (
       <TableCard>
@@ -130,21 +137,34 @@ export function SocialLinksManager({
       description="Atur urutan, status tampil, atau ubah detail masing-masing tautan."
     >
       <GroupedList>
-        {items.map((item, idx) => (
-          <SocialLinkRow
-            key={item.id}
-            item={item}
-            isFirst={idx === 0}
-            isLast={idx === items.length - 1}
-            busyKind={busyAction?.id === item.id ? busyAction.kind : null}
-            globalBusy={busyAction !== null}
-            onToggleEnabled={(checked) => void handleToggle(item, checked)}
-            onMove={(dir) => void handleMove(idx, dir)}
-            onEdit={() => onEdit(item)}
-            onDelete={() => void handleDelete(item)}
-          />
-        ))}
+        {pagination.visibleItems.map((item, localIdx) => {
+          const globalIdx = pagination.startIndex + localIdx;
+          return (
+            <SocialLinkRow
+              key={item.id}
+              item={item}
+              isFirst={globalIdx === 0}
+              isLast={globalIdx === items.length - 1}
+              busyKind={busyAction?.id === item.id ? busyAction.kind : null}
+              globalBusy={busyAction !== null}
+              onToggleEnabled={(checked) => void handleToggle(item, checked)}
+              onMove={(dir) => void handleMove(globalIdx, dir)}
+              onEdit={() => onEdit(item)}
+              onDelete={() => void handleDelete(item)}
+            />
+          );
+        })}
       </GroupedList>
+
+      <DataTablePagination
+        variant="inline"
+        page={pagination.page}
+        pageSize={pagination.pageSize}
+        totalCount={pagination.totalCount}
+        totalPages={pagination.totalPages}
+        itemLabel="tautan"
+        onPageChange={pagination.setPage}
+      />
     </GroupedSection>
   );
 }
