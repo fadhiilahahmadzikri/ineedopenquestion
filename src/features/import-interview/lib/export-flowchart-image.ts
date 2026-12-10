@@ -1,17 +1,13 @@
-import {
-  getBezierPath,
-  getNodesBounds,
-  getSmoothStepPath,
-  getStraightPath,
-  Position,
-} from '@xyflow/react';
-import type { FlowchartArrowStyle, FlowchartOrientation } from '@/entities/interview';
+import { getNodesBounds } from '@xyflow/react';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { triggerBlobDownload } from '@/shared/lib/utils';
 import { estimateSimpleQuestionCardHeight } from '../model/flowchart-layout-engine';
+import {
+  buildFlowchartEdgePath,
+  resolveFlowchartEdgeEndpoints,
+} from './edge-path';
 import { resolveEdgePillColors, resolveExportNodeColors } from './node-color';
 import {
-  computeConvergingTargetOffset,
   FLOWCHART_BOUNDARY_HEIGHT,
   FLOWCHART_BOUNDARY_WIDTH,
   FLOWCHART_EDGE_COLORS,
@@ -75,95 +71,6 @@ function wrapSvgTextLines(text: string, maxChars: number): string[] {
   return out.length > 0 ? out : ['(Belum ditulis)'];
 }
 
-function sourceHandleCoordinates(
-  node: FlowchartNode,
-  handleId: string | null | undefined,
-  orientation: FlowchartOrientation,
-): { x: number; y: number } {
-  const { width, height } = nodeDimensions(node);
-  if (orientation === 'vertical') {
-    let xRatio = 0.5;
-    if (node.type === 'question' && node.data.question.type === 'binary') {
-      xRatio = handleId === 'negativeNext' ? 0.66 : 0.34;
-    }
-    return {
-      x: node.position.x + width * xRatio,
-      y: node.position.y + height,
-    };
-  }
-  let yRatio = 0.5;
-  if (node.type === 'question' && node.data.question.type === 'binary') {
-    yRatio = handleId === 'negativeNext' ? 0.68 : 0.32;
-  }
-  return {
-    x: node.position.x + width,
-    y: node.position.y + height * yRatio,
-  };
-}
-
-function targetHandleCoordinates(
-  node: FlowchartNode,
-  orientation: FlowchartOrientation,
-): { x: number; y: number } {
-  const { width, height } = nodeDimensions(node);
-  if (orientation === 'vertical') {
-    return {
-      x: node.position.x + width * 0.5,
-      y: node.position.y,
-    };
-  }
-  return {
-    x: node.position.x,
-    y: node.position.y + height * 0.5,
-  };
-}
-
-function resolveSvgConnectorPath(params: {
-  arrowStyle: FlowchartArrowStyle;
-  orientation: FlowchartOrientation;
-  sourceX: number;
-  sourceY: number;
-  targetX: number;
-  targetY: number;
-  stepOffset: number;
-}): [string, number, number] {
-  const sourcePosition = params.orientation === 'vertical' ? Position.Bottom : Position.Right;
-  const targetPosition = params.orientation === 'vertical' ? Position.Top : Position.Left;
-
-  if (params.arrowStyle === 'curved') {
-    const [path, labelX, labelY] = getBezierPath({
-      sourceX: params.sourceX,
-      sourceY: params.sourceY,
-      sourcePosition,
-      targetX: params.targetX,
-      targetY: params.targetY,
-    });
-    return [path, labelX, labelY];
-  }
-
-  if (params.arrowStyle === 'straight') {
-    const [path, labelX, labelY] = getStraightPath({
-      sourceX: params.sourceX,
-      sourceY: params.sourceY,
-      targetX: params.targetX,
-      targetY: params.targetY,
-    });
-    return [path, labelX, labelY];
-  }
-
-  const [path, labelX, labelY] = getSmoothStepPath({
-    sourceX: params.sourceX,
-    sourceY: params.sourceY,
-    sourcePosition,
-    targetX: params.targetX,
-    targetY: params.targetY,
-    targetPosition,
-    borderRadius: 16,
-    offset: params.stepOffset,
-  });
-  return [path, labelX, labelY];
-}
-
 function fitSvgLine(text: string, maxChars: number): string {
   const trimmed = text.trim();
   if (trimmed.length <= maxChars) return trimmed;
@@ -212,23 +119,22 @@ export function buildFlowchartSvgString(
       const targetNode = nodeMap.get(edge.target);
       if (!sourceNode || !targetNode) return '';
 
-      const orientation = edge.data?.orientation ?? 'horizontal';
       const arrowStyle = edge.data?.arrowStyle ?? 'orthogonal';
-      const src = sourceHandleCoordinates(sourceNode, edge.sourceHandle, orientation);
-      const tgt = targetHandleCoordinates(targetNode, orientation);
-      const { targetOffsetX, targetOffsetY, stepOffset } = computeConvergingTargetOffset(
-        edge.data?.targetSlotIndex,
-        edge.data?.targetSlotCount,
-        orientation,
+      const endpoints = resolveFlowchartEdgeEndpoints(
+        edge,
+        sourceNode,
+        targetNode,
+        nodeDimensions,
       );
-      const [path, labelX, labelY] = resolveSvgConnectorPath({
+      const [path, labelX, labelY] = buildFlowchartEdgePath({
         arrowStyle,
-        orientation,
-        sourceX: src.x + offsetX,
-        sourceY: src.y + offsetY,
-        targetX: tgt.x + offsetX + targetOffsetX,
-        targetY: tgt.y + offsetY + targetOffsetY,
-        stepOffset,
+        sourceX: endpoints.sourceX + offsetX,
+        sourceY: endpoints.sourceY + offsetY,
+        sourcePosition: endpoints.sourcePosition,
+        targetX: endpoints.targetX + offsetX,
+        targetY: endpoints.targetY + offsetY,
+        targetPosition: endpoints.targetPosition,
+        stepOffset: endpoints.stepOffset,
       });
 
       const strokeColor = edge.data?.strokeColor ?? FLOWCHART_EDGE_COLORS.next;

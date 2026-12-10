@@ -200,12 +200,15 @@ describe('FlowchartCanvasWorkspace hotkeys, view modes, GTA minimap & pane menu'
       </AppHotkeysProvider>,
     );
 
-    // 1. Peta Kanvas starts visible above bottom-left cursor/controls
+    // 1. Peta Kanvas starts visible above bottom-left controls with real SVG edges and no text overlay badge
     const overviewRegion = screen.getByRole('region', {
       name: 'Peta kanvas navigasi flowchart',
     });
     expect(overviewRegion).toBeInTheDocument();
-    expect(within(overviewRegion).getByText('Peta Kanvas')).toBeInTheDocument();
+    expect(within(overviewRegion).queryByText('Peta Kanvas')).not.toBeInTheDocument();
+    const minimapEdgesSvg = overviewRegion.querySelector('[data-testid="flowchart-minimap-edges"]');
+    expect(minimapEdgesSvg).not.toBeNull();
+    expect(minimapEdgesSvg?.querySelectorAll('path[d^="M"]').length).toBeGreaterThan(0);
 
     // [KeyM] toggles Peta Kanvas visibility
     act(() => {

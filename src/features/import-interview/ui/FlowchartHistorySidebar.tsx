@@ -230,13 +230,8 @@ export function FlowchartHistoryContent({
         </div>
       </HorizontalScrollStrip>
 
-      {previewDiff && previewDiff.changeSummary.length > 0 ? (
-        <div className="mb-2.5 rounded-lg bg-muted px-2.5 py-1.5 text-xs font-medium text-foreground ring-1 ring-border/75">
-          {previewDiff.changeSummary.slice(0, 2).join(' · ')}
-        </div>
-      ) : null}
-
       <div
+        onMouseLeave={() => onPreviewHistory(null)}
         className={cn(
           'no-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5',
           isSidebar ? 'max-h-full' : 'max-h-56',
@@ -303,6 +298,18 @@ export function FlowchartHistoryContent({
             </div>
           ))
         )}
+      </div>
+
+      {/* Fixed-height preview bar prevents row height shifting and hover flicker under the cursor. */}
+      <div
+        aria-live="polite"
+        className="mt-2 flex h-7 shrink-0 items-center rounded-lg bg-muted/65 px-2.5 text-[11px] font-medium text-foreground ring-1 ring-border/60"
+      >
+        <span className="truncate">
+          {previewDiff && previewDiff.changeSummary.length > 0
+            ? previewDiff.changeSummary.slice(0, 2).join(' · ')
+            : 'Arahkan ke baris untuk pratinjau'}
+        </span>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   advanceDisabledQuestion,
   validateQuestionAudioUrl,
@@ -81,11 +81,15 @@ export function useFlowchartFlowIt({
 
   const draftRef = useRef(draft);
   const focusRef = useRef(onFocusNode);
+  const stateRef = useRef(state);
 
   useEffect(() => {
     draftRef.current = draft;
     focusRef.current = onFocusNode;
   }, [draft, onFocusNode]);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const runTokenRef = useRef(0);
   const timerRef = useRef<number | null>(null);
@@ -452,7 +456,8 @@ export function useFlowchartFlowIt({
 
   const chooseBranch = useCallback(
     (questionId: string, polarity: 'positive' | 'negative') => {
-      if (state.phase !== 'awaiting_branch' || state.pendingBinaryNodeId !== questionId) {
+      const liveState = stateRef.current;
+      if (liveState.phase !== 'awaiting_branch' || liveState.pendingBinaryNodeId !== questionId) {
         return;
       }
       const currentDraft = draftRef.current;
@@ -466,22 +471,16 @@ export function useFlowchartFlowIt({
       const targetId = polarity === 'positive' ? question.positiveNext : question.negativeNext;
       const edgeKey = makeFlowEdgeKey(question.id, handleId, targetId);
       const token = runTokenRef.current;
-
       clearBranchFlickerTimers();
-      setState((prev) => {
-        const nextEdges = new Set(prev.visitedEdgeKeys);
-        nextEdges.add(edgeKey);
-        return {
-          ...prev,
-          pendingBinaryNodeId: null,
-          branchFlickerPolarity: null,
-          visitedEdgeKeys: nextEdges,
-        };
-      });
-
+      setState((prev) => ({
+        ...prev,
+        pendingBinaryNodeId: null,
+        branchFlickerPolarity: null,
+        visitedEdgeKeys: new Set([...prev.visitedEdgeKeys, edgeKey]),
+      }));
       enterNode(targetId, token);
     },
-    [clearBranchFlickerTimers, enterNode, state.pendingBinaryNodeId, state.phase],
+    [clearBranchFlickerTimers, enterNode],
   );
 
   return {

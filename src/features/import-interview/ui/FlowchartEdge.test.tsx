@@ -1,5 +1,5 @@
 import { Position, ReactFlowProvider } from '@xyflow/react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FlowchartCanvasContextMenu } from './FlowchartCanvasContextMenu';
@@ -113,5 +113,74 @@ describe('FlowchartEdge rail patterns and animation + edge context menu', () => 
     await user.click(detachItem);
     expect(onDetachSingleEdge).toHaveBeenCalledWith('p1', 'next', 'p1 -> p2');
     expect(onDismissContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('invokes onChooseBranch with source node ID and branch polarity when clicking a pending branch arrow path directly', () => {
+    const onChooseBranch = vi.fn();
+    const { container, rerender } = render(
+      <ReactFlowProvider>
+        <svg>
+          <FlowchartQuestionEdge
+            id="edge:q_bin:positiveNext"
+            source="q_bin"
+            target="q_yes"
+            sourceX={0}
+            sourceY={30}
+            targetX={240}
+            targetY={10}
+            sourcePosition={Position.Right}
+            targetPosition={Position.Left}
+            animated={false}
+            data={{
+              sourceHandleKind: 'positiveNext',
+              strokeColor: '#34d399',
+              orientation: 'horizontal',
+              arrowStyle: 'orthogonal',
+              edgePattern: 'dashed',
+              isBranchChoicePending: true,
+              onChooseBranch,
+            }}
+          />
+        </svg>
+      </ReactFlowProvider>,
+    );
+
+    const posHitPath = container.querySelector('.react-flow__edge-interaction.cursor-pointer');
+    expect(posHitPath).not.toBeNull();
+    fireEvent.click(posHitPath!);
+    expect(onChooseBranch).toHaveBeenCalledWith('q_bin', 'positive');
+
+    rerender(
+      <ReactFlowProvider>
+        <svg>
+          <FlowchartQuestionEdge
+            id="edge:q_bin:negativeNext"
+            source="q_bin"
+            target="q_no"
+            sourceX={0}
+            sourceY={70}
+            targetX={240}
+            targetY={90}
+            sourcePosition={Position.Right}
+            targetPosition={Position.Left}
+            animated={false}
+            data={{
+              sourceHandleKind: 'negativeNext',
+              strokeColor: '#fb923c',
+              orientation: 'horizontal',
+              arrowStyle: 'orthogonal',
+              edgePattern: 'dashed',
+              isBranchChoicePending: true,
+              onChooseBranch,
+            }}
+          />
+        </svg>
+      </ReactFlowProvider>,
+    );
+
+    const negHitPath = container.querySelector('.react-flow__edge-interaction.cursor-pointer');
+    expect(negHitPath).not.toBeNull();
+    fireEvent.click(negHitPath!);
+    expect(onChooseBranch).toHaveBeenCalledWith('q_bin', 'negative');
   });
 });

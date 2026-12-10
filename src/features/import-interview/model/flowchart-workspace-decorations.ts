@@ -276,6 +276,7 @@ export function decorateFlowchartEdges(
         ? 1000
         : 1;
     const nextStartTargetPull = isPlaying || isPreviewing ? undefined : onStartTargetPull;
+    const nextChooseBranch = isBranchChoicePending ? onChooseBranch : undefined;
 
     if (
       edge.zIndex === nextZIndex &&
@@ -293,7 +294,7 @@ export function decorateFlowchartEdges(
       edge.data?.isDiffHighlighted === isDiffHighlighted &&
       edge.data?.onHoverBranch === onHoverBranch &&
       edge.data?.onStartTargetPull === nextStartTargetPull &&
-      (isBranchChoicePending ? Boolean(edge.data?.onChooseBranch) : !edge.data?.onChooseBranch)
+      edge.data?.onChooseBranch === nextChooseBranch
     ) {
       return edge;
     }
@@ -317,9 +318,7 @@ export function decorateFlowchartEdges(
         flickerDimmed,
         isDiffHighlighted,
         onHoverBranch,
-        onChooseBranch: isBranchChoicePending
-          ? () => onChooseBranch(edge.source, polarity)
-          : undefined,
+        onChooseBranch: nextChooseBranch,
         onStartTargetPull: nextStartTargetPull,
       },
     };

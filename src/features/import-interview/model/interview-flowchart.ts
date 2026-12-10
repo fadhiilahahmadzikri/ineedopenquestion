@@ -112,7 +112,7 @@ interface FlowchartEdgeData extends Record<string, unknown> {
   flickerActive?: boolean;
   isDiffHighlighted?: boolean;
   onHoverBranch?: (edgeId: string | null) => void;
-  onChooseBranch?: () => void;
+  onChooseBranch?: (questionId: string, polarity: 'positive' | 'negative') => void;
   onStartTargetPull?: (edgeId: string, clientX: number, clientY: number) => void;
 }
 

@@ -169,6 +169,16 @@ export function FlowchartCanvasWorkspace({
             onReconnect={ws.handleReconnect}
             onEdgeMouseEnter={ws.edgeUx.handleEdgeMouseEnter}
             onEdgeMouseLeave={ws.edgeUx.handleEdgeMouseLeave}
+            onEdgeClick={(event, edge) => {
+              dismissMenus();
+              if (edge.data?.isBranchChoicePending && edge.data.onChooseBranch) {
+                event.stopPropagation();
+                edge.data.onChooseBranch(
+                  edge.source,
+                  edge.data.sourceHandleKind === 'negativeNext' ? 'negative' : 'positive',
+                );
+              }
+            }}
             onEdgeContextMenu={ws.handleEdgeContextMenu}
             onNodeContextMenu={ws.handleNodeContextMenu}
             onPaneContextMenu={ws.handlePaneContextMenu}

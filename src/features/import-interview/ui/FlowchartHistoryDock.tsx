@@ -63,6 +63,7 @@ export function FlowchartHistoryDock({
           <div
             role="region"
             aria-label="Linimasa perubahan flowchart"
+            onMouseLeave={() => onPreviewHistory(null)}
             className="w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface-tray/96 p-1.5 ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] backdrop-blur-sm dark:ring-white/[0.08]"
           >
             <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)] dark:ring-white/[0.08]">

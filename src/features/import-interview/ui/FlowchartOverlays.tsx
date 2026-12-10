@@ -206,7 +206,7 @@ export function FlowchartOverlays({
       </FloatingDrawer>
 
       <FloatingDrawer
-        open={isPlaying}
+        open={flowItState.phase === 'loading_audio' || flowItState.phase === 'playing_audio'}
         onClose={onStopFlowIt}
         direction="top"
         anchor="top-right"

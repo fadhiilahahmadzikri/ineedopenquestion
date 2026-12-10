@@ -6,9 +6,6 @@ import {
   EdgeLabelRenderer,
   Position,
   ViewportPortal,
-  getBezierPath,
-  getSmoothStepPath,
-  getStraightPath,
   type EdgeProps,
 } from '@xyflow/react';
 import { GripVerticalIcon } from 'lucide-react';
@@ -18,6 +15,7 @@ import type {
   FlowchartOrientation,
 } from '@/entities/interview';
 import { cn } from '@/shared/lib/utils';
+import { buildFlowchartEdgePath } from '../lib/edge-path';
 import { resolveEdgePillColors } from '../lib/node-color';
 import {
   computeConvergingTargetOffset,
@@ -28,51 +26,9 @@ import type { ActiveCablePull } from '../model/use-flowchart-edge-interactions';
 
 const EDGE_PULL_THRESHOLD_PX = 5;
 
-function buildEdgePathByStyle(params: {
-  arrowStyle: FlowchartArrowStyle;
-  sourceX: number;
-  sourceY: number;
-  sourcePosition: Position;
-  targetX: number;
-  targetY: number;
-  targetPosition: Position;
-  stepOffset: number;
-}): [string, number, number] {
-  if (params.arrowStyle === 'curved') {
-    const [path, lx, ly] = getBezierPath({
-      sourceX: params.sourceX,
-      sourceY: params.sourceY,
-      sourcePosition: params.sourcePosition,
-      targetX: params.targetX,
-      targetY: params.targetY,
-      targetPosition: params.targetPosition,
-    });
-    return [path, lx, ly];
-  }
-  if (params.arrowStyle === 'straight') {
-    const [path, lx, ly] = getStraightPath({
-      sourceX: params.sourceX,
-      sourceY: params.sourceY,
-      targetX: params.targetX,
-      targetY: params.targetY,
-    });
-    return [path, lx, ly];
-  }
-  const [path, lx, ly] = getSmoothStepPath({
-    sourceX: params.sourceX,
-    sourceY: params.sourceY,
-    sourcePosition: params.sourcePosition,
-    targetX: params.targetX,
-    targetY: params.targetY,
-    targetPosition: params.targetPosition,
-    borderRadius: 16,
-    offset: params.stepOffset,
-  });
-  return [path, lx, ly];
-}
-
 export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
   id,
+  source,
   sourceX,
   sourceY,
   targetX,
@@ -100,7 +56,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
   const effectiveTargetX = targetX + targetOffsetX;
   const effectiveTargetY = targetY + targetOffsetY;
 
-  const [edgePath, labelX, labelY] = buildEdgePathByStyle({
+  const [edgePath, labelX, labelY] = buildFlowchartEdgePath({
     arrowStyle,
     sourceX,
     sourceY,
@@ -110,6 +66,8 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
     targetPosition,
     stepOffset,
   });
+  const branchPolarity: 'positive' | 'negative' =
+    data?.sourceHandleKind === 'negativeNext' ? 'negative' : 'positive';
 
   const isHovered = Boolean(data?.isHovered);
   const isFlowHighlighted = Boolean(data?.isFlowHighlighted);
@@ -200,7 +158,7 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         id={id}
         path={edgePath}
         markerEnd={markerEnd}
-        interactionWidth={interactionWidth}
+        interactionWidth={0}
         className={basePathClassName}
         style={{
           ...style,
@@ -242,12 +200,31 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
         fill="none"
         stroke="transparent"
         strokeWidth={interactionWidth}
-        className={cn('react-flow__edge-interaction nopan cursor-grab active:cursor-grabbing')}
+        className={cn(
+          'react-flow__edge-interaction nopan',
+          isBranchChoicePending && data?.onChooseBranch
+            ? 'cursor-pointer'
+            : 'cursor-grab active:cursor-grabbing',
+        )}
         onMouseEnter={() => data?.onHoverBranch?.(id)}
         onMouseLeave={() => data?.onHoverBranch?.(null)}
+        onPointerDown={(e) => {
+          if (isBranchChoicePending && data?.onChooseBranch && e.button === 0) {
+            e.stopPropagation();
+          }
+        }}
         onMouseDown={(e) => {
+          if (isBranchChoicePending && data?.onChooseBranch && e.button === 0) {
+            e.stopPropagation();
+            return;
+          }
           if (e.button !== 0 || !data?.onStartTargetPull) return;
           beginThresholdPull(e.clientX, e.clientY);
+        }}
+        onClick={(e) => {
+          if (!isBranchChoicePending || !data?.onChooseBranch) return;
+          e.stopPropagation();
+          data.onChooseBranch(source, branchPolarity);
         }}
       />
 
@@ -256,9 +233,11 @@ export const FlowchartQuestionEdge = memo(function FlowchartQuestionEdge({
           isBranchChoicePending && data?.onChooseBranch ? (
             <button
               type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
-                data.onChooseBranch?.();
+                data.onChooseBranch?.(source, branchPolarity);
               }}
               style={{
                 position: 'absolute',
@@ -324,7 +303,7 @@ export function FlowchartLivePullOverlay({
   if (!cablePull) return null;
 
   const isVertical = cablePull.orientation === 'vertical';
-  const [path] = buildEdgePathByStyle({
+  const [path] = buildFlowchartEdgePath({
     arrowStyle,
     sourceX: cablePull.sourceX,
     sourceY: cablePull.sourceY,

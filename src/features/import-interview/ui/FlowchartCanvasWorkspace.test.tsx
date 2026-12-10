@@ -169,10 +169,26 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
 
     await user.click(within(rightSidebar).getByRole('button', { name: 'Semua' }));
     const baselineRow = within(rightSidebar).getByRole('button', { name: /#0/i });
+    const fixedPreviewBar = rightSidebar.querySelector('[aria-live="polite"]') as HTMLElement;
+    expect(fixedPreviewBar).not.toBeNull();
+    expect(fixedPreviewBar.className).toContain('h-7');
+    expect(fixedPreviewBar.className).toContain('shrink-0');
+    expect(within(fixedPreviewBar).getByText('Arahkan ke baris untuk pratinjau')).toBeInTheDocument();
+
     fireEvent.mouseEnter(baselineRow);
     await waitFor(() => {
       expect(baseElement.querySelector('.oq-diff-flicker-node')).not.toBeNull();
     });
+    expect(
+      within(fixedPreviewBar).queryByText('Arahkan ke baris untuk pratinjau'),
+    ).not.toBeInTheDocument();
+
+    const rowsScrollContainer = baselineRow.closest('[class*="overflow-y-auto"]') as HTMLElement;
+    fireEvent.mouseLeave(rowsScrollContainer);
+    await waitFor(() => {
+      expect(baseElement.querySelector('.oq-diff-flicker-node')).toBeNull();
+    });
+    expect(within(fixedPreviewBar).getByText('Arahkan ke baris untuk pratinjau')).toBeInTheDocument();
     await user.click(baselineRow);
     await user.click(
       within(rightSidebar).getByRole('button', { name: 'Perkecil sidebar riwayat ke popper' }),
@@ -213,7 +229,7 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     });
   }, 30_000);
 
-  it('displays loading Spinner + card shimmer while initializing audio, inline node spectrum when playing, and binary branch announcer', () => {
+  it('displays loading Spinner + card shimmer while initializing audio, inline node spectrum when playing, and binary branch announcer', async () => {
     vi.useFakeTimers();
 
     const createdAudios: Array<{
@@ -297,13 +313,16 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       audioNodeCard.querySelector('[data-slot="node-inline-spectrum"]'),
     ).not.toBeNull();
 
-    // Advance into silent binary branch -> shows "Pilih salah satu."
+    // Advance into silent binary branch -> hides top-right spectrum drawer and shows "Pilih salah satu."
     act(() => {
       createdAudios[0]!.onended?.();
     });
-    act(() => {
-      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS + 450);
     });
+
+    expect(screen.queryByText('Memutar audio pertanyaan...')).not.toBeInTheDocument();
+    expect(screen.queryByText('Memproses audio...')).not.toBeInTheDocument();
 
     const announcerRegion = screen.getByRole('region', { name: 'Pilih salah satu.' });
     expect(announcerRegion).toBeInTheDocument();

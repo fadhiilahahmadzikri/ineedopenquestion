@@ -25,6 +25,10 @@
   touch-action: none;
 }
 
+.oq-flowchart-canvas .react-flow__edgelabel-renderer {
+  z-index: 6;
+}
+
 .oq-flowchart-canvas .react-flow__handle {
   cursor: crosshair;
   transition: background-color 150ms ease;

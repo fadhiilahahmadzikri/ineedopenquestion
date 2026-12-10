@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/shared/ui/tooltip';
 import { buildStarterJsonTemplate } from '../model/json-template';
 import { InterviewActionsMenu } from './InterviewActionsMenu';
 import { InterviewBuilderForm } from './InterviewBuilderForm';
+import { InterviewDestinationsSection } from './InterviewDestinationsSection';
 import { InterviewFlowchartCoordinator } from './InterviewFlowchartCoordinator';
 import { InterviewStepperTabs } from './InterviewStepperTabs';
 
@@ -271,10 +272,14 @@ p_ai --> [*]
     fireEvent.change(positiveArrowInput, { target: { value: '#8b5cf6' } });
     expect(screen.getByText('#8b5cf6')).toBeInTheDocument();
 
-    // Trigger Flow It sequential simulation from Start node Play button
+    // Trigger Flow It sequential simulation on silent starter template: top-right audio spectrum drawer stays closed
     await user.click(screen.getByRole('button', { name: 'Putar simulasi alur (Flow It)' }));
-    expect(await screen.findByRole('region', { name: /Pertanyaan #1/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Hentikan simulasi alur' }));
+    const stopFlowBtn = await screen.findByRole('button', {
+      name: 'Hentikan simulasi alur (Flow It)',
+    });
+    expect(screen.queryByRole('region', { name: /Pertanyaan #1/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Memutar audio pertanyaan/i)).not.toBeInTheDocument();
+    await user.click(stopFlowBtn);
 
     // Save buffered edits to form and verify dirty counter updates on InterviewBuilderForm
     await user.click(flowchartSaveBtn);
@@ -418,6 +423,63 @@ p_ai --> [*]
       expect(within(createSnack).getByRole('button', { name: 'Terbitkan' })).toBeInTheDocument();
       expect(document.querySelector('[data-slot="builder-mobile-dock"]')).toBeNull();
     });
+  });
+
+  it('renders real platform logos for Discord, Telegram, Google Drive, and generic webhook destinations', () => {
+    const { container } = render(
+      <InterviewDestinationsSection
+        availableDestinations={[
+          {
+            id: 'dest-1',
+            name: 'Channel Riset',
+            platform: 'discord_webhook',
+            maskedTarget: 'https://discord.com/api/webhooks/***',
+            isEnabled: true,
+          },
+          {
+            id: 'dest-2',
+            name: 'Bot Klinik',
+            platform: 'telegram_bot',
+            maskedTarget: '@klinik_bot',
+            isEnabled: true,
+          },
+          {
+            id: 'dest-3',
+            name: 'Drive Arsip',
+            platform: 'google_drive',
+            maskedTarget: 'Folder Riset 2026',
+            isEnabled: true,
+          },
+          {
+            id: 'dest-4',
+            name: 'Webhook Internal',
+            platform: 'generic_webhook',
+            maskedTarget: 'https://api.example.com/hook',
+            isEnabled: true,
+          },
+        ]}
+        linkedDestinationIds={['dest-1']}
+        onToggleDestination={vi.fn()}
+      />,
+    );
+
+    const discordLogo = container.querySelector(
+      '[data-slot="archive-platform-logo"][data-platform="discord_webhook"]',
+    );
+    const telegramLogo = container.querySelector(
+      '[data-slot="archive-platform-logo"][data-platform="telegram_bot"]',
+    );
+    const driveLogo = container.querySelector(
+      '[data-slot="archive-platform-logo"][data-platform="google_drive"]',
+    );
+    const genericLogo = container.querySelector(
+      '[data-slot="archive-platform-logo"][data-platform="generic_webhook"]',
+    );
+
+    expect(discordLogo?.querySelector('img')).toHaveAttribute('src', '/brands/discord.svg');
+    expect(telegramLogo?.querySelector('img')).toHaveAttribute('src', '/brands/telegram.svg');
+    expect(driveLogo?.querySelector('img')).toHaveAttribute('src', '/brands/gdrive.svg');
+    expect(genericLogo?.querySelector('svg')).not.toBeNull();
   });
 });
 
