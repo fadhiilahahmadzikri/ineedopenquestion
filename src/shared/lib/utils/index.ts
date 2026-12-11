@@ -1,4 +1,41 @@
 export { cn } from 'cn';
+import { COUNTER_BADGE_LIMITS } from '@/shared/config';
+
+export interface CounterBadgeSummary {
+  count: number;
+  displayCount: string | null;
+  maxCount: number;
+  isCapped: boolean;
+}
+
+/**
+ * Formats a non-negative integer into WhatsApp-style capped counter metadata (`1`..`99`, `99+`).
+ * Returns `displayCount: null` when the count is zero or invalid.
+ */
+export function formatCounterBadge(
+  count: number,
+  maxCount: number = COUNTER_BADGE_LIMITS.DEFAULT_MAX_COUNT,
+): CounterBadgeSummary {
+  const safeMax = Number.isFinite(maxCount)
+    ? Math.max(1, Math.floor(maxCount))
+    : COUNTER_BADGE_LIMITS.DEFAULT_MAX_COUNT;
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  if (safeCount <= 0) {
+    return {
+      count: 0,
+      displayCount: null,
+      maxCount: safeMax,
+      isCapped: false,
+    };
+  }
+  const isCapped = safeCount > safeMax;
+  return {
+    count: safeCount,
+    displayCount: isCapped ? `${safeMax}+` : String(safeCount),
+    maxCount: safeMax,
+    isCapped,
+  };
+}
 
 export function formatDurationMmSs(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));

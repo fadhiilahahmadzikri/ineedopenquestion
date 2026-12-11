@@ -3,10 +3,18 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircleIcon, SearchIcon, XIcon } from 'lucide-react';
+import {
+  AlertCircleIcon,
+  BanIcon,
+  CheckSquareIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  XIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import type { WorkspaceBasicInfo } from '@/entities/workspace';
 import {
+  bulkRevokeInterviewSharesClient,
   resendInterviewShareClient,
   revokeInterviewShareClient,
   type SentInvitationListItem,
@@ -15,6 +23,7 @@ import {
 import { ApiHttpError } from '@/shared/api';
 import { INTERVIEW_SHARE_STATUSES, PAGE_ROUTES } from '@/shared/config';
 import { formatShareStatusLabel } from '@/shared/i18n';
+import { useIsMobile } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
 import { Button, buttonVariants } from '@/shared/ui/button';
@@ -29,7 +38,9 @@ import {
 } from '@/shared/ui/empty';
 import { Facet, type FacetGroup } from '@/shared/ui/facet';
 import { Input } from '@/shared/ui/input';
+import { SnackBar, SnackBarAction, SnackBarDivider } from '@/shared/ui/snack-bar';
 import { TableCard } from '@/shared/ui/table';
+import { BulkSelectionTopper } from '@/shared/ui/topper';
 import { AdminSentInvitationsTable } from './AdminSentInvitationsTable';
 
 interface AdminSentInvitationsViewProps {
@@ -57,10 +68,15 @@ export function AdminSentInvitationsView({
   const router = useRouter();
   const pathname = usePathname() ?? PAGE_ROUTES.ADMIN_INVITATIONS;
   const searchParams = useSearchParams();
+  const isMobile = useIsMobile();
   const [queryText, setQueryText] = useState(initialFilters.query ?? '');
   const [resendingShareId, setResendingShareId] = useState<string | null>(null);
-  const [revokingShareId, setRevokingShareId] = useState<string | null>(null);
-  const [pendingRevoke, setPendingRevoke] = useState<SentInvitationListItem | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  const [localSelectionMode, setLocalSelectionMode] = useState(false);
+  const [selectedShareIds, setSelectedShareIds] = useState<string[]>([]);
+  const [pendingRevokeTargets, setPendingRevokeTargets] = useState<
+    SentInvitationListItem[] | null
+  >(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   function pushParams(updates: Record<string, string | null>) {
@@ -121,21 +137,106 @@ export function AdminSentInvitationsView({
     }
   }
 
+  const mutableItems = useMemo(
+    () => overview.items.filter((item) => item.status !== 'revoked'),
+    [overview.items],
+  );
+  const mutableIdSet = useMemo(
+    () => new Set(mutableItems.map((item) => item.shareId)),
+    [mutableItems],
+  );
+  const activeSelectedIds = useMemo(
+    () => selectedShareIds.filter((id) => mutableIdSet.has(id)),
+    [mutableIdSet, selectedShareIds],
+  );
+  const activeSelectedSet = useMemo(() => new Set(activeSelectedIds), [activeSelectedIds]);
+  const selectionMode = (localSelectionMode || activeSelectedIds.length > 0) && mutableItems.length > 0;
+  const allMutableSelected =
+    mutableItems.length > 0 && mutableItems.every((item) => activeSelectedSet.has(item.shareId));
+  const selectedMutableItems = useMemo(
+    () => mutableItems.filter((item) => activeSelectedSet.has(item.shareId)),
+    [activeSelectedSet, mutableItems],
+  );
+
+  function enterSelectionWithId(shareId: string) {
+    if (!mutableIdSet.has(shareId)) return;
+    setLocalSelectionMode(true);
+    setSelectedShareIds((prev) => (prev.includes(shareId) ? prev : [...prev, shareId]));
+  }
+
+  function toggleSelectId(shareId: string) {
+    if (!mutableIdSet.has(shareId)) return;
+    setSelectedShareIds((prev) =>
+      prev.includes(shareId) ? prev.filter((id) => id !== shareId) : [...prev, shareId],
+    );
+  }
+
+  function toggleSelectGroup(groupIds: readonly string[]) {
+    const validIds = groupIds.filter((id) => mutableIdSet.has(id));
+    if (validIds.length === 0) return;
+    setLocalSelectionMode(true);
+    setSelectedShareIds((prev) => {
+      const prevSet = new Set(prev);
+      const everyGroupSelected = validIds.every((id) => prevSet.has(id));
+      if (everyGroupSelected) {
+        const removeSet = new Set(validIds);
+        return prev.filter((id) => !removeSet.has(id));
+      }
+      return [...new Set([...prev, ...validIds])];
+    });
+  }
+
+  function toggleSelectAllMutable() {
+    if (allMutableSelected) {
+      setSelectedShareIds([]);
+      return;
+    }
+    setLocalSelectionMode(true);
+    setSelectedShareIds(mutableItems.map((item) => item.shareId));
+  }
+
+  function clearSelection() {
+    setLocalSelectionMode(false);
+    setSelectedShareIds([]);
+  }
+
   async function confirmRevoke() {
-    if (!pendingRevoke) return;
+    if (!pendingRevokeTargets || pendingRevokeTargets.length === 0) return;
     setActionError(null);
-    setRevokingShareId(pendingRevoke.shareId);
+    setRevoking(true);
     try {
-      await revokeInterviewShareClient(pendingRevoke.interviewId, pendingRevoke.shareId);
-      toast.success(`Akses ${pendingRevoke.email} dicabut.`);
-      setPendingRevoke(null);
+      const groupedByInterview = new Map<string, string[]>();
+      for (const item of pendingRevokeTargets) {
+        const bucket = groupedByInterview.get(item.interviewId) ?? [];
+        bucket.push(item.shareId);
+        groupedByInterview.set(item.interviewId, bucket);
+      }
+
+      const results = await Promise.all(
+        Array.from(groupedByInterview.entries()).map(([interviewId, shareIds]) =>
+          shareIds.length === 1
+            ? revokeInterviewShareClient(interviewId, shareIds[0]!)
+            : bulkRevokeInterviewSharesClient(interviewId, shareIds),
+        ),
+      );
+      const totalRevoked = results.reduce((sum, res) => sum + res.revokedCount, 0);
+      const revokedIdSet = new Set(pendingRevokeTargets.map((item) => item.shareId));
+      setSelectedShareIds((prev) => prev.filter((id) => !revokedIdSet.has(id)));
+      setLocalSelectionMode(false);
+
+      if (pendingRevokeTargets.length === 1) {
+        toast.success(`Akses ${pendingRevokeTargets[0]!.email} dicabut.`);
+      } else {
+        toast.success(`${totalRevoked || pendingRevokeTargets.length} akses undangan dicabut.`);
+      }
+      setPendingRevokeTargets(null);
       router.refresh();
     } catch (error) {
       const msg = error instanceof ApiHttpError ? error.message : 'Gagal mencabut akses undangan.';
       setActionError(msg);
       toast.error(msg);
     } finally {
-      setRevokingShareId(null);
+      setRevoking(false);
     }
   }
 
@@ -208,7 +309,7 @@ export function AdminSentInvitationsView({
   const currentSearchParams = new URLSearchParams(searchParams?.toString() ?? '');
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn('flex flex-col gap-4', isMobile && 'pb-24')}>
       {actionError ? (
         <Alert variant="destructive">
           <AlertCircleIcon className="size-4" aria-hidden="true" />
@@ -267,6 +368,49 @@ export function AdminSentInvitationsView({
         />
       </div>
 
+      <BulkSelectionTopper
+        open={selectionMode}
+        summaryLabel={`${activeSelectedIds.length} undangan dipilih`}
+        allSelected={allMutableSelected}
+        disabled={revoking}
+        onToggleSelectAll={toggleSelectAllMutable}
+        onCancel={clearSelection}
+        ariaLabel="Tindakan pilihan undangan terkirim"
+      >
+        <Button
+          type="button"
+          variant="destructive"
+          size="default"
+          disabled={activeSelectedIds.length === 0 || revoking}
+          onClick={() => setPendingRevokeTargets(selectedMutableItems)}
+          className="h-10 w-full justify-start max-md:h-11"
+        >
+          <BanIcon data-icon="inline-start" aria-hidden="true" />
+          Cabut Akses ({activeSelectedIds.length})
+        </Button>
+      </BulkSelectionTopper>
+
+      {isMobile ? (
+        <SnackBar visibility="mobile" aria-label="Tindakan undangan terkirim">
+          <SnackBarAction
+            variant="secondary"
+            onClick={() => router.refresh()}
+            aria-label="Muat ulang daftar undangan"
+          >
+            <RefreshCwIcon aria-hidden="true" />
+          </SnackBarAction>
+          {!selectionMode && mutableItems.length > 0 ? (
+            <>
+              <SnackBarDivider />
+              <SnackBarAction variant="primary" fill onClick={toggleSelectAllMutable}>
+                <CheckSquareIcon aria-hidden="true" />
+                <span>Pilih Semua</span>
+              </SnackBarAction>
+            </>
+          ) : null}
+        </SnackBar>
+      ) : null}
+
       {overview.items.length === 0 ? (
         <TableCard>
           <div className="rounded-xl bg-card ring-1 ring-border/70 shadow-[var(--shadow-clerk-card)]">
@@ -311,26 +455,36 @@ export function AdminSentInvitationsView({
           currentSearchParams={currentSearchParams}
           showTenantColumn={showTenantColumn}
           resendingShareId={resendingShareId}
+          selectionMode={selectionMode}
+          selectedIds={activeSelectedSet}
+          onEnterSelectionMode={enterSelectionWithId}
+          onToggleSelect={toggleSelectId}
+          onToggleSelectGroup={toggleSelectGroup}
           onResend={(item) => handleResend(item)}
-          onRequestRevoke={(item) => setPendingRevoke(item)}
+          onRequestRevoke={(item) => setPendingRevokeTargets([item])}
         />
       )}
 
       <ConfirmActionDialog
-        open={pendingRevoke !== null}
+        open={pendingRevokeTargets !== null && pendingRevokeTargets.length > 0}
         onOpenChange={(open) => {
-          if (!open) setPendingRevoke(null);
+          if (revoking) return;
+          if (!open) setPendingRevokeTargets(null);
         }}
-        title="Cabut akses undangan?"
+        title={
+          pendingRevokeTargets?.length === 1
+            ? 'Cabut akses undangan?'
+            : `Cabut akses ${pendingRevokeTargets?.length ?? 0} undangan?`
+        }
         description={
-          pendingRevoke
-            ? `Penerima ${pendingRevoke.email} tidak lagi dapat membuka wawancara "${pendingRevoke.interviewTitle}" menggunakan undangan ini.`
-            : undefined
+          pendingRevokeTargets?.length === 1
+            ? `Penerima ${pendingRevokeTargets[0]!.email} tidak lagi dapat membuka wawancara "${pendingRevokeTargets[0]!.interviewTitle}" menggunakan undangan ini.`
+            : `Sebanyak ${pendingRevokeTargets?.length ?? 0} penerima terpilih tidak lagi dapat membuka wawancara terkait menggunakan undangan ini.`
         }
         confirmLabel="Ya, Cabut Akses"
         pendingLabel="Mencabut akses..."
         variant="destructive"
-        pending={revokingShareId !== null}
+        pending={revoking}
         onConfirm={confirmRevoke}
       />
     </div>

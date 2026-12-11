@@ -7,3 +7,7 @@ export {
   useOptionalFlowchartCoordinator,
 } from './ui/InterviewFlowchartCoordinator';
 export { InterviewRowActions } from './ui/InterviewRowActions';
+export {
+  archivedInterviewsCountQueryKeys,
+  useArchivedInterviewsCountQuery,
+} from './model/use-archived-interviews-count-query';

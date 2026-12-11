@@ -7,7 +7,12 @@ import {
 } from '@/entities/interview/server';
 import { listWorkspacesBasic, listWorkspacesWithStats } from '@/entities/workspace/server';
 import { requireAdminServer, resolveAdminReadTenantScope } from '@/features/admin-auth/server';
-import { INTERVIEW_VISIBILITIES, PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
+import {
+  COUNTER_BADGE_LIMITS,
+  INTERVIEW_VISIBILITIES,
+  PAGE_ROUTES,
+  type InterviewVisibility,
+} from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { cn } from '@/shared/lib/utils';
 import { buttonVariants } from '@/shared/ui/button';
@@ -71,7 +76,9 @@ export async function AdminInterviewsPage({
   if (admin.isMasterAdmin && !rawTenantId && !showingArchived) {
     const [workspacesWithStats, archivedCount] = await Promise.all([
       listWorkspacesWithStats(),
-      countArchivedInterviewsForAdmin(undefined),
+      countArchivedInterviewsForAdmin(undefined, {
+        maxCount: COUNTER_BADGE_LIMITS.DEFAULT_MAX_COUNT,
+      }),
     ]);
     return (
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
@@ -85,6 +92,7 @@ export async function AdminInterviewsPage({
           <div className="flex shrink-0 items-center">
             <AdminInterviewsActionsMenu
               archivedCount={archivedCount}
+              archivedTenantScope="all"
               archivedHref={buildInterviewsHref('all', { status: 'archived' })}
             />
           </div>
@@ -109,7 +117,9 @@ export async function AdminInterviewsPage({
       excludeArchived: !showingArchived && !status,
       visibility,
     }),
-    countArchivedInterviewsForAdmin(readTenantId),
+    countArchivedInterviewsForAdmin(readTenantId, {
+      maxCount: COUNTER_BADGE_LIMITS.DEFAULT_MAX_COUNT,
+    }),
     admin.isMasterAdmin ? listWorkspacesBasic() : Promise.resolve(undefined),
   ]);
 
@@ -172,6 +182,7 @@ export async function AdminInterviewsPage({
         />
         <AdminInterviewsActionsMenu
           archivedCount={archivedCount}
+          archivedTenantScope={tenantParam ?? admin.tenantId}
           archivedHref={archivedHref}
           showingArchived={showingArchived}
           backToActiveHref={activeListHref}

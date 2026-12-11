@@ -213,11 +213,27 @@ export async function listInterviewsForAdmin(
   });
 }
 
-export async function countArchivedInterviewsForAdmin(tenantId?: string): Promise<number> {
+export async function countArchivedInterviewsForAdmin(
+  tenantId?: string,
+  options?: { maxCount?: number },
+): Promise<number> {
   const db = getDb();
   const conds = [eq(interviews.status, 'archived')];
   if (tenantId) {
     conds.push(eq(interviews.tenantId, tenantId));
+  }
+  if (options?.maxCount !== undefined && Number.isFinite(options.maxCount)) {
+    const boundedLimit = Math.max(1, Math.floor(options.maxCount)) + 1;
+    const boundedRows = db
+      .select({ one: sql<number>`1` })
+      .from(interviews)
+      .where(and(...conds))
+      .limit(boundedLimit)
+      .as('archived_interviews_bounded');
+    const [boundedRow] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(boundedRows);
+    return boundedRow?.total ?? 0;
   }
   const [row] = await db
     .select({ total: sql<number>`count(*)::int` })

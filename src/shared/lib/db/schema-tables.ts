@@ -77,6 +77,9 @@ export const interviews = pgTable(
       table.visibility,
       table.updatedAt,
     ),
+    index('interviews_archived_tenant_idx')
+      .on(table.tenantId)
+      .where(sql`${table.status} = 'archived'`),
     check('interviews_slug_format_chk', sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
   ],
 );

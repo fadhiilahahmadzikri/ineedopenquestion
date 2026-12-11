@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import { getInterviewAccessTargetById } from '@/entities/interview/server';
 import { normalizeEmailAddress } from '@/shared/auth';
 import {
@@ -235,7 +235,13 @@ export async function listSentInvitationsForAdminUseCase(
           .innerJoin(interviews, eq(interviewShares.interviewId, interviews.id))
           .innerJoin(workspaces, eq(interviewShares.tenantId, workspaces.id))
           .where(whereClause)
-          .orderBy(desc(interviewShares.invitedAt), desc(interviewShares.createdAt), desc(interviewShares.id))
+          .orderBy(
+            asc(interviews.title),
+            asc(interviews.id),
+            desc(interviewShares.invitedAt),
+            desc(interviewShares.createdAt),
+            desc(interviewShares.id),
+          )
           .limit(pageSize)
           .offset(offset);
 

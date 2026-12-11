@@ -427,7 +427,7 @@ export function InterviewBuilderForm({
                 {sidebarTopSlot}
               </div>
             ) : (
-              <div aria-hidden="true" className="hidden lg:mb-2 lg:block lg:h-14" />
+              <div className="hidden lg:block lg:pt-2" />
             )}
             <InterviewBuilderSidebarAside
               onOpenJsonModal={() => setJsonModalOpen(true)}

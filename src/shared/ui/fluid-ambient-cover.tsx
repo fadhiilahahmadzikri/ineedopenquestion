@@ -7,11 +7,13 @@ import {
   FluidWaveRenderer,
   computeFluidCanvasSize,
   type FluidPointerState,
+  type FluidWaveTone,
 } from '@/shared/lib/voice';
 
 interface FluidAmbientCoverProps {
   audioSource?: AmbientAudioSource | null;
   interactive?: boolean;
+  tone?: FluidWaveTone;
   onTogglePlay?: () => void;
   ariaLabel?: string;
   overlayLabel?: string;
@@ -25,6 +27,7 @@ const IDLE_FRAME_INTERVAL_MS = 50;
 export function FluidAmbientCover({
   audioSource,
   interactive = false,
+  tone = 'cobalt',
   onTogglePlay,
   ariaLabel = 'Kendalikan pemutaran audio',
   overlayLabel,
@@ -34,12 +37,14 @@ export function FluidAmbientCover({
   const pointerRef = useRef<FluidPointerState>({ x: 0.5, active: false });
   const pulseRef = useRef(0);
   const sourceRef = useRef<AmbientAudioSource>(audioSource ?? DEFAULT_IDLE_SOURCE);
+  const toneRef = useRef<FluidWaveTone>(tone);
   const wakeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     sourceRef.current = audioSource ?? DEFAULT_IDLE_SOURCE;
+    toneRef.current = tone;
     wakeRef.current?.();
-  }, [audioSource]);
+  }, [audioSource, tone]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,6 +74,7 @@ export function FluidAmbientCover({
 
       renderer.renderFrame(ctx, bufferW, bufferH, dt, t, sourceRef.current, {
         withBackdrop: true,
+        tone: toneRef.current,
         baseLiftRatio: 0.22,
         crestScale: 1.25,
         pointer: pointerRef.current,
@@ -189,12 +195,23 @@ export function FluidAmbientCover({
     wakeRef.current?.();
   };
 
+  const backdropBgClass = tone === 'obsidian' ? 'bg-[#090b10]' : 'bg-[#1A2EE8]';
+  const labelShadowClass =
+    tone === 'obsidian'
+      ? 'drop-shadow-[0_2px_16px_rgba(0,0,0,0.7)]'
+      : 'drop-shadow-[0_2px_16px_rgba(10,20,96,0.45)]';
+
   const overlayNode = overlayLabel ? (
     <span
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
     >
-      <span className="font-sans text-5xl font-bold tracking-tighter text-white/90 tabular-nums drop-shadow-[0_2px_16px_rgba(10,20,96,0.45)] sm:text-6xl">
+      <span
+        className={cn(
+          'font-sans text-5xl font-bold tracking-tighter text-white/90 tabular-nums sm:text-6xl',
+          labelShadowClass,
+        )}
+      >
         {overlayLabel}
       </span>
     </span>
@@ -204,7 +221,8 @@ export function FluidAmbientCover({
     return (
       <div
         aria-hidden="true"
-        className={cn('relative shrink-0 overflow-hidden rounded-xl bg-[#1A2EE8]', className)}
+        data-tone={tone}
+        className={cn('relative shrink-0 overflow-hidden rounded-xl', backdropBgClass, className)}
       >
         <canvas ref={canvasRef} className="block size-full" />
         {overlayNode}
@@ -215,6 +233,7 @@ export function FluidAmbientCover({
   return (
     <button
       type="button"
+      data-tone={tone}
       aria-label={ariaLabel}
       onClick={() => {
         pulseRef.current = 1;
@@ -232,7 +251,8 @@ export function FluidAmbientCover({
         pointerRef.current = { x: 0.5, active: false };
       }}
       className={cn(
-        'relative shrink-0 cursor-pointer overflow-hidden rounded-xl bg-[#1A2EE8] select-none outline-none focus-visible:ring-3 focus-visible:ring-ring',
+        'relative shrink-0 cursor-pointer overflow-hidden rounded-xl select-none outline-none focus-visible:ring-3 focus-visible:ring-ring',
+        backdropBgClass,
         className,
       )}
     >

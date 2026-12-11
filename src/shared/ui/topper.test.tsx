@@ -73,11 +73,14 @@ describe('Topper master primitive', () => {
 
     const footerActions = document.querySelector('[data-slot="bulk-selection-actions"]')!;
     expect(footerActions).toBeInTheDocument();
+    expect(footerActions).toHaveClass('flex', 'flex-col');
     expect(footerActions).toContainElement(screen.getByRole('button', { name: 'Ubah ke Nonaktif' }));
     const selectAllBtn = screen.getByRole('button', { name: 'Pilih Semua' });
     const cancelBtn = screen.getByRole('button', { name: 'Batalkan' });
     expect(footerActions).toContainElement(selectAllBtn);
     expect(footerActions).toContainElement(cancelBtn);
+    const renderedButtons = Array.from(footerActions.querySelectorAll('button'));
+    expect(renderedButtons[renderedButtons.length - 1]).toBe(cancelBtn);
 
     await user.click(selectAllBtn);
     expect(onToggleSelectAll).toHaveBeenCalledTimes(1);

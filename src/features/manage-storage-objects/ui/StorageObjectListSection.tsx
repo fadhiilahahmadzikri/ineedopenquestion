@@ -28,6 +28,8 @@ import { ShimmerImage } from '@/shared/ui/shimmer-image';
 import { TableSkeleton } from '@/shared/ui/table-skeleton';
 import {
   Table,
+  TableActionsCell,
+  TableActionsHead,
   TableBody,
   TableCard,
   TableCell,
@@ -178,7 +180,9 @@ export function StorageObjectListSection({
                 <TableHead className="w-24">Jenis</TableHead>
                 <TableHead className="w-24">Ukuran</TableHead>
                 <TableHead className="w-36">Diubah</TableHead>
-                <TableHead className="w-36 text-right">Aksi</TableHead>
+                <TableActionsHead>
+                  <span>Aksi</span>
+                </TableActionsHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -239,7 +243,7 @@ export function StorageObjectListSection({
                     <TableCell className="text-xs whitespace-nowrap tabular-nums text-muted-foreground">
                       {new Date(item.lastModifiedAt).toLocaleString('id-ID')}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableActionsCell>
                       <div className="flex items-center justify-end gap-1">
                         <Button
                           type="button"
@@ -282,7 +286,7 @@ export function StorageObjectListSection({
                           <Trash2Icon className="size-3.5" aria-hidden="true" />
                         </Button>
                       </div>
-                    </TableCell>
+                    </TableActionsCell>
                   </TableRow>
                 );
               })}

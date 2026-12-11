@@ -77,12 +77,29 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     await user.type(screen.getByLabelText('Tautan (URL)'), 'https://github.com/amanah');
     await user.click(screen.getByRole('button', { name: 'Tambahkan Tautan' }));
 
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole('heading', { name: /Tambahkan tautan "GitHub"\?/i }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ya, Tambahkan' }));
+
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledWith({
         title: 'GitHub',
         url: 'https://github.com/amanah',
         sortOrder: 1,
       });
+    });
+
+    const toggleSwitch = screen.getByRole('switch', { name: 'Aktifkan atau matikan Instagram Resmi' });
+    await user.click(toggleSwitch);
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole('heading', { name: /Sembunyikan tautan "Instagram Resmi"\?/i }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ya, Sembunyikan' }));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(INITIAL_ITEM.id, { isEnabled: false });
     });
 
     const moreTrigger = screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' });
@@ -100,7 +117,7 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     });
   });
 
-  it('reorders via drag handle, disables row controls and displays a spinner while reorder request is pending', async () => {
+  it('prompts ConfirmActionDialog after drag reorder and only persists with spinner once confirmed', async () => {
     const user = userEvent.setup();
     const resolvers: Array<(val: SocialLinkRecord) => void> = [];
     updateSpy.mockImplementation(
@@ -149,14 +166,44 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     dragHandle.focus();
     await user.keyboard(' {ArrowDown} ');
 
+    // Must ask confirmation first before calling API or activating row spinner
+    expect(
+      await screen.findByRole('heading', { name: 'Simpan perubahan urutan tautan?' }),
+    ).toBeInTheDocument();
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    // Cancel must abort without saving
+    await user.click(screen.getByRole('button', { name: 'Batal' }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('heading', { name: 'Simpan perubahan urutan tautan?' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    // Drag again and approve
+    dragHandle.focus();
+    await user.keyboard(' {ArrowDown} ');
+    expect(
+      await screen.findByRole('heading', { name: 'Simpan perubahan urutan tautan?' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Simpan Urutan' }));
+
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledWith(secondItem.id, { sortOrder: 0 });
       expect(updateSpy).toHaveBeenCalledWith(INITIAL_ITEM.id, { sortOrder: 1 });
     });
 
-    expect(screen.getByRole('button', { name: 'Geser urutan Instagram Resmi' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Geser urutan GitHub Komunitas' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' })).toBeDisabled();
+    expect(
+      container.querySelector('button[aria-label="Geser urutan Instagram Resmi"]'),
+    ).toBeDisabled();
+    expect(
+      container.querySelector('button[aria-label="Geser urutan GitHub Komunitas"]'),
+    ).toBeDisabled();
+    expect(
+      container.querySelector('button[aria-label="Menu tautan Instagram Resmi"]'),
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Menyimpan urutan/i })).toBeDisabled();
     expect(container.querySelector('[role="status"]')).not.toBeNull();
 
     for (const resolve of resolvers) {

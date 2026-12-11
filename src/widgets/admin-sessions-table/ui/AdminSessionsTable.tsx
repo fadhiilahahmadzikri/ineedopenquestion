@@ -14,17 +14,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/shared/ui/empty';
-import { HoldDistortionTableStage } from '@/shared/ui/hold-distortion';
+import { HoldDistortionTableRow, HoldDistortionTableStage } from '@/shared/ui/hold-distortion';
 import { DataTablePagination } from '@/shared/ui/pagination';
 import {
   Table,
+  TableActionsCell,
+  TableActionsHead,
   TableBody,
   TableCard,
   TableCell,
   TableHead,
   TableHeader,
 } from '@/shared/ui/table';
-import { SessionTableRow } from './SessionTableRow';
 import {
   buildSessionTableColumns,
   sessionTableFeatures,
@@ -207,6 +208,16 @@ export function AdminSessionsTable({
                     colId === 'startedTime'
                       ? 'hidden sm:table-cell'
                       : '';
+                  if (isActions) {
+                    return (
+                      <TableActionsHead
+                        key={header.id}
+                        forceVisible={selectionMode}
+                      >
+                        {header.isPlaceholder ? null : <table.FlexRender header={header} />}
+                      </TableActionsHead>
+                    );
+                  }
                   return (
                     <TableHead
                       key={header.id}
@@ -214,7 +225,6 @@ export function AdminSessionsTable({
                       className={cn(
                         isSelect ? 'w-10 pr-0 pl-4 sm:pl-5' : 'px-4 sm:px-5',
                         hiddenMobile,
-                        isActions && 'sticky right-0 z-10 bg-surface-tray text-right',
                       )}
                     >
                       {header.isPlaceholder ? null : canSort ? (
@@ -237,9 +247,9 @@ export function AdminSessionsTable({
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows.map((row) => (
-              <SessionTableRow
+              <HoldDistortionTableRow
                 key={row.id}
-                sessionId={row.original.id}
+                rowId={row.original.id}
                 selectionMode={selectionMode}
                 isSelected={selectedIds?.has(row.original.id) ?? false}
                 longPressEnabled={Boolean(onEnterSelectionMode)}
@@ -257,6 +267,13 @@ export function AdminSessionsTable({
                     colId === 'startedTime'
                       ? 'hidden sm:table-cell'
                       : '';
+                  if (isActions) {
+                    return (
+                      <TableActionsCell key={cell.id}>
+                        <table.FlexRender cell={cell} />
+                      </TableActionsCell>
+                    );
+                  }
                   return (
                     <TableCell
                       key={cell.id}
@@ -269,15 +286,13 @@ export function AdminSessionsTable({
                           colId === 'startedTime'
                           ? 'whitespace-nowrap'
                           : 'whitespace-normal',
-                        isActions &&
-                          'sticky right-0 z-10 bg-card text-right transition-colors group-hover/table-row:bg-surface-row-hover',
                       )}
                     >
                       <table.FlexRender cell={cell} />
                     </TableCell>
                   );
                 })}
-              </SessionTableRow>
+              </HoldDistortionTableRow>
             ))}
           </TableBody>
         </Table>

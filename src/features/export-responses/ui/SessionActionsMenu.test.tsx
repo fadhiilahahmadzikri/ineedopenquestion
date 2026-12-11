@@ -81,7 +81,10 @@ describe('SessionActionsMenu', () => {
       </TooltipProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Menu aksi sesi' }));
+    const trigger = screen.getByRole('button', { name: 'Menu aksi sesi' });
+    expect(trigger).toHaveClass('size-10', 'max-md:size-11');
+    expect(trigger.className).not.toContain('md:size-9');
+    await user.click(trigger);
 
     expect(
       await screen.findByRole('menuitem', { name: 'Unduh Excel (.xlsx)' }),
@@ -152,7 +155,10 @@ describe('SessionActionsMenu', () => {
       </TooltipProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Menu aksi sesi' }));
+    const trigger = screen.getByRole('button', { name: 'Menu aksi sesi' });
+    expect(trigger).toHaveClass('size-10', 'max-md:size-11');
+    expect(trigger.className).not.toContain('md:size-9');
+    await user.click(trigger);
     await user.click(await screen.findByRole('menuitem', { name: 'Hapus sesi & audio' }));
     await user.click(await screen.findByRole('button', { name: 'Backup & Hapus' }));
 

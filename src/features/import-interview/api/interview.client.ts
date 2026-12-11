@@ -78,3 +78,25 @@ export async function deleteInterviewClient(interviewId: string): Promise<void> 
     method: 'DELETE',
   });
 }
+
+const archivedInterviewsCountResponseSchema = z.object({
+  count: z.number().int().min(0),
+  displayCount: z.string().nullable(),
+  maxCount: z.number().int().min(1),
+  isCapped: z.boolean(),
+});
+
+export type ArchivedInterviewsCountResponse = z.infer<
+  typeof archivedInterviewsCountResponseSchema
+>;
+
+export async function fetchArchivedInterviewsCountClient(
+  tenantId?: string,
+  signal?: AbortSignal,
+): Promise<ArchivedInterviewsCountResponse> {
+  return fetchJson(
+    API_ROUTES.ADMIN_INTERVIEWS_ARCHIVED_COUNT(tenantId),
+    archivedInterviewsCountResponseSchema,
+    { signal },
+  );
+}

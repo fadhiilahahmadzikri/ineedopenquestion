@@ -3,42 +3,50 @@
 import { useRef, type ReactNode } from 'react';
 import { useLongPress } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
-import { useOptionalHoldDistortionStage } from '@/shared/ui/hold-distortion';
 import { TableRow } from '@/shared/ui/table';
+import { useOptionalHoldDistortionStage } from './HoldDistortionOverlay';
 
-interface SessionTableRowProps {
-  sessionId: string;
+interface HoldDistortionTableRowProps {
+  rowId: string;
   selectionMode: boolean;
+  selectable?: boolean;
   isSelected: boolean;
   longPressEnabled: boolean;
-  onEnterSelectionMode?: (sessionId: string) => void;
-  onToggleSelect?: (sessionId: string) => void;
+  onEnterSelectionMode?: (rowId: string) => void;
+  onToggleSelect?: (rowId: string) => void;
   children: ReactNode;
 }
 
-export function SessionTableRow({
-  sessionId,
+/**
+ * Shared table row supporting tactile long-press distortion waves to enter bulk selection
+ * mode and click-to-toggle selection while active.
+ */
+export function HoldDistortionTableRow({
+  rowId,
   selectionMode,
+  selectable = true,
   isSelected,
   longPressEnabled,
   onEnterSelectionMode,
   onToggleSelect,
   children,
-}: SessionTableRowProps) {
+}: HoldDistortionTableRowProps) {
   const rowRef = useRef<HTMLTableRowElement | null>(null);
   const stageBridge = useOptionalHoldDistortionStage();
+  const canHold = selectable && longPressEnabled && !selectionMode;
   const longPress = useLongPress({
-    disabled: selectionMode || !longPressEnabled,
+    disabled: !canHold,
     targetRef: rowRef,
-    sourceId: sessionId,
+    sourceId: rowId,
     stageBridge,
-    onLongPress: () => onEnterSelectionMode?.(sessionId),
+    onLongPress: () => onEnterSelectionMode?.(rowId),
   });
 
   return (
     <TableRow
       ref={rowRef}
       data-selected={isSelected || undefined}
+      data-state={isSelected ? 'selected' : undefined}
       onPointerDown={longPress.onPointerDown}
       onPointerMove={longPress.onPointerMove}
       onPointerUp={longPress.onPointerUp}
@@ -51,14 +59,14 @@ export function SessionTableRow({
         }
       }}
       onClick={() => {
-        if (selectionMode) {
-          onToggleSelect?.(sessionId);
+        if (selectionMode && selectable) {
+          onToggleSelect?.(rowId);
         }
       }}
       className={cn(
-        'hold-distortion-target',
-        longPressEnabled && !selectionMode && 'select-none',
-        selectionMode && 'cursor-pointer select-none',
+        selectable && 'hold-distortion-target',
+        canHold && 'select-none',
+        selectionMode && selectable && 'cursor-pointer select-none',
         isSelected && 'bg-primary/[0.06]',
       )}
     >

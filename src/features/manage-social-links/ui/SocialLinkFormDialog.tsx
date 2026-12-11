@@ -19,6 +19,7 @@ import {
 } from '@/shared/model';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   Dialog,
   DialogContent,
@@ -67,6 +68,7 @@ export function SocialLinkFormDialog({
     values as unknown as Record<string, unknown>,
   );
   const [selectedTemplate, setSelectedTemplate] = useState<SocialPlatformTemplate | null>(null);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -94,11 +96,14 @@ export function SocialLinkFormDialog({
     }));
   }
 
-  async function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const checked = validation.submit(normalizedValues);
     if (!checked.ok) return;
+    setConfirmSaveOpen(true);
+  }
 
+  async function handleConfirmSave() {
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -109,6 +114,7 @@ export function SocialLinkFormDialog({
           subtitle: cleanSubtitle ? cleanSubtitle : null,
           url: values.url.trim(),
         });
+        setConfirmSaveOpen(false);
         onOpenChange(false);
         await onSaved(`Tautan "${values.title.trim()}" diperbarui.`);
       } else {
@@ -118,10 +124,12 @@ export function SocialLinkFormDialog({
           url: values.url.trim(),
           sortOrder: nextSortOrder,
         });
+        setConfirmSaveOpen(false);
         onOpenChange(false);
         await onSaved(`Tautan "${values.title.trim()}" ditambahkan.`);
       }
     } catch (error) {
+      setConfirmSaveOpen(false);
       setSubmitError(
         error instanceof ApiHttpError ? error.message : 'Gagal menyimpan link sosial media.',
       );
@@ -135,6 +143,7 @@ export function SocialLinkFormDialog({
   const urlError = validation.getError('url');
 
   return (
+    <>
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
@@ -258,5 +267,28 @@ export function SocialLinkFormDialog({
         </form>
       </DialogContent>
     </Dialog>
+
+    <ConfirmActionDialog
+      open={confirmSaveOpen}
+      onOpenChange={(nextOpen) => {
+        if (submitting) return;
+        setConfirmSaveOpen(nextOpen);
+      }}
+      title={
+        editingItem
+          ? `Simpan perubahan tautan "${values.title.trim()}"?`
+          : `Tambahkan tautan "${values.title.trim()}"?`
+      }
+      description={
+        editingItem
+          ? 'Perubahan tautan akan langsung tampil di halaman selesai wawancara yang aktif.'
+          : 'Tautan sosial media baru akan langsung disimpan dan ditampilkan di halaman selesai.'
+      }
+      confirmLabel={editingItem ? 'Ya, Simpan' : 'Ya, Tambahkan'}
+      pendingLabel="Menyimpan..."
+      pending={submitting}
+      onConfirm={handleConfirmSave}
+    />
+  </>
   );
 }

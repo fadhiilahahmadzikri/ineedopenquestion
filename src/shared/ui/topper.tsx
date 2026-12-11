@@ -251,7 +251,7 @@ export function BulkSelectionTopper({
 
           <div
             data-slot="bulk-selection-actions"
-            className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end"
+            className="flex flex-col gap-1.5"
           >
             {children}
             {onToggleSelectAll ? (
@@ -261,7 +261,7 @@ export function BulkSelectionTopper({
                 size="default"
                 disabled={disabled}
                 onClick={onToggleSelectAll}
-                className="h-10 w-full max-md:h-11 sm:w-auto"
+                className="h-10 w-full justify-start max-md:h-11"
               >
                 <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
                 {allSelected ? clearAllLabel : selectAllLabel}
@@ -273,7 +273,7 @@ export function BulkSelectionTopper({
               size="default"
               disabled={disabled}
               onClick={onCancel}
-              className="h-10 w-full max-md:h-11 sm:w-auto"
+              className="mt-0.5 h-10 w-full justify-center border-t border-border/50 pt-1 max-md:h-11"
             >
               {cancelLabel}
             </Button>

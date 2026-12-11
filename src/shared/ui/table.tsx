@@ -8,7 +8,7 @@ function TableCard({ className, ...props }: React.ComponentProps<"section">) {
     <section
       data-slot="table-card"
       className={cn(
-        "relative isolate flex flex-col overflow-hidden rounded-2xl bg-surface-tray p-1 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] [--section-tray-inset:0.25rem] [--section-card-px:1rem] sm:[--section-card-px:1.25rem] [--table-cell-px:1rem] sm:[--table-cell-px:1.25rem] [--table-cell-py:0.625rem]",
+        "group/table relative isolate flex flex-col overflow-hidden rounded-2xl bg-surface-tray p-1 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)] [--section-tray-inset:0.25rem] [--section-card-px:1rem] sm:[--section-card-px:1.25rem] [--table-cell-px:1rem] sm:[--table-cell-px:1.25rem] [--table-cell-py:0.625rem]",
         className
       )}
       {...props}
@@ -132,8 +132,99 @@ function TableCaption({
   )
 }
 
+interface TableActionsHeadProps extends React.ComponentProps<"th"> {
+  forceVisible?: boolean;
+}
+
+/**
+ * Right-wall sliding table header rail: stays hidden past the right boundary at rest and
+ * slides in right-to-left on table hover, keyboard focus, active selection, or touch screens.
+ */
+function TableActionsHead({
+  className,
+  children,
+  forceVisible = false,
+  ...props
+}: TableActionsHeadProps) {
+  return (
+    <th
+      scope="col"
+      data-slot="table-actions-head"
+      data-force-visible={forceVisible ? "true" : undefined}
+      className={cn(
+        "sticky right-0 z-20 h-9 w-3 min-w-3 p-0 text-right align-middle text-xs font-medium tracking-tight whitespace-nowrap text-foreground/75 dark:text-muted-foreground",
+        className
+      )}
+      {...props}
+    >
+      <div
+        data-slot="table-actions-clip"
+        className="pointer-events-none absolute inset-y-0 right-0 flex items-center overflow-hidden"
+      >
+        <div
+          data-slot="table-actions-drawer"
+          className={cn(
+            "pointer-events-auto flex items-center justify-end gap-1 rounded-l-lg bg-surface-tray/95 pr-4 pl-3 backdrop-blur-sm transition-[transform,opacity] duration-200 ease-out sm:pr-5",
+            forceVisible
+              ? "translate-x-0 opacity-100"
+              : "translate-x-full opacity-0 group-hover/table:translate-x-0 group-hover/table:opacity-100 group-focus-within/table:translate-x-0 group-focus-within/table:opacity-100 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100",
+          )}
+        >
+          {children}
+        </div>
+      </div>
+    </th>
+  )
+}
+
+interface TableActionsCellProps extends React.ComponentProps<"td"> {
+  forceVisible?: boolean;
+}
+
+/**
+ * Right-wall sliding row action drawer: hides off the right card edge when idle so rows
+ * remain uncluttered and slides right-to-left on row hover, focus-within, open menu, or touch.
+ */
+function TableActionsCell({
+  className,
+  children,
+  forceVisible = false,
+  ...props
+}: TableActionsCellProps) {
+  return (
+    <td
+      data-slot="table-actions-cell"
+      data-force-visible={forceVisible ? "true" : undefined}
+      className={cn(
+        "sticky right-0 z-10 w-3 min-w-3 bg-card p-0 text-right align-middle whitespace-nowrap transition-colors group-hover/table-row:bg-surface-row-hover group-has-aria-expanded/table-row:bg-surface-row-hover",
+        className
+      )}
+      {...props}
+    >
+      <div
+        data-slot="table-actions-clip"
+        className="pointer-events-none absolute inset-y-0 right-0 flex items-center overflow-hidden"
+      >
+        <div
+          data-slot="table-actions-drawer"
+          className={cn(
+            "pointer-events-auto flex items-center justify-end gap-1 rounded-l-xl bg-surface-row-hover/95 py-1 pr-4 pl-3 shadow-[-10px_0_18px_-8px_rgba(0,0,0,0.35)] backdrop-blur-sm transition-[transform,opacity] duration-200 ease-out sm:pr-5",
+            forceVisible
+              ? "translate-x-0 opacity-100"
+              : "translate-x-full opacity-0 group-hover/table-row:translate-x-0 group-hover/table-row:opacity-100 group-focus-within/table-row:translate-x-0 group-focus-within/table-row:opacity-100 group-has-[[aria-expanded=true]]/table-row:translate-x-0 group-has-[[aria-expanded=true]]/table-row:opacity-100 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100",
+          )}
+        >
+          {children}
+        </div>
+      </div>
+    </td>
+  )
+}
+
 export {
   Table,
+  TableActionsCell,
+  TableActionsHead,
   TableCard,
   TableCardFooter,
   TableHeader,

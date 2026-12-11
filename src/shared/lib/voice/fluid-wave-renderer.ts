@@ -16,8 +16,11 @@ export interface FluidPointerState {
   active: boolean;
 }
 
+export type FluidWaveTone = 'cobalt' | 'obsidian';
+
 export interface FluidRenderOptions {
   withBackdrop: boolean;
+  tone?: FluidWaveTone;
   smokeCount?: number;
   disableCpuBlur?: boolean;
   pointer?: FluidPointerState;
@@ -27,6 +30,110 @@ export interface FluidRenderOptions {
   /** Multiplier for vertical crest excursion when waves undulate. */
   crestScale?: number;
 }
+
+interface FluidWavePalette {
+  backdrop: readonly [string, string, string, string];
+  sheenInner: (energy: number) => string;
+  sheenOuter: string;
+  deepVapor: ReadonlyArray<[number, string]>;
+  beam: (alpha: number) => readonly [string, string, string];
+  smokeA: (alpha: number) => readonly [string, string, string];
+  smokeB: (alpha: number) => readonly [string, string, string];
+  backWave: ReadonlyArray<[number, string]>;
+  midWave: ReadonlyArray<[number, string]>;
+  foregroundWave: ReadonlyArray<[number, string]>;
+}
+
+const FLUID_WAVE_PALETTES: Record<FluidWaveTone, FluidWavePalette> = {
+  cobalt: {
+    backdrop: ['#4f63f6', '#2840ec', '#1a2ee8', '#3e7bfa'],
+    sheenInner: (energy) => `rgba(176, 198, 255, ${0.28 + energy * 0.2})`,
+    sheenOuter: 'rgba(26, 46, 232, 0)',
+    deepVapor: [
+      [0.0, 'rgba(94, 114, 255, 0.42)'],
+      [0.35, 'rgba(49, 72, 250, 0.54)'],
+      [0.72, 'rgba(26, 46, 232, 0.46)'],
+      [1.0, 'rgba(16, 28, 128, 0.34)'],
+    ],
+    beam: (alpha) => [
+      `rgba(147, 227, 255, ${alpha * 0.48})`,
+      `rgba(56, 152, 255, ${alpha * 0.24})`,
+      'rgba(26, 46, 232, 0)',
+    ],
+    smokeA: (alpha) => [
+      `rgba(148, 222, 255, ${alpha})`,
+      `rgba(82, 152, 255, ${alpha * 0.42})`,
+      'rgba(38, 83, 245, 0)',
+    ],
+    smokeB: (alpha) => [
+      `rgba(186, 242, 255, ${alpha * 0.85})`,
+      `rgba(98, 177, 255, ${alpha * 0.36})`,
+      'rgba(49, 72, 250, 0)',
+    ],
+    backWave: [
+      [0.0, 'rgba(130, 198, 255, 0.6)'],
+      [0.42, 'rgba(72, 136, 255, 0.56)'],
+      [0.78, 'rgba(38, 83, 245, 0.42)'],
+      [1.0, 'rgba(26, 46, 232, 0.24)'],
+    ],
+    midWave: [
+      [0.0, 'rgba(170, 234, 255, 0.8)'],
+      [0.36, 'rgba(98, 177, 255, 0.7)'],
+      [0.74, 'rgba(38, 83, 245, 0.44)'],
+      [1.0, 'rgba(26, 46, 232, 0.22)'],
+    ],
+    foregroundWave: [
+      [0.0, 'rgba(224, 253, 255, 0.86)'],
+      [0.34, 'rgba(166, 234, 255, 0.64)'],
+      [0.72, 'rgba(66, 144, 255, 0.36)'],
+      [1.0, 'rgba(30, 58, 210, 0.16)'],
+    ],
+  },
+  obsidian: {
+    backdrop: ['#090b10', '#0c1018', '#111827', '#080a0f'],
+    sheenInner: (energy) => `rgba(226, 232, 240, ${0.14 + energy * 0.14})`,
+    sheenOuter: 'rgba(9, 11, 16, 0)',
+    deepVapor: [
+      [0.0, 'rgba(56, 78, 122, 0.28)'],
+      [0.38, 'rgba(24, 34, 56, 0.48)'],
+      [0.74, 'rgba(15, 20, 32, 0.56)'],
+      [1.0, 'rgba(6, 8, 13, 0.68)'],
+    ],
+    beam: (alpha) => [
+      `rgba(226, 234, 248, ${alpha * 0.34})`,
+      `rgba(38, 58, 102, ${alpha * 0.28})`,
+      'rgba(9, 11, 16, 0)',
+    ],
+    smokeA: (alpha) => [
+      `rgba(236, 242, 252, ${alpha * 0.72})`,
+      `rgba(51, 74, 124, ${alpha * 0.36})`,
+      'rgba(10, 14, 22, 0)',
+    ],
+    smokeB: (alpha) => [
+      `rgba(248, 250, 255, ${alpha * 0.65})`,
+      `rgba(71, 85, 115, ${alpha * 0.3})`,
+      'rgba(9, 11, 16, 0)',
+    ],
+    backWave: [
+      [0.0, 'rgba(148, 163, 184, 0.3)'],
+      [0.4, 'rgba(38, 56, 94, 0.42)'],
+      [0.78, 'rgba(17, 24, 39, 0.5)'],
+      [1.0, 'rgba(7, 9, 14, 0.4)'],
+    ],
+    midWave: [
+      [0.0, 'rgba(226, 232, 240, 0.42)'],
+      [0.36, 'rgba(62, 86, 138, 0.38)'],
+      [0.74, 'rgba(20, 28, 46, 0.44)'],
+      [1.0, 'rgba(8, 10, 15, 0.32)'],
+    ],
+    foregroundWave: [
+      [0.0, 'rgba(248, 250, 252, 0.52)'],
+      [0.34, 'rgba(148, 163, 184, 0.28)'],
+      [0.72, 'rgba(28, 42, 74, 0.3)'],
+      [1.0, 'rgba(8, 10, 15, 0.22)'],
+    ],
+  },
+};
 
 /**
  * Computes a proportional low-resolution backing canvas size so soft Gaussian
@@ -182,6 +289,7 @@ export class FluidWaveRenderer {
     const baseLift = Math.max(0, Math.min(0.35, options.baseLiftRatio ?? 0));
     const crestScale = Math.max(0.5, options.crestScale ?? 1);
     const enableBlur = !options.disableCpuBlur;
+    const palette = FLUID_WAVE_PALETTES[options.tone ?? 'cobalt'];
 
     for (let i = 0; i < this.lobeCount; i++) {
       const normX = i / Math.max(1, this.lobeCount - 1);
@@ -235,10 +343,10 @@ export class FluidWaveRenderer {
 
     if (options.withBackdrop) {
       const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-      bgGrad.addColorStop(0.0, '#4f63f6');
-      bgGrad.addColorStop(0.18, '#2840ec');
-      bgGrad.addColorStop(0.54, '#1a2ee8');
-      bgGrad.addColorStop(1.0, '#3e7bfa');
+      bgGrad.addColorStop(0.0, palette.backdrop[0]);
+      bgGrad.addColorStop(0.18, palette.backdrop[1]);
+      bgGrad.addColorStop(0.54, palette.backdrop[2]);
+      bgGrad.addColorStop(1.0, palette.backdrop[3]);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
@@ -250,8 +358,8 @@ export class FluidWaveRenderer {
         height * 0.12,
         width * 0.78,
       );
-      topSheen.addColorStop(0, `rgba(176, 198, 255, ${0.28 + energy * 0.2})`);
-      topSheen.addColorStop(1, 'rgba(26, 46, 232, 0)');
+      topSheen.addColorStop(0, palette.sheenInner(energy));
+      topSheen.addColorStop(1, palette.sheenOuter);
       ctx.fillStyle = topSheen;
       ctx.fillRect(0, 0, width, height);
     }
@@ -264,12 +372,7 @@ export class FluidWaveRenderer {
       Math.max(0.55, 0.94 - baseLift),
       0.52 * crestScale,
       26,
-      [
-        [0.0, 'rgba(94, 114, 255, 0.42)'],
-        [0.35, 'rgba(49, 72, 250, 0.54)'],
-        [0.72, 'rgba(26, 46, 232, 0.46)'],
-        [1.0, 'rgba(16, 28, 128, 0.34)'],
-      ],
+      palette.deepVapor,
       1.8,
       t,
       enableBlur,
@@ -277,6 +380,7 @@ export class FluidWaveRenderer {
 
     const beamAlpha = active ? 0.34 + energy * 0.54 : 0.18 + energy * 0.25;
     if (beamAlpha > 0.08) {
+      const [b0, b1, b2] = palette.beam(beamAlpha);
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
       const ambientBeam = ctx.createRadialGradient(
@@ -287,9 +391,9 @@ export class FluidWaveRenderer {
         height * 0.74,
         width * 0.48,
       );
-      ambientBeam.addColorStop(0.0, `rgba(147, 227, 255, ${beamAlpha * 0.48})`);
-      ambientBeam.addColorStop(0.45, `rgba(56, 152, 255, ${beamAlpha * 0.24})`);
-      ambientBeam.addColorStop(1.0, 'rgba(26, 46, 232, 0)');
+      ambientBeam.addColorStop(0.0, b0);
+      ambientBeam.addColorStop(0.45, b1);
+      ambientBeam.addColorStop(1.0, b2);
       ctx.fillStyle = ambientBeam;
       ctx.fillRect(0, 0, width, height);
       ctx.restore();
@@ -334,15 +438,10 @@ export class FluidWaveRenderer {
         ctx.translate(px, py);
         ctx.scale(1, ry / rx);
         const mistGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-        if (p.hueMix > 0.45) {
-          mistGrad.addColorStop(0, `rgba(148, 222, 255, ${smokeAlpha})`);
-          mistGrad.addColorStop(0.55, `rgba(82, 152, 255, ${smokeAlpha * 0.42})`);
-          mistGrad.addColorStop(1, 'rgba(38, 83, 245, 0)');
-        } else {
-          mistGrad.addColorStop(0, `rgba(186, 242, 255, ${smokeAlpha * 0.85})`);
-          mistGrad.addColorStop(0.52, `rgba(98, 177, 255, ${smokeAlpha * 0.36})`);
-          mistGrad.addColorStop(1, 'rgba(49, 72, 250, 0)');
-        }
+        const [s0, s1, s2] = p.hueMix > 0.45 ? palette.smokeA(smokeAlpha) : palette.smokeB(smokeAlpha);
+        mistGrad.addColorStop(0, s0);
+        mistGrad.addColorStop(0.55, s1);
+        mistGrad.addColorStop(1, s2);
         ctx.fillStyle = mistGrad;
         ctx.beginPath();
         ctx.arc(0, 0, rx, 0, Math.PI * 2);
@@ -360,12 +459,7 @@ export class FluidWaveRenderer {
       Math.max(0.55, 0.95 - baseLift),
       0.49 * crestScale,
       16,
-      [
-        [0.0, 'rgba(130, 198, 255, 0.6)'],
-        [0.42, 'rgba(72, 136, 255, 0.56)'],
-        [0.78, 'rgba(38, 83, 245, 0.42)'],
-        [1.0, 'rgba(26, 46, 232, 0.24)'],
-      ],
+      palette.backWave,
       1.1,
       t,
       enableBlur,
@@ -379,12 +473,7 @@ export class FluidWaveRenderer {
       Math.max(0.58, 0.97 - baseLift),
       0.45 * crestScale,
       8,
-      [
-        [0.0, 'rgba(170, 234, 255, 0.8)'],
-        [0.36, 'rgba(98, 177, 255, 0.7)'],
-        [0.74, 'rgba(38, 83, 245, 0.44)'],
-        [1.0, 'rgba(26, 46, 232, 0.22)'],
-      ],
+      palette.midWave,
       0.35,
       t,
       enableBlur,
@@ -401,12 +490,7 @@ export class FluidWaveRenderer {
       Math.max(0.62, 0.99 - baseLift * 0.85),
       0.38 * crestScale,
       4,
-      [
-        [0.0, 'rgba(224, 253, 255, 0.86)'],
-        [0.34, 'rgba(166, 234, 255, 0.64)'],
-        [0.72, 'rgba(66, 144, 255, 0.36)'],
-        [1.0, 'rgba(30, 58, 210, 0.16)'],
-      ],
+      palette.foregroundWave,
       0,
       t,
       enableBlur,

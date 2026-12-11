@@ -21,6 +21,8 @@ describe('SessionSelfieModalTrigger minimalist admin preview', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
 
     const trigger = screen.getByRole('button', { name: /Lihat foto selfie narasumber/i });
+    expect(trigger).toHaveClass('size-10', 'max-md:size-11');
+    expect(trigger.className).not.toContain('md:size-9');
     await user.click(trigger);
 
     const dialog = await screen.findByRole('dialog');

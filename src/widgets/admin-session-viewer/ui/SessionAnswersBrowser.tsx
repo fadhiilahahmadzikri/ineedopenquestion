@@ -79,8 +79,16 @@ export function SessionAnswersBrowser({
   }
 
   return (
-    <div className={cn('flex flex-col gap-4', isMobile && 'pb-24')}>
-      <div className="flex flex-col gap-2">
+    <div
+      className={cn(
+        'flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-hidden',
+        isMobile && 'pb-24',
+      )}
+    >
+      <div
+        data-slot="session-answers-toolbar"
+        className="flex shrink-0 flex-col gap-2"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <form onSubmit={handleSubmit} className="flex min-w-[160px] flex-1 items-center gap-2">
             <div className="relative min-w-0 flex-1 sm:max-w-sm">
@@ -124,13 +132,18 @@ export function SessionAnswersBrowser({
         ) : null}
       </div>
 
-      <SessionTimeline
-        items={activeData.items}
-        hasActiveSearch={Boolean(debouncedQuery.trim())}
-        onResetSearch={() => setSearchText('')}
-        onRetryTranscript={(answerId) => void handleRetryTranscript(answerId)}
-        retryingAnswerId={retryingAnswerId}
-      />
+      <div
+        data-slot="session-answers-scroll-region"
+        className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1"
+      >
+        <SessionTimeline
+          items={activeData.items}
+          hasActiveSearch={Boolean(debouncedQuery.trim())}
+          onResetSearch={() => setSearchText('')}
+          onRetryTranscript={(answerId) => void handleRetryTranscript(answerId)}
+          retryingAnswerId={retryingAnswerId}
+        />
+      </div>
 
       {isMobile ? (
         <SnackBar visibility="mobile" aria-label="Tindakan detail sesi jawaban">

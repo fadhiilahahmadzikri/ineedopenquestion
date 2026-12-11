@@ -55,6 +55,9 @@ export const DEFAULT_CONSENT_VERSION = 'v1' as const;
 export const ADMIN_TABLE_DEFAULT_PAGE_SIZE = 10 as const;
 export const ADMIN_SESSIONS_DEFAULT_PAGE_SIZE = 10 as const;
 export const ADMIN_SESSIONS_MAX_PAGE_SIZE = 100 as const;
+export const COUNTER_BADGE_LIMITS = {
+  DEFAULT_MAX_COUNT: 99,
+} as const;
 export const AUDIO_SIGNED_DOWNLOAD_TTL_SECONDS = 60;
 export const AUDIO_ORPHAN_MIN_AGE_HOURS = 24;
 export const AUDIO_ORPHAN_MANUAL_MIN_AGE_MS = 5 * 60_000;
@@ -143,6 +146,7 @@ export const SPEECH_RESTART_DELAY_MS = 150;
 export const SPEECH_STOP_FLUSH_MS = 1500;
 
 export const HTTP_HEADERS = {
+  CACHE_CONTROL: 'Cache-Control',
   CONTENT_TYPE: 'Content-Type',
   ORIGIN: 'Origin',
   AUTHORIZATION: 'Authorization',

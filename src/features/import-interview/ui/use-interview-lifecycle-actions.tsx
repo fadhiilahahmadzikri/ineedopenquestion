@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { QueryClientContext } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { downloadSessionsBackupZip } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
@@ -12,6 +13,7 @@ import {
   fetchInterviewDefinitionClient,
   updateInterviewStatusClient,
 } from '../api/interview.client';
+import { archivedInterviewsCountQueryKeys } from '../model/use-archived-interviews-count-query';
 
 interface UseInterviewLifecycleOptions {
   interviewId: string;
@@ -31,6 +33,7 @@ export function useInterviewLifecycleActions({
   redirectAfterDelete = false,
 }: UseInterviewLifecycleOptions) {
   const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
   const [busy, setBusy] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -78,6 +81,7 @@ export function useInterviewLifecycleActions({
     setBusy(true);
     try {
       await updateInterviewStatusClient(interviewId, checked ? 'published' : 'archived');
+      void queryClient?.invalidateQueries({ queryKey: archivedInterviewsCountQueryKeys.all });
       setPendingToggle(null);
       toast.success(checked ? 'Wawancara diaktifkan kembali.' : 'Wawancara diarsipkan.');
       router.refresh();
@@ -120,6 +124,7 @@ export function useInterviewLifecycleActions({
     setBusy(true);
     try {
       await deleteInterviewClient(interviewId);
+      void queryClient?.invalidateQueries({ queryKey: archivedInterviewsCountQueryKeys.all });
       setConfirmOpen(false);
       toast.success('Wawancara dan data terkait berhasil dihapus permanen.');
       if (redirectAfterDelete) {

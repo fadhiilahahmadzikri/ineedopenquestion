@@ -1,5 +1,9 @@
 export { ShareInterviewDialog } from './ui/ShareInterviewDialog';
-export { resendInterviewShareClient, revokeInterviewShareClient } from './api/share.client';
+export {
+  bulkRevokeInterviewSharesClient,
+  resendInterviewShareClient,
+  revokeInterviewShareClient,
+} from './api/share.client';
 export {
   getResendCooldownLabel,
   getSentInvitationResendState,

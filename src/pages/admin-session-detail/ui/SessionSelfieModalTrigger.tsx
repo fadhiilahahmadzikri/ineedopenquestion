@@ -38,7 +38,6 @@ export function SessionSelfieModalTrigger({
           label={label}
           variant="outline"
           size="icon"
-          className="max-md:size-11 md:size-9"
           onClick={() => setOpen(true)}
           icon={<ImageIcon className="size-4" aria-hidden="true" />}
         />

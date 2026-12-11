@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,13 +39,30 @@ vi.mock('@/widgets/admin-shell', () => ({
   AdminBreadcrumbOverride: () => null,
 }));
 
-vi.mock('@/features/import-interview', () => ({
-  InterviewRowActions: ({ title }: { title: string }) => <button type="button">{title}</button>,
-}));
+vi.mock('@/features/import-interview', async () => {
+  const actual = await vi.importActual<typeof import('@/features/import-interview')>(
+    '@/features/import-interview',
+  );
+  return {
+    ...actual,
+    InterviewRowActions: ({ title }: { title: string }) => <button type="button">{title}</button>,
+  };
+});
 
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 import { AdminInterviewsPage } from './AdminInterviewsPage';
+
+function renderWithProviders(ui: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: 30_000, retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>{ui}</TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
 
 describe('AdminInterviewsPage Master Admin Bento interception, Archive folder grid & filter reset', () => {
   beforeEach(() => {
@@ -83,7 +102,7 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive folder gr
     ]);
 
     const ui = await AdminInterviewsPage({ searchParams: Promise.resolve({}) });
-    render(<TooltipProvider>{ui}</TooltipProvider>);
+    renderWithProviders(ui);
 
     expect(screen.getByRole('heading', { name: 'Pilih Tenant: Daftar Wawancara' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Buka Daftar Wawancara' })).toHaveAttribute(
@@ -128,7 +147,7 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive folder gr
     const ui = await AdminInterviewsPage({
       searchParams: Promise.resolve({ tenantId: 'org_b', q: 'klinik' }),
     });
-    render(<TooltipProvider>{ui}</TooltipProvider>);
+    renderWithProviders(ui);
 
     expect(screen.getByRole('heading', { name: 'Tenant Beta' })).toBeInTheDocument();
     expect(screen.queryByText(/Mode Master Admin/i)).not.toBeInTheDocument();
@@ -154,7 +173,7 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive folder gr
     listInterviewsForAdminMock.mockResolvedValue([]);
 
     const ui = await AdminInterviewsPage({ searchParams: Promise.resolve({}) });
-    render(<TooltipProvider>{ui}</TooltipProvider>);
+    renderWithProviders(ui);
 
     expect(screen.getByRole('heading', { name: 'Daftar Wawancara' })).toBeInTheDocument();
     expect(listWorkspacesWithStatsMock).not.toHaveBeenCalled();
@@ -176,7 +195,7 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive folder gr
     listInterviewsForAdminMock.mockResolvedValueOnce([]);
 
     const uiActive = await AdminInterviewsPage({ searchParams: Promise.resolve({}) });
-    const { unmount } = render(<TooltipProvider>{uiActive}</TooltipProvider>);
+    const { container, unmount } = renderWithProviders(uiActive);
 
     expect(listInterviewsForAdminMock).toHaveBeenCalledWith('org_a', {
       query: undefined,
@@ -188,9 +207,23 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive folder gr
       'href',
       '/admin?status=archived',
     );
+    expect(container.querySelector('[data-slot="counter-badge"]')).toHaveTextContent('2');
     expect(screen.getByText('Belum ada wawancara aktif')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Folder Arsip Wawancara' })).not.toBeInTheDocument();
     unmount();
+
+    countArchivedInterviewsForAdminMock.mockResolvedValueOnce(100);
+    listInterviewsForAdminMock.mockResolvedValueOnce([]);
+    const uiCapped = await AdminInterviewsPage({ searchParams: Promise.resolve({}) });
+    const { container: cappedContainer, unmount: unmountCapped } = renderWithProviders(uiCapped);
+    expect(screen.getByRole('link', { name: 'Arsip Wawancara (99+)' })).toHaveAttribute(
+      'href',
+      '/admin?status=archived',
+    );
+    const cappedBadge = cappedContainer.querySelector('[data-slot="counter-badge"]');
+    expect(cappedBadge).toHaveTextContent('99+');
+    expect(cappedBadge).toHaveAttribute('data-capped', 'true');
+    unmountCapped();
 
     countArchivedInterviewsForAdminMock.mockResolvedValueOnce(1);
     listInterviewsForAdminMock.mockResolvedValueOnce([
@@ -226,7 +259,7 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive folder gr
     const uiArchived = await AdminInterviewsPage({
       searchParams: Promise.resolve({ status: 'archived' }),
     });
-    render(<TooltipProvider>{uiArchived}</TooltipProvider>);
+    renderWithProviders(uiArchived);
 
     expect(screen.getByRole('heading', { name: 'Arsip Wawancara' })).toBeInTheDocument();
     expect(
@@ -241,15 +274,13 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive folder gr
   it('opens unified Facet filter sidebar without redundant Status Wawancara group and preserves lockedTenantId when resetting filters', async () => {
     const user = userEvent.setup();
 
-    render(
-      <TooltipProvider>
-        <AdminInterviewsFilterBar
-          lockedTenantId="org_b"
-          initialTenantId="org_b"
-          initialQuery="klinik"
-          initialVisibility="private"
-        />
-      </TooltipProvider>,
+    renderWithProviders(
+      <AdminInterviewsFilterBar
+        lockedTenantId="org_b"
+        initialTenantId="org_b"
+        initialQuery="klinik"
+        initialVisibility="private"
+      />,
     );
 
     expect(

@@ -98,8 +98,11 @@ describe('AdminSessionDetailPage', () => {
 
     const heading = screen.getByRole('heading', { name: 'Survei Klinik' });
     expect(heading).toBeInTheDocument();
+    const pageRoot = container.querySelector('.mx-auto.flex');
+    expect(pageRoot).toHaveClass('lg:h-full', 'lg:min-h-0', 'lg:overflow-hidden');
     const stickyTopHeader = heading.closest('div.sticky.top-0');
     expect(stickyTopHeader).not.toBeNull();
+    expect(stickyTopHeader).toHaveClass('shrink-0');
     expect(within(stickyTopHeader as HTMLElement).queryByText('Selesai')).not.toBeInTheDocument();
     expect(within(stickyTopHeader as HTMLElement).queryByText(/7 Des 2026/i)).not.toBeInTheDocument();
 

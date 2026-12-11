@@ -22,6 +22,8 @@ vi.mock('drizzle-orm', () => ({
   sql: () => Object.assign({}, { as: () => ({}) }),
 }));
 
+const boundedLimitSubquery = { __boundedArchived: true };
+const boundedTotalMock = vi.fn(async () => [{ total: 100 }]);
 const limitMock = vi.fn();
 const subqueryRowsMock = vi.fn();
 const orderByMock = vi.fn(() => Object.assign(Promise.resolve([]), { limit: limitMock }));
@@ -46,6 +48,9 @@ const whereMock = vi.fn(() =>
 const dbMock = {
   select: () => ({
     from: (table: unknown) => {
+      if (table && typeof table === 'object' && '__boundedArchived' in table) {
+        return boundedTotalMock();
+      }
       if (table && typeof table === 'object' && 'rn' in table) {
         return {
           where: () => ({
@@ -113,7 +118,10 @@ import {
 describe('interview.repo.server public visibility, cross-tenant protections & respondent previews', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    limitMock.mockResolvedValue([]);
+    limitMock.mockImplementation(() =>
+      Object.assign(Promise.resolve([]), { as: () => boundedLimitSubquery }),
+    );
+    boundedTotalMock.mockResolvedValue([{ total: 100 }]);
     subqueryRowsMock.mockResolvedValue([]);
   });
 
@@ -192,5 +200,9 @@ describe('interview.repo.server public visibility, cross-tenant protections & re
       hasPhoto: true,
       startedAt: '2026-12-01T10:00:00.000Z',
     });
+
+    const boundedCount = await countArchivedInterviewsForAdmin('org_a', { maxCount: 99 });
+    expect(limitMock).toHaveBeenCalledWith(100);
+    expect(boundedCount).toBe(100);
   });
 });

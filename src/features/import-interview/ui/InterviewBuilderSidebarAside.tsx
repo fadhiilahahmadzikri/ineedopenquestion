@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { FileSlidersIcon, SparklesIcon, SquareIcon, WorkflowIcon } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { Spinner } from '@/shared/ui/spinner';
 import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import {
@@ -40,12 +42,15 @@ export function InterviewBuilderSidebarAside({
   onCancelBulkSrt,
   ...publishProps
 }: InterviewBuilderSidebarAsideProps) {
+  const [confirmSrtOpen, setConfirmSrtOpen] = useState(false);
+
   const srtButtonLabel =
     missingSrtCount > 0
       ? `Buat SRT Massal (${missingSrtCount})`
       : audioCount > 0
         ? `Buat Ulang SRT (${audioCount})`
         : 'Buat SRT Massal (0)';
+  const srtTargetCount = missingSrtCount > 0 ? missingSrtCount : audioCount;
 
   return (
     <aside className="relative z-10 hidden space-y-4 lg:block">
@@ -98,7 +103,7 @@ export function InterviewBuilderSidebarAside({
               size="sm"
               disabled={audioCount === 0 || !onRunBulkSrt}
               className="w-full justify-start gap-2"
-              onClick={onRunBulkSrt}
+              onClick={() => setConfirmSrtOpen(true)}
             >
               <SparklesIcon className="size-4" aria-hidden="true" />
               {srtButtonLabel}
@@ -111,6 +116,22 @@ export function InterviewBuilderSidebarAside({
           ) : null}
         </div>
       </Card>
+
+      <ConfirmActionDialog
+        open={confirmSrtOpen}
+        onOpenChange={setConfirmSrtOpen}
+        title={missingSrtCount > 0 ? 'Buat SRT untuk audio pertanyaan?' : 'Buat ulang seluruh SRT audio?'}
+        description={
+          missingSrtCount > 0
+            ? `Sebanyak ${srtTargetCount} file audio pertanyaan yang belum memiliki subtitle akan ditranskrip menjadi SRT secara berurutan.`
+            : `Sebanyak ${srtTargetCount} file audio pertanyaan akan ditranskrip ulang untuk memperbarui seluruh subtitle SRT.`
+        }
+        confirmLabel={missingSrtCount > 0 ? 'Ya, Buat SRT' : 'Ya, Buat Ulang SRT'}
+        onConfirm={() => {
+          setConfirmSrtOpen(false);
+          onRunBulkSrt?.();
+        }}
+      />
 
       {showPublishCard ? (
         <Card variant="tray" size="sm">

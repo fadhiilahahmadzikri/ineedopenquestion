@@ -620,6 +620,9 @@ p_ai --> [*]
     expect(srtBtn).toBeEnabled();
 
     await user.click(srtBtn);
+    expect(bulkSrtMock).not.toHaveBeenCalled();
+    expect(await screen.findByText('Buat SRT untuk audio pertanyaan?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ya, Buat SRT' }));
 
     await waitFor(() => {
       expect(bulkSrtMock).toHaveBeenCalledTimes(1);

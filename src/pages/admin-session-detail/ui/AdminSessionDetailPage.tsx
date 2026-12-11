@@ -69,7 +69,7 @@ export async function AdminSessionDetailPage({
       : resolveSelfieConfig(session.definition).ratioValue;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-0">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-0 lg:h-full lg:min-h-0 lg:overflow-hidden">
       <AdminBreadcrumbOverride
         items={[
           { label: 'Jawaban Masuk', href: PAGE_ROUTES.ADMIN_SESSIONS },
@@ -81,7 +81,7 @@ export async function AdminSessionDetailPage({
         ]}
       />
 
-      <div className="sticky top-0 z-30 -mx-4 bg-background px-4 md:-mx-6 md:px-6">
+      <div className="sticky top-0 z-30 shrink-0 -mx-4 bg-background px-4 md:-mx-6 md:px-6">
         <div className="flex h-14 items-center justify-between gap-3">
           <ExpandableTopperTitle
             title={session.definition.title}
@@ -91,8 +91,8 @@ export async function AdminSessionDetailPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 pt-3 lg:grid-cols-[minmax(0,1fr)_304px]">
-        <aside className="order-1 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:order-2 lg:flex lg:flex-col">
+      <div className="grid grid-cols-1 gap-6 pt-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_304px] lg:overflow-hidden">
+        <aside className="order-1 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:order-2 lg:flex lg:max-h-full lg:flex-col lg:self-start lg:overflow-y-auto">
           <KpiRadialTile
             label="Progres Jawaban"
             completed={branchSummary.answeredCount}
@@ -121,7 +121,7 @@ export async function AdminSessionDetailPage({
           </div>
         </aside>
 
-        <div className="order-2 min-w-0 lg:order-1">
+        <div className="order-2 min-w-0 lg:order-1 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden">
           <SessionDetailBrowserShell
             sessionId={session.id}
             interviewSlug={session.interviewSlug}

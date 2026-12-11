@@ -27,6 +27,7 @@ export {
   computeFluidCanvasSize,
   type FluidPointerState,
   type FluidRenderOptions,
+  type FluidWaveTone,
 } from './fluid-wave-renderer';
 export {
   FluidWaveSimulation,

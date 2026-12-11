@@ -387,7 +387,7 @@ export function AdminSessionsView({
             size="default"
             disabled={selectedIds.length === 0 || deleting || backingUp}
             onClick={handleDownloadSelectedSelfies}
-            className="h-10 w-full max-md:h-11 sm:w-auto"
+            className="h-10 w-full justify-start max-md:h-11"
           >
             <ImageIcon data-icon="inline-start" aria-hidden="true" />
             Unduh Foto ({selectedIds.length})
@@ -399,7 +399,7 @@ export function AdminSessionsView({
           size="default"
           disabled={selectedIds.length === 0 || deleting || backingUp}
           onClick={() => setDeleteTargets(selectedItems)}
-          className="h-10 w-full max-md:h-11 sm:w-auto"
+          className="h-10 w-full justify-start max-md:h-11"
         >
           <Trash2Icon data-icon="inline-start" aria-hidden="true" />
           Hapus ({selectedIds.length})

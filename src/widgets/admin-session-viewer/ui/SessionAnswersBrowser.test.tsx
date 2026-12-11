@@ -184,12 +184,21 @@ describe('SessionAnswersBrowser', () => {
     vi.unstubAllGlobals();
   });
 
-  it('decodes real waveform duration even when audioDurationMs is 0 and renders inline # badges', async () => {
-    renderWithProviders(
+  it('decodes real waveform duration even when audioDurationMs is 0 and renders obsidian covers inside an independently scrollable timeline', async () => {
+    const { container } = renderWithProviders(
       { totalCount: 2, items: ANSWERS },
       '',
       <button type="button">Hapus sesi</button>,
     );
+
+    const toolbar = container.querySelector('[data-slot="session-answers-toolbar"]');
+    const scrollRegion = container.querySelector('[data-slot="session-answers-scroll-region"]');
+    expect(toolbar).toHaveClass('shrink-0');
+    expect(scrollRegion).toHaveClass('lg:overflow-y-auto', 'lg:flex-1');
+    expect(scrollRegion).not.toContainElement(toolbar as HTMLElement);
+
+    const covers = container.querySelectorAll('[data-tone="obsidian"]');
+    expect(covers).toHaveLength(2);
 
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();

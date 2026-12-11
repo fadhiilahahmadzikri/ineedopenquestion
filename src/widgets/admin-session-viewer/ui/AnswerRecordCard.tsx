@@ -101,6 +101,7 @@ export function AnswerRecordCard({
       <FluidAmbientCover
         audioSource={isPlaying ? audioSource : null}
         interactive={hasAudio}
+        tone="obsidian"
         onTogglePlay={onTogglePlay}
         overlayLabel={String(item.questionNumber)}
         ariaLabel={

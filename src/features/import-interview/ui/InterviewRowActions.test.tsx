@@ -1,7 +1,9 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
+import { archivedInterviewsCountQueryKeys } from '../model/use-archived-interviews-count-query';
 
 const mockRefresh = vi.fn();
 const mockPush = vi.fn();
@@ -168,6 +170,42 @@ describe('InterviewRowActions', () => {
         JSON.stringify({ schemaVersion: 1, slug: 'survei-pasien' }, null, 2),
       );
       expect(screen.queryByRole('menuitem', { name: /Memproses.../i })).not.toBeInTheDocument();
+    });
+  });
+
+  it('invalidates archived-count React Query cache after archiving an interview', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: 30_000, retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
+
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <InterviewRowActions
+            interviewId="11111111-1111-4111-8111-111111111111"
+            slug="survei-pasien"
+            title="Survei Pasien"
+            status="published"
+            sessionCount={0}
+          />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi Survei Pasien' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Arsipkan wawancara' }));
+    await user.click(await screen.findByRole('button', { name: 'Arsipkan' }));
+
+    await waitFor(() => {
+      expect(mockUpdateInterviewStatusClient).toHaveBeenCalledWith(
+        '11111111-1111-4111-8111-111111111111',
+        'archived',
+      );
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: archivedInterviewsCountQueryKeys.all,
+      });
     });
   });
 });

@@ -74,6 +74,10 @@ export const API_ROUTES = {
     `/api/admin/database/tables/${encodeURIComponent(table)}/delete`,
   ADMIN_ANSWER_TRANSCRIBE: (sessionId: string, answerId: string) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/transcribe`,
+  ADMIN_INTERVIEWS_ARCHIVED_COUNT: (tenantId?: string) =>
+    tenantId && tenantId.trim().length > 0
+      ? `/api/admin/interviews/archived-count?tenantId=${encodeURIComponent(tenantId.trim())}`
+      : '/api/admin/interviews/archived-count',
   ADMIN_INTERVIEWS_PUBLISH: '/api/admin/interviews/publish',
   ADMIN_INTERVIEW_DETAIL: (interviewId: string) =>
     `/api/admin/interviews/${encodeURIComponent(interviewId)}`,
