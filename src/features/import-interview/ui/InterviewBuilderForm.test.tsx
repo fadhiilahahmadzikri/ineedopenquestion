@@ -57,7 +57,46 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     expect(stickyTabsContainer?.className).toContain('z-20');
     expect(stickyTabsContainer?.className).toContain('top-14');
     expect(screen.getByRole('tab', { name: 'Pengaturan Lanjutan' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Tujuan Pengiriman Audio' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Backup Wawancara' })).toBeInTheDocument();
+
+    // General info Topper selectors & toggle-with-adjust UX
+    expect(screen.queryByRole('spinbutton', { name: 'Durasi' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Bahasa Utama: Bahasa Indonesia' }));
+    expect(await screen.findByRole('radiogroup', { name: 'Bahasa Utama' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /English/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Bahasa Utama: English' })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: 'Bahasa Utama: English' }));
+    await user.click(await screen.findByRole('radio', { name: /Bahasa Indonesia/i }));
+
+    const manualSwitch = screen.getByRole('switch', {
+      name: 'Atur perkiraan durasi secara manual',
+    });
+    expect(manualSwitch).toHaveAttribute('aria-checked', 'false');
+    await user.click(manualSwitch);
+    expect(await screen.findByText('Perkiraan Durasi Manual')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Batal' }));
+    await waitFor(() => {
+      expect(manualSwitch).toHaveAttribute('aria-checked', 'false');
+    });
+
+    await user.click(manualSwitch);
+    const manualSpin = await screen.findByRole('spinbutton', { name: 'Durasi' });
+    fireEvent.focus(manualSpin);
+    fireEvent.change(manualSpin, { target: { value: '9' } });
+    fireEvent.blur(manualSpin);
+    await user.click(screen.getByRole('button', { name: 'Simpan' }));
+    await waitFor(() => {
+      expect(manualSwitch).toHaveAttribute('aria-checked', 'true');
+    });
+    expect(screen.getByText('Perkiraan durasi diset ke 9 menit.')).toBeInTheDocument();
+    await user.click(manualSwitch);
+    await waitFor(() => {
+      expect(manualSwitch).toHaveAttribute('aria-checked', 'false');
+    });
+    await user.click(screen.getByRole('button', { name: /Batalkan perubahan/i }));
+    await user.click(screen.getByRole('button', { name: 'Ya, Batalkan' }));
 
     await user.click(screen.getByRole('button', { name: /Lanjut ke Daftar Pertanyaan/i }));
     expect(screen.getByRole('tab', { name: /Daftar Pertanyaan/i })).toHaveAttribute(
@@ -72,34 +111,90 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
       'aria-selected',
       'true',
     );
-    expect(screen.getByRole('heading', { name: 'Batas Waktu & Retensi' })).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Versi Persetujuan/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'Batas rekam' })).toHaveValue('90');
-    expect(screen.getByRole('spinbutton', { name: 'Simpan data' })).toHaveValue('365');
-    expect(screen.getByRole('heading', { name: 'Layar Persetujuan Awal' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Alur Jawaban' })).toBeInTheDocument();
-    const skepticismGroup = screen.getByRole('radiogroup', { name: 'Cek jawaban sebelumnya' });
+    expect(screen.getByRole('heading', { name: 'Batas Waktu & Penyimpanan' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Versi Persetujuan/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton', { name: 'Batas rekam' })).not.toBeInTheDocument();
+
+    // Open Batas waktu rekam Topper, test Batal & Simpan
+    await user.click(screen.getByRole('button', { name: 'Batas waktu rekam: 90 detik' }));
+    const maxSecSpin = await screen.findByRole('spinbutton', { name: 'Batas rekam' });
+    expect(maxSecSpin).toHaveValue('90');
+    fireEvent.focus(maxSecSpin);
+    fireEvent.change(maxSecSpin, { target: { value: '120' } });
+    fireEvent.blur(maxSecSpin);
+    await user.click(screen.getByRole('button', { name: 'Simpan' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Batas waktu rekam: 120 detik' })).toBeInTheDocument();
+    });
+
+    // Open Masa simpan data Topper, test Batal & Simpan
+    await user.click(screen.getByRole('button', { name: 'Masa simpan data: 365 hari' }));
+    const retentionSpin = await screen.findByRole('spinbutton', { name: 'Simpan data' });
+    expect(retentionSpin).toHaveValue('365');
+    await user.click(screen.getByRole('button', { name: 'Batal' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('spinbutton', { name: 'Simpan data' })).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('heading', { name: 'Layar Persetujuan Awal' })).toBeInTheDocument();
     expect(
-      within(skepticismGroup).getByRole('radio', { name: 'Semua pertanyaan' }),
-    ).toHaveAttribute('aria-checked', 'true');
-    await user.click(within(skepticismGroup).getByRole('radio', { name: 'Atur per pertanyaan' }));
-    expect(
-      screen.getByText(/Aktifkan per item melalui Pengaturan Tambahan di Daftar Pertanyaan/i),
+      screen.getByRole('heading', { name: 'Halaman Terima Kasih & Suara Penutup' }),
     ).toBeInTheDocument();
-    await user.click(within(skepticismGroup).getByRole('radio', { name: 'Semua pertanyaan' }));
+
+    // Cek jawaban sebelumnya via TopperSelectRow
+    await user.click(screen.getByRole('button', { name: 'Cek jawaban sebelumnya: Semua pertanyaan' }));
+    const skepticismGroup = await screen.findByRole('radiogroup', {
+      name: 'Cek Jawaban Sebelumnya',
+    });
+    expect(
+      within(skepticismGroup).getByRole('radio', { name: /Semua pertanyaan/i }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await user.click(within(skepticismGroup).getByRole('radio', { name: /Atur per pertanyaan/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Aktifkan per item melalui Pengaturan Tambahan di Daftar Pertanyaan/i),
+      ).toBeInTheDocument();
+    });
+    await user.click(
+      screen.getByRole('button', { name: 'Cek jawaban sebelumnya: Atur per pertanyaan' }),
+    );
+    await user.click(
+      within(await screen.findByRole('radiogroup', { name: 'Cek Jawaban Sebelumnya' })).getByRole(
+        'radio',
+        { name: /Semua pertanyaan/i },
+      ),
+    );
+
     expect(screen.getByRole('heading', { name: 'Dokumentasi Foto Selfie' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Halaman Terima Kasih' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Suara Penutup' })).toBeInTheDocument();
     const endLabelInput = screen.getByLabelText(/Label Tombol Aksi Penutup/i);
     const endUrlInput = screen.getByLabelText(/URL Tombol Aksi Penutup/i);
     expect(endLabelInput.closest('.sm\\:grid-cols-2')).toContainElement(endUrlInput);
-    const selfieGroup = screen.getByRole('radiogroup', { name: 'Kebutuhan Selfie' });
-    await user.click(within(selfieGroup).getByRole('radio', { name: 'Wajib' }));
-    expect(screen.getByRole('button', { name: 'Atur rasio bingkai kamera' })).toBeInTheDocument();
-    await user.click(within(selfieGroup).getByRole('radio', { name: 'Nonaktif' }));
-    expect(screen.queryByRole('button', { name: 'Atur rasio bingkai kamera' })).not.toBeInTheDocument();
+
+    // Kebutuhan Selfie via TopperSelectRow
+    await user.click(screen.getByRole('button', { name: 'Kebutuhan Selfie: Nonaktif' }));
+    const selfieGroup = await screen.findByRole('radiogroup', { name: 'Kebutuhan Selfie' });
+    await user.click(within(selfieGroup).getByRole('radio', { name: /Wajib/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Atur rasio bingkai kamera' })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: 'Kebutuhan Selfie: Wajib' }));
+    await user.click(
+      within(await screen.findByRole('radiogroup', { name: 'Kebutuhan Selfie' })).getByRole(
+        'radio',
+        { name: /Nonaktif/i },
+      ),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: 'Atur rasio bingkai kamera' }),
+      ).not.toBeInTheDocument();
+    });
+
     await user.click(screen.getByRole('button', { name: /Kembali ke Daftar Pertanyaan/i }));
     await user.click(screen.getByRole('button', { name: /Kembali ke Informasi Umum/i }));
+    await user.click(screen.getByRole('button', { name: /Batalkan perubahan/i }));
+    await user.click(screen.getByRole('button', { name: 'Ya, Batalkan' }));
     expect(screen.getByRole('tab', { name: 'Informasi Umum' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -202,12 +297,12 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     );
     const animSwitch = screen.getByRole('switch', { name: 'Hidupkan animasi garis' });
     expect(animSwitch).toHaveAttribute('aria-checked', 'true');
-    const solidPatternBtn = screen.getByRole('button', { name: 'Solid' });
-    const dashedPatternBtn = screen.getByRole('button', { name: 'Putus-putus' });
+    const solidPatternBtn = screen.getByRole('button', { name: 'Garis solid' });
+    const dashedPatternBtn = screen.getByRole('button', { name: 'Garis putus-putus' });
     expect(dashedPatternBtn).toHaveAttribute('aria-pressed', 'true');
     expect(solidPatternBtn).toHaveAttribute('aria-pressed', 'false');
     await user.click(solidPatternBtn);
-    expect(screen.getByRole('button', { name: 'Solid' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Garis solid' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(animSwitch);
     expect(screen.getByRole('switch', { name: 'Hidupkan animasi garis' })).toHaveAttribute(
       'aria-checked',

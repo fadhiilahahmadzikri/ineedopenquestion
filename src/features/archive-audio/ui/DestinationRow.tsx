@@ -29,7 +29,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { ArchiveOverviewData } from '../api/archive.client';
 import type { MaskedDestination } from '../model/types';
 import type { WebhookBackupJobState } from '../model/webhook-backup-provider';
-import { InterviewMultiSelectPopover } from './InterviewMultiSelectPopover';
+import { InterviewScopeTopper } from './InterviewScopeTopper';
 import { PlatformLogo } from './PlatformLogo';
 
 interface DestinationRowProps {
@@ -74,7 +74,13 @@ export function DestinationRow({
 
   const isBackingUp = backupJob?.status === 'running';
   const credentialBroken = destination.credentialHealthy === false;
+  const showScopeSelector = destination.isEnabled && !credentialBroken && interviews.length > 0;
   const showProgressBar = backupJob !== null && backupJob !== undefined;
+  const hasBackupStatus =
+    backupJob?.status === 'running' ||
+    backupJob?.status === 'completed' ||
+    backupJob?.status === 'error' ||
+    (typeof pendingCount === 'number' && pendingCount > 0);
   const isIndeterminate =
     backupJob?.status === 'running' &&
     backupJob.totalFiles === 0 &&
@@ -206,37 +212,41 @@ export function DestinationRow({
         </div>
       </div>
 
-      {interviews.length > 0 || showProgressBar || typeof pendingCount === 'number' ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3 text-xs">
-          {interviews.length > 0 ? (
-            <InterviewMultiSelectPopover
-              interviews={interviews}
-              linkedIds={linkedIdSet}
-              disabled={busy || isBackingUp || !destination.isEnabled || credentialBroken}
-              onToggleInterviewLink={onToggleInterviewLink}
-            />
-          ) : (
-            <span />
-          )}
+      {showScopeSelector || hasBackupStatus ? (
+        <div className="space-y-1.5 border-t border-border/50 pt-2.5 text-xs">
+          {showScopeSelector ? (
+            <div className="-mx-2">
+              <InterviewScopeTopper
+                interviews={interviews}
+                linkedIds={linkedIdSet}
+                disabled={busy || isBackingUp}
+                onToggleInterviewLink={onToggleInterviewLink}
+              />
+            </div>
+          ) : null}
 
-          {backupJob?.status === 'running' ? (
-            <span className="text-[11px] tabular-nums text-primary">
-              {backupJob.totalFiles > 0
-                ? `Membackup ${backupJob.processedFiles}/${backupJob.totalFiles} file`
-                : 'Mengirim ZIP backup…'}
-            </span>
-          ) : backupJob?.status === 'completed' ? (
-            <span className="text-[11px] tabular-nums text-primary">
-              Terkirim {backupJob.processedFiles} file
-            </span>
-          ) : backupJob?.status === 'error' ? (
-            <span className="max-w-64 truncate text-[11px] text-destructive">
-              {backupJob.errorMessage ?? 'Gagal mengirim backup'}
-            </span>
-          ) : typeof pendingCount === 'number' && pendingCount > 0 ? (
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {pendingCount} file siap backup
-            </span>
+          {hasBackupStatus ? (
+            <div className="flex justify-end">
+              {backupJob?.status === 'running' ? (
+                <span className="text-[11px] tabular-nums text-primary">
+                  {backupJob.totalFiles > 0
+                    ? `Membackup ${backupJob.processedFiles}/${backupJob.totalFiles} file`
+                    : 'Mengirim ZIP backup…'}
+                </span>
+              ) : backupJob?.status === 'completed' ? (
+                <span className="text-[11px] tabular-nums text-primary">
+                  Terkirim {backupJob.processedFiles} file
+                </span>
+              ) : backupJob?.status === 'error' ? (
+                <span className="max-w-64 truncate text-[11px] text-destructive">
+                  {backupJob.errorMessage ?? 'Gagal mengirim backup'}
+                </span>
+              ) : typeof pendingCount === 'number' && pendingCount > 0 ? (
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {pendingCount} file siap backup
+                </span>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}

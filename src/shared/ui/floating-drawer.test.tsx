@@ -53,4 +53,41 @@ describe('FloatingDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tutup panel' }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('docks flush to top/bottom bezel with edgeStyle="flush"', () => {
+    const { rerender } = render(
+      <FloatingDrawer
+        open
+        direction="top"
+        anchor="top-center"
+        edgeStyle="flush"
+        contained
+        title="Pintasan Flush"
+        onClose={vi.fn()}
+      >
+        <div>Isi flush</div>
+      </FloatingDrawer>,
+    );
+
+    const topDrawer = screen.getByRole('region', { name: 'Pintasan Flush' });
+    expect(topDrawer).toHaveAttribute('data-edge', 'flush');
+    expect(topDrawer).toHaveClass('top-0', 'rounded-t-none', 'border-t-0');
+
+    rerender(
+      <FloatingDrawer
+        open
+        direction="bottom"
+        anchor="bottom-right"
+        edgeStyle="flush"
+        contained
+        title="Warna Flush"
+        onClose={vi.fn()}
+      >
+        <div>Isi bawah</div>
+      </FloatingDrawer>,
+    );
+
+    const bottomDrawer = screen.getByRole('region', { name: 'Warna Flush' });
+    expect(bottomDrawer).toHaveClass('bottom-0', 'rounded-b-none', 'border-b-0');
+  });
 });

@@ -4,6 +4,13 @@ import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import { TableSkeleton } from '@/shared/ui/table-skeleton';
 import {
   Table,
@@ -91,10 +98,16 @@ export function DatabaseTableGridSection({
             <AlertDescription className="text-xs">{error}</AlertDescription>
           </Alert>
         ) : !rowsData || rows.length === 0 ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            Tabel <span className="font-medium text-foreground">{selectedTable}</span>{' '}
-            tidak memiliki baris yang cocok.
-          </div>
+          <Empty className="py-10">
+            <EmptyHeader>
+              <EmptyMedia variant="emblem" emblemSize="md" />
+              <EmptyTitle>Belum ada baris data</EmptyTitle>
+              <EmptyDescription>
+                Tabel <span className="font-medium text-foreground">{selectedTable}</span> tidak
+                memiliki baris yang cocok.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <TableCard>
             <Table>

@@ -25,7 +25,7 @@ describe('admin Indonesian label formatters', () => {
     expect(formatSessionStatusLabel('blocked')).toBe('Diblokir');
 
     expect(formatInterviewStatusLabel('published')).toBe('Aktif');
-    expect(formatInterviewStatusLabel('archived')).toBe('Disembunyikan');
+    expect(formatInterviewStatusLabel('archived')).toBe('Diarsipkan');
     expect(formatInterviewVisibilityLabel('public')).toBe('Publik');
     expect(formatInterviewVisibilityLabel('private')).toBe('Privat');
     expect(formatShareStatusLabel('invited')).toBe('Diundang');

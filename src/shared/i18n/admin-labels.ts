@@ -35,7 +35,7 @@ const EMAIL_OUTBOX_STATUS_LABELS: Record<EmailOutboxStatus, string> = {
 const INTERVIEW_STATUS_LABELS: Record<'draft' | 'published' | 'archived', string> = {
   draft: 'Draf',
   published: 'Aktif',
-  archived: 'Disembunyikan',
+  archived: 'Diarsipkan',
 };
 
 const INPUT_METHOD_LABELS: Record<'voice' | 'tap' | 'skip', string> = {

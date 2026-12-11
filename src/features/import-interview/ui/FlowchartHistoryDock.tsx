@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronUpIcon, GitCommitHorizontalIcon } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { cn } from '@/shared/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { FlowchartDiffResult } from '../model/flowchart-diff';
@@ -38,6 +39,7 @@ export function FlowchartHistoryDock({
   onCommitHistoryJump,
 }: FlowchartHistoryDockProps) {
   const [open, setOpen] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   const hasHistoryTimeline = entries.length > 1;
   if ((!hasHistoryTimeline && unsavedActionCount <= 0) || expanded) {
@@ -58,35 +60,52 @@ export function FlowchartHistoryDock({
       onMouseLeave={handleClosePopper}
       className="oq-bottom-toolbar-slide-up absolute inset-x-0 bottom-3 z-20 mx-auto hidden w-fit max-w-[calc(100%-1.5rem)] md:block"
     >
-      {open && !disabled ? (
-        <div className="pb-2">
-          <div
-            role="region"
-            aria-label="Linimasa perubahan flowchart"
-            onMouseLeave={() => onPreviewHistory(null)}
-            className="w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface-tray/96 p-1.5 ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] backdrop-blur-sm dark:ring-white/[0.08]"
+      <AnimatePresence initial={false}>
+        {open && !disabled ? (
+          <motion.div
+            key="history-popper-clip"
+            initial={prefersReducedMotion ? { opacity: 0, y: 8 } : { opacity: 0.78, y: 28 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0, y: 8 } : { opacity: 0, y: 24 }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0.14, ease: 'easeOut' }
+                : {
+                    duration: 0.28,
+                    ease: [0.32, 0.72, 0, 1],
+                    opacity: { duration: 0.16, ease: 'easeOut' },
+                  }
+            }
+            className="pb-2 will-change-transform"
           >
-            <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)] dark:ring-white/[0.08]">
-              <FlowchartHistoryContent
-                entries={entries}
-                activeIndex={activeIndex}
-                previewIndex={previewIndex}
-                previewDiff={previewDiff}
-                mode="popper"
-                onPreviewHistory={onPreviewHistory}
-                onCommitHistoryJump={(idx) => {
-                  onCommitHistoryJump(idx);
-                  setOpen(false);
-                }}
-                onToggleExpand={() => {
-                  setOpen(false);
-                  onExpandedChange(true);
-                }}
-              />
+            <div
+              role="region"
+              aria-label="Linimasa perubahan flowchart"
+              onMouseLeave={() => onPreviewHistory(null)}
+              className="w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface-tray/96 p-1.5 ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] backdrop-blur-sm dark:ring-white/[0.08]"
+            >
+              <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)] dark:ring-white/[0.08]">
+                <FlowchartHistoryContent
+                  entries={entries}
+                  activeIndex={activeIndex}
+                  previewIndex={previewIndex}
+                  previewDiff={previewDiff}
+                  mode="popper"
+                  onPreviewHistory={onPreviewHistory}
+                  onCommitHistoryJump={(idx) => {
+                    onCommitHistoryJump(idx);
+                    setOpen(false);
+                  }}
+                  onToggleExpand={() => {
+                    setOpen(false);
+                    onExpandedChange(true);
+                  }}
+                />
+              </div>
             </div>
-          </div>
-        </div>
-      ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <Tooltip>
         <TooltipTrigger

@@ -1,0 +1,252 @@
+.gf-root {
+  --gf-px: 0;
+  --gf-py: 0;
+  --gf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gf-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --gf-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  --gf-hinge: 0deg;
+  --gf-lift: 42px;
+  --gf-spread: 0px;
+  --gf-fan: 0deg;
+  --gf-stack: 15px;
+
+  /* Light / Milk Glass default tokens */
+  --gf-ink: oklch(0.19 0.005 285);
+  --gf-ink-soft: oklch(0.19 0.005 285 / 0.72);
+  --gf-focus: oklch(0.64 0.18 258);
+  --gf-danger: lch(48% 72 34);
+  --gf-shadow-color: oklch(0.21 0.015 264 / 0.32);
+  --gf-back-bg: linear-gradient(180deg, oklch(0.963 0.002 285) 0%, oklch(0.916 0.004 285) 100%);
+  --gf-back-rim: oklch(1 0 0 / 0.45);
+  --gf-sheet-bg: linear-gradient(180deg, lch(100% 0 0) 0%, lch(95.5% 0.8 98) 100%);
+  --gf-sheet-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.9),
+    0 0 0 0.5px oklch(0 0 0 / 0.1),
+    0 10px 26px -8px oklch(0.18 0.015 264 / 0.28);
+  --gf-sheet-hover-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.9),
+    0 0 0 0.5px oklch(0 0 0 / 0.1),
+    0 24px 44px -12px oklch(0.18 0.015 264 / 0.44);
+  --gf-sheet-ink: oklch(0.21 0.006 285);
+  --gf-sheet-meta-ink: oklch(0.21 0.006 285 / 0.72);
+  --gf-lines-bg: oklch(0.21 0.006 285 / 0.08);
+  --gf-lines-first-bg: oklch(0.21 0.006 285 / 0.14);
+  --gf-tint-bg: linear-gradient(
+    180deg,
+    oklch(1 0 0 / 0.16) 0%,
+    oklch(1 0 0 / 0.5) 42%,
+    lch(99% 0 0 / 0.93) 100%
+  );
+  --gf-spec-blend: soft-light;
+  --gf-spec-opacity: 0.9;
+  --gf-front-rim-opacity: 1;
+  --gf-key-add-color: oklch(1 0 0);
+  --gf-key-add-bg: radial-gradient(
+    120% 90% at 50% 0%,
+    oklch(0.35 0.006 285) 0%,
+    oklch(0.182 0.004 285) 55%,
+    oklch(0.115 0.003 285) 100%
+  );
+  --gf-key-add-shadow:
+    inset 0 1px 0 lch(100% 0 0 / 0.22),
+    inset 0 -3px 8px lch(0% 0 0 / 0.7),
+    0 0 0 1px lch(0% 0 0 / 0.75),
+    0 14px 22px -8px lch(0% 0 0 / 0.55),
+    0 3px 6px -2px lch(0% 0 0 / 0.35);
+  --gf-key-more-color: oklch(0.178 0.004 285);
+  --gf-key-more-bg: linear-gradient(
+    180deg,
+    lch(100% 0 0 / 0.92) 0%,
+    oklch(0.916 0.004 285 / 0.82) 100%
+  );
+  --gf-key-more-shadow:
+    inset 0 1px 0 lch(100% 0 0),
+    inset 0 -2px 4px lch(0% 0 0 / 0.06),
+    0 0 0 1px lch(0% 0 0 / 0.16),
+    0 10px 18px -8px lch(0% 0 0 / 0.3);
+  --gf-menu-bg: oklch(0.992 0.002 285 / 0.86);
+  --gf-menu-shadow:
+    inset 0 1px 0 lch(100% 0 0 / 0.9),
+    0 0 0 0.5px oklch(0 0 0 / 0.14),
+    0 24px 48px -16px oklch(0.18 0.015 264 / 0.4);
+  --gf-menu-item-ink: oklch(0.21 0.006 285);
+  --gf-menu-item-hover: oklch(0.21 0.006 285 / 0.07);
+
+  position: relative;
+  display: inline-block;
+  flex: none;
+  max-width: 100%;
+  vertical-align: top;
+  font-family: var(--font-sans, "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+}
+
+/* Dark / Smoked Glass tokens (explicit dark or auto matching host .dark) */
+.gf-root[data-tone="dark"],
+.dark .gf-root[data-tone="auto"] {
+  --gf-ink: oklch(0.97 0.003 285);
+  --gf-ink-soft: oklch(0.97 0.003 285 / 0.74);
+  --gf-danger: lch(65% 68 32);
+  --gf-shadow-color: lch(0% 0 0 / 0.62);
+  --gf-back-bg: linear-gradient(180deg, oklch(0.285 0.006 285) 0%, oklch(0.182 0.004 285) 100%);
+  --gf-back-rim: lch(100% 0 0 / 0.16);
+  --gf-sheet-bg: linear-gradient(180deg, oklch(0.295 0.006 285) 0%, oklch(0.228 0.005 285) 100%);
+  --gf-sheet-shadow:
+    inset 0 1px 0 lch(100% 0 0 / 0.14),
+    0 0 0 0.5px lch(100% 0 0 / 0.08),
+    0 12px 28px -8px lch(0% 0 0 / 0.7);
+  --gf-sheet-hover-shadow:
+    inset 0 1px 0 lch(100% 0 0 / 0.18),
+    0 0 0 0.5px lch(100% 0 0 / 0.12),
+    0 24px 44px -12px lch(0% 0 0 / 0.85);
+  --gf-sheet-ink: oklch(0.985 0 0);
+  --gf-sheet-meta-ink: oklch(0.985 0 0 / 0.74);
+  --gf-lines-bg: lch(100% 0 0 / 0.08);
+  --gf-lines-first-bg: lch(100% 0 0 / 0.16);
+  --gf-tint-bg: linear-gradient(
+    180deg,
+    oklch(0.182 0.004 285 / 0.18) 0%,
+    oklch(0.16 0.004 285 / 0.62) 46%,
+    oklch(0.125 0.004 285 / 0.94) 100%
+  );
+  --gf-spec-blend: screen;
+  --gf-spec-opacity: 0.16;
+  --gf-front-rim-opacity: 0.55;
+  --gf-key-add-color: oklch(0.178 0.004 285);
+  --gf-key-add-bg: radial-gradient(
+    120% 90% at 50% 0%,
+    lch(100% 0 0) 0%,
+    oklch(0.945 0.003 285) 55%,
+    oklch(0.865 0.005 285) 100%
+  );
+  --gf-key-add-shadow:
+    inset 0 1px 0 lch(100% 0 0),
+    inset 0 -3px 8px lch(0% 0 0 / 0.14),
+    0 0 0 1px lch(0% 0 0 / 0.4),
+    0 14px 22px -8px lch(0% 0 0 / 0.7);
+  --gf-key-more-color: oklch(0.97 0.003 285);
+  --gf-key-more-bg: linear-gradient(180deg, lch(100% 0 0 / 0.16) 0%, lch(100% 0 0 / 0.06) 100%);
+  --gf-key-more-shadow:
+    inset 0 1px 0 lch(100% 0 0 / 0.22),
+    0 0 0 1px lch(100% 0 0 / 0.12),
+    0 10px 18px -8px lch(0% 0 0 / 0.6);
+  --gf-menu-bg: oklch(0.24 0.007 285 / 0.86);
+  --gf-menu-shadow:
+    inset 0 1px 0 lch(100% 0 0 / 0.1),
+    0 0 0 0.5px lch(100% 0 0 / 0.1),
+    0 24px 48px -16px lch(0% 0 0 / 0.8);
+  --gf-menu-item-ink: oklch(0.968 0.002 285);
+  --gf-menu-item-hover: lch(100% 0 0 / 0.09);
+}
+
+.gf-root:hover,
+.gf-root:focus-within {
+  --gf-hinge: -12deg;
+  --gf-lift: -38px;
+  --gf-spread: 10px;
+  --gf-fan: 1.6deg;
+  --gf-stack: 11px;
+}
+
+.gf-root[data-open] {
+  --gf-hinge: -24deg;
+  --gf-lift: -96px;
+  --gf-spread: 40px;
+  --gf-fan: 5deg;
+  --gf-stack: 30px;
+}
+
+.gf-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 340px;
+  height: 272px;
+  transform-origin: 0 0;
+}
+
+.gf-tilt {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  transform: perspective(1400px) rotateX(calc(var(--gf-py) * -3.4deg)) rotateY(calc(var(--gf-px) * 4.4deg));
+}
+
+.gf-shadow {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: -6px;
+  height: 60px;
+  border-radius: 40px;
+  background: var(--gf-shadow-color);
+  filter: blur(22px);
+  will-change: transform, opacity;
+  transform: translateX(calc(var(--gf-px) * -9px));
+  transition: opacity 1s var(--gf-glide), filter 0.9s var(--gf-glide);
+}
+
+.gf-root:hover .gf-shadow,
+.gf-root:focus-within .gf-shadow {
+  filter: blur(26px);
+}
+
+.gf-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--gf-back-bg);
+}
+
+.gf-art {
+  position: absolute;
+  left: -12px;
+  top: -12px;
+  max-width: none;
+  object-fit: cover;
+  will-change: transform;
+  transform: translate(calc(var(--gf-px) * -8px), calc(var(--gf-py) * -7px)) scale(1.03);
+  transition: opacity 1.2s var(--gf-glide), filter 1.2s var(--gf-glide);
+}
+
+canvas.gf-art {
+  opacity: 0;
+  filter: blur(14px) saturate(0.6);
+}
+
+canvas.gf-art[data-ready] {
+  opacity: 1;
+  filter: none;
+}
+
+.gf-back-sheen {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, lch(100% 0 0 / 0.22) 0%, lch(100% 0 0 / 0) 22%),
+    radial-gradient(120% 80% at 80% 0%, oklch(1 0 0 / 0.16), oklch(1 0 0 / 0) 60%);
+  pointer-events: none;
+}
+
+.gf-rim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+}
+
+.gf-back-rim {
+  width: 340px;
+  height: 272px;
+}
+
+.gf-back-rim path {
+  stroke: var(--gf-back-rim);
+  stroke-width: 1;
+}

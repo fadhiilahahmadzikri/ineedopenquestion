@@ -10,6 +10,7 @@ type DrawerContextProps = {
   modal: DrawerPrimitive.Root.Props["modal"]
   open: boolean
   showSwipeHandle: boolean
+  stacked: boolean
   swipeDirection: NonNullable<DrawerPrimitive.Root.Props["swipeDirection"]>
 }
 
@@ -31,18 +32,20 @@ function Drawer({
   defaultOpen,
   onOpenChange,
   showSwipeHandle = false,
+  stacked = false,
   snapPoints,
   swipeDirection = "down",
   ...props
 }: DrawerPrimitive.Root.Props & {
   showSwipeHandle?: boolean
+  stacked?: boolean
 }) {
   const [internalOpen, setInternalOpen] = React.useState(Boolean(defaultOpen))
   const resolvedOpen = open !== undefined ? open : internalOpen
   const hasSnapPoints = snapPoints != null && snapPoints.length > 0
   const contextValue = React.useMemo(
-    () => ({ hasSnapPoints, modal, open: resolvedOpen, showSwipeHandle, swipeDirection }),
-    [hasSnapPoints, modal, resolvedOpen, showSwipeHandle, swipeDirection]
+    () => ({ hasSnapPoints, modal, open: resolvedOpen, showSwipeHandle, stacked, swipeDirection }),
+    [hasSnapPoints, modal, resolvedOpen, showSwipeHandle, stacked, swipeDirection]
   )
 
   return (
@@ -116,7 +119,7 @@ function DrawerContent({
   children,
   ...props
 }: DrawerPrimitive.Popup.Props) {
-  const { hasSnapPoints, modal, open, showSwipeHandle, swipeDirection } = useDrawer()
+  const { hasSnapPoints, modal, open, showSwipeHandle, stacked, swipeDirection } = useDrawer()
   const swipeAxis =
     swipeDirection === "down" || swipeDirection === "up" ? "y" : "x"
 
@@ -132,19 +135,23 @@ function DrawerContent({
   return (
     <DrawerPortal data-slot="drawer-portal">
       {modal === true && (
-        <DrawerOverlay data-snap-points={hasSnapPoints ? "" : undefined} />
+        <DrawerOverlay
+          data-snap-points={hasSnapPoints ? "" : undefined}
+          className={stacked ? "z-[60]" : undefined}
+        />
       )}
       <DrawerPrimitive.Viewport
         data-slot="drawer-viewport"
         data-modal={modal}
-        className="pointer-events-none fixed inset-0 z-50 select-none"
+        className={cn("pointer-events-none fixed inset-0 select-none", stacked ? "z-[60]" : "z-50")}
       >
         <DrawerPrimitive.Popup
           data-slot="drawer-popup"
           data-swipe-axis={swipeAxis}
           data-snap-points={hasSnapPoints ? "" : undefined}
           className={cn(
-            "group/drawer-popup pointer-events-auto fixed z-50 flex max-h-[85dvh] min-h-0 flex-col bg-popover text-sm text-popover-foreground transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform outline-none select-none data-swiping:duration-0",
+            "group/drawer-popup pointer-events-auto fixed flex max-h-[85dvh] min-h-0 flex-col bg-popover text-sm text-popover-foreground transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform outline-none select-none data-swiping:duration-0",
+            stacked ? "z-[60]" : "z-50",
             "data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:w-3/4 data-[swipe-axis=x]:sm:max-w-sm",
             // Bottom sheet (slides cleanly up/down via hardware transform)
             "data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:rounded-t-2xl data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[transform:translate3d(0,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)),0)] data-[swipe-direction=down]:data-starting-style:[transform:translate3d(0,100%,0)] data-[swipe-direction=down]:data-ending-style:[transform:translate3d(0,100%,0)]",

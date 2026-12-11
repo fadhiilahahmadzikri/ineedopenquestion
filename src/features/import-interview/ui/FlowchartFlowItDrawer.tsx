@@ -6,8 +6,8 @@ import { parseSrtCues } from '@/shared/lib/stt';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
 import { FloatingDrawer } from '@/shared/ui/floating-drawer';
+import { GranularProcessingIndicator } from '@/shared/ui/granular-indicator';
 import { buildGhostExternalBubble, RetroGhostMascot } from '@/shared/ui/retro-ghost';
-import { Spinner } from '@/shared/ui/spinner';
 import type { BuilderQuestion } from '../model/builder';
 import { useFlowItMediaFrame } from '../model/flow-it-spectrum-context';
 import type { FlowItState } from '../model/use-flowchart-flow-it';
@@ -17,24 +17,6 @@ interface FlowchartFlowItDrawerProps {
   flowItNodeLabel: string;
   activeFlowQuestion: BuilderQuestion | null;
   onStopFlowIt: () => void;
-}
-
-function resolveFlowItStatusText(state: FlowItState): string {
-  if (state.audioError) return state.audioError;
-  switch (state.phase) {
-    case 'loading_audio':
-      return 'Memproses audio...';
-    case 'playing_audio':
-      return 'Memutar audio pertanyaan...';
-    case 'holding':
-      return 'Berpindah ke pertanyaan berikutnya...';
-    case 'awaiting_branch':
-      return 'Pilih salah satu.';
-    case 'completed':
-      return 'Simulasi alur selesai.';
-    default:
-      return '';
-  }
 }
 
 function FlowItMascotStage({
@@ -62,7 +44,7 @@ function FlowItMascotStage({
   return (
     <div
       data-slot="flow-it-mascot-stage"
-      className="relative flex h-52 w-full items-end justify-center pb-1"
+      className="relative flex h-48 w-full items-end justify-center pb-1"
     >
       <div
         ref={ghostAnchorRef}
@@ -83,7 +65,7 @@ function FlowItMascotStage({
           voiceReactive={isPlayingAudio}
           voiceLevel={voiceLevel}
           fogColorHex="#060911"
-          size={{ mobile: 104, desktop: 112 }}
+          size={{ mobile: 100, desktop: 108 }}
           ariaLabel="Maskot pemutar pertanyaan Flow It"
         />
       </div>
@@ -99,14 +81,15 @@ function FlowItBareSpectrum() {
       ariaLabel="Spektrum audio Flow It"
       levels={bars}
       colorVariant="white"
-      className="mt-1 h-9"
+      className="h-9"
     />
   );
 }
 
 /**
- * Top-right Flow It audio stage drawer displaying live mascot + SRT bubble clearance
- * above an unwrapped bare white spectrum bar.
+ * Top-right edge-flush Flow It audio stage drawer displaying live mascot + SRT bubble
+ * above a single compact bottom audio slot that morphs from GranularProcessingIndicator
+ * (`loading_audio`) directly into the live white AudioWaveform (`playing_audio`).
  */
 export function FlowchartFlowItDrawer({
   flowItState,
@@ -114,12 +97,17 @@ export function FlowchartFlowItDrawer({
   activeFlowQuestion,
   onStopFlowIt,
 }: FlowchartFlowItDrawerProps) {
+  const isAudioOpen =
+    flowItState.phase === 'loading_audio' || flowItState.phase === 'playing_audio';
+  const isLoadingAudio = flowItState.phase === 'loading_audio';
+
   return (
     <FloatingDrawer
-      open={flowItState.phase === 'loading_audio' || flowItState.phase === 'playing_audio'}
+      open={isAudioOpen}
       onClose={onStopFlowIt}
       direction="top"
       anchor="top-right"
+      edgeStyle="flush"
       contained
       showHandle
       showCloseButton={false}
@@ -141,17 +129,32 @@ export function FlowchartFlowItDrawer({
       className="w-72 sm:w-80"
       contentClassName="bg-[#060911] p-3 text-slate-100 ring-white/10"
     >
-      <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-300">
-        {flowItState.phase === 'loading_audio' ? (
-          <Spinner className="size-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-        ) : null}
-        <span className="truncate">{resolveFlowItStatusText(flowItState)}</span>
-      </div>
       <FlowItMascotStage
         isPlayingAudio={flowItState.phase === 'playing_audio'}
         activeQuestion={activeFlowQuestion}
       />
-      <FlowItBareSpectrum />
+
+      <div
+        data-slot="flow-it-audio-stage-slot"
+        className="mt-1 flex min-h-9 w-full items-center justify-center overflow-hidden"
+      >
+        {isLoadingAudio ? (
+          <div className="flex h-9 w-full items-center justify-center animate-in fade-in-0 duration-200">
+            <GranularProcessingIndicator
+              variant="orbital-breath"
+              shelter="none"
+              size="sm"
+              messages={flowItState.audioError ? [flowItState.audioError] : ['Memproses audio']}
+              surfaceTone="dark"
+              ariaLabel={flowItState.audioError ?? 'Memproses audio'}
+            />
+          </div>
+        ) : (
+          <div className="w-full animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+            <FlowItBareSpectrum />
+          </div>
+        )}
+      </div>
     </FloatingDrawer>
   );
 }

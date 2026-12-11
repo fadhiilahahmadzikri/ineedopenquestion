@@ -15,12 +15,14 @@ export type FloatingDrawerAnchor =
   | 'bottom-right'
   | 'bottom-left'
   | 'bottom-center';
+export type FloatingDrawerEdgeStyle = 'floating' | 'flush';
 
 export interface FloatingDrawerProps {
   open: boolean;
   onClose?: () => void;
   direction?: FloatingDrawerDirection;
   anchor?: FloatingDrawerAnchor;
+  edgeStyle?: FloatingDrawerEdgeStyle;
   contained?: boolean;
   showHandle?: boolean;
   showCloseButton?: boolean;
@@ -42,6 +44,15 @@ const ANCHOR_CLASSES: Record<FloatingDrawerAnchor, string> = {
   'bottom-center': 'bottom-3 inset-x-0 mx-auto w-fit',
 };
 
+const FLUSH_ANCHOR_CLASSES: Record<FloatingDrawerAnchor, string> = {
+  'top-center': 'top-0 inset-x-0 mx-auto w-fit rounded-t-none border-t-0 pt-1',
+  'top-right': 'top-0 right-3 rounded-t-none border-t-0 pt-1',
+  'top-left': 'top-0 left-3 rounded-t-none border-t-0 pt-1',
+  'bottom-right': 'right-3 bottom-0 rounded-b-none border-b-0 pb-1',
+  'bottom-left': 'bottom-0 left-3 rounded-b-none border-b-0 pb-1',
+  'bottom-center': 'bottom-0 inset-x-0 mx-auto w-fit rounded-b-none border-b-0 pb-1',
+};
+
 const DIRECTION_OFFSETS: Record<FloatingDrawerDirection, { x: string | number; y: string | number }> = {
   top: { x: 0, y: '-115%' },
   bottom: { x: 0, y: '115%' },
@@ -49,15 +60,24 @@ const DIRECTION_OFFSETS: Record<FloatingDrawerDirection, { x: string | number; y
   right: { x: '115%', y: 0 },
 };
 
+const REDUCED_DIRECTION_OFFSETS: Record<FloatingDrawerDirection, { x: number; y: number }> = {
+  top: { x: 0, y: -14 },
+  bottom: { x: 0, y: 14 },
+  left: { x: -14, y: 0 },
+  right: { x: 14, y: 0 },
+};
+
 /**
  * Non-blocking directional floating drawer anchored to a viewport or relative canvas edge.
- * Renders a Clerk nested tray-and-card shell with reduced-motion fallback and Escape dismissal.
+ * Renders a Clerk nested tray-and-card shell with edge-flush Topper parity, compositor sliding,
+ * and Escape dismissal.
  */
 export function FloatingDrawer({
   open,
   onClose,
   direction = 'top',
   anchor = 'top-center',
+  edgeStyle = 'floating',
   contained = false,
   showHandle = true,
   showCloseButton = Boolean(onClose),
@@ -70,7 +90,10 @@ export function FloatingDrawer({
   'aria-label': ariaLabel,
 }: FloatingDrawerProps) {
   const prefersReducedMotion = useReducedMotion();
-  const offset = DIRECTION_OFFSETS[direction];
+  const offset = prefersReducedMotion
+    ? REDUCED_DIRECTION_OFFSETS[direction]
+    : DIRECTION_OFFSETS[direction];
+  const isFlush = edgeStyle === 'flush';
 
   useHotkey(
     'Escape',
@@ -88,16 +111,22 @@ export function FloatingDrawer({
   );
 
   const initialMotion = prefersReducedMotion
-    ? { opacity: 0 }
-    : { opacity: 0, x: offset.x, y: offset.y };
-  const activeMotion = prefersReducedMotion
-    ? { opacity: 1 }
-    : { opacity: 1, x: 0, y: 0 };
+    ? { opacity: 0, x: offset.x, y: offset.y }
+    : isFlush
+      ? { opacity: 1, x: offset.x, y: offset.y }
+      : { opacity: 0.88, x: offset.x, y: offset.y };
+  const activeMotion = { opacity: 1, x: 0, y: 0 };
+  const exitMotion = prefersReducedMotion
+    ? { opacity: 0, x: offset.x, y: offset.y }
+    : isFlush
+      ? { opacity: 1, x: offset.x, y: offset.y }
+      : { opacity: 0, x: offset.x, y: offset.y };
 
   const hasHeader = Boolean(title || description || headerExtra || (showCloseButton && onClose));
+  const handleAtBottom = isFlush && direction === 'top';
 
   return (
-    <AnimatePresence>
+    <AnimatePresence initial={false}>
       {open ? (
         <motion.div
           role="region"
@@ -105,17 +134,23 @@ export function FloatingDrawer({
           data-slot="floating-drawer"
           data-direction={direction}
           data-anchor={anchor}
+          data-edge={edgeStyle}
           initial={initialMotion}
           animate={activeMotion}
-          exit={initialMotion}
-          transition={{
-            duration: prefersReducedMotion ? 0.01 : 0.28,
-            ease: [0.32, 0.72, 0, 1],
-          }}
+          exit={exitMotion}
+          transition={
+            prefersReducedMotion
+              ? { duration: 0.14, ease: 'easeOut' }
+              : {
+                  duration: 0.34,
+                  ease: [0.32, 0.72, 0, 1],
+                  opacity: { duration: 0.16, ease: 'easeOut' },
+                }
+          }
           className={cn(
             contained ? 'absolute z-30' : 'fixed z-50',
-            'max-w-[calc(100%-1.5rem)] rounded-2xl bg-surface-tray p-1.5 text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] dark:ring-white/[0.08]',
-            ANCHOR_CLASSES[anchor],
+            'flex max-w-[calc(100%-1.5rem)] flex-col rounded-2xl bg-surface-tray p-1.5 text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] will-change-transform dark:ring-white/[0.08]',
+            isFlush ? FLUSH_ANCHOR_CLASSES[anchor] : ANCHOR_CLASSES[anchor],
             className,
           )}
         >
@@ -123,7 +158,10 @@ export function FloatingDrawer({
             <div
               data-slot="floating-drawer-handle"
               aria-hidden="true"
-              className="mx-auto mt-0.5 mb-1.5 h-1 w-9 shrink-0 rounded-full bg-foreground/20 dark:bg-white/25"
+              className={cn(
+                'mx-auto h-1 w-9 shrink-0 rounded-full bg-foreground/20 dark:bg-white/25',
+                handleAtBottom ? 'order-last mt-1.5 mb-0.5' : 'mt-0.5 mb-1.5',
+              )}
             />
           ) : null}
 

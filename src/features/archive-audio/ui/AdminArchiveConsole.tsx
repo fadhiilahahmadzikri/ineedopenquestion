@@ -221,7 +221,34 @@ export function AdminArchiveConsole({
         }
       />
 
-      {overview.batches.length > 0 ? <ArchiveBatchHistory batches={overview.batches} /> : null}
+      <ArchiveBatchHistory
+        batches={overview.batches}
+        emptyAction={
+          hasEnabledDestination && totalUnarchivedCount > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              className="max-md:min-h-11"
+              onClick={() => setArchiveModalOpen(true)}
+            >
+              <ArchiveIcon data-icon="inline-start" aria-hidden="true" />
+              Kirim Arsip Sekarang
+            </Button>
+          ) : !hasEnabledDestination ? (
+            <Button
+              render={<Link href={PAGE_ROUTES.ADMIN_WEBHOOKS} />}
+              nativeButton={false}
+              variant="outline"
+              size="default"
+              className="max-md:min-h-11"
+            >
+              <BellRingIcon data-icon="inline-start" aria-hidden="true" />
+              Hubungkan Saluran Webhook
+            </Button>
+          ) : undefined
+        }
+      />
 
       <ArchiveBatchDialog
         open={archiveModalOpen}

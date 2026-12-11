@@ -1,11 +1,16 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ClipboardListIcon, PlusIcon, SearchXIcon } from 'lucide-react';
-import { listInterviewsForAdmin } from '@/entities/interview/server';
+import { ArrowLeftIcon, PlusIcon } from 'lucide-react';
+import {
+  countArchivedInterviewsForAdmin,
+  listArchivedPreviewInterviewsForAdmin,
+  listInterviewsForAdmin,
+} from '@/entities/interview/server';
 import { listWorkspacesBasic, listWorkspacesWithStats } from '@/entities/workspace/server';
 import { requireAdminServer, resolveAdminReadTenantScope } from '@/features/admin-auth/server';
 import { INTERVIEW_VISIBILITIES, PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
+import { cn } from '@/shared/lib/utils';
 import { buttonVariants } from '@/shared/ui/button';
 import {
   Empty,
@@ -21,9 +26,21 @@ import { MasterScopedHeader, MasterTenantBentoGrid } from '@/widgets/master-tena
 import { AdminInterviewsActionsMenu } from './AdminInterviewsActionsMenu';
 import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 import { AdminInterviewsList } from './AdminInterviewsList';
+import { ArchivedInterviewsFolder } from './ArchivedInterviewsFolder';
 
 const VALID_STATUSES = new Set(['draft', 'published', 'archived'] as const);
 const VALID_VISIBILITIES = new Set<InterviewVisibility>(INTERVIEW_VISIBILITIES);
+
+function buildInterviewsHref(
+  tenantParam?: string,
+  options?: { status?: 'archived' },
+): string {
+  const params = new URLSearchParams();
+  if (tenantParam) params.set('tenantId', tenantParam);
+  if (options?.status) params.set('status', options.status);
+  const qs = params.toString();
+  return qs ? `${PAGE_ROUTES.ADMIN_HOME}?${qs}` : PAGE_ROUTES.ADMIN_HOME;
+}
 
 export async function AdminInterviewsPage({
   searchParams,
@@ -51,9 +68,13 @@ export async function AdminInterviewsPage({
       ? (sp.visibility as InterviewVisibility)
       : undefined;
   const rawTenantId = sp.tenantId?.trim() ?? '';
+  const showingArchived = status === 'archived';
 
-  if (admin.isMasterAdmin && !rawTenantId) {
-    const workspacesWithStats = await listWorkspacesWithStats();
+  if (admin.isMasterAdmin && !rawTenantId && !showingArchived) {
+    const [workspacesWithStats, archivedCount] = await Promise.all([
+      listWorkspacesWithStats(),
+      countArchivedInterviewsForAdmin(undefined),
+    ]);
     return (
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -64,7 +85,10 @@ export async function AdminInterviewsPage({
             </p>
           </div>
           <div className="flex shrink-0 items-center">
-            <AdminInterviewsActionsMenu />
+            <AdminInterviewsActionsMenu
+              archivedCount={archivedCount}
+              archivedHref={buildInterviewsHref('all', { status: 'archived' })}
+            />
           </div>
         </div>
 
@@ -80,42 +104,85 @@ export async function AdminInterviewsPage({
   const requestedTenantId = rawTenantId || 'all';
   const readTenantId = resolveAdminReadTenantScope(admin, requestedTenantId);
 
-  const [interviews, workspaces] = await Promise.all([
+  const [interviews, archivedCount, archivedPreviews, workspaces] = await Promise.all([
     listInterviewsForAdmin(readTenantId, {
       query: query || undefined,
-      status,
+      status: showingArchived ? 'archived' : status,
+      excludeArchived: !showingArchived && !status,
       visibility,
     }),
+    countArchivedInterviewsForAdmin(readTenantId),
+    showingArchived
+      ? Promise.resolve([])
+      : listArchivedPreviewInterviewsForAdmin(readTenantId, 4),
     admin.isMasterAdmin ? listWorkspacesBasic() : Promise.resolve(undefined),
   ]);
 
-  const isMasterAllTenants = admin.isMasterAdmin && rawTenantId === 'all';
+  const isMasterAllTenants = admin.isMasterAdmin && (rawTenantId === 'all' || (!rawTenantId && showingArchived));
   const lockedTenantId =
     admin.isMasterAdmin && rawTenantId && rawTenantId !== 'all' ? rawTenantId : undefined;
   const selectedTenantName = isMasterAllTenants
     ? 'Semua Tenant'
     : (workspaces?.find((w) => w.id === lockedTenantId)?.name ?? lockedTenantId ?? admin.tenantName);
 
-  const hasFilters = Boolean(query || status || visibility);
-  const resetHref = lockedTenantId
-    ? `${PAGE_ROUTES.ADMIN_HOME}?tenantId=${encodeURIComponent(lockedTenantId)}`
-    : isMasterAllTenants
-      ? `${PAGE_ROUTES.ADMIN_HOME}?tenantId=all`
-      : PAGE_ROUTES.ADMIN_HOME;
+  const tenantParam = lockedTenantId ?? (isMasterAllTenants ? 'all' : undefined);
+  const activeListHref = buildInterviewsHref(tenantParam);
+  const archivedHref = buildInterviewsHref(tenantParam, { status: 'archived' });
+  const resetHref = showingArchived ? archivedHref : activeListHref;
+  const hasFilters = Boolean(query || visibility);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
       {admin.isMasterAdmin ? (
         <AdminBreadcrumbOverride
+          items={
+            showingArchived
+              ? [
+                  { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
+                  { label: selectedTenantName, href: activeListHref },
+                  { label: 'Arsip' },
+                ]
+              : [
+                  { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
+                  { label: selectedTenantName },
+                ]
+          }
+        />
+      ) : showingArchived ? (
+        <AdminBreadcrumbOverride
           items={[
             { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
-            { label: selectedTenantName },
+            { label: 'Arsip Wawancara' },
           ]}
         />
       ) : null}
 
       {admin.isMasterAdmin ? (
-        <MasterScopedHeader backHref={PAGE_ROUTES.ADMIN_HOME} title={selectedTenantName} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <MasterScopedHeader backHref={PAGE_ROUTES.ADMIN_HOME} title={selectedTenantName} />
+          {showingArchived ? (
+            <Link
+              href={activeListHref}
+              prefetch={false}
+              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'max-md:min-h-11')}
+            >
+              <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+              Daftar Aktif
+            </Link>
+          ) : null}
+        </div>
+      ) : showingArchived ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={activeListHref}
+            prefetch={false}
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'max-md:min-h-11')}
+          >
+            <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+            Daftar Aktif
+          </Link>
+          <h1 className="text-xl font-semibold tracking-tight">Arsip Wawancara</h1>
+        </div>
       ) : (
         <h1 className="text-xl font-semibold tracking-tight">Daftar Wawancara</h1>
       )}
@@ -125,12 +192,17 @@ export async function AdminInterviewsPage({
           tenants={isMasterAllTenants ? workspaces : undefined}
           lockedTenantId={lockedTenantId}
           preserveAllTenants={isMasterAllTenants}
+          showingArchived={showingArchived}
           initialTenantId={requestedTenantId}
           initialQuery={query}
-          initialStatus={status ?? ''}
           initialVisibility={visibility ?? ''}
         />
-        <AdminInterviewsActionsMenu />
+        <AdminInterviewsActionsMenu
+          archivedCount={archivedCount}
+          archivedHref={archivedHref}
+          showingArchived={showingArchived}
+          backToActiveHref={activeListHref}
+        />
       </div>
 
       {interviews.length === 0 ? (
@@ -138,28 +210,48 @@ export async function AdminInterviewsPage({
           <div className="rounded-xl bg-card ring-1 ring-border/70 shadow-[var(--shadow-clerk-card)]">
             <Empty className="py-12">
               <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  {hasFilters ? <SearchXIcon /> : <ClipboardListIcon />}
-                </EmptyMedia>
+                <EmptyMedia variant="emblem" />
                 <EmptyTitle>
-                  {hasFilters ? 'Tidak ada wawancara yang cocok' : 'Belum ada wawancara'}
+                  {hasFilters
+                    ? 'Tidak ada wawancara yang cocok'
+                    : showingArchived
+                      ? 'Belum ada wawancara diarsipkan'
+                      : archivedCount > 0
+                        ? 'Belum ada wawancara aktif'
+                        : 'Belum ada wawancara'}
                 </EmptyTitle>
                 <EmptyDescription>
                   {hasFilters
-                    ? 'Coba ubah kata kunci pencarian atau pilih semua status.'
-                    : 'Tambahkan proyek wawancara pertama agar link narasumber siap dibagikan.'}
+                    ? 'Coba ubah kata kunci pencarian atau pilih semua akses.'
+                    : showingArchived
+                      ? 'Wawancara yang Anda arsipkan akan tersimpan di sini hingga diaktifkan kembali.'
+                      : archivedCount > 0
+                        ? 'Semua wawancara saat ini berada di folder Arsip Wawancara di bawah.'
+                        : 'Tambahkan proyek wawancara pertama agar link narasumber siap dibagikan.'}
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 {hasFilters ? (
-                  <Link href={resetHref} prefetch={false} className={buttonVariants({ variant: 'outline' })}>
+                  <Link
+                    href={resetHref}
+                    prefetch={false}
+                    className={cn(buttonVariants({ variant: 'outline' }), 'max-md:min-h-11')}
+                  >
                     Tampilkan Semua
+                  </Link>
+                ) : showingArchived ? (
+                  <Link
+                    href={activeListHref}
+                    prefetch={false}
+                    className={cn(buttonVariants({ variant: 'outline' }), 'max-md:min-h-11')}
+                  >
+                    Kembali ke Daftar Aktif
                   </Link>
                 ) : (
                   <Link
                     href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW}
                     prefetch={false}
-                    className={buttonVariants()}
+                    className={cn(buttonVariants(), 'max-md:min-h-11')}
                   >
                     <PlusIcon className="size-4" aria-hidden="true" />
                     Buat Wawancara Pertama
@@ -175,6 +267,14 @@ export async function AdminInterviewsPage({
           showTenantBadge={isMasterAllTenants}
         />
       )}
+
+      {!showingArchived && archivedCount > 0 ? (
+        <ArchivedInterviewsFolder
+          archivedCount={archivedCount}
+          previews={archivedPreviews}
+          archivedHref={archivedHref}
+        />
+      ) : null}
     </div>
   );
 }

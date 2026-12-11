@@ -113,7 +113,7 @@ export function InterviewStepperTabs({
               value="destinations"
               className="h-9 flex-initial shrink-0 rounded-xl border-0 bg-surface-tray px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-[var(--shadow-clerk-card)]"
             >
-              Tujuan Pengiriman Audio
+              Backup Wawancara
             </TabsTrigger>
           </TabsList>
         </HorizontalScrollStrip>

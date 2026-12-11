@@ -92,6 +92,7 @@ export function FlowchartSearchTopper({
       onClose={onClose}
       direction="top"
       anchor="top-center"
+      edgeStyle="flush"
       contained
       showHandle
       title="Cari Pertanyaan Diagram"

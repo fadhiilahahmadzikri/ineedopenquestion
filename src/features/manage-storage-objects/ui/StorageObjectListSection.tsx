@@ -16,6 +16,13 @@ import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import { DataTablePagination } from '@/shared/ui/pagination';
 import { ShimmerImage } from '@/shared/ui/shimmer-image';
 import { TableSkeleton } from '@/shared/ui/table-skeleton';
@@ -140,18 +147,21 @@ export function StorageObjectListSection({
             </AlertDescription>
           </Alert>
         ) : filteredItems.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-            <p className="text-sm font-medium text-foreground">
-              {allItemsCount === 0
-                ? `Belum ada file tersimpan di ${providerLabel}.`
-                : 'Tidak ada file yang cocok dengan filter saat ini.'}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {allItemsCount === 0
-                ? 'Unggah file audio atau gambar melalui tombol Unggah File di atas.'
-                : 'Ubah filter jenis media atau kata kunci pencarian.'}
-            </p>
-          </div>
+          <Empty className="py-10">
+            <EmptyHeader>
+              <EmptyMedia variant="emblem" emblemSize="md" />
+              <EmptyTitle>
+                {allItemsCount === 0
+                  ? `Belum ada file tersimpan di ${providerLabel}`
+                  : 'Tidak ada file yang cocok'}
+              </EmptyTitle>
+              <EmptyDescription>
+                {allItemsCount === 0
+                  ? 'Unggah file audio atau gambar melalui tombol Unggah File di atas.'
+                  : 'Ubah filter jenis media atau kata kunci pencarian.'}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <TableCard>
             <Table>

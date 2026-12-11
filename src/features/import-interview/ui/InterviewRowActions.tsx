@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   CheckIcon,
   CopyIcon,
   ExternalLinkIcon,
-  EyeIcon,
-  EyeOffIcon,
   FileJsonIcon,
   MoreVerticalIcon,
   Share2Icon,
@@ -129,8 +129,8 @@ export function InterviewRowActions({
             disabled={busy}
             onClick={() => requestTogglePublish(!isPublished)}
           >
-            {isPublished ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
-            {isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
+            {isPublished ? <ArchiveIcon aria-hidden="true" /> : <ArchiveRestoreIcon aria-hidden="true" />}
+            {isPublished ? 'Arsipkan wawancara' : 'Aktifkan kembali'}
           </DropdownMenuItem>
 
           {onOpenShareDialog ? (

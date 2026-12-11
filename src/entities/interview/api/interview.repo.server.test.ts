@@ -21,18 +21,26 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 const limitMock = vi.fn();
-const groupByMock = vi.fn(() => ({ orderBy: vi.fn().mockResolvedValue([]) }));
-const orderByMock = vi.fn(() => ({ limit: limitMock }));
-const whereMock = vi.fn(() => ({
-  orderBy: orderByMock,
-  groupBy: groupByMock,
-  limit: limitMock,
-}));
+const orderByMock = vi.fn(() => Object.assign(Promise.resolve([]), { limit: limitMock }));
+const groupByMock = vi.fn(() =>
+  Object.assign(Promise.resolve([]), { orderBy: orderByMock }),
+);
+const whereMock = vi.fn(() =>
+  Object.assign(Promise.resolve([]), {
+    orderBy: orderByMock,
+    groupBy: groupByMock,
+    limit: limitMock,
+  }),
+);
 
 const dbMock = {
   select: () => ({
     from: () => ({
-      innerJoin: () => ({ where: whereMock }),
+      innerJoin: () => ({
+        leftJoin: () => ({ where: whereMock }),
+        where: whereMock,
+      }),
+      leftJoin: () => ({ where: whereMock }),
       where: whereMock,
     }),
   }),
@@ -60,11 +68,21 @@ vi.mock('@/shared/lib/db', () => ({
   archiveDestinations: {},
   interviewArchiveDestinations: {},
   interviewSessions: {},
+  interviewShares: {
+    status: 'interviewShares.status',
+    tenantId: 'interviewShares.tenantId',
+    interviewId: 'interviewShares.interviewId',
+  },
   getDb: () => dbMock,
 }));
 
 import { listPublicPublishedInterviews } from './interview-public.server';
-import { saveInterviewDefinition } from './interview.repo.server';
+import {
+  countArchivedInterviewsForAdmin,
+  listArchivedPreviewInterviewsForAdmin,
+  listInterviewsForAdmin,
+  saveInterviewDefinition,
+} from './interview.repo.server';
 
 describe('interview.repo.server public visibility & cross-tenant protections', () => {
   beforeEach(() => {
@@ -117,5 +135,34 @@ describe('interview.repo.server public visibility & cross-tenant protections', (
       expect(res.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
       expect(res.error.status).toBe(409);
     }
+  });
+
+  it('excludes archived rows by default when excludeArchived is set and counts archived interviews directly in DB', async () => {
+    await listInterviewsForAdmin('org_a', { excludeArchived: true });
+    expect(neMock).toHaveBeenCalledWith('interviews.status', 'archived');
+
+    const count = await countArchivedInterviewsForAdmin('org_a');
+    expect(count).toBe(0);
+    expect(eqMock).toHaveBeenCalledWith('interviews.status', 'archived');
+    expect(eqMock).toHaveBeenCalledWith('interviews.tenantId', 'org_a');
+
+    limitMock.mockResolvedValueOnce([
+      {
+        id: 'iv_arch_1',
+        title: 'Arsip Survei Lama',
+        sessionCount: 6,
+        updatedAt: new Date('2026-12-09T10:00:00.000Z'),
+      },
+    ]);
+    const previews = await listArchivedPreviewInterviewsForAdmin('org_a', 4);
+    expect(limitMock).toHaveBeenCalledWith(4);
+    expect(previews).toEqual([
+      {
+        id: 'iv_arch_1',
+        title: 'Arsip Survei Lama',
+        sessionCount: 6,
+        updatedAt: '2026-12-09T10:00:00.000Z',
+      },
+    ]);
   });
 });

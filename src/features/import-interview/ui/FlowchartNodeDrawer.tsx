@@ -17,8 +17,8 @@ import {
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
-import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
+import { SettingToggleRow } from '@/shared/ui/topper-setting-rows';
 import {
   formatQuestionTargetLabel,
   type BuilderBinaryQuestion,
@@ -195,36 +195,22 @@ export function FlowchartNodeDrawer({
                   </div>
                 </GroupedListItem>
 
-                <GroupedListItem interactive className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-sm font-medium text-foreground">Butuh Audio Pertanyaan?</p>
-                    <p className="text-xs leading-4 tracking-[0.01em] text-muted-foreground">
-                      Lampirkan audio narasi pertanyaan jika tersedia.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={needsAudio}
-                    onCheckedChange={setNeedsAudio}
-                    aria-label="Aktifkan audio pertanyaan"
-                  />
-                </GroupedListItem>
+                <SettingToggleRow
+                  title="Butuh Audio Pertanyaan?"
+                  description="Lampirkan audio narasi pertanyaan jika tersedia."
+                  checked={needsAudio}
+                  ariaLabel="Aktifkan audio pertanyaan"
+                  onCheckedChange={setNeedsAudio}
+                />
 
                 {mode === 'open' && skepticismMode === 'per_question' ? (
-                  <GroupedListItem interactive className="flex items-center justify-between gap-4">
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-medium text-foreground">
-                        Cek apakah sudah dijawab sebelumnya
-                      </p>
-                      <p className="text-xs leading-4 tracking-[0.01em] text-muted-foreground">
-                        Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar.
-                      </p>
-                    </div>
-                    <Switch
-                      checked={skepticismEnabled}
-                      onCheckedChange={setSkepticismEnabled}
-                      aria-label="Aktifkan cek jawaban sebelumnya pada node ini"
-                    />
-                  </GroupedListItem>
+                  <SettingToggleRow
+                    title="Cek apakah sudah dijawab sebelumnya"
+                    description="Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar."
+                    checked={skepticismEnabled}
+                    ariaLabel="Aktifkan cek jawaban sebelumnya pada node ini"
+                    onCheckedChange={setSkepticismEnabled}
+                  />
                 ) : null}
 
                 {needsAudio ? (

@@ -29,7 +29,7 @@ const BUILDER_SECTION_LABELS: Record<BuilderSectionTab, string> = {
   general: 'Informasi Umum',
   questions: 'Daftar Pertanyaan',
   advanced: 'Pengaturan Lanjutan',
-  destinations: 'Tujuan Pengiriman Audio',
+  destinations: 'Backup Wawancara',
 };
 
 interface InterviewBuilderMobileSnackBarProps {

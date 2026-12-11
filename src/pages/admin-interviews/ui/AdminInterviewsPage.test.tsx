@@ -8,6 +8,8 @@ const resolveAdminReadTenantScopeMock = vi.fn();
 const listWorkspacesBasicMock = vi.fn();
 const listWorkspacesWithStatsMock = vi.fn();
 const listInterviewsForAdminMock = vi.fn();
+const countArchivedInterviewsForAdminMock = vi.fn();
+const listArchivedPreviewInterviewsForAdminMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   redirect: vi.fn(),
@@ -28,14 +30,14 @@ vi.mock('@/entities/workspace/server', () => ({
 
 vi.mock('@/entities/interview/server', () => ({
   listInterviewsForAdmin: (...args: unknown[]) => listInterviewsForAdminMock(...args),
+  countArchivedInterviewsForAdmin: (...args: unknown[]) =>
+    countArchivedInterviewsForAdminMock(...args),
+  listArchivedPreviewInterviewsForAdmin: (...args: unknown[]) =>
+    listArchivedPreviewInterviewsForAdminMock(...args),
 }));
 
 vi.mock('@/widgets/admin-shell', () => ({
   AdminBreadcrumbOverride: () => null,
-}));
-
-vi.mock('@/entities/session', () => ({
-  LiveInterviewBadge: () => null,
 }));
 
 vi.mock('@/features/import-interview', () => ({
@@ -46,9 +48,11 @@ import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 import { AdminInterviewsPage } from './AdminInterviewsPage';
 
-describe('AdminInterviewsPage Master Admin Bento interception & filter reset', () => {
+describe('AdminInterviewsPage Master Admin Bento interception, Archive toolbar toggle & filter reset', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    countArchivedInterviewsForAdminMock.mockResolvedValue(0);
+    listArchivedPreviewInterviewsForAdminMock.mockResolvedValue([]);
   });
 
   it('intercepts Master Admin with 3-col tenant bento grid when tenantId is omitted', async () => {
@@ -104,6 +108,7 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
       'href',
       '/admin/socials',
     );
+    expect(screen.queryByRole('link', { name: /Arsip Wawancara/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Menu daftar wawancara' })).not.toBeInTheDocument();
   });
 
@@ -159,7 +164,78 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
     expect(listWorkspacesWithStatsMock).not.toHaveBeenCalled();
   });
 
-  it('opens unified Facet filter sidebar and preserves lockedTenantId when resetting filters', async () => {
+  it('shows conditional Archive button and GlassFolder preview when archived interviews exist, and opens archived view via ?status=archived', async () => {
+    requireAdminServerMock.mockResolvedValue({
+      ok: true,
+      value: {
+        userId: 'usr_tenant',
+        email: 'tenant@example.com',
+        tenantId: 'org_a',
+        tenantName: 'Tenant Alpha',
+        isMasterAdmin: false,
+      },
+    });
+    resolveAdminReadTenantScopeMock.mockReturnValue('org_a');
+    countArchivedInterviewsForAdminMock.mockResolvedValueOnce(2);
+    listArchivedPreviewInterviewsForAdminMock.mockResolvedValueOnce([
+      {
+        id: 'iv_arch_1',
+        title: 'Arsip Wawancara Lama',
+        sessionCount: 5,
+        updatedAt: '2026-12-09T10:00:00.000Z',
+      },
+      {
+        id: 'iv_arch_2',
+        title: 'Riset Pelanggan Q3',
+        sessionCount: 3,
+        updatedAt: '2026-12-08T10:00:00.000Z',
+      },
+    ]);
+    listInterviewsForAdminMock.mockResolvedValueOnce([]);
+
+    const uiActive = await AdminInterviewsPage({ searchParams: Promise.resolve({}) });
+    const { unmount } = render(<TooltipProvider>{uiActive}</TooltipProvider>);
+
+    expect(listInterviewsForAdminMock).toHaveBeenCalledWith('org_a', {
+      query: undefined,
+      status: undefined,
+      excludeArchived: true,
+      visibility: undefined,
+    });
+    expect(listArchivedPreviewInterviewsForAdminMock).toHaveBeenCalledWith('org_a', 4);
+    expect(screen.getByRole('link', { name: 'Arsip Wawancara (2)' })).toHaveAttribute(
+      'href',
+      '/admin?status=archived',
+    );
+    expect(screen.getByText('Belum ada wawancara aktif')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Folder Arsip Wawancara' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buka folder Arsip Wawancara, 2 wawancara' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Buka semua arsip wawancara (2)' })).toHaveAttribute(
+      'href',
+      '/admin?status=archived',
+    );
+    expect(screen.getByText('Arsip Wawancara Lama')).toBeInTheDocument();
+    unmount();
+
+    countArchivedInterviewsForAdminMock.mockResolvedValueOnce(0);
+    listInterviewsForAdminMock.mockResolvedValueOnce([]);
+    const uiArchived = await AdminInterviewsPage({
+      searchParams: Promise.resolve({ status: 'archived' }),
+    });
+    render(<TooltipProvider>{uiArchived}</TooltipProvider>);
+
+    expect(screen.getByRole('heading', { name: 'Arsip Wawancara' })).toBeInTheDocument();
+    expect(screen.getByText('Belum ada wawancara diarsipkan')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Folder Arsip Wawancara' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Daftar Aktif' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: 'Keluar dari Arsip' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: 'Kembali ke Daftar Aktif' })).toHaveAttribute(
+      'href',
+      '/admin',
+    );
+  });
+
+  it('opens unified Facet filter sidebar without redundant Status Wawancara group and preserves lockedTenantId when resetting filters', async () => {
     const user = userEvent.setup();
 
     render(
@@ -168,7 +244,7 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
           lockedTenantId="org_b"
           initialTenantId="org_b"
           initialQuery="klinik"
-          initialStatus="published"
+          initialVisibility="private"
         />
       </TooltipProvider>,
     );
@@ -181,7 +257,7 @@ describe('AdminInterviewsPage Master Admin Bento interception & filter reset', (
     expect(routerReplaceMock).toHaveBeenCalledWith('/admin?tenantId=org_b', { scroll: false });
 
     await user.click(screen.getByRole('button', { name: /Filter daftar wawancara/i }));
-    expect(screen.getByText('Status Wawancara')).toBeInTheDocument();
+    expect(screen.queryByText('Status Wawancara')).not.toBeInTheDocument();
     expect(screen.getByText('Akses & Visibilitas')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Reset Filter' }));

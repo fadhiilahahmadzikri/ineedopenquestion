@@ -132,6 +132,7 @@ export function FlowchartOverlays({
         onClose={isAwaitingBranch ? undefined : onCloseGuide}
         direction="top"
         anchor="top-center"
+        edgeStyle="flush"
         contained
         showHandle
         showCloseButton={!isAwaitingBranch}
@@ -241,6 +242,7 @@ export function FlowchartOverlays({
         onClose={onCloseEdgeColors}
         direction="top"
         anchor="top-right"
+        edgeStyle="flush"
         contained
         showHandle
         title="Warna Panah Alur"

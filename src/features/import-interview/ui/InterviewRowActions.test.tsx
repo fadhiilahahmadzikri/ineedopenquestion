@@ -68,7 +68,7 @@ describe('InterviewRowActions', () => {
 
     expect(await screen.findByText('Salin tautan narasumber')).toBeInTheDocument();
     expect(screen.getByText('Buka halaman narasumber')).toBeInTheDocument();
-    expect(screen.getByText('Sembunyikan wawancara')).toBeInTheDocument();
+    expect(screen.getByText('Arsipkan wawancara')).toBeInTheDocument();
 
     const deleteItem = screen.getByText('Hapus permanen');
     await user.click(deleteItem);

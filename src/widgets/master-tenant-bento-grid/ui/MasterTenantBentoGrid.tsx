@@ -129,9 +129,7 @@ export function MasterTenantBentoGrid({
           <div className="rounded-xl bg-card ring-1 ring-border/70 shadow-[var(--shadow-clerk-card)]">
             <Empty className="py-12">
               <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Building2Icon aria-hidden="true" />
-                </EmptyMedia>
+                <EmptyMedia variant="emblem" />
                 <EmptyTitle>Belum ada tenant terdaftar</EmptyTitle>
                 <EmptyDescription>
                   Workspace organisasi baru akan muncul di sini setelah pemilik akun masuk melalui
@@ -142,7 +140,7 @@ export function MasterTenantBentoGrid({
                 <Link
                   href={PAGE_ROUTES.ADMIN_TENANTS}
                   prefetch={false}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'max-md:min-h-11')}
                 >
                   Kelola Tenant
                 </Link>
@@ -155,9 +153,7 @@ export function MasterTenantBentoGrid({
           <div className="rounded-xl bg-card ring-1 ring-border/70 shadow-[var(--shadow-clerk-card)]">
             <Empty className="py-12">
               <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <SearchIcon aria-hidden="true" />
-                </EmptyMedia>
+                <EmptyMedia variant="emblem" />
                 <EmptyTitle>Tenant tidak ditemukan</EmptyTitle>
                 <EmptyDescription>
                   Tidak ada tenant yang cocok dengan kata kunci &ldquo;{query.trim()}&rdquo;.
@@ -169,7 +165,7 @@ export function MasterTenantBentoGrid({
                   size="default"
                   variant="outline"
                   onClick={() => setQuery('')}
-                  className="h-10 max-md:h-11"
+                  className="h-10 max-md:min-h-11"
                 >
                   Reset Pencarian
                 </Button>

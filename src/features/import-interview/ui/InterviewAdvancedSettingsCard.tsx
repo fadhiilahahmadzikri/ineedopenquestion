@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowUpRightIcon } from 'lucide-react';
 import {
   INTERVIEW_FIELD_LIMITS,
@@ -9,16 +9,52 @@ import {
   type SelfieMode,
   type SkepticismMode,
 } from '@/entities/interview';
-import { Button } from '@/shared/ui/button';
-import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
 import { ScrubField } from '@/shared/ui/scrub-field';
-import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
+import { TopperSelectRow, type TopperSelectOption } from '@/shared/ui/topper-select';
+import { SettingToggleRow, TopperAdjustRow } from '@/shared/ui/topper-setting-rows';
 import type { InterviewBuilderDraft } from '../model/builder';
 import { QuestionAudioField } from './QuestionAudioField';
 import { SelfieFrameRatioDialog } from './SelfieFrameRatioDialog';
+
+const SKEPTICISM_OPTIONS: readonly TopperSelectOption<SkepticismMode>[] = [
+  {
+    value: 'off',
+    label: 'Nonaktif',
+    description: 'Langsung merekam jawaban tanpa menanyakan pertanyaan sebelumnya.',
+  },
+  {
+    value: 'global',
+    label: 'Semua pertanyaan',
+    description: 'Tampilkan konfirmasi jawaban sebelumnya di setiap pertanyaan suara.',
+  },
+  {
+    value: 'per_question',
+    label: 'Atur per pertanyaan',
+    description: 'Aktifkan manual per item melalui Pengaturan Tambahan pertanyaan.',
+  },
+];
+
+const SELFIE_MODE_OPTIONS: readonly TopperSelectOption<SelfieMode>[] = [
+  {
+    value: 'disabled',
+    label: 'Nonaktif',
+    description: 'Wawancara selesai tanpa langkah pengambilan foto selfie.',
+  },
+  {
+    value: 'optional',
+    label: 'Opsional',
+    description: 'Responden dapat mengambil foto selfie atau melewati langkah ini.',
+  },
+  {
+    value: 'required',
+    label: 'Wajib',
+    description: 'Responden harus mengambil foto selfie sebelum mengirim jawaban.',
+  },
+];
 
 interface InterviewAdvancedSettingsCardProps {
   interviewId?: string;
@@ -29,8 +65,11 @@ interface InterviewAdvancedSettingsCardProps {
 }
 
 /**
- * Renders advanced interview settings broken into focused, vertically stacked
- * Clerk-style setting sections (bounds, consent, flow, selfie, closing screen, closing voice).
+ * Renders advanced interview settings grouped by interaction archetype and respondent flow:
+ * 1) Answer flow (toggles + Topper selection)
+ * 2) Recording bounds & retention (Topper numeric adjustment rows)
+ * 3) Selfie documentation (Topper selection + frame ratio studio modal)
+ * 4) Consent copy & closing screen / audio.
  */
 export function InterviewAdvancedSettingsCard({
   interviewId,
@@ -40,6 +79,12 @@ export function InterviewAdvancedSettingsCard({
   onTouchField,
 }: InterviewAdvancedSettingsCardProps) {
   const [ratioModalOpen, setRatioModalOpen] = useState(false);
+
+  const [stagedMaxSeconds, setStagedMaxSeconds] = useState(draft.defaultMaxAnswerSeconds);
+  const stagedMaxSecondsRef = useRef(stagedMaxSeconds);
+
+  const [stagedRetentionDays, setStagedRetentionDays] = useState(draft.retentionDays);
+  const stagedRetentionDaysRef = useRef(stagedRetentionDays);
 
   const maxSecError = getError?.('defaultMaxAnswerSeconds');
   const retentionError = getError?.('retentionDays');
@@ -65,61 +110,196 @@ export function InterviewAdvancedSettingsCard({
   return (
     <div className="flex flex-col gap-6">
       <GroupedSection
-        title="Batas Waktu &amp; Retensi"
-        description="Durasi maksimal perekaman bawaan dan masa simpan data jawaban."
+        title="Alur Jawaban"
+        description="Kontrol verifikasi jawaban, halaman ulasan, dan cek jawaban sebelumnya."
       >
         <GroupedList>
-          <GroupedListItem>
-            <div className="flex flex-wrap items-start gap-3">
-              <Field
-                data-invalid={Boolean(maxSecError)}
-                className="w-auto min-w-[196px] flex-1 sm:flex-initial"
-              >
-                <ScrubField
-                  id="iv-max-sec"
-                  label="Batas rekam"
-                  suffix="dtk"
-                  value={draft.defaultMaxAnswerSeconds}
-                  defaultValue={INTERVIEW_FIELD_LIMITS.DEFAULT_MAX_ANSWER_SECONDS}
-                  min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
-                  max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
-                  step={1}
-                  coarseMultiplier={10}
-                  fineMultiplier={1}
-                  sensitivity={3}
-                  invalid={Boolean(maxSecError)}
-                  onChange={(next) => onUpdateDraft({ defaultMaxAnswerSeconds: next })}
-                  onBlur={() => onTouchField?.('defaultMaxAnswerSeconds')}
-                  className="w-full sm:w-52"
-                />
-                <FieldError errors={maxSecError ? [{ message: maxSecError }] : undefined} />
-              </Field>
+          <SettingToggleRow
+            title="Konfirmasi tiap jawaban sebelum lanjut"
+            description="Tampilkan ringkasan transkrip untuk diverifikasi narasumber per pertanyaan."
+            checked={draft.perAnswerConfirm}
+            ariaLabel="Konfirmasi tiap jawaban sebelum lanjut"
+            onCheckedChange={(checked) => onUpdateDraft({ perAnswerConfirm: checked })}
+          />
 
-              <Field
-                data-invalid={Boolean(retentionError)}
-                className="w-auto min-w-[196px] flex-1 sm:flex-initial"
+          <SettingToggleRow
+            title="Tampilkan halaman ulasan akhir"
+            description="Narasumber dapat meninjau ulang seluruh jawaban sebelum pengiriman final."
+            checked={draft.finalReview}
+            ariaLabel="Tampilkan halaman ulasan akhir"
+            onCheckedChange={(checked) => onUpdateDraft({ finalReview: checked })}
+          />
+
+          <TopperSelectRow
+            title="Cek jawaban sebelumnya"
+            description={
+              draft.skepticismMode === 'per_question'
+                ? 'Aktifkan per item melalui Pengaturan Tambahan di Daftar Pertanyaan.'
+                : 'Setelah audio pertanyaan selesai, tanyakan apakah hal ini sudah dijawab sebelumnya.'
+            }
+            drawerTitle="Cek Jawaban Sebelumnya"
+            drawerDescription="Pilih kapan konfirmasi jawaban sebelumnya ditampilkan kepada narasumber."
+            value={draft.skepticismMode}
+            options={SKEPTICISM_OPTIONS}
+            onValueChange={(nextMode) => onUpdateDraft({ skepticismMode: nextMode })}
+          />
+        </GroupedList>
+      </GroupedSection>
+
+      <GroupedSection
+        title="Batas Waktu & Penyimpanan"
+        description="Durasi maksimal perekaman bawaan dan lama penyimpanan jawaban."
+      >
+        <GroupedList>
+          <TopperAdjustRow
+            title="Batas waktu rekam"
+            description="Durasi maksimal perekaman audio bawaan per pertanyaan."
+            valueLabel={`${draft.defaultMaxAnswerSeconds} detik`}
+            drawerTitle="Batas Waktu Rekam"
+            drawerDescription="Atur batas durasi bawaan untuk setiap rekaman jawaban suara."
+            error={maxSecError}
+            onPrepareOpen={() => {
+              stagedMaxSecondsRef.current = draft.defaultMaxAnswerSeconds;
+              setStagedMaxSeconds(draft.defaultMaxAnswerSeconds);
+            }}
+            onSave={() => {
+              const clamped = Math.max(
+                INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN,
+                Math.min(
+                  INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX,
+                  Math.round(stagedMaxSecondsRef.current),
+                ),
+              );
+              onUpdateDraft({ defaultMaxAnswerSeconds: clamped });
+              onTouchField?.('defaultMaxAnswerSeconds');
+              return true;
+            }}
+          >
+            <Field data-invalid={Boolean(maxSecError)}>
+              <ScrubField
+                id="iv-max-sec"
+                label="Batas rekam"
+                suffix="dtk"
+                value={stagedMaxSeconds}
+                defaultValue={INTERVIEW_FIELD_LIMITS.DEFAULT_MAX_ANSWER_SECONDS}
+                min={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}
+                max={INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}
+                step={1}
+                coarseMultiplier={10}
+                fineMultiplier={1}
+                sensitivity={3}
+                invalid={Boolean(maxSecError)}
+                onChange={(next) => {
+                  stagedMaxSecondsRef.current = next;
+                  setStagedMaxSeconds(next);
+                }}
+                className="w-full"
+              />
+              <FieldDescription>
+                Rentang {INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN} sampai{' '}
+                {INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX} detik.
+              </FieldDescription>
+              <FieldError errors={maxSecError ? [{ message: maxSecError }] : undefined} />
+            </Field>
+          </TopperAdjustRow>
+
+          <TopperAdjustRow
+            title="Masa simpan data"
+            description="Lama penyimpanan rekaman suara dan transkrip jawaban di server."
+            valueLabel={`${draft.retentionDays} hari`}
+            drawerTitle="Masa Simpan Data"
+            drawerDescription="Tentukan jumlah hari penyimpanan data wawancara narasumber."
+            error={retentionError}
+            onPrepareOpen={() => {
+              stagedRetentionDaysRef.current = draft.retentionDays;
+              setStagedRetentionDays(draft.retentionDays);
+            }}
+            onSave={() => {
+              const clamped = Math.max(
+                INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN,
+                Math.min(
+                  INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX,
+                  Math.round(stagedRetentionDaysRef.current),
+                ),
+              );
+              onUpdateDraft({ retentionDays: clamped });
+              onTouchField?.('retentionDays');
+              return true;
+            }}
+          >
+            <Field data-invalid={Boolean(retentionError)}>
+              <ScrubField
+                id="iv-retention"
+                label="Simpan data"
+                suffix="hr"
+                value={stagedRetentionDays}
+                defaultValue={INTERVIEW_FIELD_LIMITS.DEFAULT_RETENTION_DAYS}
+                min={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN}
+                max={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX}
+                step={1}
+                coarseMultiplier={10}
+                fineMultiplier={1}
+                sensitivity={2}
+                invalid={Boolean(retentionError)}
+                onChange={(next) => {
+                  stagedRetentionDaysRef.current = next;
+                  setStagedRetentionDays(next);
+                }}
+                className="w-full"
+              />
+              <FieldDescription>
+                Rentang {INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN} sampai{' '}
+                {INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX} hari.
+              </FieldDescription>
+              <FieldError errors={retentionError ? [{ message: retentionError }] : undefined} />
+            </Field>
+          </TopperAdjustRow>
+        </GroupedList>
+      </GroupedSection>
+
+      <GroupedSection
+        title="Dokumentasi Foto Selfie"
+        description="Kewajiban pengambilan foto selfie responden dan proporsi bingkai kamera."
+      >
+        <GroupedList>
+          <TopperSelectRow
+            title="Kebutuhan Selfie"
+            description="Atur pengambilan foto selfie narasumber sebelum pengiriman akhir."
+            drawerTitle="Kebutuhan Selfie"
+            drawerDescription="Pilih kewajiban foto selfie saat responden menyelesaikan wawancara."
+            value={draft.selfieMode}
+            options={SELFIE_MODE_OPTIONS}
+            onValueChange={(nextMode) => onUpdateDraft({ selfieMode: nextMode })}
+          />
+
+          {draft.selfieMode !== 'disabled' ? (
+            <GroupedListItem interactive className="p-0">
+              <button
+                type="button"
+                aria-label="Atur rasio bingkai kamera"
+                onClick={() => setRatioModalOpen(true)}
+                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 px-(--section-card-px,1rem) py-3.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:py-4"
               >
-                <ScrubField
-                  id="iv-retention"
-                  label="Simpan data"
-                  suffix="hr"
-                  value={draft.retentionDays}
-                  defaultValue={INTERVIEW_FIELD_LIMITS.DEFAULT_RETENTION_DAYS}
-                  min={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MIN}
-                  max={INTERVIEW_FIELD_LIMITS.RETENTION_DAYS_MAX}
-                  step={1}
-                  coarseMultiplier={10}
-                  fineMultiplier={1}
-                  sensitivity={2}
-                  invalid={Boolean(retentionError)}
-                  onChange={(next) => onUpdateDraft({ retentionDays: next })}
-                  onBlur={() => onTouchField?.('retentionDays')}
-                  className="w-full sm:w-52"
-                />
-                <FieldError errors={retentionError ? [{ message: retentionError }] : undefined} />
-              </Field>
-            </div>
-          </GroupedListItem>
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="block text-sm font-medium text-foreground">
+                    Rasio Bingkai Kamera
+                  </span>
+                  <span className="block text-xs leading-relaxed text-muted-foreground">
+                    Pratinjau langsung kamera dan proporsi potongan bingkai.
+                  </span>
+                </span>
+                <span className="inline-flex max-w-[45%] shrink-0 items-center gap-1.5 text-right">
+                  <span className="truncate text-xs font-medium text-foreground sm:text-sm">
+                    {ratioSummary}
+                  </span>
+                  <ArrowUpRightIcon
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+            </GroupedListItem>
+          ) : null}
         </GroupedList>
       </GroupedSection>
 
@@ -162,139 +342,8 @@ export function InterviewAdvancedSettingsCard({
       </GroupedSection>
 
       <GroupedSection
-        title="Alur Jawaban"
-        description="Kontrol konfirmasi tiap pertanyaan dan halaman peninjauan sebelum pengiriman final."
-      >
-        <GroupedList>
-          <GroupedListItem interactive className="flex items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-foreground">
-                Konfirmasi tiap jawaban sebelum lanjut
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Menampilkan ringkasan transkrip untuk diverifikasi narasumber per pertanyaan.
-              </p>
-            </div>
-            <Switch
-              checked={draft.perAnswerConfirm}
-              aria-label="Konfirmasi tiap jawaban sebelum lanjut"
-              onCheckedChange={(checked) => onUpdateDraft({ perAnswerConfirm: checked })}
-            />
-          </GroupedListItem>
-
-          <GroupedListItem interactive className="flex items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-foreground">Tampilkan halaman ulasan akhir</p>
-              <p className="text-xs text-muted-foreground">
-                Memungkinkan narasumber meninjau ulang seluruh jawaban sebelum pengiriman final.
-              </p>
-            </div>
-            <Switch
-              checked={draft.finalReview}
-              aria-label="Tampilkan halaman ulasan akhir"
-              onCheckedChange={(checked) => onUpdateDraft({ finalReview: checked })}
-            />
-          </GroupedListItem>
-
-          <GroupedListItem>
-            <Field>
-              <FieldLabel>Cek jawaban sebelumnya</FieldLabel>
-              <p className="text-xs text-muted-foreground">
-                Setelah audio pertanyaan selesai, tanyakan apakah hal ini sudah dijawab pada pertanyaan sebelumnya.
-              </p>
-              <div
-                className="flex flex-wrap gap-2 pt-1"
-                role="radiogroup"
-                aria-label="Cek jawaban sebelumnya"
-              >
-                {(
-                  [
-                    { value: 'off', label: 'Nonaktif' },
-                    { value: 'global', label: 'Semua pertanyaan' },
-                    { value: 'per_question', label: 'Atur per pertanyaan' },
-                  ] as ReadonlyArray<{ value: SkepticismMode; label: string }>
-                ).map((option) => (
-                  <Button
-                    key={option.value}
-                    type="button"
-                    size="sm"
-                    variant={draft.skepticismMode === option.value ? 'default' : 'outline'}
-                    role="radio"
-                    aria-checked={draft.skepticismMode === option.value}
-                    onClick={() => onUpdateDraft({ skepticismMode: option.value })}
-                  >
-                    {option.label}
-                  </Button>
-                ))}
-              </div>
-              {draft.skepticismMode === 'per_question' ? (
-                <p className="pt-1 text-xs text-muted-foreground">
-                  Aktifkan per item melalui Pengaturan Tambahan di Daftar Pertanyaan.
-                </p>
-              ) : null}
-            </Field>
-          </GroupedListItem>
-        </GroupedList>
-      </GroupedSection>
-
-      <GroupedSection
-        title="Dokumentasi Foto Selfie"
-        description="Kewajiban pengambilan foto selfie responden dan proporsi bingkai kamera."
-      >
-        <GroupedList>
-          <GroupedListItem>
-            <Field>
-              <FieldLabel>Kebutuhan Selfie</FieldLabel>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kebutuhan Selfie">
-                {(
-                  [
-                    { value: 'disabled', label: 'Nonaktif' },
-                    { value: 'optional', label: 'Opsional' },
-                    { value: 'required', label: 'Wajib' },
-                  ] as ReadonlyArray<{ value: SelfieMode; label: string }>
-                ).map((option) => (
-                  <Button
-                    key={option.value}
-                    type="button"
-                    size="sm"
-                    variant={draft.selfieMode === option.value ? 'default' : 'outline'}
-                    role="radio"
-                    aria-checked={draft.selfieMode === option.value}
-                    onClick={() => onUpdateDraft({ selfieMode: option.value })}
-                  >
-                    {option.label}
-                  </Button>
-                ))}
-              </div>
-            </Field>
-          </GroupedListItem>
-
-          {draft.selfieMode !== 'disabled' ? (
-            <GroupedListItem className="flex items-center justify-between gap-4">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-sm font-medium text-foreground">Rasio Bingkai Kamera</p>
-                <p className="text-xs text-muted-foreground">
-                  Aktif: {ratioSummary}, pratinjau langsung kamera &amp; rasio bingkai.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="size-9 shrink-0 rounded-xl"
-                aria-label="Atur rasio bingkai kamera"
-                onClick={() => setRatioModalOpen(true)}
-              >
-                <ArrowUpRightIcon className="size-4" aria-hidden="true" />
-              </Button>
-            </GroupedListItem>
-          ) : null}
-        </GroupedList>
-      </GroupedSection>
-
-      <GroupedSection
-        title="Halaman Terima Kasih"
-        description="Tampilan penutup setelah wawancara selesai dikirim beserta tombol aksi opsional."
+        title="Halaman Terima Kasih & Suara Penutup"
+        description="Tampilan penutup, tombol aksi opsional, dan audio yang dibacakan maskot saat selesai."
       >
         <GroupedList>
           <GroupedListItem className="space-y-4">
@@ -362,14 +411,7 @@ export function InterviewAdvancedSettingsCard({
               </Field>
             </div>
           </GroupedListItem>
-        </GroupedList>
-      </GroupedSection>
 
-      <GroupedSection
-        title="Suara Penutup"
-        description="Audio pesan penutup yang dibacakan maskot pada halaman selesai."
-      >
-        <GroupedList>
           <GroupedListItem>
             <QuestionAudioField
               interviewId={interviewId}

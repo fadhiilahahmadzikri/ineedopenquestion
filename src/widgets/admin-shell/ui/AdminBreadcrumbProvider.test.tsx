@@ -56,7 +56,7 @@ describe('AdminNavbarBreadcrumb and AdminBreadcrumbOverride', () => {
           items={[
             { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
             { label: 'Evaluasi Klinik', href: '/admin/interviews/int-123' },
-            { label: 'Ubah Pertanyaan & Webhook' },
+            { label: 'Sesuaikan Wawancara Ini' },
           ]}
         />
       </AdminBreadcrumbProvider>,
@@ -67,7 +67,7 @@ describe('AdminNavbarBreadcrumb and AdminBreadcrumbOverride', () => {
       'href',
       '/admin/interviews/int-123',
     );
-    expect(screen.getByText('Ubah Pertanyaan & Webhook')).toBeInTheDocument();
+    expect(screen.getByText('Sesuaikan Wawancara Ini')).toBeInTheDocument();
 
     mockPathname.current = PAGE_ROUTES.ADMIN_ARCHIVE;
     rerender(
@@ -76,7 +76,7 @@ describe('AdminNavbarBreadcrumb and AdminBreadcrumbOverride', () => {
       </AdminBreadcrumbProvider>,
     );
 
-    expect(screen.queryByText('Ubah Pertanyaan & Webhook')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sesuaikan Wawancara Ini')).not.toBeInTheDocument();
     expect(screen.getByText('Penyimpanan & Arsip')).toBeInTheDocument();
   });
 
@@ -96,14 +96,14 @@ describe('AdminNavbarBreadcrumb and AdminBreadcrumbOverride', () => {
           items={[
             { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
             { label: 'Survei Pengalaman Pasien Rawat Jalan', href: '/admin/interviews/int-123' },
-            { label: 'Ubah Pertanyaan & Webhook' },
+            { label: 'Sesuaikan Wawancara Ini' },
           ]}
         />
       </AdminBreadcrumbProvider>,
     );
 
     const trigger = screen.getByRole('button', {
-      name: /Buka jalur navigasi: Wawancara \/ Survei Pengalaman Pasien Rawat Jalan \/ Ubah Pertanyaan & Webhook/i,
+      name: /Buka jalur navigasi: Wawancara \/ Survei Pengalaman Pasien Rawat Jalan \/ Sesuaikan Wawancara Ini/i,
     });
     await user.click(trigger);
 

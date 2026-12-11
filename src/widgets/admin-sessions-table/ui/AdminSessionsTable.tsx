@@ -15,7 +15,6 @@ import {
   ArrowUpDownIcon,
   ArrowUpIcon,
   EyeIcon,
-  MessageSquareTextIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { LiveSessionStatusBadge } from '@/entities/session';
@@ -338,11 +337,9 @@ export function AdminSessionsTable({
 
   if (sessions.length === 0) {
     const emptyBlock = (
-      <Empty className="py-10">
+      <Empty className="py-12">
         <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <MessageSquareTextIcon aria-hidden="true" />
-          </EmptyMedia>
+          <EmptyMedia variant="emblem" />
           <EmptyTitle>
             {hasActiveFilters ? 'Tidak ada hasil yang cocok' : 'Belum ada jawaban'}
           </EmptyTitle>
@@ -355,11 +352,23 @@ export function AdminSessionsTable({
         {hasActiveFilters ? (
           <EmptyContent>
             {onResetFilters ? (
-              <Button type="button" variant="outline" size="sm" onClick={onResetFilters}>
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                className="max-md:min-h-11"
+                onClick={onResetFilters}
+              >
                 Tampilkan Semua
               </Button>
             ) : (
-              <Button render={<Link href={basePath} />} nativeButton={false} variant="outline" size="sm">
+              <Button
+                render={<Link href={basePath} />}
+                nativeButton={false}
+                variant="outline"
+                size="default"
+                className="max-md:min-h-11"
+              >
                 Tampilkan Semua
               </Button>
             )}

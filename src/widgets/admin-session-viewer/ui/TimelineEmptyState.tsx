@@ -1,6 +1,5 @@
 'use client';
 
-import { MessageSquareTextIcon } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import {
   Empty,
@@ -21,9 +20,7 @@ export function TimelineEmptyState({ hasActiveSearch, onResetSearch }: TimelineE
     <div className="rounded-2xl border border-border/60 bg-card">
       <Empty className="py-10">
         <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <MessageSquareTextIcon aria-hidden="true" />
-          </EmptyMedia>
+          <EmptyMedia variant="emblem" emblemSize="md" />
           <EmptyTitle>
             {hasActiveSearch ? 'Tidak ada jawaban yang cocok' : 'Belum ada jawaban terekam'}
           </EmptyTitle>
@@ -35,7 +32,13 @@ export function TimelineEmptyState({ hasActiveSearch, onResetSearch }: TimelineE
         </EmptyHeader>
         {hasActiveSearch && onResetSearch ? (
           <EmptyContent>
-            <Button type="button" variant="outline" size="sm" onClick={onResetSearch}>
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              className="max-md:min-h-11"
+              onClick={onResetSearch}
+            >
               Tampilkan Semua
             </Button>
           </EmptyContent>

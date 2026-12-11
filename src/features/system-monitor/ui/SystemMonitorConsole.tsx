@@ -28,6 +28,14 @@ import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import { Facet } from '@/shared/ui/facet';
 import {
   GroupedList,
@@ -370,19 +378,45 @@ export function SystemMonitorConsole({
 
         <GroupedList>
           {overview.backupRuns.length === 0 ? (
-            <GroupedListItem className="space-y-1 text-sm text-muted-foreground">
-              <p className="font-medium text-foreground">
-                Belum ada laporan backup GitHub Actions masuk ke <code>/api/backup/report</code>.
-              </p>
-              <p className="text-xs">
-                Aktifkan secrets <code>BACKUP_REPORT_SECRET</code>, <code>SUPABASE_DB_URL</code>,{' '}
-                <code>AGE_RECIPIENT</code>, dan <code>RCLONE_CONF</code> di GitHub Environment
-                untuk mengotomatiskan snapshot harian.
-              </p>
+            <GroupedListItem className="px-0 py-0 sm:py-0">
+              <Empty className="py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="emblem" emblemSize="md" />
+                  <EmptyTitle>Belum ada laporan backup GitHub Actions</EmptyTitle>
+                  <EmptyDescription>
+                    Aktifkan secrets <code>BACKUP_REPORT_SECRET</code>, <code>SUPABASE_DB_URL</code>,{' '}
+                    <code>AGE_RECIPIENT</code>, dan <code>RCLONE_CONF</code> agar snapshot{' '}
+                    <code>/api/backup/report</code> tercatat otomatis.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             </GroupedListItem>
           ) : filteredBackupRuns.length === 0 ? (
-            <GroupedListItem className="py-6 text-center text-xs text-muted-foreground">
-              Tidak ada riwayat backup yang cocok dengan filter saat ini.
+            <GroupedListItem className="px-0 py-0 sm:py-0">
+              <Empty className="py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="emblem" emblemSize="md" />
+                  <EmptyTitle>Riwayat backup tidak ditemukan</EmptyTitle>
+                  <EmptyDescription>
+                    Tidak ada riwayat backup yang cocok dengan filter atau kata kunci pencarian saat
+                    ini.
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="default"
+                    className="max-md:min-h-11"
+                    onClick={() => {
+                      setBackupQuery('');
+                      setBackupFilter('all');
+                    }}
+                  >
+                    Tampilkan Semua
+                  </Button>
+                </EmptyContent>
+              </Empty>
             </GroupedListItem>
           ) : (
             filteredBackupRuns.map((run) => (

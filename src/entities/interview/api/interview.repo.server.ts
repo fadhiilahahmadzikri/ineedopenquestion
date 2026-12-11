@@ -99,6 +99,7 @@ export async function getInterviewByIdForAdmin(
 export interface ListInterviewsFilter {
   query?: string;
   status?: 'draft' | 'published' | 'archived';
+  excludeArchived?: boolean;
   visibility?: InterviewVisibility;
 }
 
@@ -113,6 +114,8 @@ export async function listInterviewsForAdmin(
   }
   if (filters.status) {
     conditions.push(eq(interviews.status, filters.status));
+  } else if (filters.excludeArchived) {
+    conditions.push(ne(interviews.status, 'archived'));
   }
   if (filters.visibility) {
     conditions.push(eq(interviews.visibility, filters.visibility));
@@ -195,6 +198,59 @@ export async function listInterviewsForAdmin(
       updatedAt: r.updatedAt.toISOString(),
     };
   });
+}
+
+export interface ArchivedInterviewPreview {
+  id: string;
+  title: string;
+  sessionCount: number;
+  updatedAt: string;
+}
+
+export async function countArchivedInterviewsForAdmin(tenantId?: string): Promise<number> {
+  const db = getDb();
+  const conds = [eq(interviews.status, 'archived')];
+  if (tenantId) {
+    conds.push(eq(interviews.tenantId, tenantId));
+  }
+  const [row] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(interviews)
+    .where(and(...conds));
+  return row?.total ?? 0;
+}
+
+export async function listArchivedPreviewInterviewsForAdmin(
+  tenantId?: string,
+  limit = 4,
+): Promise<ArchivedInterviewPreview[]> {
+  const db = getDb();
+  const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
+  const conds = [eq(interviews.status, 'archived')];
+  if (tenantId) {
+    conds.push(eq(interviews.tenantId, tenantId));
+  }
+
+  const rows = await db
+    .select({
+      id: interviews.id,
+      title: interviews.title,
+      updatedAt: interviews.updatedAt,
+      sessionCount: sql<number>`count(${interviewSessions.id})::int`,
+    })
+    .from(interviews)
+    .leftJoin(interviewSessions, eq(interviewSessions.interviewId, interviews.id))
+    .where(and(...conds))
+    .groupBy(interviews.id)
+    .orderBy(desc(interviews.updatedAt))
+    .limit(safeLimit);
+
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    sessionCount: row.sessionCount,
+    updatedAt: row.updatedAt.toISOString(),
+  }));
 }
 
 export async function updateInterviewStatus(

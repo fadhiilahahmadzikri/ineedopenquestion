@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BellRingIcon, PlusIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { ADMIN_TABLE_DEFAULT_PAGE_SIZE } from '@/shared/config';
@@ -130,9 +130,7 @@ export function DestinationManager({
         <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
           <Empty className="py-12">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <BellRingIcon aria-hidden="true" />
-              </EmptyMedia>
+              <EmptyMedia variant="emblem" />
               <EmptyTitle>Belum ada saluran terhubung</EmptyTitle>
               <EmptyDescription>
                 Sambungkan Discord, Bot Telegram, atau Webhook HTTP agar arsip rekaman terkirim
@@ -140,7 +138,13 @@ export function DestinationManager({
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button type="button" variant="outline" size="sm" onClick={onOpenAddModal}>
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                className="max-md:min-h-11"
+                onClick={onOpenAddModal}
+              >
                 <PlusIcon data-icon="inline-start" aria-hidden="true" />
                 Tambah Saluran Pertama
               </Button>

@@ -1,11 +1,23 @@
 'use client';
 
+import Link from 'next/link';
+import { PAGE_ROUTES } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
+import { cn } from '@/shared/lib/utils';
 import {
   ArchivePlatformLogo,
   type ArchiveDestinationPlatform,
 } from '@/shared/ui/archive-platform-logo';
 import { Badge } from '@/shared/ui/badge';
+import { buttonVariants } from '@/shared/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Switch } from '@/shared/ui/switch';
 
@@ -30,16 +42,33 @@ export function InterviewDestinationsSection({
 }: InterviewDestinationsSectionProps) {
   return (
     <GroupedSection
-      title="Tujuan Pengiriman Audio"
-      description="Pilih Discord Webhook, Bot Telegram, atau Google Drive untuk menerima arsip rekaman dari wawancara ini."
+      title="Backup Wawancara"
+      description="Pilih platform Discord, Telegram, Google Drive, atau Webhook untuk menyimpan salinan wawancara ini."
     >
       {availableDestinations.length === 0 ? (
         <GroupedList>
-          <GroupedListItem>
-            <p className="text-sm text-muted-foreground">
-              Belum ada saluran pengiriman yang ditambahkan. Anda bisa menambahkannya nanti di
-              menu Integrasi Webhook.
-            </p>
+          <GroupedListItem className="px-0 py-0 sm:py-0">
+            <Empty className="py-8 sm:py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="emblem" emblemSize="sm" />
+                <EmptyTitle>Belum ada saluran backup</EmptyTitle>
+                <EmptyDescription>
+                  Tambahkan saluran Discord, Telegram, Google Drive, atau Webhook agar salinan
+                  wawancara dapat dicadangkan otomatis.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Link
+                  href={PAGE_ROUTES.ADMIN_WEBHOOKS}
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'default' }),
+                    'max-md:min-h-11',
+                  )}
+                >
+                  Kelola Integrasi Webhook
+                </Link>
+              </EmptyContent>
+            </Empty>
           </GroupedListItem>
         </GroupedList>
       ) : (

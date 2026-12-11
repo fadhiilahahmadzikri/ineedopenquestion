@@ -65,12 +65,12 @@ describe('InterviewActionsMenu', () => {
     const trigger = screen.getByRole('button', { name: 'Menu aksi wawancara' });
     await user.click(trigger);
 
-    const editItem = await screen.findByRole('menuitem', { name: /Ubah Pertanyaan & Webhook/i });
+    const editItem = await screen.findByRole('menuitem', { name: /Sesuaikan Wawancara Ini/i });
     expect(editItem).toHaveAttribute(
       'href',
       '/admin/interviews/11111111-1111-4111-8111-111111111111?mode=edit',
     );
-    expect(screen.getByRole('menuitem', { name: 'Sembunyikan wawancara' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Arsipkan wawancara' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Salin tautan narasumber' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Buka halaman narasumber' })).toBeInTheDocument();
 

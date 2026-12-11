@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import { InfoIcon } from 'lucide-react';
 import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
@@ -8,16 +9,23 @@ import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/groupe
 import { Input } from '@/shared/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/shared/ui/input-group';
 import { ScrubField } from '@/shared/ui/scrub-field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
-import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
+import { TopperSelectRow, type TopperSelectOption } from '@/shared/ui/topper-select';
+import { SettingToggleRow, TopperToggleAdjustRow } from '@/shared/ui/topper-setting-rows';
 import { sanitizeSlugTyping, slugifyTitle, type InterviewBuilderDraft } from '../model/builder';
+
+const LOCALE_OPTIONS: readonly TopperSelectOption<'id-ID' | 'en-US'>[] = [
+  {
+    value: 'id-ID',
+    label: 'Bahasa Indonesia',
+    description: 'Teks sistem, layar persetujuan, dan pengenalan suara Indonesia.',
+  },
+  {
+    value: 'en-US',
+    label: 'English',
+    description: 'System copy, consent screen, and English speech recognition.',
+  },
+];
 
 interface InterviewGeneralInfoCardProps {
   draft: InterviewBuilderDraft;
@@ -33,7 +41,10 @@ interface InterviewGeneralInfoCardProps {
   onTouchField?: (path: string) => void;
 }
 
-/** Flat grouped section for interview identity, share slug, locale, duration estimate, and respondent name collection. */
+/**
+ * General interview configuration section separating text identity fields from uniform
+ * right-aligned preference rows (Topper selection, Topper-adjusted toggle, and direct toggle).
+ */
 export function InterviewGeneralInfoCard({
   draft,
   autoMinutes,
@@ -51,6 +62,16 @@ export function InterviewGeneralInfoCard({
   const descriptionError = getError?.('description');
   const slugError = getError?.('slug');
   const manualMinutesError = getError?.('manualMinutes');
+
+  const resolveInitialManualMinutes = () =>
+    Number.isFinite(draft.manualMinutes) &&
+    draft.manualMinutes >= INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN
+      ? Math.round(draft.manualMinutes)
+      : 5;
+
+  const [stagedMinutes, setStagedMinutes] = useState<number>(resolveInitialManualMinutes);
+  const stagedMinutesRef = useRef<number>(stagedMinutes);
+
   const effectiveSlug = draft.slug || slugifyTitle(draft.title);
   const slugChangedWithSessions =
     isEditingExisting &&
@@ -61,7 +82,7 @@ export function InterviewGeneralInfoCard({
   return (
     <GroupedSection
       title="Informasi Umum"
-      description="Judul, tautan responden, bahasa utama, dan identitas pembuka wawancara."
+      description="Judul, tautan responden, bahasa utama, dan preferensi pembuka."
     >
       <GroupedList>
         <GroupedListItem className="space-y-4">
@@ -124,96 +145,88 @@ export function InterviewGeneralInfoCard({
             </Alert>
           )}
         </GroupedListItem>
+      </GroupedList>
 
-        <GroupedListItem className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-0.5">
-            <p className="text-sm font-medium text-foreground">Bahasa Utama</p>
-            <p className="text-xs text-muted-foreground">
-              Digunakan untuk layar persetujuan, teks sistem, dan pengenalan suara.
-            </p>
-          </div>
-          <Select
-            value={draft.locale}
-            onValueChange={(value) => {
-              if (value === 'id-ID' || value === 'en-US') {
-                onUpdateDraft({ locale: value });
-              }
-            }}
-          >
-            <SelectTrigger className="w-full sm:w-52" aria-label="Bahasa Utama">
-              <SelectValue>
-                {draft.locale === 'en-US' ? 'English' : 'Bahasa Indonesia'}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="id-ID">Bahasa Indonesia</SelectItem>
-              <SelectItem value="en-US">English</SelectItem>
-            </SelectContent>
-          </Select>
-        </GroupedListItem>
+      <GroupedList>
+        <TopperSelectRow
+          title="Bahasa Utama"
+          description="Layar persetujuan, teks sistem, dan pengenalan suara."
+          drawerTitle="Bahasa Utama"
+          drawerDescription="Pilih bahasa yang digunakan untuk teks sistem dan pengenalan suara."
+          value={draft.locale}
+          options={LOCALE_OPTIONS}
+          onValueChange={(nextLocale) => onUpdateDraft({ locale: nextLocale })}
+        />
 
-        <GroupedListItem className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-foreground">
-                Atur perkiraan durasi secara manual
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {draft.durationMode === 'auto'
-                  ? `Dihitung otomatis oleh sistem (~${autoMinutes} menit).`
-                  : 'Menampilkan angka durasi manual pada halaman pembuka.'}
-              </p>
-            </div>
-            <Switch
-              checked={draft.durationMode === 'manual'}
-              aria-label="Atur perkiraan durasi secara manual"
-              onCheckedChange={(checked) =>
-                onUpdateDraft({ durationMode: checked ? 'manual' : 'auto' })
-              }
+        <TopperToggleAdjustRow
+          title="Atur perkiraan durasi secara manual"
+          description={
+            draft.durationMode === 'auto'
+              ? `Nonaktif, dihitung otomatis (~${autoMinutes} menit).`
+              : `Perkiraan durasi diset ke ${draft.manualMinutes} menit.`
+          }
+          checked={draft.durationMode === 'manual'}
+          valueLabel={`${draft.manualMinutes} mnt`}
+          drawerTitle="Perkiraan Durasi Manual"
+          drawerDescription="Atur estimasi waktu pengerjaan yang tampil di halaman pembuka."
+          switchAriaLabel="Atur perkiraan durasi secara manual"
+          error={manualMinutesError}
+          onPrepareOpen={() => {
+            const initial = resolveInitialManualMinutes();
+            stagedMinutesRef.current = initial;
+            setStagedMinutes(initial);
+          }}
+          onDisable={() => onUpdateDraft({ durationMode: 'auto' })}
+          onConfirmSave={() => {
+            const clamped = Math.max(
+              INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN,
+              Math.min(
+                INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX,
+                Math.round(stagedMinutesRef.current),
+              ),
+            );
+            onUpdateDraft({ durationMode: 'manual', manualMinutes: clamped });
+            onTouchField?.('manualMinutes');
+            return true;
+          }}
+        >
+          <Field data-invalid={Boolean(manualMinutesError)}>
+            <ScrubField
+              id="iv-manual-minutes"
+              label="Durasi"
+              suffix="mnt"
+              value={stagedMinutes}
+              defaultValue={5}
+              min={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN}
+              max={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX}
+              step={1}
+              coarseMultiplier={5}
+              fineMultiplier={1}
+              sensitivity={4}
+              invalid={Boolean(manualMinutesError)}
+              onChange={(next) => {
+                stagedMinutesRef.current = next;
+                setStagedMinutes(next);
+              }}
+              className="w-full"
             />
-          </div>
+            <FieldDescription>
+              Rentang {INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN} sampai{' '}
+              {INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX} menit.
+            </FieldDescription>
+            <FieldError
+              errors={manualMinutesError ? [{ message: manualMinutesError }] : undefined}
+            />
+          </Field>
+        </TopperToggleAdjustRow>
 
-          {draft.durationMode === 'manual' ? (
-            <Field data-invalid={Boolean(manualMinutesError)} className="w-fit pt-1">
-              <ScrubField
-                id="iv-manual-minutes"
-                label="Durasi"
-                suffix="mnt"
-                value={draft.manualMinutes}
-                defaultValue={5}
-                min={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MIN}
-                max={INTERVIEW_FIELD_LIMITS.ESTIMATED_MINUTES_MAX}
-                step={1}
-                coarseMultiplier={5}
-                fineMultiplier={1}
-                sensitivity={4}
-                invalid={Boolean(manualMinutesError)}
-                onChange={(next) => onUpdateDraft({ manualMinutes: next })}
-                onBlur={() => onTouchField?.('manualMinutes')}
-                className="w-44"
-              />
-              <FieldError
-                errors={manualMinutesError ? [{ message: manualMinutesError }] : undefined}
-              />
-            </Field>
-          ) : null}
-        </GroupedListItem>
-
-        <GroupedListItem interactive className="flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <p className="text-sm font-medium text-foreground">
-              Tanyakan nama panggilan / lengkap narasumber di awal
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Memudahkan pencarian &amp; identifikasi responden pada daftar jawaban.
-            </p>
-          </div>
-          <Switch
-            checked={draft.collectRespondentName}
-            aria-label="Tanyakan nama narasumber"
-            onCheckedChange={(checked) => onUpdateDraft({ collectRespondentName: checked })}
-          />
-        </GroupedListItem>
+        <SettingToggleRow
+          title="Tanyakan nama narasumber"
+          description="Minta nama panggilan atau lengkap di awal untuk identifikasi jawaban."
+          checked={draft.collectRespondentName}
+          ariaLabel="Tanyakan nama narasumber"
+          onCheckedChange={(checked) => onUpdateDraft({ collectRespondentName: checked })}
+        />
       </GroupedList>
     </GroupedSection>
   );

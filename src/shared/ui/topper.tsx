@@ -17,6 +17,7 @@ import {
 
 type TopperRootProps = Omit<ComponentProps<typeof Drawer>, 'swipeDirection'> & {
   showSwipeHandle?: boolean;
+  stacked?: boolean;
 };
 
 /**
@@ -26,11 +27,13 @@ type TopperRootProps = Omit<ComponentProps<typeof Drawer>, 'swipeDirection'> & {
 export function Topper({
   showSwipeHandle = true,
   modal = true,
+  stacked = false,
   ...props
 }: TopperRootProps) {
   return (
     <Drawer
       modal={modal}
+      stacked={stacked}
       swipeDirection="up"
       showSwipeHandle={showSwipeHandle}
       {...props}

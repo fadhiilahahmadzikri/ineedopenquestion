@@ -16,16 +16,10 @@ import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
 import { ScrubField } from '@/shared/ui/scrub-field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
-import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
+import { TopperSelectField, type TopperSelectOption } from '@/shared/ui/topper-select';
+import { SettingToggleRow } from '@/shared/ui/topper-setting-rows';
 import { END_NODE_ID, type BuilderQuestion } from '../model/builder';
 import { DecisionBranchEditor } from './DecisionBranchEditor';
 import { QuestionAudioField } from './QuestionAudioField';
@@ -66,6 +60,20 @@ export function QuestionEditorDialog({
   const nextError = getError?.(`questions.${idx}.next`);
   const helperError = getError?.(`questions.${idx}.helper`);
   const maxSecondsError = getError?.(`questions.${idx}.maxAnswerSeconds`);
+
+  const targetOptions: TopperSelectOption[] = [
+    ...questions
+      .filter((other) => other.id !== q.id)
+      .map((other) => ({
+        value: other.id,
+        label: targetLabel(other.id),
+      })),
+    {
+      value: END_NODE_ID,
+      label: 'Selesai (Halaman Terima Kasih)',
+      description: 'Mengakhiri wawancara dan menampilkan layar penutup.',
+    },
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -148,33 +156,22 @@ export function QuestionEditorDialog({
               <GroupedListItem>
                 {q.type === 'open' ? (
                   <Field data-invalid={Boolean(nextError)} className="w-full">
-                    <FieldLabel>Setelah terjawab, lanjut ke</FieldLabel>
-                    <Select
+                    <FieldLabel htmlFor={`q-next-${q.id}`}>Setelah terjawab, lanjut ke</FieldLabel>
+                    <TopperSelectField
+                      id={`q-next-${q.id}`}
+                      drawerTitle="Langkah Berikutnya"
+                      drawerDescription="Pilih pertanyaan tujuan setelah jawaban tersimpan."
                       value={q.next}
+                      options={targetOptions}
+                      placeholder={targetLabel(q.next)}
+                      invalid={Boolean(nextError)}
+                      stacked
                       onValueChange={(value) => {
-                        if (value) {
-                          onPatch({ next: value });
-                          onTouchField?.(`questions.${idx}.next`);
-                        }
+                        onPatch({ next: value });
+                        onTouchField?.(`questions.${idx}.next`);
                       }}
-                    >
-                      <SelectTrigger
-                        className="w-full"
-                        aria-invalid={Boolean(nextError) || undefined}
-                      >
-                        <SelectValue>{targetLabel(q.next)}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {questions
-                          .filter((other) => other.id !== q.id)
-                          .map((other) => (
-                            <SelectItem key={other.id} value={other.id}>
-                              {targetLabel(other.id)}
-                            </SelectItem>
-                          ))}
-                        <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      onBlur={() => onTouchField?.(`questions.${idx}.next`)}
+                    />
                     <FieldError errors={nextError ? [{ message: nextError }] : undefined} />
                   </Field>
                 ) : (
@@ -194,23 +191,17 @@ export function QuestionEditorDialog({
 
           <GroupedSection title="Pengaturan Tambahan">
             <GroupedList>
-              <GroupedListItem interactive className="flex items-center justify-between gap-4">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-medium text-foreground">Status pertanyaan</p>
-                  <p className="text-xs leading-4 tracking-[0.01em] text-muted-foreground">
-                    {q.disabled
-                      ? 'Nonaktif: dilewati otomatis saat responden mengisi wawancara.'
-                      : 'Aktif: ditampilkan kepada responden sesuai alur.'}
-                  </p>
-                </div>
-                <Switch
-                  checked={!q.disabled}
-                  aria-label="Aktifkan pertanyaan ini dalam alur wawancara"
-                  onCheckedChange={(checked) =>
-                    onPatch({ disabled: checked ? undefined : true })
-                  }
-                />
-              </GroupedListItem>
+              <SettingToggleRow
+                title="Status pertanyaan"
+                description={
+                  q.disabled
+                    ? 'Nonaktif: dilewati otomatis saat responden mengisi wawancara.'
+                    : 'Aktif: ditampilkan kepada responden sesuai alur.'
+                }
+                checked={!q.disabled}
+                ariaLabel="Aktifkan pertanyaan ini dalam alur wawancara"
+                onCheckedChange={(checked) => onPatch({ disabled: checked ? undefined : true })}
+              />
 
               <GroupedListItem className="space-y-3">
                 <Field data-invalid={Boolean(helperError)}>
@@ -238,23 +229,15 @@ export function QuestionEditorDialog({
               </GroupedListItem>
 
               {q.type === 'open' && skepticismMode === 'per_question' ? (
-                <GroupedListItem interactive className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-sm font-medium text-foreground">
-                      Cek apakah sudah dijawab sebelumnya
-                    </p>
-                    <p className="text-xs leading-4 tracking-[0.01em] text-muted-foreground">
-                      Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={Boolean(q.skepticismEnabled)}
-                    aria-label="Aktifkan cek jawaban sebelumnya pada pertanyaan ini"
-                    onCheckedChange={(checked) =>
-                      onPatch({ skepticismEnabled: checked ? true : undefined })
-                    }
-                  />
-                </GroupedListItem>
+                <SettingToggleRow
+                  title="Cek apakah sudah dijawab sebelumnya"
+                  description="Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar."
+                  checked={Boolean(q.skepticismEnabled)}
+                  ariaLabel="Aktifkan cek jawaban sebelumnya pada pertanyaan ini"
+                  onCheckedChange={(checked) =>
+                    onPatch({ skepticismEnabled: checked ? true : undefined })
+                  }
+                />
               ) : null}
 
               {q.type === 'open' ? (

@@ -79,7 +79,7 @@ export function useInterviewLifecycleActions({
     try {
       await updateInterviewStatusClient(interviewId, checked ? 'published' : 'archived');
       setPendingToggle(null);
-      toast.success(checked ? 'Wawancara diaktifkan.' : 'Wawancara disembunyikan.');
+      toast.success(checked ? 'Wawancara diaktifkan kembali.' : 'Wawancara diarsipkan.');
       router.refresh();
     } catch (err) {
       const msg = err instanceof ApiHttpError ? err.message : 'Gagal mengubah status wawancara.';
@@ -177,13 +177,13 @@ export function ToggleInterviewStatusDialog({
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
-      title={activating ? 'Aktifkan wawancara ini?' : 'Sembunyikan wawancara ini?'}
+      title={activating ? 'Aktifkan kembali wawancara ini?' : 'Arsipkan wawancara ini?'}
       description={
         activating
-          ? `Tautan "${displayName}" akan dapat diakses oleh narasumber.`
-          : `Narasumber tidak lagi bisa membuka tautan baru untuk "${displayName}". Data sebelumnya tetap aman.`
+          ? `Tautan "${displayName}" akan kembali aktif di daftar utama dan dapat diakses narasumber.`
+          : `Wawancara "${displayName}" akan dipindahkan ke Arsip dan tautannya dinonaktifkan sementara. Data responden sebelumnya tetap aman.`
       }
-      confirmLabel={activating ? 'Aktifkan' : 'Sembunyikan'}
+      confirmLabel={activating ? 'Aktifkan' : 'Arsipkan'}
       pendingLabel="Menyimpan..."
       pending={busy}
       onConfirm={() => {

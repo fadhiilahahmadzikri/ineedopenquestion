@@ -3,13 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import {
-  AlertCircleIcon,
-  MailCheckIcon,
-  SearchIcon,
-  SendIcon,
-  XIcon,
-} from 'lucide-react';
+import { AlertCircleIcon, SearchIcon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { WorkspaceBasicInfo } from '@/entities/workspace';
 import {
@@ -278,13 +272,7 @@ export function AdminSentInvitationsView({
           <div className="rounded-xl bg-card ring-1 ring-border/70 shadow-[var(--shadow-clerk-card)]">
             <Empty className="py-12">
               <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  {hasAnyFilter ? (
-                    <MailCheckIcon aria-hidden="true" />
-                  ) : (
-                    <SendIcon aria-hidden="true" />
-                  )}
-                </EmptyMedia>
+                <EmptyMedia variant="emblem" />
                 <EmptyTitle>
                   {hasAnyFilter ? 'Undangan tidak ditemukan' : 'Belum ada undangan terkirim'}
                 </EmptyTitle>

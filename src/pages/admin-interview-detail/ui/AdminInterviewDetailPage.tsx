@@ -96,7 +96,7 @@ export async function AdminInterviewDetailPage({
             ? [
                 { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },
                 { label: interview.title, href: detailPath },
-                { label: 'Ubah Pertanyaan & Webhook' },
+                { label: 'Sesuaikan Wawancara Ini' },
               ]
             : [
                 { label: 'Wawancara', href: PAGE_ROUTES.ADMIN_HOME },

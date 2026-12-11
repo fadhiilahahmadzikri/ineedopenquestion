@@ -89,11 +89,9 @@ export function SharedInterviewsList({ items }: { items: SharedWithMeItem[] }) {
       ) : null}
 
       {pagination.visibleItems.length === 0 ? (
-        <Empty className="rounded-2xl border border-dashed border-border bg-card/60 py-10">
+        <Empty className="rounded-2xl border border-dashed border-border bg-card/60 py-12">
           <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <SearchIcon aria-hidden="true" />
-            </EmptyMedia>
+            <EmptyMedia variant="emblem" />
             <EmptyTitle>Undangan tidak ditemukan</EmptyTitle>
             <EmptyDescription>
               Tidak ada wawancara yang cocok dengan kata kunci &ldquo;{query}&rdquo;.

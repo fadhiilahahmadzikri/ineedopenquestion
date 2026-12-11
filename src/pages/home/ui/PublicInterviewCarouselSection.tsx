@@ -254,9 +254,7 @@ export function PublicInterviewCarouselSection({
             <div className="rounded-2xl bg-surface-tray p-1.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
               <Empty className="rounded-xl border-0 bg-card py-12 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
                 <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <SearchIcon className="size-5" aria-hidden="true" />
-                  </EmptyMedia>
+                  <EmptyMedia variant="emblem" />
                   <EmptyTitle>
                     {trimmedQuery
                       ? 'Wawancara tidak ditemukan'

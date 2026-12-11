@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { PlusIcon, Share2Icon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SocialLinkRecord } from '@/entities/social-link';
 import { ApiHttpError } from '@/shared/api';
@@ -110,9 +110,7 @@ export function SocialLinksManager({
         <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
           <Empty className="py-12">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Share2Icon aria-hidden="true" />
-              </EmptyMedia>
+              <EmptyMedia variant="emblem" />
               <EmptyTitle>Belum ada link sosial media</EmptyTitle>
               <EmptyDescription>
                 Tambahkan Instagram, YouTube, TikTok, X, GitHub, Discord, atau tautan web kustom
@@ -120,7 +118,13 @@ export function SocialLinksManager({
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button type="button" variant="outline" size="sm" onClick={onOpenAdd}>
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                className="max-md:min-h-11"
+                onClick={onOpenAdd}
+              >
                 <PlusIcon data-icon="inline-start" aria-hidden="true" />
                 Tambah Link Pertama
               </Button>

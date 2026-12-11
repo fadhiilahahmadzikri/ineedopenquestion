@@ -8,8 +8,8 @@ import { cn } from '@/shared/lib/utils';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { GranularProcessingIndicator } from '@/shared/ui/granular-indicator';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
-import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
   buildCustomNodeStyleProps,
@@ -33,6 +33,19 @@ function NodeCardInlineSpectrum() {
       variant="compact"
       colorVariant="white"
       levels={levels}
+    />
+  );
+}
+
+function NodeCardAudioProcessingIndicator() {
+  return (
+    <GranularProcessingIndicator
+      variant="orbital-breath"
+      size="xs"
+      shelter="none"
+      surfaceTone="adaptive"
+      messages="Memproses audio"
+      ariaLabel="Memproses audio"
     />
   );
 }
@@ -174,10 +187,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
                   {fullPromptText}
                 </p>
                 {isFlowLoadingAudio ? (
-                  <span className="inline-flex min-w-0 items-center gap-1 text-[10px] font-medium text-foreground">
-                    <Spinner className="size-3 shrink-0 text-sky-400" aria-hidden="true" />
-                    <span className="truncate">Memproses audio...</span>
-                  </span>
+                  <NodeCardAudioProcessingIndicator />
                 ) : isFlowPlayingAudio ? (
                   <NodeCardInlineSpectrum />
                 ) : null}
@@ -194,10 +204,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
                   </p>
                   <div className="mt-1 flex items-center justify-between gap-1">
                     {isFlowLoadingAudio ? (
-                      <span className="inline-flex min-w-0 items-center gap-1 text-[10px] font-medium text-foreground">
-                        <Spinner className="size-3 shrink-0 text-sky-400" aria-hidden="true" />
-                        <span className="truncate">Memproses audio...</span>
-                      </span>
+                      <NodeCardAudioProcessingIndicator />
                     ) : isFlowPlayingAudio ? (
                       <NodeCardInlineSpectrum />
                     ) : (

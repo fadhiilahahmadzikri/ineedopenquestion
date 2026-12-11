@@ -132,11 +132,24 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       />,
     );
 
-    // 1. Toggle orientation, arrow style, pattern Solid/Putus-putus, and Animation switch
+    // 1. Toggle orientation, arrow style via TopperSelectField, visual SVG line pattern, and Animation switch
+    for (const heading of ['Diagram', 'Tata Letak', 'Garis & Animasi', 'Kustomisasi', 'Tampilan Studio']) {
+      expect(screen.getByText(heading)).not.toHaveClass('uppercase');
+    }
+
     await user.click(screen.getByRole('button', { name: 'Vertikal' }));
-    await user.click(screen.getByRole('button', { name: 'Melengkung' }));
-    await user.click(screen.getByRole('button', { name: 'Solid' }));
-    expect(screen.getByRole('button', { name: 'Solid' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Gaya Panah: Ortogonal' }));
+    await user.click(await screen.findByRole('radio', { name: /Melengkung/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Gaya Panah: Melengkung' })).toBeInTheDocument();
+    });
+    const solidPatternBtn = screen.getByRole('button', { name: 'Garis solid' });
+    await user.click(solidPatternBtn);
+    expect(solidPatternBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Garis putus-putus' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await user.click(screen.getByRole('switch', { name: 'Hidupkan animasi garis' }));
     expect(screen.getByRole('switch', { name: 'Hidupkan animasi garis' })).toHaveAttribute(
       'aria-checked',
@@ -308,30 +321,32 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Putar Flow It dari navbar' }));
     expect(screen.getByRole('button', { name: 'Hentikan Flow It dari navbar' })).toBeInTheDocument();
 
-    // While loading_audio: top-right drawer opens with Mascot stage + unwrapped canvas spectrum + "Memproses audio..."
-    expect(screen.getAllByText('Memproses audio...').length).toBeGreaterThanOrEqual(2);
+    // While loading_audio: edge-flush drawer opens with Mascot stage + bottom Granular pixel indicator ("Memproses audio")
+    expect(screen.getAllByText('Memproses audio').length).toBeGreaterThanOrEqual(2);
     const audioNodeCard = baseElement.querySelector(
       '[data-testid="flowchart-node-q_audio"]',
     ) as HTMLElement;
     expect(audioNodeCard.querySelector('.skeleton-shimmer')).not.toBeNull();
     expect(baseElement.querySelector('[data-slot="retro-ghost-stage"]')).not.toBeNull();
-    const topSpectrum = baseElement.querySelector('[data-slot="flow-it-top-spectrum"]') as HTMLElement;
-    expect(topSpectrum).not.toBeNull();
-    expect(topSpectrum.tagName).toBe('CANVAS');
-    expect(topSpectrum.parentElement?.className).not.toContain('bg-[#0b1220]');
+    const audioSlot = baseElement.querySelector('[data-slot="flow-it-audio-stage-slot"]') as HTMLElement;
+    expect(audioSlot.querySelector('[data-slot="granular-shelter"]')).not.toBeNull();
+    expect(baseElement.querySelector('[data-slot="flow-it-top-spectrum"]')).toBeNull();
 
-    // When audio starts playing: active card replaces static "Suara" with bare white spectrum canvas & Mascot speaks SRT
+    // When audio starts playing: bottom slot morphs into bare white spectrum canvas & never shows redundant top text
     act(() => {
       createdAudios[0]!.currentTime = 0.25;
       createdAudios[0]!.onplaying?.();
       createdAudios[0]!.ontimeupdate?.();
     });
-    expect(screen.getByText('Memutar audio pertanyaan...')).toBeInTheDocument();
+    expect(screen.queryByText(/Memutar audio pertanyaan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Memproses audio')).not.toBeInTheDocument();
     expect(screen.getByText('Halo')).toBeInTheDocument();
+    const topSpectrum = baseElement.querySelector('[data-slot="flow-it-top-spectrum"]') as HTMLElement;
+    expect(topSpectrum).not.toBeNull();
+    expect(topSpectrum.tagName).toBe('CANVAS');
     const inlineSpectrum = audioNodeCard.querySelector('[data-slot="node-inline-spectrum"]') as HTMLElement;
     expect(inlineSpectrum).not.toBeNull();
     expect(inlineSpectrum.tagName).toBe('CANVAS');
-    expect(inlineSpectrum.parentElement?.className).not.toContain('bg-[#0b1220]');
 
     // Advance into silent binary branch -> hides top-right spectrum drawer and shows "Pilih salah satu."
     act(() => {
@@ -341,8 +356,8 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       await vi.advanceTimersByTimeAsync(FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS + 450);
     });
 
-    expect(screen.queryByText('Memutar audio pertanyaan...')).not.toBeInTheDocument();
-    expect(screen.queryByText('Memproses audio...')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Memutar audio pertanyaan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Memproses audio')).not.toBeInTheDocument();
 
     const announcerRegion = screen.getByRole('region', { name: 'Pilih salah satu.' });
     expect(announcerRegion).toBeInTheDocument();

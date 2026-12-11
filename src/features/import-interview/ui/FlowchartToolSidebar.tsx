@@ -11,8 +11,6 @@ import {
   LayoutGridIcon,
   MapIcon,
   Maximize2Icon,
-  MinusIcon,
-  MoreHorizontalIcon,
   PaletteIcon,
   XIcon,
 } from 'lucide-react';
@@ -31,6 +29,7 @@ import { BentoWorkspaceSidebar } from '@/shared/ui/bento-workspace-shell';
 import { Button } from '@/shared/ui/button';
 import { ScrubField } from '@/shared/ui/scrub-field';
 import { Switch } from '@/shared/ui/switch';
+import { TopperSelectField, type TopperSelectOption } from '@/shared/ui/topper-select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import {
   FLOWCHART_DIAGRAM_PALETTE_ITEMS,
@@ -68,11 +67,28 @@ function DiagramShapeGlyph({ kind }: { kind: FlowchartDiagramPaletteKind }) {
   );
 }
 
-const ARROW_STYLE_OPTIONS: Array<{ value: FlowchartArrowStyle; label: string }> = [
-  { value: 'orthogonal', label: 'Ortogonal' },
-  { value: 'curved', label: 'Melengkung' },
-  { value: 'straight', label: 'Lurus' },
+const ARROW_STYLE_OPTIONS: readonly TopperSelectOption<FlowchartArrowStyle>[] = [
+  { value: 'orthogonal', label: 'Ortogonal', description: 'Sudut siku otomatis antar node' },
+  { value: 'curved', label: 'Melengkung', description: 'Kurva halus mengikuti jarak node' },
+  { value: 'straight', label: 'Lurus', description: 'Garis lurus langsung titik ke titik' },
 ];
+
+function EdgePatternGlyph({ pattern }: { pattern: FlowchartEdgePattern }) {
+  return (
+    <svg width="34" height="10" viewBox="0 0 34 10" fill="none" aria-hidden="true">
+      <line
+        x1="2"
+        y1="5"
+        x2="32"
+        y2="5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeDasharray={pattern === 'dashed' ? '5 4' : undefined}
+      />
+    </svg>
+  );
+}
 
 interface FlowchartToolSidebarProps {
   open: boolean;
@@ -172,7 +188,7 @@ export function FlowchartToolSidebar({
 
       <div className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto p-2.5">
         <section className="space-y-1.5 rounded-xl bg-surface-tray/75 p-2 ring-1 ring-border/60">
-          <p className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="px-0.5 text-xs font-semibold text-muted-foreground">
             Diagram
           </p>
           <div className="space-y-1.5">
@@ -223,7 +239,7 @@ export function FlowchartToolSidebar({
         </section>
 
         <section className="space-y-2 rounded-xl bg-surface-tray/75 p-2 ring-1 ring-border/60">
-          <p className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="px-0.5 text-xs font-semibold text-muted-foreground">
             Tata Letak
           </p>
 
@@ -276,38 +292,21 @@ export function FlowchartToolSidebar({
             Rapikan
           </Button>
 
-          <div className="space-y-1">
-            <span className="px-0.5 text-[10px] font-medium text-muted-foreground">
-              Gaya Panah
-            </span>
-            <div
-              role="group"
-              aria-label="Gaya rute panah"
-              className="grid grid-cols-3 gap-1 rounded-lg bg-muted/70 p-0.5"
-            >
-              {ARROW_STYLE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={isFlowPlaying}
-                  aria-pressed={arrowStyle === opt.value}
-                  onClick={() => onChangeArrowStyle(opt.value)}
-                  className={cn(
-                    'flex h-7 cursor-pointer items-center justify-center rounded-md px-1 text-[10px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-45',
-                    arrowStyle === opt.value
-                      ? 'bg-card text-foreground shadow-xs ring-1 ring-border/75'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <TopperSelectField
+            label="Gaya Panah"
+            drawerTitle="Gaya Panah"
+            drawerDescription="Pilih bentuk rute panah antar pertanyaan di kanvas."
+            value={arrowStyle}
+            options={ARROW_STYLE_OPTIONS}
+            onValueChange={onChangeArrowStyle}
+            stacked
+            disabled={isFlowPlaying}
+            className="px-2.5 text-xs"
+          />
         </section>
 
         <section className="space-y-2 rounded-xl bg-surface-tray/75 p-2 ring-1 ring-border/60">
-          <p className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="px-0.5 text-xs font-semibold text-muted-foreground">
             Garis &amp; Animasi
           </p>
 
@@ -318,31 +317,33 @@ export function FlowchartToolSidebar({
           >
             <button
               type="button"
+              aria-label="Garis solid"
+              title="Garis solid"
               aria-pressed={edgePattern === 'solid'}
               onClick={() => onChangeEdgePattern('solid')}
               className={cn(
-                'flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md text-[11px] font-medium transition-colors',
+                'flex h-8 cursor-pointer items-center justify-center rounded-md transition-colors',
                 edgePattern === 'solid'
                   ? 'bg-card text-foreground shadow-xs ring-1 ring-border/75'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <MinusIcon className="size-3" aria-hidden="true" />
-              Solid
+              <EdgePatternGlyph pattern="solid" />
             </button>
             <button
               type="button"
+              aria-label="Garis putus-putus"
+              title="Garis putus-putus"
               aria-pressed={edgePattern === 'dashed'}
               onClick={() => onChangeEdgePattern('dashed')}
               className={cn(
-                'flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md text-[11px] font-medium transition-colors',
+                'flex h-8 cursor-pointer items-center justify-center rounded-md transition-colors',
                 edgePattern === 'dashed'
                   ? 'bg-card text-foreground shadow-xs ring-1 ring-border/75'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <MoreHorizontalIcon className="size-3" aria-hidden="true" />
-              Putus-putus
+              <EdgePatternGlyph pattern="dashed" />
             </button>
           </div>
 
@@ -378,7 +379,7 @@ export function FlowchartToolSidebar({
         </section>
 
         <section className="space-y-1.5 rounded-xl bg-surface-tray/75 p-2 ring-1 ring-border/60">
-          <p className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="px-0.5 text-xs font-semibold text-muted-foreground">
             Kustomisasi
           </p>
           <Button
@@ -407,7 +408,7 @@ export function FlowchartToolSidebar({
         </section>
 
         <section className="space-y-2 rounded-xl bg-surface-tray/75 p-2 ring-1 ring-border/60">
-          <p className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="px-0.5 text-xs font-semibold text-muted-foreground">
             Tampilan Studio
           </p>
 

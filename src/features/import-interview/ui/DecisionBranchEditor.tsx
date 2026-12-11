@@ -2,13 +2,7 @@
 
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { TopperSelectField, type TopperSelectOption } from '@/shared/ui/topper-select';
 import { END_NODE_ID, type BuilderBinaryQuestion, type BuilderQuestion } from '../model/builder';
 
 const DECISION_PRESETS = [
@@ -22,6 +16,19 @@ const DECISION_PRESETS = [
   },
   { id: 'pro_kontra', title: 'Pro / Kontra', positive: 'Pro', negative: 'Kontra' },
 ] as const;
+
+const DECISION_PRESET_OPTIONS: readonly TopperSelectOption<string>[] = [
+  ...DECISION_PRESETS.map((preset) => ({
+    value: preset.id,
+    label: preset.title,
+    description: `Tombol pilihan: "${preset.positive}" dan "${preset.negative}"`,
+  })),
+  {
+    value: 'custom',
+    label: 'Kustom (isi sendiri)',
+    description: 'Gunakan teks tombol pilihan yang Anda tulis manual.',
+  },
+];
 
 interface DecisionBranchEditorProps {
   question: BuilderBinaryQuestion;
@@ -59,17 +66,31 @@ export function DecisionBranchEditor({
   const negLabelError = pathPrefix ? getError?.(`${pathPrefix}.negativeLabel`) : undefined;
   const negNextError = pathPrefix ? getError?.(`${pathPrefix}.negativeNext`) : undefined;
   const activePresetId = detectPresetId(question.positiveLabel, question.negativeLabel);
-  const currentPresetLabel =
-    DECISION_PRESETS.find((p) => p.id === activePresetId)?.title ?? 'Kustom (isi sendiri)';
 
   const otherQuestions = allQuestions.filter((other) => other.id !== question.id);
+  const targetOptions: TopperSelectOption[] = [
+    ...otherQuestions.map((other) => ({
+      value: other.id,
+      label: targetLabel(other.id),
+    })),
+    {
+      value: END_NODE_ID,
+      label: 'Selesai (Halaman Terima Kasih)',
+      description: 'Mengakhiri wawancara dan menampilkan layar penutup.',
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-3">
       <Field>
-        <FieldLabel htmlFor={`preset-${question.id}`}>Gaya Pilihan Jawaban di Drawer</FieldLabel>
-        <Select
+        <TopperSelectField
+          id={`preset-${question.id}`}
+          label="Gaya Pilihan Jawaban di Drawer"
+          drawerTitle="Gaya Pilihan Jawaban"
+          drawerDescription="Pilih pasangan label tombol untuk pertanyaan bercabang."
           value={activePresetId}
+          options={DECISION_PRESET_OPTIONS}
+          stacked
           onValueChange={(nextId) => {
             const preset = DECISION_PRESETS.find((p) => p.id === nextId);
             if (preset) {
@@ -79,19 +100,7 @@ export function DecisionBranchEditor({
               });
             }
           }}
-        >
-          <SelectTrigger id={`preset-${question.id}`} className="w-full">
-            <SelectValue>{currentPresetLabel}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {DECISION_PRESETS.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.title}
-              </SelectItem>
-            ))}
-            <SelectItem value="custom">Kustom (isi sendiri)</SelectItem>
-          </SelectContent>
-        </Select>
+        />
       </Field>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -111,31 +120,24 @@ export function DecisionBranchEditor({
           </Field>
           {showTargetSelectors ? (
             <Field data-invalid={Boolean(posNextError)}>
-              <FieldLabel>Setelah dipilih, lanjut ke</FieldLabel>
-              <Select
+              <FieldLabel htmlFor={`pos-next-${question.id}`}>Setelah dipilih, lanjut ke</FieldLabel>
+              <TopperSelectField
+                id={`pos-next-${question.id}`}
+                drawerTitle="Tujuan Pilihan 1"
+                drawerDescription="Pilih langkah berikutnya saat tombol pilihan 1 ditekan."
                 value={question.positiveNext}
+                options={targetOptions}
+                placeholder={targetLabel(question.positiveNext)}
+                invalid={Boolean(posNextError)}
+                stacked
                 onValueChange={(value) => {
-                  if (value) {
-                    onPatch({ positiveNext: value });
-                    if (pathPrefix) onTouchField?.(`${pathPrefix}.positiveNext`);
-                  }
+                  onPatch({ positiveNext: value });
+                  if (pathPrefix) onTouchField?.(`${pathPrefix}.positiveNext`);
                 }}
-              >
-                <SelectTrigger
-                  className="w-full"
-                  aria-invalid={Boolean(posNextError) || undefined}
-                >
-                  <SelectValue>{targetLabel(question.positiveNext)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {otherQuestions.map((other) => (
-                    <SelectItem key={other.id} value={other.id}>
-                      {targetLabel(other.id)}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
-                </SelectContent>
-              </Select>
+                onBlur={() => {
+                  if (pathPrefix) onTouchField?.(`${pathPrefix}.positiveNext`);
+                }}
+              />
               <FieldError errors={posNextError ? [{ message: posNextError }] : undefined} />
             </Field>
           ) : null}
@@ -157,31 +159,24 @@ export function DecisionBranchEditor({
           </Field>
           {showTargetSelectors ? (
             <Field data-invalid={Boolean(negNextError)}>
-              <FieldLabel>Setelah dipilih, lanjut ke</FieldLabel>
-              <Select
+              <FieldLabel htmlFor={`neg-next-${question.id}`}>Setelah dipilih, lanjut ke</FieldLabel>
+              <TopperSelectField
+                id={`neg-next-${question.id}`}
+                drawerTitle="Tujuan Pilihan 2"
+                drawerDescription="Pilih langkah berikutnya saat tombol pilihan 2 ditekan."
                 value={question.negativeNext}
+                options={targetOptions}
+                placeholder={targetLabel(question.negativeNext)}
+                invalid={Boolean(negNextError)}
+                stacked
                 onValueChange={(value) => {
-                  if (value) {
-                    onPatch({ negativeNext: value });
-                    if (pathPrefix) onTouchField?.(`${pathPrefix}.negativeNext`);
-                  }
+                  onPatch({ negativeNext: value });
+                  if (pathPrefix) onTouchField?.(`${pathPrefix}.negativeNext`);
                 }}
-              >
-                <SelectTrigger
-                  className="w-full"
-                  aria-invalid={Boolean(negNextError) || undefined}
-                >
-                  <SelectValue>{targetLabel(question.negativeNext)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {otherQuestions.map((other) => (
-                    <SelectItem key={other.id} value={other.id}>
-                      {targetLabel(other.id)}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value={END_NODE_ID}>Selesai (Halaman Terima Kasih)</SelectItem>
-                </SelectContent>
-              </Select>
+                onBlur={() => {
+                  if (pathPrefix) onTouchField?.(`${pathPrefix}.negativeNext`);
+                }}
+              />
               <FieldError errors={negNextError ? [{ message: negNextError }] : undefined} />
             </Field>
           ) : null}

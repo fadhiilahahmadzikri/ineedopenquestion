@@ -246,7 +246,7 @@ export function FlowchartHistoryContent({
             <div key={section.groupKey} className="space-y-1">
               {isSidebar && groupedByKind ? (
                 <div className="flex items-center justify-between px-1 pt-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     {section.label}
                   </span>
                   <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">

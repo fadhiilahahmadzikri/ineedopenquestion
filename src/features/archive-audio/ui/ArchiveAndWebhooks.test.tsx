@@ -306,9 +306,10 @@ describe('Archive and Webhooks refined UI', () => {
     expect(screen.queryByText('Pengalaman Pasien')).not.toBeInTheDocument();
     expect(screen.getByText('4 file siap backup')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Cakupan wawancara' }));
-    await user.click(await screen.findByText('Pengalaman Pasien'));
+    await user.click(screen.getByRole('button', { name: 'Cakupan wawancara: 2 wawancara' }));
+    await user.click(await screen.findByRole('checkbox', { name: /Pengalaman Pasien/i }));
     expect(onToggleInterviewLink).toHaveBeenCalledWith('int-1', false);
+    await user.click(screen.getByRole('button', { name: 'Selesai' }));
 
     await user.click(screen.getByRole('button', { name: 'Menu saluran Discord Riset' }));
     await user.click(await screen.findByText('Backup'));

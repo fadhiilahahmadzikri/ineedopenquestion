@@ -3,11 +3,11 @@
 import type { ReactElement } from 'react';
 import Link from 'next/link';
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   CheckSquareIcon,
   CopyIcon,
   ExternalLinkIcon,
-  EyeIcon,
-  EyeOffIcon,
   FileJsonIcon,
   MessageSquareTextIcon,
   MoreVerticalIcon,
@@ -144,7 +144,7 @@ export function InterviewActionsMenu({
               nativeButton={false}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
-              Ubah Pertanyaan &amp; Webhook
+              Sesuaikan Wawancara Ini
             </DropdownMenuItem>
           )}
 
@@ -154,8 +154,8 @@ export function InterviewActionsMenu({
             disabled={busy}
             onClick={() => requestTogglePublish(!isPublished)}
           >
-            {isPublished ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
-            {isPublished ? 'Sembunyikan wawancara' : 'Aktifkan wawancara'}
+            {isPublished ? <ArchiveIcon aria-hidden="true" /> : <ArchiveRestoreIcon aria-hidden="true" />}
+            {isPublished ? 'Arsipkan wawancara' : 'Aktifkan kembali'}
           </DropdownMenuItem>
 
           {onOpenShareDialog ? (

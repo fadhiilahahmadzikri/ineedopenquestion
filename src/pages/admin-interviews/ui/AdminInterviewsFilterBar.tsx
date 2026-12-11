@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SearchIcon, XIcon } from 'lucide-react';
 import type { WorkspaceBasicInfo } from '@/entities/workspace';
 import { INTERVIEW_VISIBILITIES } from '@/shared/config';
-import { formatInterviewStatusLabel, formatInterviewVisibilityLabel } from '@/shared/i18n';
+import { formatInterviewVisibilityLabel } from '@/shared/i18n';
 import { Facet, type FacetGroup } from '@/shared/ui/facet';
 import { Input } from '@/shared/ui/input';
 
@@ -13,9 +13,9 @@ interface AdminInterviewsFilterBarProps {
   tenants?: WorkspaceBasicInfo[];
   lockedTenantId?: string;
   preserveAllTenants?: boolean;
+  showingArchived?: boolean;
   initialTenantId?: string;
   initialQuery?: string;
-  initialStatus?: string;
   initialVisibility?: string;
 }
 
@@ -25,9 +25,9 @@ export function AdminInterviewsFilterBar({
   tenants,
   lockedTenantId,
   preserveAllTenants = false,
+  showingArchived = false,
   initialTenantId = '',
   initialQuery = '',
-  initialStatus = '',
   initialVisibility = '',
 }: AdminInterviewsFilterBarProps) {
   const router = useRouter();
@@ -37,6 +37,11 @@ export function AdminInterviewsFilterBar({
 
   function pushParams(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams?.toString() ?? '');
+    if (showingArchived) {
+      params.set('status', 'archived');
+    } else {
+      params.delete('status');
+    }
     for (const [key, val] of Object.entries(updates)) {
       if (val && val.trim().length > 0) {
         params.set(key, val.trim());
@@ -64,24 +69,10 @@ export function AdminInterviewsFilterBar({
   }
 
   const tenantValue = lockedTenantId || initialTenantId || ALL_VALUE;
-  const statusValue = initialStatus || ALL_VALUE;
   const visibilityValue = initialVisibility || ALL_VALUE;
 
   const facetGroups = useMemo<FacetGroup[]>(() => {
     const groups: FacetGroup[] = [
-      {
-        id: 'status',
-        label: 'Status Wawancara',
-        type: 'single',
-        value: statusValue,
-        options: [
-          { value: ALL_VALUE, label: 'Semua status' },
-          { value: 'published', label: formatInterviewStatusLabel('published') },
-          { value: 'draft', label: formatInterviewStatusLabel('draft') },
-          { value: 'archived', label: formatInterviewStatusLabel('archived') },
-        ],
-        onChange: (next) => pushParams({ status: next === ALL_VALUE ? null : next }),
-      },
       {
         id: 'visibility',
         label: 'Akses & Visibilitas',
@@ -123,10 +114,9 @@ export function AdminInterviewsFilterBar({
 
     return groups;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lockedTenantId, tenants, tenantValue, statusValue, visibilityValue, preserveAllTenants]);
+  }, [lockedTenantId, tenants, tenantValue, visibilityValue, preserveAllTenants, showingArchived]);
 
   const activeFacetCount =
-    (statusValue !== ALL_VALUE ? 1 : 0) +
     (visibilityValue !== ALL_VALUE ? 1 : 0) +
     (!lockedTenantId && tenants && tenants.length > 0 && tenantValue !== ALL_VALUE ? 1 : 0);
 
@@ -134,7 +124,6 @@ export function AdminInterviewsFilterBar({
     setQueryText('');
     pushParams({
       q: null,
-      status: null,
       visibility: null,
       tenantId: lockedTenantId
         ? lockedTenantId
@@ -179,7 +168,7 @@ export function AdminInterviewsFilterBar({
         activeCount={activeFacetCount}
         onReset={handleResetAll}
         title="Filter Wawancara"
-        description="Saring daftar wawancara berdasarkan status atau akses."
+        description="Saring daftar wawancara berdasarkan akses atau organisasi."
         triggerLabel="Filter daftar wawancara"
       />
     </form>

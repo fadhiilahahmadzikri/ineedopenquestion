@@ -34,6 +34,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/shared/ui/empty';
 import { Facet } from '@/shared/ui/facet';
 import { Input } from '@/shared/ui/input';
 import { DataTablePagination } from '@/shared/ui/pagination';
@@ -233,11 +241,39 @@ export function TenantsManagementConsole({
       </div>
 
       {filtered.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Tidak ada workspace tenant yang cocok dengan pencarian Anda.
-          </CardContent>
-        </Card>
+        <div className="rounded-2xl bg-surface-tray p-1.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
+          <div className="rounded-xl bg-card ring-1 ring-border/70 shadow-[var(--shadow-clerk-card)]">
+            <Empty className="py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="emblem" />
+                <EmptyTitle>
+                  {tenants.length === 0 ? 'Belum ada tenant terdaftar' : 'Tenant tidak ditemukan'}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {tenants.length === 0
+                    ? 'Workspace organisasi baru akan tampil di sini setelah admin masuk melalui Clerk.'
+                    : 'Tidak ada workspace tenant yang cocok dengan filter atau kata kunci pencarian.'}
+                </EmptyDescription>
+              </EmptyHeader>
+              {tenants.length > 0 ? (
+                <EmptyContent>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="default"
+                    className="max-md:min-h-11"
+                    onClick={() => {
+                      setQuery('');
+                      setStatusFilter('all');
+                    }}
+                  >
+                    Tampilkan Semua
+                  </Button>
+                </EmptyContent>
+              ) : null}
+            </Empty>
+          </div>
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
           {pagination.visibleItems.map((item) => {
