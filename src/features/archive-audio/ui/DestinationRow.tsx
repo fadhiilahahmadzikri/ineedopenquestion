@@ -5,6 +5,7 @@ import {
   BellRingIcon,
   CloudUploadIcon,
   MoreVerticalIcon,
+  PencilIcon,
   RefreshCwIcon,
   SquareIcon,
   Trash2Icon,
@@ -26,21 +27,16 @@ import { GroupedListItem } from '@/shared/ui/grouped-list';
 import { Spinner } from '@/shared/ui/spinner';
 import { Switch } from '@/shared/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
-import type { ArchiveOverviewData } from '../api/archive.client';
 import type { MaskedDestination } from '../model/types';
 import type { WebhookBackupJobState } from '../model/webhook-backup-provider';
-import { InterviewScopeTopper } from './InterviewScopeTopper';
 import { PlatformLogo } from './PlatformLogo';
 
 interface DestinationRowProps {
   destination: MaskedDestination;
-  interviews: ArchiveOverviewData['interviews'];
-  interviewLinks: ArchiveOverviewData['interviewLinks'];
-  pendingCount?: number;
   backupJob?: WebhookBackupJobState | null;
   busy: boolean;
+  onEdit?: () => void;
   onToggleEnabled: (enabled: boolean) => void;
-  onToggleInterviewLink: (interviewId: string, isActive: boolean) => void;
   onTest: () => Promise<void> | void;
   onBackup: () => void;
   onCancelBackup?: () => void;
@@ -49,13 +45,10 @@ interface DestinationRowProps {
 
 export function DestinationRow({
   destination,
-  interviews,
-  interviewLinks,
-  pendingCount,
   backupJob = null,
   busy,
+  onEdit,
   onToggleEnabled,
-  onToggleInterviewLink,
   onTest,
   onBackup,
   onCancelBackup,
@@ -64,23 +57,13 @@ export function DestinationRow({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingEnabled, setPendingEnabled] = useState<boolean | null>(null);
 
-  const linkMap = new Map(
-    interviewLinks
-      .filter((link) => link.destinationId === destination.id)
-      .map((link) => [link.interviewId, link.isActive]),
-  );
-  const linkedInterviews = interviews.filter((interview) => linkMap.get(interview.id) === true);
-  const linkedIdSet = new Set(linkedInterviews.map((interview) => interview.id));
-
   const isBackingUp = backupJob?.status === 'running';
   const credentialBroken = destination.credentialHealthy === false;
-  const showScopeSelector = destination.isEnabled && !credentialBroken && interviews.length > 0;
   const showProgressBar = backupJob !== null && backupJob !== undefined;
   const hasBackupStatus =
     backupJob?.status === 'running' ||
     backupJob?.status === 'completed' ||
-    backupJob?.status === 'error' ||
-    (typeof pendingCount === 'number' && pendingCount > 0);
+    backupJob?.status === 'error';
   const isIndeterminate =
     backupJob?.status === 'running' &&
     backupJob.totalFiles === 0 &&
@@ -114,7 +97,7 @@ export function DestinationRow({
             </p>
             {credentialBroken ? (
               <p className="mt-0.5 text-[11px] text-destructive">
-                Kunci SESSION_TOKEN_PEPPER tidak cocok — hubungkan ulang saluran sebelum backup.
+                Kunci SESSION_TOKEN_PEPPER tidak cocok. Hubungkan ulang saluran sebelum backup.
               </p>
             ) : null}
           </div>
@@ -162,6 +145,12 @@ export function DestinationRow({
             </Tooltip>
 
             <DropdownMenuContent align="end" className="w-48">
+              {onEdit ? (
+                <DropdownMenuItem disabled={busy || isBackingUp} onClick={onEdit}>
+                  <PencilIcon aria-hidden="true" />
+                  Edit saluran
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem
                 disabled={busy || (!isBackingUp && (!destination.isEnabled || credentialBroken))}
                 onClick={isBackingUp ? onCancelBackup : onBackup}
@@ -212,41 +201,22 @@ export function DestinationRow({
         </div>
       </div>
 
-      {showScopeSelector || hasBackupStatus ? (
-        <div className="space-y-1.5 border-t border-border/50 pt-2.5 text-xs">
-          {showScopeSelector ? (
-            <div className="-mx-2">
-              <InterviewScopeTopper
-                interviews={interviews}
-                linkedIds={linkedIdSet}
-                disabled={busy || isBackingUp}
-                onToggleInterviewLink={onToggleInterviewLink}
-              />
-            </div>
-          ) : null}
-
-          {hasBackupStatus ? (
-            <div className="flex justify-end">
-              {backupJob?.status === 'running' ? (
-                <span className="text-[11px] tabular-nums text-primary">
-                  {backupJob.totalFiles > 0
-                    ? `Membackup ${backupJob.processedFiles}/${backupJob.totalFiles} file`
-                    : 'Mengirim ZIP backup…'}
-                </span>
-              ) : backupJob?.status === 'completed' ? (
-                <span className="text-[11px] tabular-nums text-primary">
-                  Terkirim {backupJob.processedFiles} file
-                </span>
-              ) : backupJob?.status === 'error' ? (
-                <span className="max-w-64 truncate text-[11px] text-destructive">
-                  {backupJob.errorMessage ?? 'Gagal mengirim backup'}
-                </span>
-              ) : typeof pendingCount === 'number' && pendingCount > 0 ? (
-                <span className="text-[11px] tabular-nums text-muted-foreground">
-                  {pendingCount} file siap backup
-                </span>
-              ) : null}
-            </div>
+      {hasBackupStatus ? (
+        <div className="flex justify-end border-t border-border/50 pt-2.5 text-xs">
+          {backupJob?.status === 'running' ? (
+            <span className="text-[11px] tabular-nums text-primary">
+              {backupJob.totalFiles > 0
+                ? `Membackup ${backupJob.processedFiles}/${backupJob.totalFiles} file`
+                : 'Mengirim ZIP backup…'}
+            </span>
+          ) : backupJob?.status === 'completed' ? (
+            <span className="text-[11px] tabular-nums text-primary">
+              Terkirim {backupJob.processedFiles} file
+            </span>
+          ) : backupJob?.status === 'error' ? (
+            <span className="max-w-64 truncate text-[11px] text-destructive">
+              {backupJob.errorMessage ?? 'Gagal mengirim backup'}
+            </span>
           ) : null}
         </div>
       ) : null}

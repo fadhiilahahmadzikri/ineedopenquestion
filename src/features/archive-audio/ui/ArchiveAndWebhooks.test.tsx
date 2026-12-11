@@ -165,11 +165,8 @@ describe('Archive and Webhooks refined UI', () => {
             isEnabled: true,
             createdAt: '2026-12-07T08:00:00.000Z',
           }}
-          interviews={[]}
-          interviewLinks={[]}
           busy={false}
           onToggleEnabled={vi.fn()}
-          onToggleInterviewLink={vi.fn()}
           onTest={onTest}
           onBackup={vi.fn()}
           onDelete={onDelete}
@@ -195,9 +192,8 @@ describe('Archive and Webhooks refined UI', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
-  it('renders StorageUsageCard cleanup actions without tooling buttons and DestinationRow MoreVert menus', async () => {
+  it('renders StorageUsageCard cleanup actions without tooling buttons and DestinationRow MoreVert menus without card pendingCount', async () => {
     const user = userEvent.setup();
-    const onToggleInterviewLink = vi.fn();
     const onBackup = vi.fn();
     const onCancelBackup = vi.fn();
 
@@ -231,42 +227,9 @@ describe('Archive and Webhooks refined UI', () => {
             isEnabled: true,
             createdAt: '2026-12-07T08:00:00.000Z',
           }}
-          interviews={[
-            {
-              id: 'int-1',
-              slug: 'pasien',
-              title: 'Pengalaman Pasien',
-              description: null,
-              status: 'published',
-              questionCount: 5,
-              estimatedMinutes: 3,
-              sessionCount: 1,
-              completedCount: 0,
-              activeWebhookCount: 1,
-              updatedAt: '2026-12-07T08:00:00.000Z',
-            },
-            {
-              id: 'int-2',
-              slug: 'klinik',
-              title: 'Website Klinik',
-              description: null,
-              status: 'published',
-              questionCount: 5,
-              estimatedMinutes: 3,
-              sessionCount: 1,
-              completedCount: 0,
-              activeWebhookCount: 1,
-              updatedAt: '2026-12-07T08:00:00.000Z',
-            },
-          ]}
-          interviewLinks={[
-            { interviewId: 'int-1', destinationId: 'dest-1', isActive: true },
-            { interviewId: 'int-2', destinationId: 'dest-1', isActive: true },
-          ]}
-          pendingCount={4}
           busy={false}
+          onEdit={vi.fn()}
           onToggleEnabled={vi.fn()}
-          onToggleInterviewLink={onToggleInterviewLink}
           onTest={vi.fn()}
           onBackup={onBackup}
           onDelete={vi.fn()}
@@ -280,8 +243,6 @@ describe('Archive and Webhooks refined UI', () => {
             isEnabled: true,
             createdAt: '2026-12-07T08:00:00.000Z',
           }}
-          interviews={[]}
-          interviewLinks={[]}
           backupJob={{
             destinationId: 'dest-2',
             status: 'running',
@@ -291,8 +252,8 @@ describe('Archive and Webhooks refined UI', () => {
             errorMessage: null,
           }}
           busy={false}
+          onEdit={vi.fn()}
           onToggleEnabled={vi.fn()}
-          onToggleInterviewLink={vi.fn()}
           onTest={vi.fn()}
           onBackup={vi.fn()}
           onCancelBackup={onCancelBackup}
@@ -303,13 +264,8 @@ describe('Archive and Webhooks refined UI', () => {
 
     expect(container.querySelector('img[src="/brands/telegram.svg"]')).not.toBeNull();
     expect(screen.queryByText(/Wawancara terhubung:/i)).not.toBeInTheDocument();
-    expect(screen.queryByText('Pengalaman Pasien')).not.toBeInTheDocument();
-    expect(screen.getByText('4 file siap backup')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Cakupan wawancara: 2 wawancara' }));
-    await user.click(await screen.findByRole('checkbox', { name: /Pengalaman Pasien/i }));
-    expect(onToggleInterviewLink).toHaveBeenCalledWith('int-1', false);
-    await user.click(screen.getByRole('button', { name: 'Selesai' }));
+    expect(screen.queryByText(/file siap backup/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Cakupan wawancara/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Menu saluran Discord Riset' }));
     await user.click(await screen.findByText('Backup'));
@@ -324,31 +280,62 @@ describe('Archive and Webhooks refined UI', () => {
     expect(onCancelBackup).toHaveBeenCalledTimes(1);
   });
 
-  it('omits cross-page Buka Penyimpanan & Arsip button on AdminWebhooksConsole', () => {
+  it('shows pending backup count in AdminWebhooksConsole subtitle and opens Edit modal from MoreVert menu', async () => {
+    const user = userEvent.setup();
     render(
       <TooltipProvider>
         <WebhookBackupProvider>
           <AdminWebhooksConsole
             initialOverview={{
               stats: {
-                storedFileCount: 0,
-                storedTotalBytes: 0,
-                unarchivedCompletedCount: 0,
-                unarchivedCompletedBytes: 0,
-                unarchivedAbandonedCount: 0,
-                unarchivedAbandonedBytes: 0,
-                unarchivedInProgressCount: 0,
-                unarchivedInProgressBytes: 0,
+                storedFileCount: 5,
+                storedTotalBytes: 5120,
+                unarchivedCompletedCount: 3,
+                unarchivedCompletedBytes: 3072,
+                unarchivedAbandonedCount: 1,
+                unarchivedAbandonedBytes: 1024,
+                unarchivedInProgressCount: 1,
+                unarchivedInProgressBytes: 1024,
                 archivedStillInStorageCount: 0,
                 archivedStillInStorageBytes: 0,
                 byProvider: EMPTY_BY_PROVIDER,
               },
               dbStats: SAMPLE_DB_STATS,
-              destinations: [],
+              destinations: [
+                {
+                  id: 'dest-1',
+                  name: 'Discord Riset',
+                  platform: 'discord_webhook',
+                  maskedTarget: 'https://discord.com/api/webhooks/...xyz',
+                  isEnabled: true,
+                  meta: { username: 'Bot Riset' },
+                  createdAt: '2026-12-07T08:00:00.000Z',
+                },
+              ],
               batches: [],
-              interviews: [],
-              interviewLinks: [],
-              pendingCounts: {},
+              interviews: [
+                {
+                  id: '11111111-1111-4111-8111-111111111111',
+                  slug: 'pasien',
+                  title: 'Pengalaman Pasien',
+                  description: null,
+                  status: 'published',
+                  questionCount: 5,
+                  estimatedMinutes: 3,
+                  sessionCount: 1,
+                  completedCount: 1,
+                  activeWebhookCount: 1,
+                  updatedAt: '2026-12-07T08:00:00.000Z',
+                },
+              ],
+              interviewLinks: [
+                {
+                  interviewId: '11111111-1111-4111-8111-111111111111',
+                  destinationId: 'dest-1',
+                  isActive: true,
+                },
+              ],
+              pendingCounts: { 'dest-1': { files: 5, bytes: 5120 } },
             }}
           />
         </WebhookBackupProvider>
@@ -356,6 +343,19 @@ describe('Archive and Webhooks refined UI', () => {
     );
 
     expect(screen.queryByText(/Buka Penyimpanan & Arsip/i)).not.toBeInTheDocument();
+    expect(screen.getByText('5 file siap di-backup.')).toBeInTheDocument();
+    expect(screen.queryByText('5 file siap backup')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Menu saluran Discord Riset' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit saluran' }));
+
+    expect(await screen.findByText('Edit Discord Webhook')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Label di Aplikasi/i)).toHaveValue('Discord Riset');
+    expect(screen.getByLabelText(/Nama Pengirim di Chat/i)).toHaveValue('Bot Riset');
+    expect(screen.getByRole('checkbox', { name: /Pengalaman Pasien/i })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   it('defaults ArchiveBatchRunner to Backup Saja when only in_progress recordings exist', () => {
@@ -448,11 +448,8 @@ describe('Archive and Webhooks refined UI', () => {
             isEnabled: true,
             createdAt: '2026-12-07T08:00:00.000Z',
           }}
-          interviews={[]}
-          interviewLinks={[]}
           busy={false}
           onToggleEnabled={vi.fn()}
-          onToggleInterviewLink={vi.fn()}
           onTest={vi.fn()}
           onBackup={vi.fn()}
           onDelete={vi.fn()}
@@ -478,11 +475,8 @@ describe('Archive and Webhooks refined UI', () => {
             credentialHealthy: false,
             createdAt: '2026-12-07T08:00:00.000Z',
           }}
-          interviews={[]}
-          interviewLinks={[]}
           busy={false}
           onToggleEnabled={vi.fn()}
-          onToggleInterviewLink={vi.fn()}
           onTest={vi.fn()}
           onBackup={vi.fn()}
           onDelete={vi.fn()}

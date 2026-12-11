@@ -1,15 +1,18 @@
 'use client';
 
 import * as React from 'react';
+import type { GlassFolderOpenMode } from './types';
 
 interface UseFolderInteractionsOptions {
   rootRef: React.RefObject<HTMLDivElement | null>;
   filesRef: React.RefObject<HTMLDivElement | null>;
-  hitRef: React.RefObject<HTMLButtonElement | null>;
+  hitRef: React.RefObject<HTMLElement | null>;
   keyRef: React.RefObject<HTMLButtonElement | null>;
   menuRef: React.RefObject<HTMLDivElement | null>;
+  openMode: GlassFolderOpenMode;
   open: boolean;
   setOpen: (next: boolean) => void;
+  onHoverOpenChange: (next: boolean) => void;
   menuOpen: boolean;
   setMenuOpen: (next: boolean) => void;
   appear: boolean;
@@ -18,8 +21,8 @@ interface UseFolderInteractionsOptions {
 
 /**
  * Encapsulates pointer spring physics, IntersectionObserver entrance reveal,
- * responsive container width tracking, `inert` management, and Escape/outside-pointer
- * dismissal for `GlassFolder`.
+ * responsive container width tracking, hover-mode fan tracking, `inert` management,
+ * and Escape/outside-pointer dismissal for `GlassFolder`.
  */
 export function useFolderInteractions({
   rootRef,
@@ -27,8 +30,10 @@ export function useFolderInteractions({
   hitRef,
   keyRef,
   menuRef,
+  openMode,
   open,
   setOpen,
+  onHoverOpenChange,
   menuOpen,
   setMenuOpen,
   appear,
@@ -123,6 +128,11 @@ export function useFolderInteractions({
       }
     };
 
+    const enter = () => {
+      if (openMode === 'hover') {
+        onHoverOpenChange(true);
+      }
+    };
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       const r = el.getBoundingClientRect();
@@ -131,25 +141,43 @@ export function useFolderInteractions({
       ty = ((e.clientY - r.top) / r.height) * 2 - 1;
       start();
     };
-
     const leave = () => {
       tx = 0;
       ty = 0;
       start();
+      if (openMode === 'hover') {
+        onHoverOpenChange(false);
+      }
+    };
+    const focusIn = () => {
+      if (openMode === 'hover') {
+        onHoverOpenChange(true);
+      }
+    };
+    const focusOut = (e: FocusEvent) => {
+      if (openMode === 'hover' && !el.contains(e.relatedTarget as Node | null)) {
+        onHoverOpenChange(false);
+      }
     };
 
+    el.addEventListener('pointerenter', enter);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerleave', leave);
+    el.addEventListener('focusin', focusIn);
+    el.addEventListener('focusout', focusOut);
     return () => {
+      el.removeEventListener('pointerenter', enter);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerleave', leave);
+      el.removeEventListener('focusin', focusIn);
+      el.removeEventListener('focusout', focusOut);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [rootRef]);
+  }, [rootRef, openMode, onHoverOpenChange]);
 
   React.useEffect(() => {
-    filesRef.current?.toggleAttribute('inert', !open);
-  }, [filesRef, open]);
+    filesRef.current?.toggleAttribute('inert', openMode === 'click' ? !open : false);
+  }, [filesRef, open, openMode]);
 
   React.useEffect(() => {
     menuRef.current?.toggleAttribute('inert', !menuOpen);
@@ -164,6 +192,7 @@ export function useFolderInteractions({
         keyRef.current?.focus();
       } else {
         setOpen(false);
+        onHoverOpenChange(false);
         hitRef.current?.focus();
       }
     };
@@ -174,6 +203,7 @@ export function useFolderInteractions({
       }
       if (open && !menuOpen && !rootRef.current?.contains(targetNode)) {
         setOpen(false);
+        onHoverOpenChange(false);
       }
     };
     document.addEventListener('keydown', onKey);
@@ -182,7 +212,7 @@ export function useFolderInteractions({
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onDown);
     };
-  }, [rootRef, hitRef, keyRef, menuRef, open, menuOpen, setOpen, setMenuOpen]);
+  }, [rootRef, hitRef, keyRef, menuRef, open, menuOpen, setOpen, setMenuOpen, onHoverOpenChange]);
 
   React.useEffect(() => {
     if (menuOpen) {

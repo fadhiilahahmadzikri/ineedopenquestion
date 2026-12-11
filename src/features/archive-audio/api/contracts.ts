@@ -9,4 +9,5 @@ export {
   type PurgeArchiveMediaInput,
   type PurgeBackedUpSessionsInput,
   type RunArchiveBatchInput,
+  type UpdateDestinationInput,
 } from '../model/destination-schemas';

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 export type ArtPreset = 'aurora' | 'ember' | 'dusk' | 'glacier' | 'verdant';
 
@@ -28,6 +28,8 @@ export type FolderArt = ArtPreset | ArtRecipe | 'none';
 export type GlassFolderTone = 'auto' | 'light' | 'dark';
 
 export type GlassFolderAction = 'add' | 'more' | 'link' | 'none';
+
+export type GlassFolderOpenMode = 'click' | 'hover';
 
 export type GlassFolderLabelPlacement = 'bottom-left' | 'top-left' | 'top-right';
 
@@ -96,6 +98,12 @@ export interface GlassFolderProps {
   menu?: FolderMenuItem[];
   /** Folder label alignment on the front frosted panel. */
   labelPlacement?: GlassFolderLabelPlacement;
+  /** How the folder fans open: click toggle (default) or immediate hover/focus fan-out. */
+  openMode?: GlassFolderOpenMode;
+  /** Destination link when clicking the folder front cover (recommended with openMode="hover"). */
+  href?: string;
+  /** Custom action trigger rendered inside the bottom-right corner slot. */
+  cornerSlot?: ReactNode;
   /** Controlled expanded state. */
   open?: boolean;
   /** Initial expanded state for uncontrolled usage. */
@@ -110,6 +118,8 @@ export interface GlassFolderProps {
   appear?: boolean;
   /** Entrance animation delay in milliseconds. */
   appearDelay?: number;
+  /** Honor OS prefers-reduced-motion by disabling transitions (disabled by default when product requires tactile fan animation). */
+  respectReducedMotion?: boolean;
   /** Localized accessible & fallback string templates. */
   labels?: Partial<GlassFolderLabels>;
   className?: string;

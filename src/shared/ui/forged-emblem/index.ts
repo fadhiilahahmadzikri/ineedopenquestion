@@ -5,6 +5,7 @@ export {
   type ForgedEmblemMode,
   type ForgedEmblemObject,
   type ForgedEmblemProps,
+  type ForgedEmblemReducedMotionPolicy,
   type ForgedEmblemSize,
   type ForgedEmblemSizeToken,
 } from './types';

@@ -10,6 +10,7 @@ export type {
   GlassFolderAction,
   GlassFolderLabelPlacement,
   GlassFolderLabels,
+  GlassFolderOpenMode,
   GlassFolderProps,
   GlassFolderTone,
 } from './types';

@@ -137,9 +137,74 @@ export const createDestinationSchema = z.discriminatedUnion('platform', [
 
 export type CreateDestinationInput = z.infer<typeof createDestinationSchema>;
 
-export const updateDestinationSchema = z.strictObject({
-  isEnabled: z.boolean(),
-});
+const telegramThreadIdStringSchema = z
+  .string()
+  .trim()
+  .superRefine((val, ctx) => {
+    if (!val) return;
+    if (!/^\d+$/.test(val)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'ID topik forum harus berupa bilangan bulat positif.',
+      });
+      return;
+    }
+    const n = Number(val);
+    if (!Number.isSafeInteger(n) || n <= 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'ID topik forum harus lebih besar dari 0.',
+      });
+    }
+  });
+
+const googleDriveFolderNameSchema = z
+  .string()
+  .trim()
+  .min(ARCHIVE_FIELD_LIMITS.FOLDER_NAME_MIN, 'Nama folder tujuan Google Drive wajib diisi.')
+  .max(
+    ARCHIVE_FIELD_LIMITS.FOLDER_NAME_MAX,
+    `Nama folder maksimal ${ARCHIVE_FIELD_LIMITS.FOLDER_NAME_MAX} karakter.`,
+  )
+  .refine((val) => !/[\\/]/.test(val), {
+    message: 'Nama folder tidak boleh mengandung garis miring (/ atau \\).',
+  });
+
+const optionalUsernameSchema = z
+  .string()
+  .trim()
+  .max(
+    ARCHIVE_FIELD_LIMITS.USERNAME_MAX,
+    `Nama bot maksimal ${ARCHIVE_FIELD_LIMITS.USERNAME_MAX} karakter.`,
+  );
+
+const optionalAuthHeaderSchema = z
+  .string()
+  .trim()
+  .max(
+    ARCHIVE_FIELD_LIMITS.AUTH_HEADER_MAX,
+    `Header auth maksimal ${ARCHIVE_FIELD_LIMITS.AUTH_HEADER_MAX} karakter.`,
+  );
+
+export const updateDestinationSchema = z
+  .strictObject({
+    isEnabled: z.boolean().optional(),
+    name: destinationNameSchema.optional(),
+    webhookUrl: discordWebhookUrlSchema.optional(),
+    username: optionalUsernameSchema.nullable().optional(),
+    botToken: telegramBotTokenSchema.optional(),
+    chatId: telegramChatIdSchema.optional(),
+    threadId: z.number().int('ID topik harus bilangan bulat.').positive().nullable().optional(),
+    url: genericWebhookUrlSchema.optional(),
+    authHeader: optionalAuthHeaderSchema.nullable().optional(),
+    folderName: googleDriveFolderNameSchema.optional(),
+    interviewIds: z.array(z.uuid()).max(200).optional(),
+  })
+  .refine((val) => Object.values(val).some((entry) => entry !== undefined), {
+    message: 'Minimal satu perubahan saluran wajib dikirim.',
+  });
+
+export type UpdateDestinationInput = z.infer<typeof updateDestinationSchema>;
 
 export const discoverTelegramSchema = z.strictObject({
   botToken: telegramBotTokenSchema,
@@ -185,71 +250,61 @@ export const destinationFormSchema = z.discriminatedUnion('platform', [
     platform: z.literal('discord_webhook'),
     name: destinationNameSchema,
     webhookUrl: discordWebhookUrlSchema,
-    username: z
-      .string()
-      .trim()
-      .max(
-        ARCHIVE_FIELD_LIMITS.USERNAME_MAX,
-        `Nama bot maksimal ${ARCHIVE_FIELD_LIMITS.USERNAME_MAX} karakter.`,
-      ),
+    username: optionalUsernameSchema,
   }),
   z.object({
     platform: z.literal('telegram_bot'),
     name: destinationNameSchema,
     botToken: telegramBotTokenSchema,
     chatId: telegramChatIdSchema,
-    threadId: z
-      .string()
-      .trim()
-      .superRefine((val, ctx) => {
-        if (!val) return;
-        if (!/^\d+$/.test(val)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'ID topik forum harus berupa bilangan bulat positif.',
-          });
-          return;
-        }
-        const n = Number(val);
-        if (!Number.isSafeInteger(n) || n <= 0) {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'ID topik forum harus lebih besar dari 0.',
-          });
-        }
-      }),
+    threadId: telegramThreadIdStringSchema,
   }),
   z.object({
     platform: z.literal('generic_webhook'),
     name: destinationNameSchema,
     url: genericWebhookUrlSchema,
-    authHeader: z
-      .string()
-      .trim()
-      .max(
-        ARCHIVE_FIELD_LIMITS.AUTH_HEADER_MAX,
-        `Header auth maksimal ${ARCHIVE_FIELD_LIMITS.AUTH_HEADER_MAX} karakter.`,
-      ),
+    authHeader: optionalAuthHeaderSchema,
   }),
   z.object({
     platform: z.literal('google_drive'),
     name: destinationNameSchema,
-    folderName: z
-      .string()
-      .trim()
-      .min(ARCHIVE_FIELD_LIMITS.FOLDER_NAME_MIN, 'Nama folder tujuan Google Drive wajib diisi.')
-      .max(
-        ARCHIVE_FIELD_LIMITS.FOLDER_NAME_MAX,
-        `Nama folder maksimal ${ARCHIVE_FIELD_LIMITS.FOLDER_NAME_MAX} karakter.`,
-      )
-      .refine((val) => !/[\\/]/.test(val), {
-        message: 'Nama folder tidak boleh mengandung garis miring (/ atau \\).',
-      }),
+    folderName: googleDriveFolderNameSchema,
   }),
 ]);
 
 export type DestinationFormInput = z.infer<typeof destinationFormSchema>;
 
+/** Edit modal schema: secrets remain optional unless the admin supplies a new credential. */
+export const destinationEditFormSchema = z.discriminatedUnion('platform', [
+  z.object({
+    platform: z.literal('discord_webhook'),
+    name: destinationNameSchema,
+    webhookUrl: z.union([z.literal(''), discordWebhookUrlSchema]),
+    username: optionalUsernameSchema,
+  }),
+  z.object({
+    platform: z.literal('telegram_bot'),
+    name: destinationNameSchema,
+    botToken: z.union([z.literal(''), telegramBotTokenSchema]),
+    chatId: telegramChatIdSchema,
+    threadId: telegramThreadIdStringSchema,
+  }),
+  z.object({
+    platform: z.literal('generic_webhook'),
+    name: destinationNameSchema,
+    url: z.union([z.literal(''), genericWebhookUrlSchema]),
+    authHeader: optionalAuthHeaderSchema,
+  }),
+  z.object({
+    platform: z.literal('google_drive'),
+    name: destinationNameSchema,
+    folderName: googleDriveFolderNameSchema,
+  }),
+]);
+
+export type DestinationEditFormInput = z.infer<typeof destinationEditFormSchema>;
+
 export const destinationFormPipeline = createZodValidationPipeline(destinationFormSchema);
+export const destinationEditFormPipeline = createZodValidationPipeline(destinationEditFormSchema);
 export const telegramDiscoverPipeline = createZodValidationPipeline(discoverTelegramSchema);
 export const archiveBatchPipeline = createZodValidationPipeline(runArchiveBatchSchema);

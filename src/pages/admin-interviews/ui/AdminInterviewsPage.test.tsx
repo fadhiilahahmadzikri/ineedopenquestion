@@ -9,7 +9,6 @@ const listWorkspacesBasicMock = vi.fn();
 const listWorkspacesWithStatsMock = vi.fn();
 const listInterviewsForAdminMock = vi.fn();
 const countArchivedInterviewsForAdminMock = vi.fn();
-const listArchivedPreviewInterviewsForAdminMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   redirect: vi.fn(),
@@ -32,8 +31,6 @@ vi.mock('@/entities/interview/server', () => ({
   listInterviewsForAdmin: (...args: unknown[]) => listInterviewsForAdminMock(...args),
   countArchivedInterviewsForAdmin: (...args: unknown[]) =>
     countArchivedInterviewsForAdminMock(...args),
-  listArchivedPreviewInterviewsForAdmin: (...args: unknown[]) =>
-    listArchivedPreviewInterviewsForAdminMock(...args),
 }));
 
 vi.mock('@/widgets/admin-shell', () => ({
@@ -48,11 +45,10 @@ import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 import { AdminInterviewsPage } from './AdminInterviewsPage';
 
-describe('AdminInterviewsPage Master Admin Bento interception, Archive toolbar toggle & filter reset', () => {
+describe('AdminInterviewsPage Master Admin Bento interception, Archive folder grid & filter reset', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     countArchivedInterviewsForAdminMock.mockResolvedValue(0);
-    listArchivedPreviewInterviewsForAdminMock.mockResolvedValue([]);
   });
 
   it('intercepts Master Admin with 3-col tenant bento grid when tenantId is omitted', async () => {
@@ -164,7 +160,7 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive toolbar t
     expect(listWorkspacesWithStatsMock).not.toHaveBeenCalled();
   });
 
-  it('shows conditional Archive button and GlassFolder preview when archived interviews exist, and opens archived view via ?status=archived', async () => {
+  it('keeps archive access in top-right Archive toolbar button without orphaned bottom folder, and renders archived folder cards inside ?status=archived', async () => {
     requireAdminServerMock.mockResolvedValue({
       ok: true,
       value: {
@@ -177,20 +173,6 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive toolbar t
     });
     resolveAdminReadTenantScopeMock.mockReturnValue('org_a');
     countArchivedInterviewsForAdminMock.mockResolvedValueOnce(2);
-    listArchivedPreviewInterviewsForAdminMock.mockResolvedValueOnce([
-      {
-        id: 'iv_arch_1',
-        title: 'Arsip Wawancara Lama',
-        sessionCount: 5,
-        updatedAt: '2026-12-09T10:00:00.000Z',
-      },
-      {
-        id: 'iv_arch_2',
-        title: 'Riset Pelanggan Q3',
-        sessionCount: 3,
-        updatedAt: '2026-12-08T10:00:00.000Z',
-      },
-    ]);
     listInterviewsForAdminMock.mockResolvedValueOnce([]);
 
     const uiActive = await AdminInterviewsPage({ searchParams: Promise.resolve({}) });
@@ -202,37 +184,56 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive toolbar t
       excludeArchived: true,
       visibility: undefined,
     });
-    expect(listArchivedPreviewInterviewsForAdminMock).toHaveBeenCalledWith('org_a', 4);
     expect(screen.getByRole('link', { name: 'Arsip Wawancara (2)' })).toHaveAttribute(
       'href',
       '/admin?status=archived',
     );
     expect(screen.getByText('Belum ada wawancara aktif')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Folder Arsip Wawancara' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Buka folder Arsip Wawancara, 2 wawancara' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Buka semua arsip wawancara (2)' })).toHaveAttribute(
-      'href',
-      '/admin?status=archived',
-    );
-    expect(screen.getByText('Arsip Wawancara Lama')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Folder Arsip Wawancara' })).not.toBeInTheDocument();
     unmount();
 
-    countArchivedInterviewsForAdminMock.mockResolvedValueOnce(0);
-    listInterviewsForAdminMock.mockResolvedValueOnce([]);
+    countArchivedInterviewsForAdminMock.mockResolvedValueOnce(1);
+    listInterviewsForAdminMock.mockResolvedValueOnce([
+      {
+        id: 'iv_arch_1',
+        tenantId: 'org_a',
+        tenantName: 'Tenant Alpha',
+        slug: 'arsip-klinik',
+        title: 'Arsip Wawancara Klinik',
+        description: null,
+        status: 'archived',
+        visibility: 'public',
+        activeShareCount: 0,
+        questionCount: 3,
+        estimatedMinutes: 2,
+        sessionCount: 4,
+        completedCount: 4,
+        activeWebhookCount: 0,
+        selfieMode: 'optional',
+        selfieAspectRatio: '1:1',
+        updatedAt: '2026-12-09T10:00:00.000Z',
+        previewSessions: [
+          {
+            id: 'sess_1',
+            respondentName: 'Budi',
+            status: 'completed',
+            hasPhoto: true,
+            startedAt: '2026-12-09T09:00:00.000Z',
+          },
+        ],
+      },
+    ]);
     const uiArchived = await AdminInterviewsPage({
       searchParams: Promise.resolve({ status: 'archived' }),
     });
     render(<TooltipProvider>{uiArchived}</TooltipProvider>);
 
     expect(screen.getByRole('heading', { name: 'Arsip Wawancara' })).toBeInTheDocument();
-    expect(screen.getByText('Belum ada wawancara diarsipkan')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Folder Arsip Wawancara' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Arsip Wawancara Klinik, 4 narasumber' }),
+    ).toHaveAttribute('href', '/admin/interviews/iv_arch_1');
     expect(screen.getByRole('link', { name: 'Daftar Aktif' })).toHaveAttribute('href', '/admin');
     expect(screen.getByRole('link', { name: 'Keluar dari Arsip' })).toHaveAttribute('href', '/admin');
-    expect(screen.getByRole('link', { name: 'Kembali ke Daftar Aktif' })).toHaveAttribute(
-      'href',
-      '/admin',
-    );
   });
 
   it('opens unified Facet filter sidebar without redundant Status Wawancara group and preserves lockedTenantId when resetting filters', async () => {

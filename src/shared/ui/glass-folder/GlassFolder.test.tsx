@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { GlassFolder } from './index';
 
 describe('GlassFolder agnostic component', () => {
-  it('renders localized label/meta, toggles open state with Escape close, and manages inert on inner sheets', async () => {
+  it('renders SVG masks on back/front glass layers, toggles open state with Escape close, and manages inert on click mode', async () => {
     const user = userEvent.setup();
     const onFileSelect = vi.fn();
 
@@ -29,7 +29,13 @@ describe('GlassFolder agnostic component', () => {
 
     const root = container.querySelector('[data-slot="glass-folder"]') as HTMLElement;
     expect(root).toHaveAttribute('data-tone', 'auto');
+    expect(root).toHaveAttribute('data-open-mode', 'click');
     expect(root).not.toHaveAttribute('data-open');
+
+    const backLayer = container.querySelector('.gf-back') as HTMLElement;
+    const frontGlassLayer = container.querySelector('.gf-front-glass') as HTMLElement;
+    expect(backLayer.style.maskImage).toContain('data:image/svg+xml');
+    expect(frontGlassLayer.style.maskImage).toContain('data:image/svg+xml');
 
     const filesList = screen.getByRole('list', { name: 'Arsip Wawancara isi folder' });
     expect(filesList).toHaveAttribute('inert');
@@ -57,23 +63,45 @@ describe('GlassFolder agnostic component', () => {
     expect(toggleButton).toHaveFocus();
   });
 
-  it('supports corner link action directly to destination URL', () => {
-    render(
+  it('spreads immediately on hover/focus in openMode="hover", navigates via cover href, caps visible sheets at 4, and renders custom cornerSlot', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
       <GlassFolder
-        label="Arsip Wawancara"
-        meta="5 wawancara"
-        action="link"
-        actionHref="/admin?status=archived"
-        actionLabel="Buka semua arsip wawancara"
-        files={[]}
+        label="Wawancara Klinik"
+        meta="5 narasumber"
+        openMode="hover"
+        href="/admin/interviews/iv-klinik"
+        files={[
+          { name: 'Responden 1', meta: 'Selesai' },
+          { name: 'Responden 2', meta: 'Selesai' },
+          { name: 'Responden 3', meta: 'Selesai' },
+          { name: 'Responden 4', meta: 'Selesai' },
+          { name: 'Responden 5', meta: 'Berjalan' },
+        ]}
+        cornerSlot={<button type="button">Aksi folder</button>}
       />,
     );
 
-    const actionLink = screen.getByRole('link', { name: 'Buka semua arsip wawancara' });
-    expect(actionLink).toHaveAttribute('href', '/admin?status=archived');
+    const root = container.querySelector('[data-slot="glass-folder"]') as HTMLElement;
+    expect(root).toHaveAttribute('data-open-mode', 'hover');
+    expect(screen.getByRole('link', { name: 'Wawancara Klinik, 5 narasumber' })).toHaveAttribute(
+      'href',
+      '/admin/interviews/iv-klinik',
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'Aksi folder' })).toBeInTheDocument();
+
+    const filesList = screen.getByRole('list');
+    expect(filesList).not.toHaveAttribute('inert');
+
+    await user.hover(root);
+    expect(root).toHaveAttribute('data-open', 'true');
+
+    await user.unhover(root);
+    expect(root).not.toHaveAttribute('data-open');
   });
 
-  it('opens frosted context menu for action="more" and triggers add/onFilesChange for action="add"', async () => {
+  it('supports corner link action and frosted more menu / add action', async () => {
     const user = userEvent.setup();
     const onRename = vi.fn();
     const onFilesChange = vi.fn();
@@ -107,5 +135,19 @@ describe('GlassFolder agnostic component', () => {
     await user.click(addBtn);
     expect(onFilesChange).toHaveBeenCalledWith([{ name: 'Item Baru', meta: 'Baru saja' }]);
     expect(screen.getByText('Item Baru')).toBeInTheDocument();
+
+    rerender(
+      <GlassFolder
+        label="Arsip Wawancara"
+        meta="5 wawancara"
+        action="link"
+        actionHref="/admin?status=archived"
+        actionLabel="Buka semua arsip wawancara"
+        files={[]}
+      />,
+    );
+
+    const actionLink = screen.getByRole('link', { name: 'Buka semua arsip wawancara' });
+    expect(actionLink).toHaveAttribute('href', '/admin?status=archived');
   });
 });

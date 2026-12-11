@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import type { InterviewRespondentPreview } from '@/entities/interview/server';
 import { InterviewRowActions } from '@/features/import-interview';
 import { ShareInterviewDialog } from '@/features/share-interview';
 import {
@@ -9,12 +9,11 @@ import {
   PAGE_ROUTES,
   type InterviewVisibility,
 } from '@/shared/config';
+import { formatSessionStatusLabel } from '@/shared/i18n';
 import { useClientPagination } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
-import { Badge } from '@/shared/ui/badge';
-import { GroupedList, GroupedListItem } from '@/shared/ui/grouped-list';
+import { GlassFolder, type FolderFile, type GlassFolderLabels } from '@/shared/ui/glass-folder';
 import { DataTablePagination } from '@/shared/ui/pagination';
-import { TableCard } from '@/shared/ui/table';
 
 export interface AdminInterviewListRowItem {
   id: string;
@@ -26,6 +25,26 @@ export interface AdminInterviewListRowItem {
   visibility?: InterviewVisibility;
   activeShareCount?: number;
   sessionCount: number;
+  previewSessions?: InterviewRespondentPreview[];
+}
+
+const INTERVIEW_FOLDER_LABELS: Partial<GlassFolderLabels> = {
+  openVerb: 'Buka folder',
+  closeVerb: 'Tutup folder',
+  contentsSuffix: 'daftar narasumber',
+  menuSuffix: 'aksi',
+  itemSingular: 'narasumber',
+  itemPlural: 'narasumber',
+  emptyLabel: 'Belum ada narasumber',
+};
+
+function toRespondentFolderFiles(sessions: InterviewRespondentPreview[]): FolderFile[] {
+  return sessions.slice(0, 4).map((session) => ({
+    name: session.respondentName?.trim() || 'Narasumber',
+    meta: formatSessionStatusLabel(session.status),
+    href: PAGE_ROUTES.ADMIN_SESSION(session.id),
+    art: session.hasPhoto ? 'glacier' : undefined,
+  }));
 }
 
 export function AdminInterviewsList({
@@ -41,54 +60,58 @@ export function AdminInterviewsList({
   });
 
   return (
-    <TableCard>
-      <GroupedList className="rounded-none bg-transparent p-0 ring-0 shadow-none">
+    <div className="space-y-6">
+      <div
+        data-slot="interview-folder-grid"
+        className="grid grid-cols-1 justify-items-center gap-x-8 gap-y-14 pt-6 pb-2 sm:grid-cols-2 lg:grid-cols-3"
+      >
         {pagination.visibleItems.map((item) => {
           const isArchived = item.status === 'archived';
+          const countText =
+            item.sessionCount === 0 ? 'Belum ada narasumber' : `${item.sessionCount} narasumber`;
+          const metaText =
+            showTenantBadge && item.tenantName ? `${item.tenantName} · ${countText}` : countText;
+
           return (
-            <GroupedListItem
+            <div
               key={item.id}
-              interactive
+              data-interview-id={item.id}
+              data-archived={isArchived ? 'true' : undefined}
               className={cn(
-                'relative flex items-center justify-between gap-3 py-3.5 sm:py-4',
-                isArchived && 'bg-muted/20 opacity-80 transition-opacity hover:opacity-100',
+                'flex w-full justify-center',
+                isArchived && 'opacity-85 transition-opacity hover:opacity-100',
               )}
             >
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                <Link
-                  href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
-                  prefetch={false}
-                  className={cn(
-                    'truncate text-sm font-semibold hover:underline after:absolute after:inset-0 after:z-0 focus-visible:outline-none',
-                    isArchived ? 'text-muted-foreground' : 'text-foreground',
-                  )}
-                >
-                  {item.title}
-                </Link>
-                {showTenantBadge && item.tenantName ? (
-                  <Badge variant="outline" className="relative z-10 font-normal">
-                    {item.tenantName}
-                  </Badge>
-                ) : null}
-              </div>
-
-              <div className="relative z-10 flex shrink-0 items-center justify-end">
-                <InterviewRowActions
-                  interviewId={item.id}
-                  slug={item.slug}
-                  title={item.title}
-                  status={item.status}
-                  visibility={item.visibility}
-                  activeShareCount={item.activeShareCount}
-                  sessionCount={item.sessionCount}
-                  showManageLink={false}
-                  onOpenShareDialog={() => setShareTarget(item)}
-                />
-              </div>
-            </GroupedListItem>
+              <GlassFolder
+                label={item.title}
+                meta={metaText}
+                tone="auto"
+                art="none"
+                openMode="hover"
+                href={PAGE_ROUTES.ADMIN_INTERVIEW(item.id)}
+                width={296}
+                appear={false}
+                files={toRespondentFolderFiles(item.previewSessions ?? [])}
+                labels={INTERVIEW_FOLDER_LABELS}
+                cornerSlot={
+                  <InterviewRowActions
+                    interviewId={item.id}
+                    slug={item.slug}
+                    title={item.title}
+                    status={item.status}
+                    visibility={item.visibility}
+                    activeShareCount={item.activeShareCount}
+                    sessionCount={item.sessionCount}
+                    showManageLink={false}
+                    triggerVariant="folder-key"
+                    onOpenShareDialog={() => setShareTarget(item)}
+                  />
+                }
+              />
+            </div>
           );
         })}
-      </GroupedList>
+      </div>
 
       <DataTablePagination
         page={pagination.page}
@@ -111,6 +134,6 @@ export function AdminInterviewsList({
           initialVisibility={shareTarget.visibility ?? 'public'}
         />
       ) : null}
-    </TableCard>
+    </div>
   );
 }

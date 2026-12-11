@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCHIVE_FIELD_LIMITS,
+  destinationEditFormPipeline,
   destinationFormPipeline,
   telegramDiscoverPipeline,
+  updateDestinationSchema,
 } from './destination-schemas';
 
 describe('destination-schemas pipelines', () => {
@@ -48,5 +50,32 @@ describe('destination-schemas pipelines', () => {
     });
     expect(badThread.ok).toBe(false);
     expect(badThread.errors.threadId).toContain('bilangan bulat positif');
+  });
+
+  it('allows blank secrets in edit form pipeline while still validating non-empty overrides and updateDestinationSchema', () => {
+    const keepSecretsDiscord = destinationEditFormPipeline.validate({
+      platform: 'discord_webhook',
+      name: 'Discord Baru',
+      webhookUrl: '',
+      username: 'Archiver',
+    });
+    expect(keepSecretsDiscord.ok).toBe(true);
+
+    const badOverrideDiscord = destinationEditFormPipeline.validate({
+      platform: 'discord_webhook',
+      name: 'Discord Baru',
+      webhookUrl: 'https://example.com/bad',
+      username: '',
+    });
+    expect(badOverrideDiscord.ok).toBe(false);
+    expect(badOverrideDiscord.errors.webhookUrl).toContain('discord.com');
+
+    expect(
+      updateDestinationSchema.safeParse({
+        name: 'Updated',
+        interviewIds: ['11111111-1111-4111-8111-111111111111'],
+      }).success,
+    ).toBe(true);
+    expect(updateDestinationSchema.safeParse({}).success).toBe(false);
   });
 });

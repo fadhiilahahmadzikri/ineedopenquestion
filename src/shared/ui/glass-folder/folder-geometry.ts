@@ -17,6 +17,14 @@ export const FOLDER_FRONT_PATH =
   `M0 22A22 22 0 0 1 22 0L118 0C144 0 146 32 172 32L318 32A22 22 0 0 1 340 54L340 ${FOLDER_FRONT_H - 22}` +
   `A22 22 0 0 1 318 ${FOLDER_FRONT_H}L22 ${FOLDER_FRONT_H}A22 22 0 0 1 0 ${FOLDER_FRONT_H - 22}Z`;
 
+function buildSvgMaskDataUri(width: number, height: number, pathD: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><path d="${pathD}" fill="white"/></svg>`;
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+}
+
+export const FOLDER_BACK_MASK = buildSvgMaskDataUri(FOLDER_W, FOLDER_H, FOLDER_BACK_PATH);
+export const FOLDER_FRONT_MASK = buildSvgMaskDataUri(FOLDER_W, FOLDER_FRONT_H, FOLDER_FRONT_PATH);
+
 export const DEFAULT_FOLDER_LABELS: GlassFolderLabels = {
   openVerb: 'Open',
   closeVerb: 'Close',

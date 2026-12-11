@@ -6,6 +6,7 @@ import {
   createDestinationUseCase,
   deleteDestinationUseCase,
   testDestinationConnectionUseCase,
+  updateDestinationDetailsUseCase,
   updateDestinationEnabledUseCase,
   updateDestinationSchema,
 } from '@/features/archive-audio/server';
@@ -68,11 +69,12 @@ export async function adminArchiveUpdateDestinationHandler(
   if (!parsed.ok) return problemResponse(parsed.error, requestId);
 
   const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
-  const res = await updateDestinationEnabledUseCase(
-    tenantScope,
-    id,
-    parsed.value.isEnabled,
-  );
+  const payload = parsed.value;
+  const isPureToggle =
+    Object.keys(payload).length === 1 && typeof payload.isEnabled === 'boolean';
+  const res = isPureToggle
+    ? await updateDestinationEnabledUseCase(tenantScope, id, payload.isEnabled!)
+    : await updateDestinationDetailsUseCase(tenantScope, id, payload);
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value);

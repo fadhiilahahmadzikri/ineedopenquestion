@@ -22,7 +22,9 @@ export {
   purgeBackedUpSessionsSchema,
   runArchiveBatchSchema,
   updateDestinationSchema,
+  type UpdateDestinationInput,
 } from './api/contracts';
+export { updateDestinationDetailsUseCase } from './api/destination-update.server';
 export {
   createDestinationUseCase,
   deleteDestinationUseCase,

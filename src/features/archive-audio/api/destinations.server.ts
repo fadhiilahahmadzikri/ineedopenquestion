@@ -11,6 +11,7 @@ import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { ArchiveDestinationConfig, MaskedDestination } from '../model/types';
 import type { CreateDestinationInput } from './contracts';
+import { readDestinationHealthAndMeta } from './destination-meta.server';
 import { createArchiveTransport } from './transports/transport-factory';
 import {
   assertSafeExternalUrl,
@@ -29,7 +30,7 @@ export interface DecryptedDestination {
   isEnabled: boolean;
 }
 
-function buildDestinationFilter(tenantId: string | undefined, destinationId: string) {
+export function buildDestinationFilter(tenantId: string | undefined, destinationId: string) {
   return tenantId
     ? and(eq(archiveDestinations.tenantId, tenantId), eq(archiveDestinations.id, destinationId))
     : eq(archiveDestinations.id, destinationId);
@@ -71,23 +72,16 @@ export async function resolveDestinationsOwnerTenantId(
   return ok(rows[0]!.tenantId);
 }
 
-function isDestinationCredentialHealthy(encryptedConfig: string): boolean {
-  try {
-    decryptArchiveSecret(encryptedConfig);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function mapMasked(row: typeof archiveDestinations.$inferSelect): MaskedDestination {
+export function mapMasked(row: typeof archiveDestinations.$inferSelect): MaskedDestination {
+  const { credentialHealthy, meta } = readDestinationHealthAndMeta(row.encryptedConfig);
   return {
     id: row.id,
     name: row.name,
     platform: row.platform,
     maskedTarget: row.maskedTarget,
     isEnabled: row.isEnabled,
-    credentialHealthy: isDestinationCredentialHealthy(row.encryptedConfig),
+    credentialHealthy,
+    ...(meta ? { meta } : {}),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -103,7 +97,7 @@ export async function listMaskedDestinations(tenantId: string): Promise<MaskedDe
   return rows.map(mapMasked);
 }
 
-function parseDestinationConfig(
+export function parseDestinationConfig(
   row: Pick<typeof archiveDestinations.$inferSelect, 'name' | 'platform' | 'encryptedConfig'>,
 ): ArchiveDestinationConfig {
   try {

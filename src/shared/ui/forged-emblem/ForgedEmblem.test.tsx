@@ -163,4 +163,31 @@ describe('ForgedEmblem master component', () => {
     expect(resolveEmblemPixelSize('sm')).toBe(60);
     expect(container.querySelector('[data-slot="forged-emblem-fallback"]')).toHaveClass('flex');
   });
+
+  it('keeps continuous loop frames active by default when prefers-reduced-motion matches and honors reducedMotionPolicy="stop"', () => {
+    const mock2d = createMock2dContext();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((contextId: string) =>
+      contextId === '2d' ? mock2d : null,
+    );
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 101);
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      media: '(prefers-reduced-motion: reduce)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }) as unknown as typeof window.matchMedia;
+
+    try {
+      const { unmount } = render(<ForgedEmblem object="orb" size="md" mode="loop" />);
+      expect(rafSpy).toHaveBeenCalled();
+      unmount();
+
+      rafSpy.mockClear();
+      render(<ForgedEmblem object="orb" size="md" mode="loop" reducedMotionPolicy="stop" />);
+      expect(rafSpy).not.toHaveBeenCalled();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
 });

@@ -6,6 +6,7 @@ vi.mock('server-only', () => ({}));
 const eqMock = vi.fn((col: unknown, val: unknown) => ({ op: 'eq', col, val }));
 const andMock = vi.fn((...conds: unknown[]) => ({ op: 'and', conds }));
 const ilikeMock = vi.fn();
+const inArrayMock = vi.fn();
 const neMock = vi.fn();
 const orMock = vi.fn();
 const descMock = vi.fn();
@@ -15,34 +16,52 @@ vi.mock('drizzle-orm', () => ({
   desc: (...args: unknown[]) => descMock(...args),
   eq: (col: unknown, val: unknown) => eqMock(col, val),
   ilike: (...args: unknown[]) => ilikeMock(...args),
+  inArray: (...args: unknown[]) => inArrayMock(...args),
   ne: (...args: unknown[]) => neMock(...args),
   or: (...args: unknown[]) => orMock(...args),
-  sql: () => ({}),
+  sql: () => Object.assign({}, { as: () => ({}) }),
 }));
 
 const limitMock = vi.fn();
+const subqueryRowsMock = vi.fn();
 const orderByMock = vi.fn(() => Object.assign(Promise.resolve([]), { limit: limitMock }));
-const groupByMock = vi.fn(() =>
-  Object.assign(Promise.resolve([]), { orderBy: orderByMock }),
-);
+const groupByMock = vi.fn(() => Object.assign(Promise.resolve([]), { orderBy: orderByMock }));
 const whereMock = vi.fn(() =>
   Object.assign(Promise.resolve([]), {
     orderBy: orderByMock,
     groupBy: groupByMock,
     limit: limitMock,
+    as: () => ({
+      id: 'ranked.id',
+      interviewId: 'ranked.interviewId',
+      status: 'ranked.status',
+      startedAt: 'ranked.startedAt',
+      respondentName: 'ranked.respondentName',
+      hasPhoto: 'ranked.hasPhoto',
+      rn: 'ranked.rn',
+    }),
   }),
 );
 
 const dbMock = {
   select: () => ({
-    from: () => ({
-      innerJoin: () => ({
+    from: (table: unknown) => {
+      if (table && typeof table === 'object' && 'rn' in table) {
+        return {
+          where: () => ({
+            orderBy: () => subqueryRowsMock(),
+          }),
+        };
+      }
+      return {
+        innerJoin: () => ({
+          leftJoin: () => ({ where: whereMock }),
+          where: whereMock,
+        }),
         leftJoin: () => ({ where: whereMock }),
         where: whereMock,
-      }),
-      leftJoin: () => ({ where: whereMock }),
-      where: whereMock,
-    }),
+      };
+    },
   }),
   transaction: async (cb: (tx: unknown) => Promise<unknown>) => cb(dbMock),
 };
@@ -67,7 +86,14 @@ vi.mock('@/shared/lib/db', () => ({
   archiveBatches: {},
   archiveDestinations: {},
   interviewArchiveDestinations: {},
-  interviewSessions: {},
+  interviewSessions: {
+    id: 'interviewSessions.id',
+    interviewId: 'interviewSessions.interviewId',
+    status: 'interviewSessions.status',
+    startedAt: 'interviewSessions.startedAt',
+    metadata: 'interviewSessions.metadata',
+    selfiePath: 'interviewSessions.selfiePath',
+  },
   interviewShares: {
     status: 'interviewShares.status',
     tenantId: 'interviewShares.tenantId',
@@ -77,17 +103,18 @@ vi.mock('@/shared/lib/db', () => ({
 }));
 
 import { listPublicPublishedInterviews } from './interview-public.server';
+import { listRespondentPreviewsByInterviewIds } from './interview-session-previews.server';
 import {
   countArchivedInterviewsForAdmin,
-  listArchivedPreviewInterviewsForAdmin,
   listInterviewsForAdmin,
   saveInterviewDefinition,
 } from './interview.repo.server';
 
-describe('interview.repo.server public visibility & cross-tenant protections', () => {
+describe('interview.repo.server public visibility, cross-tenant protections & respondent previews', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     limitMock.mockResolvedValue([]);
+    subqueryRowsMock.mockResolvedValue([]);
   });
 
   it('filters listPublicPublishedInterviews strictly to public visibility', async () => {
@@ -137,7 +164,7 @@ describe('interview.repo.server public visibility & cross-tenant protections', (
     }
   });
 
-  it('excludes archived rows by default when excludeArchived is set and counts archived interviews directly in DB', async () => {
+  it('excludes archived rows by default when excludeArchived is set and caps respondent previews per interview at 4', async () => {
     await listInterviewsForAdmin('org_a', { excludeArchived: true });
     expect(neMock).toHaveBeenCalledWith('interviews.status', 'archived');
 
@@ -146,23 +173,24 @@ describe('interview.repo.server public visibility & cross-tenant protections', (
     expect(eqMock).toHaveBeenCalledWith('interviews.status', 'archived');
     expect(eqMock).toHaveBeenCalledWith('interviews.tenantId', 'org_a');
 
-    limitMock.mockResolvedValueOnce([
-      {
-        id: 'iv_arch_1',
-        title: 'Arsip Survei Lama',
-        sessionCount: 6,
-        updatedAt: new Date('2026-12-09T10:00:00.000Z'),
-      },
-    ]);
-    const previews = await listArchivedPreviewInterviewsForAdmin('org_a', 4);
-    expect(limitMock).toHaveBeenCalledWith(4);
-    expect(previews).toEqual([
-      {
-        id: 'iv_arch_1',
-        title: 'Arsip Survei Lama',
-        sessionCount: 6,
-        updatedAt: '2026-12-09T10:00:00.000Z',
-      },
-    ]);
+    subqueryRowsMock.mockResolvedValueOnce(
+      Array.from({ length: 6 }, (_, i) => ({
+        id: `sess_${i + 1}`,
+        interviewId: 'iv_1',
+        status: 'completed' as const,
+        startedAt: new Date(`2026-12-0${Math.min(9, i + 1)}T10:00:00.000Z`),
+        respondentName: `Narasumber ${i + 1}`,
+        hasPhoto: i % 2 === 0,
+      })),
+    );
+    const previewMap = await listRespondentPreviewsByInterviewIds(['iv_1'], 4);
+    expect(previewMap.get('iv_1')).toHaveLength(4);
+    expect(previewMap.get('iv_1')?.[0]).toEqual({
+      id: 'sess_1',
+      respondentName: 'Narasumber 1',
+      status: 'completed',
+      hasPhoto: true,
+      startedAt: '2026-12-01T10:00:00.000Z',
+    });
   });
 });

@@ -31,6 +31,15 @@ export type ArchiveDestinationConfig =
       accountEmail?: string;
     };
 
+export interface MaskedDestinationMeta {
+  username?: string;
+  chatId?: string;
+  threadId?: number;
+  folderName?: string;
+  accountEmail?: string;
+  urlHost?: string;
+}
+
 export interface MaskedDestination {
   id: string;
   name: string;
@@ -38,6 +47,7 @@ export interface MaskedDestination {
   maskedTarget: string;
   isEnabled: boolean;
   credentialHealthy?: boolean;
+  meta?: MaskedDestinationMeta;
   createdAt: string;
 }
 

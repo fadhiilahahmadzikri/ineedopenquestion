@@ -10,6 +10,7 @@ const resolveAdminTargetTenantIdMock = vi.fn();
 const getArchiveOverviewUseCaseMock = vi.fn();
 const createDestinationUseCaseMock = vi.fn();
 const updateDestinationEnabledUseCaseMock = vi.fn();
+const updateDestinationDetailsUseCaseMock = vi.fn();
 const deleteDestinationUseCaseMock = vi.fn();
 const testDestinationConnectionUseCaseMock = vi.fn();
 const resolveDestinationsOwnerTenantIdMock = vi.fn();
@@ -47,6 +48,8 @@ vi.mock('@/features/archive-audio/server', () => ({
   createDestinationUseCase: (...args: unknown[]) => createDestinationUseCaseMock(...args),
   updateDestinationEnabledUseCase: (...args: unknown[]) =>
     updateDestinationEnabledUseCaseMock(...args),
+  updateDestinationDetailsUseCase: (...args: unknown[]) =>
+    updateDestinationDetailsUseCaseMock(...args),
   deleteDestinationUseCase: (...args: unknown[]) => deleteDestinationUseCaseMock(...args),
   testDestinationConnectionUseCase: (...args: unknown[]) =>
     testDestinationConnectionUseCaseMock(...args),
@@ -184,6 +187,45 @@ describe('Master Admin cross-tenant webhook archive API scoping', () => {
     expect(updateDestinationEnabledUseCaseMock).toHaveBeenCalledWith(undefined, expect.any(String), true);
     expect(testDestinationConnectionUseCaseMock).toHaveBeenCalledWith(undefined, expect.any(String));
     expect(deleteDestinationUseCaseMock).toHaveBeenCalledWith(undefined, expect.any(String));
+  });
+
+  it('routes non-toggle PATCH payloads to updateDestinationDetailsUseCase with tenant scope', async () => {
+    const ctx = {
+      params: Promise.resolve({ destinationId: '11111111-1111-4111-8111-111111111111' }),
+    };
+
+    requireTenantPermissionRouteMock.mockResolvedValue(
+      ok({ userId: 'usr_tenant', tenantId: 'org_alpha', isMasterAdmin: false }),
+    );
+    parseJsonBodyMock.mockResolvedValue(
+      ok({
+        name: 'Telegram Utama',
+        chatId: '-100999',
+        interviewIds: ['22222222-2222-4222-8222-222222222222'],
+      }),
+    );
+    updateDestinationDetailsUseCaseMock.mockResolvedValue(
+      ok({ id: '11111111-1111-4111-8111-111111111111', name: 'Telegram Utama' }),
+    );
+
+    const res = await adminArchiveUpdateDestinationHandler(
+      new NextRequest('https://openquestion.my.id/api/admin/archive/destinations/1', {
+        method: 'PATCH',
+      }),
+      ctx,
+    );
+
+    expect(res.status).toBe(200);
+    expect(updateDestinationEnabledUseCaseMock).not.toHaveBeenCalled();
+    expect(updateDestinationDetailsUseCaseMock).toHaveBeenCalledWith(
+      'org_alpha',
+      '11111111-1111-4111-8111-111111111111',
+      {
+        name: 'Telegram Utama',
+        chatId: '-100999',
+        interviewIds: ['22222222-2222-4222-8222-222222222222'],
+      },
+    );
   });
 
   it('resolves destination owner tenantId before running archive batches for Master Admin', async () => {

@@ -110,6 +110,29 @@ describe('archive destination secret decryption portability', () => {
     const list = await listMaskedDestinations('tenant-1');
     expect(list).toHaveLength(2);
     expect(list[0]?.credentialHealthy).toBe(false);
+    expect(list[0]?.meta).toBeUndefined();
     expect(list[1]?.credentialHealthy).toBe(true);
+    expect(list[1]?.meta).toEqual({});
+  });
+
+  it('populates safe non-secret meta without leaking secret tokens or URLs', async () => {
+    mockState.rows = [
+      {
+        id: '00000000-0000-4000-8000-0000000000db',
+        name: 'Telegram Riset',
+        platform: 'telegram_bot',
+        encryptedConfig:
+          'enc:{"platform":"telegram_bot","botToken":"SECRET_TOKEN","chatId":"-100123","threadId":45}',
+        maskedTarget: 'Chat -100123 · Topik 45',
+        isEnabled: true,
+        createdAt: new Date('2026-12-09T00:00:00.000Z'),
+        updatedAt: new Date('2026-12-09T00:00:00.000Z'),
+        createdBy: null,
+      },
+    ];
+
+    const [dest] = await listMaskedDestinations('tenant-1');
+    expect(dest?.meta).toEqual({ chatId: '-100123', threadId: 45 });
+    expect(JSON.stringify(dest)).not.toContain('SECRET_TOKEN');
   });
 });

@@ -2,6 +2,8 @@ export type ForgedEmblemObject = 'orb' | 'aperture';
 
 export type ForgedEmblemMode = 'loop' | 'showcase' | 'static';
 
+export type ForgedEmblemReducedMotionPolicy = 'ignore' | 'slow' | 'stop';
+
 export type ForgedEmblemSizeToken = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 export type ForgedEmblemSize = ForgedEmblemSizeToken | number;
@@ -35,6 +37,8 @@ export interface ForgedEmblemProps {
   onTimeUpdate?: (timeSec: number) => void;
   /** Accessible label describing the emblem (`role="img"`). */
   label?: string;
+  /** How OS prefers-reduced-motion affects animation playback (defaults to `ignore` per product ambient showcase direction). */
+  reducedMotionPolicy?: ForgedEmblemReducedMotionPolicy;
   className?: string;
 }
 

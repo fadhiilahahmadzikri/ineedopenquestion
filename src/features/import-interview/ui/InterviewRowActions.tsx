@@ -42,6 +42,7 @@ interface InterviewRowActionsProps {
   showOpenLink?: boolean;
   showManageLink?: boolean;
   redirectAfterDelete?: boolean;
+  triggerVariant?: 'icon' | 'folder-key';
   onOpenShareDialog?: () => void;
 }
 
@@ -57,6 +58,7 @@ export function InterviewRowActions({
   showOpenLink = true,
   showManageLink = true,
   redirectAfterDelete = false,
+  triggerVariant = 'icon',
   onOpenShareDialog,
 }: InterviewRowActionsProps) {
   const {
@@ -94,19 +96,34 @@ export function InterviewRowActions({
             render={
               <DropdownMenuTrigger
                 render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={busy}
-                    aria-label={`Menu aksi ${displayName}`}
-                  />
+                  triggerVariant === 'folder-key' ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="gf-key gf-key--more"
+                      aria-label={`Menu aksi ${displayName}`}
+                    />
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={busy}
+                      aria-label={`Menu aksi ${displayName}`}
+                    />
+                  )
                 }
               />
             }
           >
             {busy ? (
               <Spinner className="size-4" aria-hidden="true" />
+            ) : triggerVariant === 'folder-key' ? (
+              <svg className="gf-glyph gf-glyph--more" viewBox="0 0 30 12" aria-hidden="true">
+                <rect x="1" y="1.5" width="8" height="9" rx="3.4" />
+                <rect x="11" y="1.5" width="8" height="9" rx="3.4" />
+                <rect x="21" y="1.5" width="8" height="9" rx="3.4" />
+              </svg>
             ) : (
               <MoreVerticalIcon className="size-4" aria-hidden="true" />
             )}

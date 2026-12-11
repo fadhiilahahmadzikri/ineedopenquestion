@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { ArrowLeftIcon, PlusIcon } from 'lucide-react';
 import {
   countArchivedInterviewsForAdmin,
-  listArchivedPreviewInterviewsForAdmin,
   listInterviewsForAdmin,
 } from '@/entities/interview/server';
 import { listWorkspacesBasic, listWorkspacesWithStats } from '@/entities/workspace/server';
@@ -26,7 +25,6 @@ import { MasterScopedHeader, MasterTenantBentoGrid } from '@/widgets/master-tena
 import { AdminInterviewsActionsMenu } from './AdminInterviewsActionsMenu';
 import { AdminInterviewsFilterBar } from './AdminInterviewsFilterBar';
 import { AdminInterviewsList } from './AdminInterviewsList';
-import { ArchivedInterviewsFolder } from './ArchivedInterviewsFolder';
 
 const VALID_STATUSES = new Set(['draft', 'published', 'archived'] as const);
 const VALID_VISIBILITIES = new Set<InterviewVisibility>(INTERVIEW_VISIBILITIES);
@@ -104,7 +102,7 @@ export async function AdminInterviewsPage({
   const requestedTenantId = rawTenantId || 'all';
   const readTenantId = resolveAdminReadTenantScope(admin, requestedTenantId);
 
-  const [interviews, archivedCount, archivedPreviews, workspaces] = await Promise.all([
+  const [interviews, archivedCount, workspaces] = await Promise.all([
     listInterviewsForAdmin(readTenantId, {
       query: query || undefined,
       status: showingArchived ? 'archived' : status,
@@ -112,9 +110,6 @@ export async function AdminInterviewsPage({
       visibility,
     }),
     countArchivedInterviewsForAdmin(readTenantId),
-    showingArchived
-      ? Promise.resolve([])
-      : listArchivedPreviewInterviewsForAdmin(readTenantId, 4),
     admin.isMasterAdmin ? listWorkspacesBasic() : Promise.resolve(undefined),
   ]);
 
@@ -226,7 +221,7 @@ export async function AdminInterviewsPage({
                     : showingArchived
                       ? 'Wawancara yang Anda arsipkan akan tersimpan di sini hingga diaktifkan kembali.'
                       : archivedCount > 0
-                        ? 'Semua wawancara saat ini berada di folder Arsip Wawancara di bawah.'
+                        ? 'Semua wawancara saat ini diarsipkan. Buka ikon Arsip di kanan atas untuk melihat atau memulihkannya.'
                         : 'Tambahkan proyek wawancara pertama agar link narasumber siap dibagikan.'}
                 </EmptyDescription>
               </EmptyHeader>
@@ -267,14 +262,6 @@ export async function AdminInterviewsPage({
           showTenantBadge={isMasterAllTenants}
         />
       )}
-
-      {!showingArchived && archivedCount > 0 ? (
-        <ArchivedInterviewsFolder
-          archivedCount={archivedCount}
-          previews={archivedPreviews}
-          archivedHref={archivedHref}
-        />
-      ) : null}
     </div>
   );
 }

@@ -144,6 +144,7 @@
 
 .gf-root:hover,
 .gf-root:focus-within {
+  z-index: 30;
   --gf-hinge: -12deg;
   --gf-lift: -38px;
   --gf-spread: 10px;
@@ -151,7 +152,10 @@
   --gf-stack: 11px;
 }
 
-.gf-root[data-open] {
+.gf-root[data-open],
+.gf-root[data-open-mode="hover"]:hover,
+.gf-root[data-open-mode="hover"]:focus-within {
+  z-index: 30;
   --gf-hinge: -24deg;
   --gf-lift: -96px;
   --gf-spread: 40px;
@@ -199,6 +203,12 @@
   inset: 0;
   overflow: hidden;
   background: var(--gf-back-bg);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
 }
 
 .gf-art {

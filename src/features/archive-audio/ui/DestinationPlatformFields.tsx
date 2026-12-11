@@ -10,6 +10,8 @@ import type { ArchivePlatform, DiscoveredTelegramChat } from '../model/types';
 
 interface DestinationPlatformFieldsProps {
   selectedPlatform: ArchivePlatform;
+  isEditMode?: boolean;
+  maskedTarget?: string;
   discordUrl: string;
   discordUsername: string;
   telegramToken: string;
@@ -41,6 +43,8 @@ interface DestinationPlatformFieldsProps {
 /** Platform-specific destination inputs with field-level Zod validation errors. */
 export function DestinationPlatformFields({
   selectedPlatform,
+  isEditMode = false,
+  maskedTarget,
   discordUrl,
   discordUsername,
   telegramToken,
@@ -80,19 +84,26 @@ export function DestinationPlatformFields({
     return (
       <>
         <Field data-invalid={Boolean(discordUrlError)}>
-          <FieldLabel htmlFor="modal-discord-url">Alamat Webhook Discord</FieldLabel>
+          <FieldLabel htmlFor="modal-discord-url">
+            {isEditMode ? 'Alamat Webhook Discord Baru (Opsional)' : 'Alamat Webhook Discord'}
+          </FieldLabel>
           <Input
             id="modal-discord-url"
             type="url"
-            placeholder="https://discord.com/api/webhooks/..."
+            placeholder={
+              isEditMode
+                ? `Kosongkan jika tetap (${maskedTarget ?? 'webhook tersimpan'})`
+                : 'https://discord.com/api/webhooks/...'
+            }
             value={discordUrl}
             aria-invalid={Boolean(discordUrlError) || undefined}
             onChange={(e) => onDiscordUrlChange(e.target.value)}
             onBlur={() => onTouch('webhookUrl')}
           />
           <FieldDescription>
-            Cara ambil di Discord: klik ikon gerigi (Edit Channel) di channel tujuan -&gt;
-            Integrations -&gt; Webhooks -&gt; New Webhook -&gt; Copy Webhook URL.
+            {isEditMode
+              ? 'Kosongkan jika tidak ingin mengganti URL webhook Discord yang sudah terhubung.'
+              : 'Cara ambil di Discord: klik ikon gerigi (Edit Channel) di channel tujuan -> Integrations -> Webhooks -> New Webhook -> Copy Webhook URL.'}
           </FieldDescription>
           <FieldError errors={discordUrlError ? [{ message: discordUrlError }] : undefined} />
         </Field>
@@ -120,19 +131,22 @@ export function DestinationPlatformFields({
     return (
       <>
         <Field data-invalid={Boolean(tgTokenError)}>
-          <FieldLabel htmlFor="modal-tg-token">Token Bot (dari @BotFather)</FieldLabel>
+          <FieldLabel htmlFor="modal-tg-token">
+            {isEditMode ? 'Token Bot Baru (Opsional)' : 'Token Bot (dari @BotFather)'}
+          </FieldLabel>
           <Input
             id="modal-tg-token"
             type="password"
-            placeholder="123456789:AAH..."
+            placeholder={isEditMode ? 'Kosongkan jika tetap memakai token lama' : '123456789:AAH...'}
             value={telegramToken}
             aria-invalid={Boolean(tgTokenError) || undefined}
             onChange={(e) => onTelegramTokenChange(e.target.value)}
             onBlur={() => onTouch('botToken')}
           />
           <FieldDescription>
-            1. Buat bot di @BotFather lalu tempel token di sini. 2. Kirim /start ke bot (atau
-            undang bot ke grup lalu kirim 1 pesan), lalu klik Deteksi Otomatis.
+            {isEditMode
+              ? 'Kosongkan jika tidak mengganti token bot. Isi token baru lalu klik Deteksi untuk mengganti target chat.'
+              : '1. Buat bot di @BotFather lalu tempel token di sini. 2. Kirim /start ke bot (atau undang bot ke grup lalu kirim 1 pesan), lalu klik Deteksi Otomatis.'}
           </FieldDescription>
           <FieldError errors={tgTokenError ? [{ message: tgTokenError }] : undefined} />
         </Field>
@@ -231,27 +245,37 @@ export function DestinationPlatformFields({
     return (
       <>
         <Field data-invalid={Boolean(genericUrlError)}>
-          <FieldLabel htmlFor="modal-generic-url">Alamat Webhook HTTPS</FieldLabel>
+          <FieldLabel htmlFor="modal-generic-url">
+            {isEditMode ? 'Alamat Webhook HTTPS Baru (Opsional)' : 'Alamat Webhook HTTPS'}
+          </FieldLabel>
           <Input
             id="modal-generic-url"
             type="url"
-            placeholder="https://example.com/hooks/archive"
+            placeholder={
+              isEditMode
+                ? `Kosongkan jika tetap (${maskedTarget ?? 'endpoint tersimpan'})`
+                : 'https://example.com/hooks/archive'
+            }
             value={genericUrl}
             aria-invalid={Boolean(genericUrlError) || undefined}
             onChange={(e) => onGenericUrlChange(e.target.value)}
             onBlur={() => onTouch('url')}
           />
           <FieldDescription>
-            File ZIP dan ringkasan jawaban akan dikirim ke alamat ini lewat HTTP POST.
+            {isEditMode
+              ? 'Kosongkan jika endpoint HTTPS saat ini tidak berubah.'
+              : 'File ZIP dan ringkasan jawaban akan dikirim ke alamat ini lewat HTTP POST.'}
           </FieldDescription>
           <FieldError errors={genericUrlError ? [{ message: genericUrlError }] : undefined} />
         </Field>
         <Field data-invalid={Boolean(genericAuthError)}>
-          <FieldLabel htmlFor="modal-generic-auth">Kunci Otorisasi (Opsional)</FieldLabel>
+          <FieldLabel htmlFor="modal-generic-auth">
+            {isEditMode ? 'Kunci Otorisasi Baru (Opsional)' : 'Kunci Otorisasi (Opsional)'}
+          </FieldLabel>
           <Input
             id="modal-generic-auth"
             type="password"
-            placeholder="Bearer token-rahasia"
+            placeholder={isEditMode ? 'Kosongkan jika tidak ingin mengubah' : 'Bearer token-rahasia'}
             value={genericAuthHeader}
             aria-invalid={Boolean(genericAuthError) || undefined}
             onChange={(e) => onGenericAuthHeaderChange(e.target.value)}
@@ -276,8 +300,14 @@ export function DestinationPlatformFields({
         onBlur={() => onTouch('folderName')}
       />
       <FieldDescription>
-        Folder dibuat otomatis di Google Drive Anda. Izin hanya sebatas file yang dibuat oleh
-        aplikasi ini (<code>drive.file</code>), sehingga file Drive lain tetap aman.
+        {isEditMode
+          ? 'Nama folder Google Drive tujuan. Untuk mengganti akun Google, gunakan opsi Hubungkan ulang Google di menu saluran.'
+          : (
+              <>
+                Folder dibuat otomatis di Google Drive Anda. Izin hanya sebatas file yang dibuat oleh
+                aplikasi ini (<code>drive.file</code>), sehingga file Drive lain tetap aman.
+              </>
+            )}
       </FieldDescription>
       <FieldError errors={driveFolderError ? [{ message: driveFolderError }] : undefined} />
     </Field>

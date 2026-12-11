@@ -22,7 +22,6 @@ import {
   deleteDestinationClient,
   testDestinationClient,
   toggleDestinationClient,
-  toggleInterviewDestinationClient,
   type ArchiveOverviewData,
 } from '../api/archive.client';
 import type { MaskedDestination } from '../model/types';
@@ -31,19 +30,19 @@ import { DestinationRow } from './DestinationRow';
 
 interface DestinationManagerProps {
   destinations: MaskedDestination[];
-  interviews?: ArchiveOverviewData['interviews'];
   interviewLinks?: ArchiveOverviewData['interviewLinks'];
   pendingCounts?: ArchiveOverviewData['pendingCounts'];
   onOpenAddModal: () => void;
+  onEditDestination?: (destination: MaskedDestination) => void;
   onRefresh: () => Promise<void>;
 }
 
 export function DestinationManager({
   destinations,
-  interviews = [],
   interviewLinks = [],
   pendingCounts = {},
   onOpenAddModal,
+  onEditDestination,
   onRefresh,
 }: DestinationManagerProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -65,27 +64,6 @@ export function DestinationManager({
       await onRefresh();
     } catch (error) {
       toast.error(error instanceof ApiHttpError ? error.message : 'Gagal memperbarui status.');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleToggleInterviewLink(
-    destId: string,
-    interviewId: string,
-    isActive: boolean,
-  ) {
-    if (busyId) return;
-    setBusyId(destId);
-    try {
-      await toggleInterviewDestinationClient(interviewId, destId, isActive);
-      await onRefresh();
-    } catch (error) {
-      toast.error(
-        error instanceof ApiHttpError
-          ? error.message
-          : 'Gagal mengubah hubungan webhook dengan wawancara.',
-      );
     } finally {
       setBusyId(null);
     }
@@ -167,15 +145,10 @@ export function DestinationManager({
             <DestinationRow
               key={dest.id}
               destination={dest}
-              interviews={interviews}
-              interviewLinks={interviewLinks}
-              pendingCount={pendingCounts[dest.id]?.files}
               backupJob={jobsByDestinationId[dest.id] ?? null}
               busy={busyId === dest.id}
+              onEdit={onEditDestination ? () => onEditDestination(dest) : undefined}
               onToggleEnabled={(enabled) => void handleToggle(dest, enabled)}
-              onToggleInterviewLink={(interviewId, isActive) =>
-                void handleToggleInterviewLink(dest.id, interviewId, isActive)
-              }
               onTest={() => handleTest(dest)}
               onBackup={() =>
                 startDestinationBackup({

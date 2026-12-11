@@ -7,7 +7,21 @@ import type {
   DiscoveredTelegramChat,
   MaskedDestination,
 } from '../model/types';
-import type { CreateDestinationInput, PurgeBackedUpSessionsInput, RunArchiveBatchInput } from './contracts';
+import type {
+  CreateDestinationInput,
+  PurgeBackedUpSessionsInput,
+  RunArchiveBatchInput,
+  UpdateDestinationInput,
+} from './contracts';
+
+const maskedDestinationMetaSchema = z.object({
+  username: z.string().optional(),
+  chatId: z.string().optional(),
+  threadId: z.number().optional(),
+  folderName: z.string().optional(),
+  accountEmail: z.string().optional(),
+  urlHost: z.string().optional(),
+});
 
 const maskedDestinationSchema: z.ZodType<MaskedDestination> = z.object({
   id: z.string(),
@@ -16,6 +30,7 @@ const maskedDestinationSchema: z.ZodType<MaskedDestination> = z.object({
   maskedTarget: z.string(),
   isEnabled: z.boolean(),
   credentialHealthy: z.boolean().optional(),
+  meta: maskedDestinationMetaSchema.optional(),
   createdAt: z.string(),
 });
 
@@ -213,9 +228,16 @@ export async function toggleDestinationClient(
   destinationId: string,
   isEnabled: boolean,
 ): Promise<MaskedDestination> {
+  return updateDestinationClient(destinationId, { isEnabled });
+}
+
+export async function updateDestinationClient(
+  destinationId: string,
+  input: UpdateDestinationInput,
+): Promise<MaskedDestination> {
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_DESTINATION(destinationId), maskedDestinationSchema, {
     method: 'PATCH',
-    body: JSON.stringify({ isEnabled }),
+    body: JSON.stringify(input),
   });
 }
 
@@ -275,19 +297,4 @@ export async function purgeBackedUpSessionsClient(
     method: 'POST',
     body: JSON.stringify(input),
   });
-}
-
-export async function toggleInterviewDestinationClient(
-  interviewId: string,
-  destinationId: string,
-  isActive: boolean,
-): Promise<{ interviewId: string; destinationId: string; isActive: boolean }> {
-  return fetchJson(
-    API_ROUTES.ADMIN_INTERVIEW_DESTINATIONS(interviewId),
-    z.object({ interviewId: z.string(), destinationId: z.string(), isActive: z.boolean() }),
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ destinationId, isActive }),
-    },
-  );
 }

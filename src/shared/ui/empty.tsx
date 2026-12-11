@@ -4,6 +4,7 @@ import {
   ForgedEmblem,
   type ForgedEmblemMode,
   type ForgedEmblemObject,
+  type ForgedEmblemReducedMotionPolicy,
   type ForgedEmblemSize,
 } from '@/shared/ui/forged-emblem';
 
@@ -70,6 +71,7 @@ interface EmptyMediaProps
   emblemObject?: ForgedEmblemObject;
   emblemSize?: ForgedEmblemSize;
   emblemMode?: ForgedEmblemMode;
+  reducedMotionPolicy?: ForgedEmblemReducedMotionPolicy;
   interactive?: boolean;
   emblemLabel?: string;
 }
@@ -80,6 +82,7 @@ function EmptyMedia({
   emblemObject = 'orb',
   emblemSize = 'lg',
   emblemMode = 'loop',
+  reducedMotionPolicy = 'ignore',
   interactive = false,
   emblemLabel,
   children,
@@ -97,6 +100,7 @@ function EmptyMedia({
           object={emblemObject}
           size={emblemSize}
           mode={emblemMode}
+          reducedMotionPolicy={reducedMotionPolicy}
           interactive={interactive}
           label={emblemLabel}
         />

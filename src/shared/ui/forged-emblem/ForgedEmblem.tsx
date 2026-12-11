@@ -38,6 +38,7 @@ export function ForgedEmblem({
   time = null,
   onTimeUpdate,
   label = 'Visual emblem terukir',
+  reducedMotionPolicy = 'ignore',
   className,
 }: ForgedEmblemProps) {
   const pixelBoxSize = resolveEmblemPixelSize(size);
@@ -69,6 +70,7 @@ export function ForgedEmblem({
     causticSpill: enableCaustic,
     time,
     onTimeUpdate,
+    reducedMotionPolicy,
   });
 
   useEffect(() => {
@@ -81,12 +83,13 @@ export function ForgedEmblem({
       causticSpill: enableCaustic,
       time,
       onTimeUpdate,
+      reducedMotionPolicy,
     };
     if (typeof time === 'number') {
       internalTimeRef.current = time;
     }
     redrawRef.current?.();
-  }, [object, mode, playing, speed, interactive, enableCaustic, time, onTimeUpdate]);
+  }, [object, mode, playing, speed, interactive, enableCaustic, time, onTimeUpdate, reducedMotionPolicy]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -145,7 +148,9 @@ export function ForgedEmblem({
 
     const drawSnapshot = (nowTimeSec: number, tiltX: number, tiltY: number) => {
       const cfg = propsRef.current;
-      const effectiveMode = readPrefersReducedMotion() ? 'static' : cfg.mode;
+      const shouldStopForReducedMotion =
+        cfg.reducedMotionPolicy === 'stop' && readPrefersReducedMotion();
+      const effectiveMode = shouldStopForReducedMotion ? 'static' : cfg.mode;
       const clock =
         effectiveMode === 'static'
           ? (cfg.time ??
@@ -203,10 +208,11 @@ export function ForgedEmblem({
 
     const shouldAnimate = () => {
       const cfg = propsRef.current;
+      const stopForMotion = cfg.reducedMotionPolicy === 'stop' && reducedMotion;
       return (
         cfg.playing &&
         cfg.mode !== 'static' &&
-        !reducedMotion &&
+        !stopForMotion &&
         isInViewport &&
         isPageVisible
       );
@@ -238,14 +244,18 @@ export function ForgedEmblem({
       const dt = Math.min(0.05, Math.max(0, (now - lastFrameRef.current) / 1000));
       lastFrameRef.current = now;
 
+      const motionScale =
+        cfg.reducedMotionPolicy === 'slow' && reducedMotion ? 0.25 : 1;
+
       if (typeof cfg.time === 'number') {
         internalTimeRef.current = cfg.time;
       } else if (cfg.object === 'orb') {
-        internalTimeRef.current = (internalTimeRef.current + dt * cfg.speed) % ORB_CYCLE_TOTAL_SEC;
+        internalTimeRef.current =
+          (internalTimeRef.current + dt * cfg.speed * motionScale) % ORB_CYCLE_TOTAL_SEC;
       } else {
         const period =
           cfg.mode === 'loop' ? APERTURE_SPIN_SEC * 2 : APERTURE_SHOWCASE_TOTAL_SEC;
-        internalTimeRef.current = (internalTimeRef.current + dt * cfg.speed) % period;
+        internalTimeRef.current = (internalTimeRef.current + dt * cfg.speed * motionScale) % period;
       }
 
       if (cfg.onTimeUpdate) {

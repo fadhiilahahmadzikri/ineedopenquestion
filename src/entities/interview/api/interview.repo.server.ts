@@ -15,6 +15,10 @@ import { err, ok, type Result } from '@/shared/lib/result';
 import { estimateInterviewMinutes } from '../model/progress';
 import { listActiveShareCountMap } from './interview-access.server';
 import {
+  listRespondentPreviewsByInterviewIds,
+  type InterviewRespondentPreview,
+} from './interview-session-previews.server';
+import {
   interviewSchema,
   formatSelfieAspectLabel,
   resolveSelfieConfig,
@@ -40,6 +44,7 @@ export interface AdminInterviewSummary {
   selfieMode: SelfieMode;
   selfieAspectRatio: string;
   updatedAt: string;
+  previewSessions?: InterviewRespondentPreview[];
 }
 
 export async function getInterviewByIdForAdmin(
@@ -171,6 +176,13 @@ export async function listInterviewsForAdmin(
   ]);
 
   const webhookCountMap = new Map(webhookCounts.map((w) => [w.interviewId, w.activeCount]));
+  const previewMap =
+    rows.length > 0
+      ? await listRespondentPreviewsByInterviewIds(
+          rows.map((r) => r.id),
+          4,
+        )
+      : new Map<string, InterviewRespondentPreview[]>();
 
   return rows.map((r) => {
     const parsedDef = r.definition ? interviewSchema.safeParse(r.definition) : null;
@@ -196,15 +208,9 @@ export async function listInterviewsForAdmin(
       selfieMode: selfie?.mode ?? 'disabled',
       selfieAspectRatio: def ? formatSelfieAspectLabel(def) : '1:1',
       updatedAt: r.updatedAt.toISOString(),
+      previewSessions: previewMap.get(r.id) ?? [],
     };
   });
-}
-
-export interface ArchivedInterviewPreview {
-  id: string;
-  title: string;
-  sessionCount: number;
-  updatedAt: string;
 }
 
 export async function countArchivedInterviewsForAdmin(tenantId?: string): Promise<number> {
@@ -218,39 +224,6 @@ export async function countArchivedInterviewsForAdmin(tenantId?: string): Promis
     .from(interviews)
     .where(and(...conds));
   return row?.total ?? 0;
-}
-
-export async function listArchivedPreviewInterviewsForAdmin(
-  tenantId?: string,
-  limit = 4,
-): Promise<ArchivedInterviewPreview[]> {
-  const db = getDb();
-  const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
-  const conds = [eq(interviews.status, 'archived')];
-  if (tenantId) {
-    conds.push(eq(interviews.tenantId, tenantId));
-  }
-
-  const rows = await db
-    .select({
-      id: interviews.id,
-      title: interviews.title,
-      updatedAt: interviews.updatedAt,
-      sessionCount: sql<number>`count(${interviewSessions.id})::int`,
-    })
-    .from(interviews)
-    .leftJoin(interviewSessions, eq(interviewSessions.interviewId, interviews.id))
-    .where(and(...conds))
-    .groupBy(interviews.id)
-    .orderBy(desc(interviews.updatedAt))
-    .limit(safeLimit);
-
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    sessionCount: row.sessionCount,
-    updatedAt: row.updatedAt.toISOString(),
-  }));
 }
 
 export async function updateInterviewStatus(
