@@ -1,16 +1,12 @@
 import 'server-only';
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { encryptArchiveSecret } from '@/shared/lib/crypto';
-import {
-  archiveDestinations,
-  getDb,
-  interviewArchiveDestinations,
-  interviews,
-} from '@/shared/lib/db';
+import { archiveDestinations, getDb } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { ArchiveDestinationConfig, MaskedDestination } from '../model/types';
 import type { UpdateDestinationInput } from './contracts';
+import { syncDestinationInterviewLinksTx } from './destination-links.server';
 import {
   buildDestinationFilter,
   mapMasked,
@@ -168,36 +164,9 @@ export async function updateDestinationDetailsUseCase(
     maskedTarget = merged.value.maskedTarget;
   }
 
-  const ownedInterviewIds =
-    input.interviewIds !== undefined && input.interviewIds.length > 0
-      ? (
-          await db
-            .select({ id: interviews.id })
-            .from(interviews)
-            .where(
-              and(
-                eq(interviews.tenantId, existing.tenantId),
-                inArray(interviews.id, [...new Set(input.interviewIds)]),
-              ),
-            )
-        ).map((row) => row.id)
-      : [];
-
   const updated = await db.transaction(async (tx) => {
     if (input.interviewIds !== undefined) {
-      await tx
-        .delete(interviewArchiveDestinations)
-        .where(eq(interviewArchiveDestinations.destinationId, existing.id));
-
-      if (ownedInterviewIds.length > 0) {
-        await tx.insert(interviewArchiveDestinations).values(
-          ownedInterviewIds.map((interviewId) => ({
-            interviewId,
-            destinationId: existing.id,
-            isActive: true,
-          })),
-        );
-      }
+      await syncDestinationInterviewLinksTx(tx, existing.tenantId, existing.id, input.interviewIds);
     }
 
     const [row] = await tx

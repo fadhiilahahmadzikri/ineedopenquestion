@@ -232,8 +232,10 @@ describe('AdminInterviewsPage Master Admin Bento interception, Archive folder gr
     expect(
       screen.getByRole('link', { name: 'Arsip Wawancara Klinik, 4 narasumber' }),
     ).toHaveAttribute('href', '/admin/interviews/iv_arch_1');
-    expect(screen.getByRole('link', { name: 'Daftar Aktif' })).toHaveAttribute('href', '/admin');
-    expect(screen.getByRole('link', { name: 'Keluar dari Arsip' })).toHaveAttribute('href', '/admin');
+    const activeLinks = screen.getAllByRole('link', { name: 'Daftar Aktif' });
+    expect(activeLinks).toHaveLength(1);
+    expect(activeLinks[0]).toHaveAttribute('href', '/admin');
+    expect(screen.queryByRole('link', { name: 'Keluar dari Arsip' })).not.toBeInTheDocument();
   });
 
   it('opens unified Facet filter sidebar without redundant Status Wawancara group and preserves lockedTenantId when resetting filters', async () => {

@@ -26,16 +26,18 @@ export {
 } from './api/contracts';
 export { updateDestinationDetailsUseCase } from './api/destination-update.server';
 export {
+  replaceInterviewDestinationsUseCase,
+  toggleInterviewDestinationLinkUseCase,
+  type InterviewDestinationLink,
+} from './api/destination-links.server';
+export {
   createDestinationUseCase,
   deleteDestinationUseCase,
   listAllInterviewDestinationLinks,
   listMaskedDestinations,
-  replaceInterviewDestinationsUseCase,
   resolveDestinationsOwnerTenantId,
   testDestinationConnectionUseCase,
-  toggleInterviewDestinationLinkUseCase,
   updateDestinationEnabledUseCase,
-  type InterviewDestinationLink,
 } from './api/destinations.server';
 export {
   beginGoogleDriveOAuthUseCase,

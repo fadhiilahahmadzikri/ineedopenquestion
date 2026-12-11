@@ -17,6 +17,7 @@ interface OAuthStatePayload {
   name: string;
   folderName: string;
   reconnectDestinationId?: string;
+  interviewIds?: string[];
   redirectUri: string;
   exp: number;
 }
@@ -56,6 +57,7 @@ export async function beginGoogleDriveOAuthUseCase(input: {
   name?: string;
   folderName?: string;
   reconnectDestinationId?: string;
+  interviewIds?: string[];
 }): Promise<Result<{ authUrl: string; signedCookieValue: string }, AppError>> {
   const env = getServerEnv();
   if (!env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET) {
@@ -97,6 +99,9 @@ export async function beginGoogleDriveOAuthUseCase(input: {
     folderName: resolvedFolder.slice(0, 80),
     ...(input.reconnectDestinationId
       ? { reconnectDestinationId: input.reconnectDestinationId }
+      : {}),
+    ...(input.interviewIds && input.interviewIds.length > 0
+      ? { interviewIds: input.interviewIds }
       : {}),
     redirectUri,
     exp: Date.now() + 10 * 60 * 1000,
@@ -201,6 +206,7 @@ export async function completeGoogleDriveOAuthUseCase(input: {
     refreshToken: tokenBody.refresh_token,
     accountEmail,
     reconnectDestinationId: state.reconnectDestinationId,
+    interviewIds: state.interviewIds,
   });
 
   if (!saved.ok) return saved;

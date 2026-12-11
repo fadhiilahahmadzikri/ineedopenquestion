@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ArchiveOverviewData } from '../api/archive.client';
@@ -33,38 +33,61 @@ const SAMPLE_INTERVIEWS: ArchiveOverviewData['interviews'] = [
   },
 ];
 
-describe('AddDestinationDialog', () => {
-  it('progressively moves from platform choice to staggered Telegram setup', async () => {
+describe('AddDestinationDialog signature section modal, on-demand hints, and remote Topper', () => {
+  it('renders signature GroupedSection layout, moves ZIP limits into InfoTooltip, and supports remote Cakupan Wawancara Topper in Create mode', async () => {
     const user = userEvent.setup();
     render(
       <AddDestinationDialog
         open={true}
+        interviews={SAMPLE_INTERVIEWS}
         onOpenChange={vi.fn()}
         onCreated={vi.fn(async () => {})}
       />,
     );
 
     expect(screen.getByText('Pilih Saluran Webhook')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Layanan Tujuan' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Bot Telegram/i }));
-    expect(screen.getByText('Hubungkan Bot Telegram')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Label di Aplikasi/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Token Bot/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Alamat Webhook Discord/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/ID Chat \/ Grup Tujuan/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Discord Webhook/i }));
+    expect(screen.getByText('Hubungkan Discord Webhook')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Identitas Saluran' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Konfigurasi & Kredensial' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Cakupan Pengiriman' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Isi ID secara manual' }));
-    expect(screen.getByLabelText(/ID Chat \/ Grup Tujuan/i)).toBeInTheDocument();
+    // Limit context lives in InfoTooltip instead of bloated inline subtitle copy
+    expect(
+      screen.queryByText(/Batas ukuran tiap bagian ZIP untuk platform ini adalah/i),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Informasi batas ukuran Discord Webhook' }),
+    );
+    expect(
+      await screen.findByText(/Batas ukuran tiap bagian ZIP untuk Discord Webhook adalah 9\.00 MB\./i),
+    ).toBeInTheDocument();
+
+    // Remote control trigger opens standalone stacked TopperMultiSelectDrawer even in Create mode
+    expect(screen.queryByRole('checkbox', { name: /Pengalaman Pasien/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cakupan wawancara: Semua wawancara' }));
+    expect(await screen.findByRole('heading', { name: 'Cakupan Wawancara' })).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: /Pengalaman Pasien/i }));
+    await user.click(screen.getByRole('button', { name: 'Selesai' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Cakupan Wawancara' })).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole('button', { name: 'Cakupan wawancara: Pengalaman Pasien' }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Ganti Platform/i }));
     expect(screen.getByText('Pilih Saluran Webhook')).toBeInTheDocument();
   });
 
-  it('validates fields on blur under each input and requires AlertDialog confirm before submit', async () => {
+  it('reveals input hints strictly on focus and validates Zod errors on blur', async () => {
     const user = userEvent.setup();
     render(
       <AddDestinationDialog
         open={true}
+        interviews={SAMPLE_INTERVIEWS}
         onOpenChange={vi.fn()}
         onCreated={vi.fn(async () => {})}
       />,
@@ -74,7 +97,13 @@ describe('AddDestinationDialog', () => {
     const nameInput = screen.getByLabelText(/Label di Aplikasi/i);
     const urlInput = screen.getByLabelText(/Alamat Webhook Discord/i);
 
+    expect(screen.queryByText(/Buka Edit Channel di Discord/i)).not.toBeInTheDocument();
+
+    fireEvent.focus(urlInput);
+    expect(screen.getByText(/Buka Edit Channel di Discord/i)).toBeInTheDocument();
+
     fireEvent.blur(urlInput);
+    expect(screen.queryByText(/Buka Edit Channel di Discord/i)).not.toBeInTheDocument();
     expect(await screen.findByText('Alamat webhook Discord wajib diisi.')).toBeInTheDocument();
     expect(urlInput).toHaveAttribute('aria-invalid', 'true');
 
@@ -89,7 +118,7 @@ describe('AddDestinationDialog', () => {
     expect(await screen.findByText('Simpan saluran baru?')).toBeInTheDocument();
   });
 
-  it('opens Edit mode prefilled with metadata and Cakupan wawancara checkboxes, allowing secret fields to stay blank', async () => {
+  it('opens Edit mode prefilled cleanly without inline checklist bloat and toggles Cakupan Wawancara via Topper', async () => {
     const user = userEvent.setup();
     render(
       <AddDestinationDialog
@@ -117,6 +146,14 @@ describe('AddDestinationDialog', () => {
     expect(screen.getByLabelText(/ID Topik Forum/i)).toHaveValue('77');
     expect(screen.getByLabelText(/Token Bot Baru \(Opsional\)/i)).toHaveValue('');
 
+    // Inline checkboxes are NOT mounted inside dialog body before clicking the Topper trigger
+    expect(screen.queryByRole('checkbox', { name: /Pengalaman Pasien/i })).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Cakupan wawancara: Pengalaman Pasien' }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Cakupan Wawancara' })).toBeInTheDocument();
+
     const pasienCheckbox = screen.getByRole('checkbox', { name: /Pengalaman Pasien/i });
     const klinikCheckbox = screen.getByRole('checkbox', { name: /Website Klinik/i });
     expect(pasienCheckbox).toHaveAttribute('aria-checked', 'true');
@@ -130,6 +167,12 @@ describe('AddDestinationDialog', () => {
     ).toBeInTheDocument();
 
     await user.click(klinikCheckbox);
+    await user.click(screen.getByRole('button', { name: 'Selesai' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Cakupan Wawancara' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Cakupan wawancara: 2 wawancara' })).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     expect(await screen.findByText('Simpan perubahan saluran?')).toBeInTheDocument();
   });

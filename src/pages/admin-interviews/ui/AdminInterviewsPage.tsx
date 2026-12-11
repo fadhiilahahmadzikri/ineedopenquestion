@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowLeftIcon, PlusIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import {
   countArchivedInterviewsForAdmin,
   listInterviewsForAdmin,
@@ -153,33 +153,11 @@ export async function AdminInterviewsPage({
       ) : null}
 
       {admin.isMasterAdmin ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <MasterScopedHeader backHref={PAGE_ROUTES.ADMIN_HOME} title={selectedTenantName} />
-          {showingArchived ? (
-            <Link
-              href={activeListHref}
-              prefetch={false}
-              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'max-md:min-h-11')}
-            >
-              <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-              Daftar Aktif
-            </Link>
-          ) : null}
-        </div>
-      ) : showingArchived ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href={activeListHref}
-            prefetch={false}
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'max-md:min-h-11')}
-          >
-            <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-            Daftar Aktif
-          </Link>
-          <h1 className="text-xl font-semibold tracking-tight">Arsip Wawancara</h1>
-        </div>
+        <MasterScopedHeader backHref={PAGE_ROUTES.ADMIN_HOME} title={selectedTenantName} />
       ) : (
-        <h1 className="text-xl font-semibold tracking-tight">Daftar Wawancara</h1>
+        <h1 className="text-xl font-semibold tracking-tight">
+          {showingArchived ? 'Arsip Wawancara' : 'Daftar Wawancara'}
+        </h1>
       )}
 
       <div className="flex items-center gap-2">

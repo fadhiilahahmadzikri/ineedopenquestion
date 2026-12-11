@@ -20,7 +20,6 @@ interface DestinationPlatformFieldsProps {
   discoveredChats: DiscoveredTelegramChat[];
   discovering: boolean;
   showTelegramTargetFields: boolean;
-  telegramReady: boolean;
   genericUrl: string;
   genericAuthHeader: string;
   driveFolderName: string;
@@ -53,7 +52,6 @@ export function DestinationPlatformFields({
   discoveredChats,
   discovering,
   showTelegramTargetFields,
-  telegramReady,
   genericUrl,
   genericAuthHeader,
   driveFolderName,
@@ -100,10 +98,10 @@ export function DestinationPlatformFields({
             onChange={(e) => onDiscordUrlChange(e.target.value)}
             onBlur={() => onTouch('webhookUrl')}
           />
-          <FieldDescription>
+          <FieldDescription revealOnFocus>
             {isEditMode
               ? 'Kosongkan jika tidak ingin mengganti URL webhook Discord yang sudah terhubung.'
-              : 'Cara ambil di Discord: klik ikon gerigi (Edit Channel) di channel tujuan -> Integrations -> Webhooks -> New Webhook -> Copy Webhook URL.'}
+              : 'Buka Edit Channel di Discord -> Integrations -> Webhooks -> New Webhook -> Copy Webhook URL.'}
           </FieldDescription>
           <FieldError errors={discordUrlError ? [{ message: discordUrlError }] : undefined} />
         </Field>
@@ -117,9 +115,9 @@ export function DestinationPlatformFields({
             onChange={(e) => onDiscordUsernameChange(e.target.value)}
             onBlur={() => onTouch('username')}
           />
-          <FieldDescription>
-            Nama bot yang muncul di chat Discord saat mengirim file. Boleh dikosongkan untuk
-            memakai nama bawaan webhook.
+          <FieldDescription revealOnFocus>
+            Nama bot yang muncul di chat Discord saat mengirim file. Kosongkan untuk memakai nama
+            bawaan webhook.
           </FieldDescription>
           <FieldError errors={discordUserError ? [{ message: discordUserError }] : undefined} />
         </Field>
@@ -143,10 +141,10 @@ export function DestinationPlatformFields({
             onChange={(e) => onTelegramTokenChange(e.target.value)}
             onBlur={() => onTouch('botToken')}
           />
-          <FieldDescription>
+          <FieldDescription revealOnFocus>
             {isEditMode
               ? 'Kosongkan jika tidak mengganti token bot. Isi token baru lalu klik Deteksi untuk mengganti target chat.'
-              : '1. Buat bot di @BotFather lalu tempel token di sini. 2. Kirim /start ke bot (atau undang bot ke grup lalu kirim 1 pesan), lalu klik Deteksi Otomatis.'}
+              : 'Buat bot di @BotFather, kirim /start atau 1 pesan ke grup lalu klik Deteksi Tujuan Otomatis.'}
           </FieldDescription>
           <FieldError errors={tgTokenError ? [{ message: tgTokenError }] : undefined} />
         </Field>
@@ -176,13 +174,6 @@ export function DestinationPlatformFields({
             </button>
           ) : null}
         </div>
-
-        {!telegramReady && !showTelegramTargetFields ? (
-          <p className="text-xs text-muted-foreground">
-            Tombol Simpan aktif setelah ID Chat / Grup terisi lewat Deteksi Otomatis atau pengisian
-            manual.
-          </p>
-        ) : null}
 
         {discoveredChats.length > 0 ? (
           <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
@@ -261,10 +252,10 @@ export function DestinationPlatformFields({
             onChange={(e) => onGenericUrlChange(e.target.value)}
             onBlur={() => onTouch('url')}
           />
-          <FieldDescription>
+          <FieldDescription revealOnFocus>
             {isEditMode
               ? 'Kosongkan jika endpoint HTTPS saat ini tidak berubah.'
-              : 'File ZIP dan ringkasan jawaban akan dikirim ke alamat ini lewat HTTP POST.'}
+              : 'Paket ZIP dan ringkasan jawaban dikirim ke alamat ini lewat HTTP POST.'}
           </FieldDescription>
           <FieldError errors={genericUrlError ? [{ message: genericUrlError }] : undefined} />
         </Field>
@@ -281,6 +272,11 @@ export function DestinationPlatformFields({
             onChange={(e) => onGenericAuthHeaderChange(e.target.value)}
             onBlur={() => onTouch('authHeader')}
           />
+          <FieldDescription revealOnFocus>
+            {isEditMode
+              ? 'Kosongkan jika tidak ingin mengubah header otorisasi yang tersimpan.'
+              : 'Dikirim pada header Authorization setiap permintaan webhook jika diisi.'}
+          </FieldDescription>
           <FieldError errors={genericAuthError ? [{ message: genericAuthError }] : undefined} />
         </Field>
       </>
@@ -299,7 +295,7 @@ export function DestinationPlatformFields({
         onChange={(e) => onDriveFolderNameChange(e.target.value)}
         onBlur={() => onTouch('folderName')}
       />
-      <FieldDescription>
+      <FieldDescription revealOnFocus>
         {isEditMode
           ? 'Nama folder Google Drive tujuan. Untuk mengganti akun Google, gunakan opsi Hubungkan ulang Google di menu saluran.'
           : (

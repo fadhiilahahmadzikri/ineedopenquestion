@@ -1,8 +1,11 @@
 'use client';
 
-import { ArchiveIcon, PlusIcon, Share2Icon, WorkflowIcon } from 'lucide-react';
+import Link from 'next/link';
+import { ArchiveIcon, ArrowLeftIcon, PlusIcon, Share2Icon, WorkflowIcon } from 'lucide-react';
 import { PAGE_ROUTES } from '@/shared/config';
+import { cn } from '@/shared/lib/utils';
 import { ActionIconLink } from '@/shared/ui/action-icon-button';
+import { buttonVariants } from '@/shared/ui/button';
 
 interface AdminInterviewsActionsMenuProps {
   archivedCount?: number;
@@ -22,10 +25,27 @@ export function AdminInterviewsActionsMenu({
   showingArchived = false,
   backToActiveHref = PAGE_ROUTES.ADMIN_HOME,
 }: AdminInterviewsActionsMenuProps) {
-  const showArchiveToggle = archivedCount > 0 || showingArchived;
-
   return (
     <div className="flex shrink-0 items-center gap-2">
+      {showingArchived ? (
+        <Link
+          href={backToActiveHref}
+          prefetch={false}
+          className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'max-md:h-11')}
+        >
+          <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+          Daftar Aktif
+        </Link>
+      ) : archivedCount > 0 ? (
+        <ActionIconLink
+          href={archivedHref}
+          prefetch={false}
+          label={`Arsip Wawancara (${archivedCount})`}
+          variant="outline"
+          size="icon"
+          icon={<ArchiveIcon aria-hidden="true" />}
+        />
+      ) : null}
       <ActionIconLink
         href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW}
         prefetch={false}
@@ -50,20 +70,6 @@ export function AdminInterviewsActionsMenu({
         size="icon"
         icon={<Share2Icon aria-hidden="true" />}
       />
-      {showArchiveToggle ? (
-        <ActionIconLink
-          href={showingArchived ? backToActiveHref : archivedHref}
-          prefetch={false}
-          label={
-            showingArchived
-              ? 'Keluar dari Arsip'
-              : `Arsip Wawancara (${archivedCount})`
-          }
-          variant={showingArchived ? 'secondary' : 'outline'}
-          size="icon"
-          icon={<ArchiveIcon aria-hidden="true" />}
-        />
-      ) : null}
     </div>
   );
 }

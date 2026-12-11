@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
   beginGoogleDriveOAuthUseCase,
@@ -8,6 +9,7 @@ import {
   resolveDestinationsOwnerTenantId,
 } from '@/features/archive-audio/server';
 import { PAGE_ROUTES } from '@/shared/config';
+import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import {
   getRequestId,
   problemResponse,
@@ -41,6 +43,23 @@ export async function adminGoogleDriveAuthHandler(request: NextRequest) {
   const scopedRedirect =
     admin.value.isMasterAdmin && Boolean(requestedTenantId?.trim() || reconnectDestinationId);
 
+  const rawInterviewIds = search
+    .getAll('interviewIds')
+    .flatMap((entry) => entry.split(','))
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  let interviewIds: string[] | undefined;
+  if (rawInterviewIds.length > 0) {
+    const parsedIds = z.array(z.uuid()).max(200).safeParse(rawInterviewIds);
+    if (!parsedIds.success) {
+      return problemResponse(
+        appError(ERROR_CODES.VALIDATION_ERROR, 'Format ID cakupan wawancara tidak valid.', 400),
+        requestId,
+      );
+    }
+    interviewIds = [...new Set(parsedIds.data)];
+  }
+
   const started = await beginGoogleDriveOAuthUseCase({
     requestOrigin: request.nextUrl.origin,
     tenantId: tenantRes.value,
@@ -49,6 +68,7 @@ export async function adminGoogleDriveAuthHandler(request: NextRequest) {
     name: search.get('name') ?? undefined,
     folderName: search.get('folderName') ?? undefined,
     reconnectDestinationId,
+    interviewIds,
   });
 
   if (!started.ok) {

@@ -63,7 +63,7 @@ export function AdminInterviewsList({
     <div className="space-y-6">
       <div
         data-slot="interview-folder-grid"
-        className="grid grid-cols-1 justify-items-center gap-x-8 gap-y-14 pt-6 pb-2 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-1 justify-items-start gap-x-8 gap-y-14 pt-6 pb-2 sm:grid-cols-2 lg:grid-cols-3"
       >
         {pagination.visibleItems.map((item) => {
           const isArchived = item.status === 'archived';
@@ -78,7 +78,7 @@ export function AdminInterviewsList({
               data-interview-id={item.id}
               data-archived={isArchived ? 'true' : undefined}
               className={cn(
-                'flex w-full justify-center',
+                'flex w-full justify-start',
                 isArchived && 'opacity-85 transition-opacity hover:opacity-100',
               )}
             >

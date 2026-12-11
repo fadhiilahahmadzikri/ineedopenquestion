@@ -17,8 +17,9 @@ function makeDestination(overrides: Partial<MaskedDestination> = {}): MaskedDest
   };
 }
 
-describe('DestinationRow card minimalism and MoreVert Edit action', () => {
-  it('omits inline Cakupan wawancara and static file siap backup footer text on destination cards', () => {
+describe('DestinationRow card minimalism, InfoTooltip limits, and MoreVert Edit action', () => {
+  it('replaces inline ZIP size prose with an InfoTooltip trigger and omits static pendingCount footer', async () => {
+    const user = userEvent.setup();
     render(
       <TooltipProvider>
         <DestinationRow
@@ -35,7 +36,12 @@ describe('DestinationRow card minimalism and MoreVert Edit action', () => {
 
     expect(screen.queryByRole('button', { name: /Cakupan wawancara/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/file siap backup/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/file siap di-backup/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Maks 9\.00 MB/i)).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Informasi batas ukuran Discord Webhook' }),
+    );
+    expect(await screen.findByText(/Batas ukuran tiap bagian ZIP: 9\.00 MB\./i)).toBeInTheDocument();
   });
 
   it('triggers onEdit from MoreVert Opsi saluran menu even when credentialHealthy is false', async () => {

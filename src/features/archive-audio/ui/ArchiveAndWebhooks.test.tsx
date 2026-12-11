@@ -352,6 +352,10 @@ describe('Archive and Webhooks refined UI', () => {
     expect(await screen.findByText('Edit Discord Webhook')).toBeInTheDocument();
     expect(screen.getByLabelText(/Label di Aplikasi/i)).toHaveValue('Discord Riset');
     expect(screen.getByLabelText(/Nama Pengirim di Chat/i)).toHaveValue('Bot Riset');
+    await user.click(
+      screen.getByRole('button', { name: 'Cakupan wawancara: Pengalaman Pasien' }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Cakupan Wawancara' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Pengalaman Pasien/i })).toHaveAttribute(
       'aria-checked',
       'true',

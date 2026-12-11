@@ -314,13 +314,14 @@ export function useDestinationDialogForm({
       return changes;
     }
 
-    return Object.entries(formSnapshot).reduce((acc, [key, val]) => {
+    const formCount = Object.entries(formSnapshot).reduce((acc, [key, val]) => {
       if (key === 'platform') return acc;
       if (selectedPlatform === 'google_drive' && key === 'folderName') {
         return val !== 'open-question-backup' ? acc + 1 : acc;
       }
       return typeof val === 'string' && val.trim().length > 0 ? acc + 1 : acc;
     }, 0);
+    return formCount + (selectedInterviewIds.size > 0 ? 1 : 0);
   }, [
     discordUrl,
     discordUsername,
@@ -331,6 +332,7 @@ export function useDestinationDialogForm({
     genericUrl,
     name,
     scopeChanged,
+    selectedInterviewIds,
     selectedPlatform,
     telegramChatId,
     telegramThreadId,

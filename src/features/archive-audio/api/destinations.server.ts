@@ -5,12 +5,15 @@ import {
   archiveDestinations,
   getDb,
   interviewArchiveDestinations,
-  interviews,
 } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { ArchiveDestinationConfig, MaskedDestination } from '../model/types';
 import type { CreateDestinationInput } from './contracts';
+import {
+  syncDestinationInterviewLinksTx,
+  type InterviewDestinationLink,
+} from './destination-links.server';
 import { readDestinationHealthAndMeta } from './destination-meta.server';
 import { createArchiveTransport } from './transports/transport-factory';
 import {
@@ -188,19 +191,25 @@ export async function createDestinationUseCase(
 
   const encryptedConfig = encryptArchiveSecret(JSON.stringify(prepared.value.config));
   const db = getDb();
-  const [created] = await db
-    .insert(archiveDestinations)
-    .values({
-      tenantId,
-      name: input.name,
-      platform: input.platform,
-      encryptedConfig,
-      maskedTarget: prepared.value.maskedTarget,
-      isEnabled: true,
-      createdBy: null,
-      createdByClerkUserId: adminUserId,
-    })
-    .returning();
+  const created = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(archiveDestinations)
+      .values({
+        tenantId,
+        name: input.name,
+        platform: input.platform,
+        encryptedConfig,
+        maskedTarget: prepared.value.maskedTarget,
+        isEnabled: true,
+        createdBy: null,
+        createdByClerkUserId: adminUserId,
+      })
+      .returning();
+    if (row && input.interviewIds && input.interviewIds.length > 0) {
+      await syncDestinationInterviewLinksTx(tx, tenantId, row.id, input.interviewIds);
+    }
+    return row;
+  });
 
   if (!created) {
     return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Failed to create destination.', 500));
@@ -217,6 +226,7 @@ export async function upsertGoogleDriveDestinationUseCase(input: {
   refreshToken: string;
   accountEmail?: string;
   reconnectDestinationId?: string;
+  interviewIds?: string[];
 }): Promise<Result<MaskedDestination, AppError>> {
   const config: ArchiveDestinationConfig = {
     platform: 'google_drive',
@@ -269,19 +279,25 @@ export async function upsertGoogleDriveDestinationUseCase(input: {
     return ok(mapMasked(updated));
   }
 
-  const [created] = await db
-    .insert(archiveDestinations)
-    .values({
-      tenantId: input.tenantId,
-      name: input.name,
-      platform: 'google_drive',
-      encryptedConfig,
-      maskedTarget,
-      isEnabled: true,
-      createdBy: null,
-      createdByClerkUserId: input.adminUserId,
-    })
-    .returning();
+  const created = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(archiveDestinations)
+      .values({
+        tenantId: input.tenantId,
+        name: input.name,
+        platform: 'google_drive',
+        encryptedConfig,
+        maskedTarget,
+        isEnabled: true,
+        createdBy: null,
+        createdByClerkUserId: input.adminUserId,
+      })
+      .returning();
+    if (row && input.interviewIds && input.interviewIds.length > 0) {
+      await syncDestinationInterviewLinksTx(tx, input.tenantId, row.id, input.interviewIds);
+    }
+    return row;
+  });
 
   if (!created) {
     return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Gagal menyimpan saluran Google Drive.', 500));
@@ -359,12 +375,6 @@ export async function testDestinationConnectionUseCase(
   }
 }
 
-export interface InterviewDestinationLink {
-  interviewId: string;
-  destinationId: string;
-  isActive: boolean;
-}
-
 export async function listAllInterviewDestinationLinks(
   tenantId?: string,
 ): Promise<InterviewDestinationLink[]> {
@@ -389,102 +399,4 @@ export async function listAllInterviewDestinationLinks(
     destinationId: r.destinationId,
     isActive: r.isActive,
   }));
-}
-
-export async function replaceInterviewDestinationsUseCase(
-  tenantId: string,
-  interviewId: string,
-  destinationIds: string[],
-): Promise<Result<string[], AppError>> {
-  const db = getDb();
-  const requestedIds = [...new Set(destinationIds)];
-
-  const [ownedInterview] = await db
-    .select({ id: interviews.id })
-    .from(interviews)
-    .where(and(eq(interviews.id, interviewId), eq(interviews.tenantId, tenantId)))
-    .limit(1);
-
-  if (!ownedInterview) {
-    return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
-  }
-
-  const ownedDestRows =
-    requestedIds.length > 0
-      ? await db
-          .select({ id: archiveDestinations.id })
-          .from(archiveDestinations)
-          .where(
-            and(
-              eq(archiveDestinations.tenantId, tenantId),
-              inArray(archiveDestinations.id, requestedIds),
-            ),
-          )
-      : [];
-  const uniqueIds = ownedDestRows.map((d) => d.id);
-
-  await db.transaction(async (tx) => {
-    await tx
-      .delete(interviewArchiveDestinations)
-      .where(eq(interviewArchiveDestinations.interviewId, interviewId));
-
-    if (uniqueIds.length > 0) {
-      await tx.insert(interviewArchiveDestinations).values(
-        uniqueIds.map((destinationId) => ({
-          interviewId,
-          destinationId,
-          isActive: true,
-        })),
-      );
-    }
-  });
-
-  return ok(uniqueIds);
-}
-
-export async function toggleInterviewDestinationLinkUseCase(
-  tenantId: string,
-  interviewId: string,
-  destinationId: string,
-  isActive: boolean,
-): Promise<Result<InterviewDestinationLink, AppError>> {
-  const db = getDb();
-  const [[ownedInterview], [ownedDest]] = await Promise.all([
-    db
-      .select({ id: interviews.id })
-      .from(interviews)
-      .where(and(eq(interviews.id, interviewId), eq(interviews.tenantId, tenantId)))
-      .limit(1),
-    db
-      .select({ id: archiveDestinations.id })
-      .from(archiveDestinations)
-      .where(and(eq(archiveDestinations.id, destinationId), eq(archiveDestinations.tenantId, tenantId)))
-      .limit(1),
-  ]);
-
-  if (!ownedInterview) {
-    return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
-  }
-  if (!ownedDest) {
-    return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Saluran tujuan tidak ditemukan.', 404));
-  }
-
-  const now = new Date();
-  await db
-    .insert(interviewArchiveDestinations)
-    .values({
-      interviewId,
-      destinationId,
-      isActive,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: [
-        interviewArchiveDestinations.interviewId,
-        interviewArchiveDestinations.destinationId,
-      ],
-      set: { isActive, updatedAt: now },
-    });
-
-  return ok({ interviewId, destinationId, isActive });
 }

@@ -50,7 +50,10 @@ describe('AdminInterviewsList folder grid and pagination', () => {
       </TooltipProvider>,
     );
 
-    expect(container.querySelector('[data-slot="interview-folder-grid"]')).not.toBeNull();
+    const grid = container.querySelector('[data-slot="interview-folder-grid"]');
+    expect(grid).not.toBeNull();
+    expect(grid).toHaveClass('justify-items-start');
+    expect(grid?.querySelector('[data-interview-id="iv-1"]')).toHaveClass('justify-start');
     expect(screen.queryByText('Aktif')).not.toBeInTheDocument();
     expect(screen.queryByText('Publik')).not.toBeInTheDocument();
 

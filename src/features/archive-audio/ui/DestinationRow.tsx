@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { GroupedListItem } from '@/shared/ui/grouped-list';
+import { InfoTooltip } from '@/shared/ui/info-tooltip';
 import { Spinner } from '@/shared/ui/spinner';
 import { Switch } from '@/shared/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
@@ -87,9 +88,13 @@ export function DestinationRow({
               {credentialBroken ? (
                 <Badge variant="squircleDestructive">Kredensial tidak cocok</Badge>
               ) : null}
-              <span className="text-xs text-muted-foreground">
-                · {formatArchivePlatformLabel(destination.platform)} · Maks{' '}
-                {formatBytes(ARCHIVE_LIMITS.PLATFORMS[destination.platform].maxPartBytes)}
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <span>· {formatArchivePlatformLabel(destination.platform)}</span>
+                <InfoTooltip
+                  label={`Informasi batas ukuran ${formatArchivePlatformLabel(destination.platform)}`}
+                  content={`Batas ukuran tiap bagian ZIP: ${formatBytes(ARCHIVE_LIMITS.PLATFORMS[destination.platform].maxPartBytes)}.`}
+                  side="top"
+                />
               </span>
             </div>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">

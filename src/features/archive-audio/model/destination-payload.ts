@@ -45,6 +45,9 @@ export interface DestinationDialogFieldValues {
 export function buildCreateDestinationPayload(
   values: DestinationDialogFieldValues,
 ): CreateDestinationInput {
+  const scopeField =
+    values.interviewIds.length > 0 ? { interviewIds: values.interviewIds } : {};
+
   if (values.platform === 'discord_webhook') {
     const username = values.discordUsername.trim();
     return {
@@ -52,6 +55,7 @@ export function buildCreateDestinationPayload(
       name: values.name.trim(),
       webhookUrl: values.discordUrl.trim(),
       ...(username ? { username } : {}),
+      ...scopeField,
     };
   }
 
@@ -65,6 +69,7 @@ export function buildCreateDestinationPayload(
       botToken: values.telegramToken.trim(),
       chatId: values.telegramChatId.trim(),
       ...(threadId && Number.isFinite(threadId) ? { threadId } : {}),
+      ...scopeField,
     };
   }
 
@@ -74,6 +79,7 @@ export function buildCreateDestinationPayload(
     name: values.name.trim(),
     url: values.genericUrl.trim(),
     ...(authHeader ? { authHeader } : {}),
+    ...scopeField,
   };
 }
 

@@ -91,6 +91,8 @@ export const telegramChatIdSchema = z
     'ID Chat tidak valid (gunakan angka seperti -1001234567890 atau @username).',
   );
 
+const optionalInterviewIdsSchema = z.array(z.uuid()).max(200).optional();
+
 const createDiscordDestinationSchema = z.strictObject({
   name: destinationNameSchema,
   platform: z.literal('discord_webhook'),
@@ -104,6 +106,7 @@ const createDiscordDestinationSchema = z.strictObject({
       `Nama bot maksimal ${ARCHIVE_FIELD_LIMITS.USERNAME_MAX} karakter.`,
     )
     .optional(),
+  interviewIds: optionalInterviewIdsSchema,
 });
 
 const createTelegramDestinationSchema = z.strictObject({
@@ -112,6 +115,7 @@ const createTelegramDestinationSchema = z.strictObject({
   botToken: telegramBotTokenSchema,
   chatId: telegramChatIdSchema,
   threadId: z.number().int('ID topik harus bilangan bulat.').positive().optional(),
+  interviewIds: optionalInterviewIdsSchema,
 });
 
 const createGenericDestinationSchema = z.strictObject({
@@ -127,6 +131,7 @@ const createGenericDestinationSchema = z.strictObject({
       `Header auth maksimal ${ARCHIVE_FIELD_LIMITS.AUTH_HEADER_MAX} karakter.`,
     )
     .optional(),
+  interviewIds: optionalInterviewIdsSchema,
 });
 
 export const createDestinationSchema = z.discriminatedUnion('platform', [
@@ -198,7 +203,7 @@ export const updateDestinationSchema = z
     url: genericWebhookUrlSchema.optional(),
     authHeader: optionalAuthHeaderSchema.nullable().optional(),
     folderName: googleDriveFolderNameSchema.optional(),
-    interviewIds: z.array(z.uuid()).max(200).optional(),
+    interviewIds: optionalInterviewIdsSchema,
   })
   .refine((val) => Object.values(val).some((entry) => entry !== undefined), {
     message: 'Minimal satu perubahan saluran wajib dikirim.',

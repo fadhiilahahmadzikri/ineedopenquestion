@@ -1,13 +1,13 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { CheckIcon, ChevronDownIcon, InfoIcon, SearchIcon, XIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, SearchIcon, XIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from './badge';
 import { Button } from './button';
 import { GroupedList } from './grouped-list';
+import { InfoTooltip } from './info-tooltip';
 import { Input } from './input';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
 import {
   Topper,
   TopperBody,
@@ -76,7 +76,6 @@ export function TopperMultiSelectDrawer<TValue extends string>({
   drawerClassName,
 }: TopperMultiSelectDrawerProps<TValue>) {
   const [query, setQuery] = useState('');
-  const [tipOpen, setTipOpen] = useState(false);
 
   const showSearch = searchable ?? options.length >= searchThreshold;
 
@@ -94,7 +93,6 @@ export function TopperMultiSelectDrawer<TValue extends string>({
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) {
       setQuery('');
-      setTipOpen(false);
     }
     onOpenChange(nextOpen);
   }
@@ -106,25 +104,12 @@ export function TopperMultiSelectDrawer<TValue extends string>({
           <div className="flex min-w-0 items-center gap-1.5">
             <TopperTitle>{drawerTitle}</TopperTitle>
             {infoTooltip ? (
-              <TooltipProvider delay={0}>
-                <Tooltip open={tipOpen} onOpenChange={setTipOpen}>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        aria-label={infoTooltipLabel ?? `Informasi ${drawerTitle}`}
-                        onClick={() => setTipOpen(true)}
-                        className="relative inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors after:absolute after:-inset-2 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      />
-                    }
-                  >
-                    <InfoIcon className="size-3.5" aria-hidden="true" />
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" className="max-w-xs leading-snug">
-                    {infoTooltip}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <InfoTooltip
+                label={infoTooltipLabel ?? `Informasi ${drawerTitle}`}
+                content={infoTooltip}
+                side="bottom"
+                size="sm"
+              />
             ) : null}
           </div>
 

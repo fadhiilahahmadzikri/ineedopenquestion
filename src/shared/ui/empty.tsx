@@ -27,12 +27,23 @@ function Empty({ className, ambient = true, children, ...props }: EmptyProps) {
         <div
           aria-hidden="true"
           data-slot="empty-ambient"
-          className={cn(
-            'pointer-events-none absolute inset-0 select-none',
-            'bg-[radial-gradient(ellipse_56%_48%_at_50%_30%,oklch(0.22_0.014_260/0.075)_0%,oklch(0.22_0.014_260/0.025)_44%,transparent_72%)]',
-            'dark:bg-[radial-gradient(ellipse_56%_48%_at_50%_30%,oklch(1_0_0/0.11)_0%,oklch(1_0_0/0.032)_44%,transparent_72%)]',
-          )}
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden select-none"
+        >
+          <div
+            className={cn(
+              'absolute -inset-16 rounded-full blur-3xl',
+              'bg-[radial-gradient(ellipse_88%_82%_at_50%_24%,oklch(0.22_0.014_260/0.06)_0%,oklch(0.22_0.014_260/0.036)_20%,oklch(0.22_0.014_260/0.02)_40%,oklch(0.22_0.014_260/0.009)_60%,oklch(0.22_0.014_260/0.003)_78%,transparent_94%)]',
+              'dark:bg-[radial-gradient(ellipse_88%_82%_at_50%_24%,oklch(1_0_0/0.07)_0%,oklch(1_0_0/0.044)_20%,oklch(1_0_0/0.024)_40%,oklch(1_0_0/0.011)_60%,oklch(1_0_0/0.003)_78%,transparent_94%)]',
+            )}
+          />
+          <div
+            className={cn(
+              'absolute inset-x-[18%] top-0 h-[58%] rounded-full blur-2xl',
+              'bg-[radial-gradient(ellipse_70%_62%_at_50%_38%,oklch(0.22_0.014_260/0.035)_0%,oklch(0.22_0.014_260/0.012)_48%,transparent_88%)]',
+              'dark:bg-[radial-gradient(ellipse_70%_62%_at_50%_38%,oklch(1_0_0/0.045)_0%,oklch(1_0_0/0.016)_48%,transparent_88%)]',
+            )}
+          />
+        </div>
       ) : null}
       {children}
     </div>

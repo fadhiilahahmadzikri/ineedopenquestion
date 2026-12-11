@@ -45,13 +45,13 @@ import {
   downloadCandidatesConcurrently,
   downloadSessionSelfiesConcurrently,
 } from './archive-batch-zip.server';
-import type { DecryptedDestination } from './destinations.server';
 import type { RunArchiveBatchInput } from './contracts';
+import type { InterviewDestinationLink } from './destination-links.server';
 import {
   listAllInterviewDestinationLinks,
   listDecryptedDestinationsByIds,
   listMaskedDestinations,
-  type InterviewDestinationLink,
+  type DecryptedDestination,
 } from './destinations.server';
 import { createArchiveTransport } from './transports/transport-factory';
 import type { ArchiveTransport } from './transports/transport.interface';

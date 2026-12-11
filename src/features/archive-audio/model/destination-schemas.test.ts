@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCHIVE_FIELD_LIMITS,
+  createDestinationSchema,
   destinationEditFormPipeline,
   destinationFormPipeline,
   telegramDiscoverPipeline,
@@ -77,5 +78,22 @@ describe('destination-schemas pipelines', () => {
       }).success,
     ).toBe(true);
     expect(updateDestinationSchema.safeParse({}).success).toBe(false);
+
+    expect(
+      createDestinationSchema.safeParse({
+        platform: 'discord_webhook',
+        name: 'Discord Scope Create',
+        webhookUrl: 'https://discord.com/api/webhooks/123456789/abcdefghijklmnopqrstuvwxyz012345',
+        interviewIds: ['11111111-1111-4111-8111-111111111111'],
+      }).success,
+    ).toBe(true);
+    expect(
+      createDestinationSchema.safeParse({
+        platform: 'discord_webhook',
+        name: 'Bad Scope',
+        webhookUrl: 'https://discord.com/api/webhooks/123456789/abcdefghijklmnopqrstuvwxyz012345',
+        interviewIds: ['not-a-uuid'],
+      }).success,
+    ).toBe(false);
   });
 });

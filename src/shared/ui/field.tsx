@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { createContext, useContext, useMemo, useState } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
@@ -69,19 +69,43 @@ const fieldVariants = cva(
   }
 )
 
+const FieldStateContext = createContext<{ focused: boolean; invalid: boolean }>({
+  focused: false,
+  invalid: false,
+})
+
 function Field({
   className,
   orientation = "vertical",
+  onFocusCapture,
+  onBlurCapture,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+}: React.ComponentProps<"div"> &
+  VariantProps<typeof fieldVariants> & { "data-invalid"?: boolean }) {
+  const [focused, setFocused] = useState(false)
+  const invalid = Boolean(props["data-invalid"])
+
   return (
-    <div
-      role="group"
-      data-slot="field"
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
+    <FieldStateContext.Provider value={{ focused, invalid }}>
+      <div
+        role="group"
+        data-slot="field"
+        data-orientation={orientation}
+        onFocusCapture={(e) => {
+          setFocused(true)
+          onFocusCapture?.(e)
+        }}
+        onBlurCapture={(e) => {
+          const nextTarget = e.relatedTarget as Node | null
+          if (!nextTarget || !e.currentTarget.contains(nextTarget)) {
+            setFocused(false)
+          }
+          onBlurCapture?.(e)
+        }}
+        className={cn(fieldVariants({ orientation }), className)}
+        {...props}
+      />
+    </FieldStateContext.Provider>
   )
 }
 
@@ -128,12 +152,23 @@ function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
+function FieldDescription({
+  className,
+  revealOnFocus = false,
+  ...props
+}: React.ComponentProps<"p"> & { revealOnFocus?: boolean }) {
+  const { focused, invalid } = useContext(FieldStateContext)
+
+  if (revealOnFocus && (!focused || invalid)) {
+    return null
+  }
+
   return (
     <p
       data-slot="field-description"
       className={cn(
         "text-left text-xs leading-4 font-normal tracking-[0.01em] text-muted-foreground group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1",
+        revealOnFocus && "animate-in fade-in-0 slide-in-from-top-0.5 duration-150",
         "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className
       )}
