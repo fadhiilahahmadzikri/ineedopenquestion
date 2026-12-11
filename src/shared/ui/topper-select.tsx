@@ -5,7 +5,7 @@ import { CheckIcon, ChevronDownIcon, SearchIcon, XIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from './badge';
 import { Button } from './button';
-import { GroupedList, GroupedListItem } from './grouped-list';
+import { GROUPED_ITEM_PADDING_CLASS, GroupedList, GroupedListItem } from './grouped-list';
 import { Input } from './input';
 import {
   Topper,
@@ -217,7 +217,7 @@ export function TopperSelectRow<TValue extends string>({
   const displayValue = valueLabel ?? selectedOption?.label ?? placeholder;
 
   return (
-    <GroupedListItem interactive className={cn('p-0', className)}>
+    <GroupedListItem flush interactive className={className}>
       <button
         id={id}
         type="button"
@@ -226,7 +226,10 @@ export function TopperSelectRow<TValue extends string>({
         aria-expanded={open}
         aria-label={`${title}: ${displayValue}`}
         onClick={() => setOpen(true)}
-        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 px-(--section-card-px,1rem) py-3.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50 sm:py-4"
+        className={cn(
+          'flex min-h-[4.25rem] w-full cursor-pointer items-center justify-between gap-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
+          GROUPED_ITEM_PADDING_CLASS,
+        )}
       >
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="block text-sm font-medium text-foreground">{title}</span>

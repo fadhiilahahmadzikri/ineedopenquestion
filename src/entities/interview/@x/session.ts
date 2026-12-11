@@ -1,1 +1,5 @@
-export { interviewSchema, type InterviewDefinition } from '../model/schema';
+export {
+  interviewSchema,
+  resolveSelfieConfig,
+  type InterviewDefinition,
+} from '../model/schema';

@@ -1,4 +1,48 @@
-export type ExportFormat = 'xlsx' | 'json' | 'zip';
+export type ExportFormat = 'xlsx' | 'json' | 'zip' | 'selfies_zip';
+
+export type SelfieConfigMode = 'disabled' | 'optional' | 'required';
+
+export type SparseSelfieReasonCode =
+  | 'missing_from_storage'
+  | 'disabled_by_config'
+  | 'skipped_optional'
+  | 'session_incomplete'
+  | 'not_captured';
+
+export interface DownloadedSelfieReportEntry {
+  sessionId: string;
+  interviewId: string;
+  interviewTitle: string;
+  interviewSlug: string;
+  respondentName: string | null;
+  archiveFile: string;
+  capturedAt: string | null;
+  sizeBytes: number;
+}
+
+export interface SparseSelfieReportEntry {
+  sessionId: string;
+  interviewId: string;
+  interviewTitle: string;
+  interviewSlug: string;
+  respondentName: string | null;
+  sessionStatus: string;
+  selfieMode: SelfieConfigMode | null;
+  reasonCode: SparseSelfieReasonCode;
+  reasonLabel: string;
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export interface SelfieSparseReport {
+  exportedAt: string;
+  totalSessions: number;
+  downloadedCount: number;
+  sparseCount: number;
+  breakdownByReason: Record<SparseSelfieReasonCode, number>;
+  downloadedFiles: DownloadedSelfieReportEntry[];
+  sparseSessions: SparseSelfieReportEntry[];
+}
 
 export interface ExportAnswerRecord {
   answerId: string;
@@ -37,6 +81,7 @@ export interface ExportSessionRecord {
   selfieDownloadUrl?: string | null;
   selfieFile?: string | null;
   selfieCapturedAt?: string | null;
+  selfieMode?: SelfieConfigMode;
   answers: ExportAnswerRecord[];
 }
 

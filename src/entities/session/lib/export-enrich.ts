@@ -1,3 +1,4 @@
+import { resolveSelfieConfig, type InterviewDefinition } from '@/entities/interview/@x/session';
 import { API_ROUTES } from '@/shared/config';
 import { formatPolarityLabel } from '@/shared/i18n';
 import { extensionForImageMime } from '@/shared/api';
@@ -13,6 +14,7 @@ export interface MinimalQuestionDef {
 }
 
 export interface MinimalInterviewDef {
+  settings?: InterviewDefinition['settings'];
   questions?: ReadonlyArray<MinimalQuestionDef>;
 }
 
@@ -179,6 +181,10 @@ export function hydrateExportSessions(
       attempts,
     );
     const hasSelfie = Boolean(session.selfiePath);
+    const maybeSettings = (session.definition as Partial<InterviewDefinition>)?.settings;
+    const selfieMode = maybeSettings
+      ? resolveSelfieConfig(session.definition as InterviewDefinition).mode
+      : undefined;
 
     return {
       sessionId: session.sessionId,
@@ -206,6 +212,7 @@ export function hydrateExportSessions(
         session.selfieCapturedAt instanceof Date
           ? session.selfieCapturedAt.toISOString()
           : (session.selfieCapturedAt ?? null),
+      ...(selfieMode ? { selfieMode } : {}),
       answers,
     };
   });

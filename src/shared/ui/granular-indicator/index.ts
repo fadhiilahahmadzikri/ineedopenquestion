@@ -9,6 +9,7 @@ export {
 export type {
   GranularPalette,
   GranularPaletteKey,
+  GranularReducedMotionPolicy,
   GranularShelterMode,
   GranularSize,
   GranularSurfaceTone,

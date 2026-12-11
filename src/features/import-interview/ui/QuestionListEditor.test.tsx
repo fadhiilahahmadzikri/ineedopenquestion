@@ -1,17 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { END_NODE_ID, type BuilderQuestion } from '../model/builder';
 import { QuestionListEditor } from './QuestionListEditor';
-
-const { bulkSrtSpy } = vi.hoisted(() => ({
-  bulkSrtSpy: vi.fn(),
-}));
-
-vi.mock('../api/interview.client', () => ({
-  generateQuestionAudioSrtClient: (...args: unknown[]) => bulkSrtSpy(...args),
-}));
 
 const SAMPLE_QUESTIONS: BuilderQuestion[] = [
   {
@@ -97,44 +89,27 @@ describe('QuestionListEditor', () => {
     expect(treeSpines.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('runs sequential bulk SRT generation for questions with audio URLs', async () => {
-    const user = userEvent.setup();
+  it('keeps toolbar focused on Select All with single-line subtitle and respects external bulkRunning lock', () => {
     const onChange = vi.fn();
-    bulkSrtSpy.mockResolvedValue({
-      srt: '1\n00:00:00,000 --> 00:00:02,000\nBagaimana pengalaman Anda saat mendaftar?',
-      cueCount: 1,
-      durationSec: 2,
-      savedToDb: false,
-      cacheKey: 'abcdef1234567890abcdef1234567890',
-    });
 
     render(
       <TooltipProvider>
         <QuestionListEditor
           questions={SAMPLE_QUESTIONS}
           defaultMaxAnswerSeconds={90}
+          bulkRunning
+          bulkStatusById={{ p1: 'processing' }}
           onChange={onChange}
         />
       </TooltipProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: /Buat SRT Massal \(1\)/i }));
-
-    await waitFor(() => {
-      expect(bulkSrtSpy).toHaveBeenCalledTimes(1);
-    });
     expect(
-      await screen.findByText('Selesai: 1 SRT audio berhasil dibuat berurutan.'),
+      screen.getByText('Ketuk baris untuk ubah, tahan untuk pilih massal, atau seret urutan.'),
     ).toBeInTheDocument();
-    expect(onChange).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'p1',
-          promptAudioSrt:
-            '1\n00:00:00,000 --> 00:00:02,000\nBagaimana pengalaman Anda saat mendaftar?',
-        }),
-      ]),
-    );
+    expect(screen.queryByRole('button', { name: /Buat (Ulang )?SRT/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pilih Semua' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Geser urutan pertanyaan 1' })).toBeDisabled();
   });
 
   it('toggles individual question via MoreVert menu and enters trailing checkbox mode on long-press for bulk disable', async () => {

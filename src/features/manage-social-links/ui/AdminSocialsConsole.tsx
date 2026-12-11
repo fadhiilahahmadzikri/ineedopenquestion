@@ -72,6 +72,7 @@ export function AdminSocialsConsole({
           setEditingItem(item);
           setDialogOpen(true);
         }}
+        onReorderOptimistic={setItems}
         onRefresh={refreshItems}
       />
 

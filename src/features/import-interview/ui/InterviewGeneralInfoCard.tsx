@@ -104,7 +104,7 @@ export function InterviewGeneralInfoCard({
             <Textarea
               id="iv-desc"
               rows={2}
-              placeholder="Jelaskan singkat tujuan wawancara ini..."
+              placeholder="Contoh: Penilaian singkat layanan pendaftaran rawat jalan"
               value={draft.description}
               aria-invalid={Boolean(descriptionError) || undefined}
               onChange={(e) => onUpdateDraft({ description: e.target.value })}
@@ -119,7 +119,7 @@ export function InterviewGeneralInfoCard({
               <InputGroupAddon className="bg-muted/60 pr-2 text-xs">/i/</InputGroupAddon>
               <InputGroupInput
                 id="iv-slug"
-                placeholder="survei-pengalaman-pengguna"
+                placeholder="Contoh: survei-pengalaman-pengguna"
                 value={draft.slug}
                 aria-invalid={Boolean(slugError) || undefined}
                 onChange={(e) => onSlugChange(sanitizeSlugTyping(e.target.value))}
@@ -150,7 +150,7 @@ export function InterviewGeneralInfoCard({
       <GroupedList>
         <TopperSelectRow
           title="Bahasa Utama"
-          description="Layar persetujuan, teks sistem, dan pengenalan suara."
+          description="Layar persetujuan, teks sistem, dan suara."
           drawerTitle="Bahasa Utama"
           drawerDescription="Pilih bahasa yang digunakan untuk teks sistem dan pengenalan suara."
           value={draft.locale}
@@ -222,7 +222,7 @@ export function InterviewGeneralInfoCard({
 
         <SettingToggleRow
           title="Tanyakan nama narasumber"
-          description="Minta nama panggilan atau lengkap di awal untuk identifikasi jawaban."
+          description="Minta nama responden di awal untuk identifikasi jawaban."
           checked={draft.collectRespondentName}
           ariaLabel="Tanyakan nama narasumber"
           onCheckedChange={(checked) => onUpdateDraft({ collectRespondentName: checked })}

@@ -1,12 +1,11 @@
 'use client';
 
-import { CheckSquareIcon, SearchIcon, SparklesIcon, SquareIcon, XIcon } from 'lucide-react';
+import { CheckSquareIcon, SearchIcon, XIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Facet } from '@/shared/ui/facet';
 import { GroupedSectionSlot } from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
-import { Spinner } from '@/shared/ui/spinner';
 import { BulkSelectionTopper } from '@/shared/ui/topper';
 
 export type QuestionFilterKind = 'all' | 'active' | 'disabled' | 'open' | 'binary';
@@ -22,12 +21,8 @@ const FILTER_OPTIONS: ReadonlyArray<{ value: QuestionFilterKind; label: string }
 interface QuestionListToolbarProps {
   searchQuery: string;
   typeFilter: QuestionFilterKind;
-  isFiltered: boolean;
   hasQuestions: boolean;
-  audioCount: number;
-  missingSrtCount: number;
   bulkRunning: boolean;
-  bulkProgress: { done: number; total: number } | null;
   selectionMode: boolean;
   selectedCount: number;
   allVisibleSelected: boolean;
@@ -36,8 +31,6 @@ interface QuestionListToolbarProps {
   onSearchChange: (next: string) => void;
   onFilterChange: (next: QuestionFilterKind) => void;
   onResetFilters: () => void;
-  onRunBulkSrt: () => void;
-  onCancelBulkSrt: () => void;
   onStartSelection: () => void;
   onToggleSelectAllVisible: () => void;
   onClearSelection: () => void;
@@ -48,10 +41,7 @@ export function QuestionListToolbar({
   searchQuery,
   typeFilter,
   hasQuestions,
-  audioCount,
-  missingSrtCount,
   bulkRunning,
-  bulkProgress,
   selectionMode,
   selectedCount,
   allVisibleSelected,
@@ -60,8 +50,6 @@ export function QuestionListToolbar({
   onSearchChange,
   onFilterChange,
   onResetFilters,
-  onRunBulkSrt,
-  onCancelBulkSrt,
   onStartSelection,
   onToggleSelectAllVisible,
   onClearSelection,
@@ -125,52 +113,21 @@ export function QuestionListToolbar({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {hasQuestions ? (
-            <Button
-              type="button"
-              variant={selectionMode ? 'secondary' : 'outline'}
-              size="default"
-              disabled={bulkRunning || selectionMode}
-              tabIndex={selectionMode ? -1 : undefined}
-              aria-hidden={selectionMode || undefined}
-              onClick={onStartSelection}
-              className={cn('h-10 max-md:h-11', selectionMode && 'pointer-events-none opacity-45')}
-            >
-              <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
-              Pilih Semua
-            </Button>
-          ) : null}
-
-          {audioCount > 0 ? (
-            bulkRunning ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="default"
-                onClick={onCancelBulkSrt}
-                className="h-10 max-md:h-11"
-              >
-                <Spinner className="size-3.5" />
-                <SquareIcon className="size-3" aria-hidden="true" />
-                Batalkan ({bulkProgress?.done ?? 0}/{bulkProgress?.total ?? 0})
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="default"
-                onClick={onRunBulkSrt}
-                className="h-10 max-md:h-11"
-              >
-                <SparklesIcon data-icon="inline-start" aria-hidden="true" />
-                {missingSrtCount > 0
-                  ? `Buat SRT Massal (${missingSrtCount})`
-                  : `Buat Ulang SRT (${audioCount})`}
-              </Button>
-            )
-          ) : null}
-        </div>
+        {hasQuestions ? (
+          <Button
+            type="button"
+            variant={selectionMode ? 'secondary' : 'outline'}
+            size="default"
+            disabled={bulkRunning || selectionMode}
+            tabIndex={selectionMode ? -1 : undefined}
+            aria-hidden={selectionMode || undefined}
+            onClick={onStartSelection}
+            className={cn('h-10 max-md:h-11', selectionMode && 'pointer-events-none opacity-45')}
+          >
+            <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
+            Pilih Semua
+          </Button>
+        ) : null}
       </div>
 
       <BulkSelectionTopper

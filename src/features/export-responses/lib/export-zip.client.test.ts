@@ -1,7 +1,7 @@
 import { unzipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExportSessionRecord } from '@/entities/session';
-import { buildClientExportZipBlob } from './export-zip.client';
+import { buildClientExportZipBlob, buildClientSelfiesZipBlob } from './export-zip.client';
 
 vi.mock('@/entities/session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/entities/session')>();
@@ -115,5 +115,107 @@ describe('buildClientExportZipBlob', () => {
     expect(new Uint8Array(unpacked['audio/survei-klinik/8d4fbd76/01-p1__a1111111.webm']!)).toEqual(
       audioBytes,
     );
+  });
+});
+
+describe('buildClientSelfiesZipBlob', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('packs only available selfie images in original format alongside TXT and JSON sparse reports', async () => {
+    const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const sessions: ExportSessionRecord[] = [
+      {
+        ...TEST_SESSIONS[0]!,
+        sessionId: 's1',
+        respondentName: 'Budi',
+        selfieMode: 'optional',
+        selfieFile: 'selfies/survei-klinik/s1.png',
+        selfieUrl: '/api/admin/sessions/s1/selfie',
+        selfieCapturedAt: '2026-12-07T08:03:00.000Z',
+        answers: [],
+      },
+      {
+        ...TEST_SESSIONS[0]!,
+        sessionId: 's2',
+        respondentName: 'Siti',
+        selfieMode: 'required',
+        selfieFile: 'selfies/survei-klinik/s2.webp',
+        selfieUrl: '/api/admin/sessions/s2/selfie',
+        answers: [],
+      },
+      {
+        ...TEST_SESSIONS[0]!,
+        sessionId: 's3',
+        respondentName: 'Andi',
+        selfieMode: 'optional',
+        selfieFile: null,
+        selfieUrl: null,
+        answers: [],
+      },
+    ];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes('/s1/selfie')) {
+          return new Response(pngBytes, { status: 200 });
+        }
+        return new Response(null, { status: 404 });
+      }),
+    );
+
+    const progress: number[] = [];
+    const result = await buildClientSelfiesZipBlob({
+      sessions,
+      onSelfieProgress: (p) => progress.push(p.completed),
+    });
+
+    expect(result.blob).not.toBeNull();
+    expect(result.totalSessions).toBe(3);
+    expect(result.downloadedCount).toBe(1);
+    expect(result.sparseCount).toBe(2);
+    expect(progress).toEqual([0, 1, 2]);
+
+    const archiveBuf = new Uint8Array(await result.blob!.arrayBuffer());
+    const unpacked = unzipSync(archiveBuf);
+    expect(Object.keys(unpacked)).toEqual(
+      expect.arrayContaining([
+        'selfies/survei-klinik/s1.png',
+        'laporan-foto-selfie.txt',
+        'laporan-foto-selfie.json',
+      ]),
+    );
+    expect(unpacked['jawaban-wawancara.xlsx']).toBeUndefined();
+    expect(new Uint8Array(unpacked['selfies/survei-klinik/s1.png']!)).toEqual(pngBytes);
+
+    const jsonReport = JSON.parse(
+      new TextDecoder().decode(unpacked['laporan-foto-selfie.json']!),
+    ) as { downloadedCount: number; sparseCount: number; breakdownByReason: Record<string, number> };
+    expect(jsonReport.downloadedCount).toBe(1);
+    expect(jsonReport.sparseCount).toBe(2);
+    expect(jsonReport.breakdownByReason.missing_from_storage).toBe(1);
+    expect(jsonReport.breakdownByReason.skipped_optional).toBe(1);
+  });
+
+  it('returns blob: null cleanly when zero sessions have downloadable selfies', async () => {
+    const sessions: ExportSessionRecord[] = [
+      {
+        ...TEST_SESSIONS[0]!,
+        sessionId: 's-empty',
+        selfieMode: 'disabled',
+        selfieFile: null,
+        selfieUrl: null,
+        answers: [],
+      },
+    ];
+
+    const result = await buildClientSelfiesZipBlob({ sessions });
+    expect(result.blob).toBeNull();
+    expect(result.downloadedCount).toBe(0);
+    expect(result.sparseCount).toBe(1);
+    expect(result.report.breakdownByReason.disabled_by_config).toBe(1);
   });
 });

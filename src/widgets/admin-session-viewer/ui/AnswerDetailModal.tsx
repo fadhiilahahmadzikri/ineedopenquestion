@@ -11,6 +11,7 @@ import {
 } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { CopyClipboardButton } from '@/shared/ui/copy-clipboard-button';
 import {
   Dialog,
   DialogContent,
@@ -59,6 +60,8 @@ export function AnswerDetailModal({
   if (!item) return null;
 
   const hasAudio = Boolean(item.audioStreamUrl);
+  const transcriptText = item.transcript?.trim() ?? '';
+  const hasTranscript = transcriptText.length > 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -85,11 +88,23 @@ export function AnswerDetailModal({
         </DialogHeader>
 
         <div className="space-y-4">
-          <GroupedSection title="Transkrip Jawaban">
+          <GroupedSection
+            title="Transkrip Jawaban"
+            action={
+              hasTranscript ? (
+                <CopyClipboardButton
+                  value={transcriptText}
+                  label="Salin transkrip jawaban"
+                  copiedLabel="Transkrip tersalin"
+                  className="md:-my-1.5"
+                />
+              ) : undefined
+            }
+          >
             <GroupedList>
               <GroupedListItem className="max-h-[42dvh] overflow-y-auto">
                 <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-                  {item.transcript && item.transcript.trim().length > 0 ? (
+                  {hasTranscript ? (
                     `“${item.transcript}”`
                   ) : item.transcriptStatus === 'pending' ? (
                     <span className="inline-flex items-center gap-2 text-muted-foreground">

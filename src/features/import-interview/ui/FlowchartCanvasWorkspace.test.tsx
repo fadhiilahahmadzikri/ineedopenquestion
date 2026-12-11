@@ -244,6 +244,15 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
 
   it('displays loading Spinner + card shimmer while initializing audio, inline node spectrum when playing, and binary branch announcer', async () => {
     vi.useFakeTimers();
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      media: '(prefers-reduced-motion: reduce)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }) as unknown as typeof window.matchMedia;
+
+    try {
 
     const createdAudios: Array<{
       paused: boolean;
@@ -332,6 +341,19 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     expect(audioSlot.querySelector('[data-slot="granular-shelter"]')).not.toBeNull();
     expect(baseElement.querySelector('[data-slot="flow-it-top-spectrum"]')).toBeNull();
 
+    const matrixDots = Array.from(
+      audioSlot.querySelectorAll('[data-slot="granular-matrix"] span'),
+    ) as HTMLSpanElement[];
+    expect(matrixDots.length).toBeGreaterThan(0);
+    const initialDotColors = matrixDots.map((dot) => dot.style.backgroundColor);
+
+    act(() => {
+      vi.advanceTimersByTime(650);
+    });
+
+    const animatedDotColors = matrixDots.map((dot) => dot.style.backgroundColor);
+    expect(animatedDotColors).not.toEqual(initialDotColors);
+
     // When audio starts playing: bottom slot morphs into bare white spectrum canvas & never shows redundant top text
     act(() => {
       createdAudios[0]!.currentTime = 0.25;
@@ -364,6 +386,9 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     expect(
       within(announcerRegion).getByText('Klik label cabang di kanvas untuk melanjutkan simulasi.'),
     ).toBeInTheDocument();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 
   it('supports Figma/Draw.io cursor toggle and batch-deletes selected question nodes with Ctrl+Z recovery', async () => {

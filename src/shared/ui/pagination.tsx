@@ -264,7 +264,7 @@ function DataTablePagination({
                 commitPageJump(e.currentTarget.value);
               }
             }}
-            className="h-7 w-12 rounded-md border border-input bg-card px-1.5 text-center text-xs font-medium text-foreground tabular-nums focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+            className="h-7 w-12 rounded-md border border-input bg-card px-1.5 text-center text-xs font-medium text-placeholder tabular-nums transition-colors focus:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
           />
           <span className="tabular-nums">/ {safeTotalPages}</span>
         </form>

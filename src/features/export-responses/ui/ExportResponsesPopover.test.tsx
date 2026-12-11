@@ -76,6 +76,7 @@ describe('ExportResponsesPopover', () => {
     expect(screen.getByRole('button', { name: 'Excel (.xlsx)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'JSON (.json)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ZIP + Audio (.zip)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Foto Selfie (.zip)' })).toBeInTheDocument();
     expect(screen.queryByText(/Struktur lengkap/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Siap dibuka di Excel/i)).not.toBeInTheDocument();
 
@@ -91,6 +92,105 @@ describe('ExportResponsesPopover', () => {
     await waitFor(() => {
       expect(screen.getByText('Ekspor apa-aja')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Unduh' })).toBeInTheDocument();
+    });
+  });
+
+  it('downloads bulk selfie ZIP with sparse summary note and aborts cleanly when zero selfies exist', async () => {
+    const pngBytes = new Uint8Array([137, 80, 78, 71]);
+    let returnZeroSelfies = false;
+
+    const fetchSpy = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/selfie')) {
+        return new Response(pngBytes, { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          page: 1,
+          pageSize: 50,
+          totalSessions: returnZeroSelfies ? 1 : 2,
+          totalPages: 1,
+          hasNextPage: false,
+          sessions: returnZeroSelfies
+            ? [
+                {
+                  sessionId: 'sess-no-photo',
+                  interviewId: '11111111-1111-4111-8111-111111111111',
+                  interviewTitle: 'Survei Klinik',
+                  interviewSlug: 'apa-aja',
+                  respondentName: 'Citra',
+                  status: 'completed',
+                  startedAt: '2026-12-07T08:00:00.000Z',
+                  completedAt: null,
+                  selfieMode: 'disabled',
+                  selfieFile: null,
+                  selfieUrl: null,
+                  answers: [],
+                },
+              ]
+            : [
+                {
+                  sessionId: 'sess-photo-1',
+                  interviewId: '11111111-1111-4111-8111-111111111111',
+                  interviewTitle: 'Survei Klinik',
+                  interviewSlug: 'apa-aja',
+                  respondentName: 'Budi',
+                  status: 'completed',
+                  startedAt: '2026-12-07T08:00:00.000Z',
+                  completedAt: null,
+                  selfieMode: 'optional',
+                  selfieFile: 'selfies/apa-aja/sess-photo-1.png',
+                  selfieUrl: '/api/admin/sessions/sess-photo-1/selfie',
+                  answers: [],
+                },
+                {
+                  sessionId: 'sess-no-photo',
+                  interviewId: '11111111-1111-4111-8111-111111111111',
+                  interviewTitle: 'Survei Klinik',
+                  interviewSlug: 'apa-aja',
+                  respondentName: 'Siti',
+                  status: 'completed',
+                  startedAt: '2026-12-07T08:02:00.000Z',
+                  completedAt: null,
+                  selfieMode: 'optional',
+                  selfieFile: null,
+                  selfieUrl: null,
+                  answers: [],
+                },
+              ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <ExportJobsProvider>
+          <ExportResponsesPopover
+            interviewId="11111111-1111-4111-8111-111111111111"
+            interviewSlug="apa-aja"
+          />
+          <ExportJobsTray />
+        </ExportJobsProvider>
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Unduh data jawaban' }));
+    await user.click(screen.getByRole('button', { name: 'Foto Selfie (.zip)' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Foto Selfie apa-aja')).toBeInTheDocument();
+      expect(screen.getByText(/1\/2 foto \(1 tanpa foto\)/i)).toBeInTheDocument();
+    });
+
+    returnZeroSelfies = true;
+    await user.click(screen.getByRole('button', { name: 'Unduh data jawaban' }));
+    await user.click(screen.getByRole('button', { name: 'Foto Selfie (.zip)' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Tidak ada foto selfie tersedia dari 1 sesi.')).toBeInTheDocument();
     });
   });
 });

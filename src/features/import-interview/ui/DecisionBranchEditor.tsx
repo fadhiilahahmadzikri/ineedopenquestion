@@ -110,6 +110,7 @@ export function DecisionBranchEditor({
             <Input
               id={`pos-label-${question.id}`}
               value={question.positiveLabel}
+              placeholder="Contoh: Ya / Setuju"
               aria-invalid={Boolean(posLabelError) || undefined}
               onChange={(e) => onPatch({ positiveLabel: e.target.value })}
               onBlur={() => {
@@ -149,6 +150,7 @@ export function DecisionBranchEditor({
             <Input
               id={`neg-label-${question.id}`}
               value={question.negativeLabel}
+              placeholder="Contoh: Tidak / Kurang setuju"
               aria-invalid={Boolean(negLabelError) || undefined}
               onChange={(e) => onPatch({ negativeLabel: e.target.value })}
               onBlur={() => {

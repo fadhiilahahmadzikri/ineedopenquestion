@@ -247,24 +247,26 @@ export function BulkSelectionTopper({
             <TopperTitle className="text-sm font-semibold tabular-nums text-foreground">
               {summaryLabel}
             </TopperTitle>
+          </div>
 
+          <div
+            data-slot="bulk-selection-actions"
+            className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end"
+          >
+            {children}
             {onToggleSelectAll ? (
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="default"
                 disabled={disabled}
                 onClick={onToggleSelectAll}
-                className="h-9 max-md:h-10"
+                className="h-10 w-full max-md:h-11 sm:w-auto"
               >
                 <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
                 {allSelected ? clearAllLabel : selectAllLabel}
               </Button>
             ) : null}
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
-            {children}
             <Button
               type="button"
               variant="ghost"

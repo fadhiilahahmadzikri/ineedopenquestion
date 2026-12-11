@@ -12,6 +12,7 @@ import { InterviewStepperTabs } from './InterviewStepperTabs';
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
+const bulkSrtMock = vi.fn();
 const publishMock = vi.fn(async () => ({
   interviewId: '00000000-0000-4000-8000-000000000111',
   slug: 'survei-uji',
@@ -25,6 +26,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../api/interview.client', () => ({
   publishInterviewClient: (...args: unknown[]) => publishMock(...(args as [])),
   deleteInterviewClient: vi.fn(async () => {}),
+  generateQuestionAudioSrtClient: (...args: unknown[]) => bulkSrtMock(...(args as [])),
   fetchInterviewDefinitionClient: vi.fn(async (id: string) => ({
     interviewId: id,
     slug: 'survei-uji',
@@ -575,6 +577,61 @@ p_ai --> [*]
     expect(telegramLogo?.querySelector('img')).toHaveAttribute('src', '/brands/telegram.svg');
     expect(driveLogo?.querySelector('img')).toHaveAttribute('src', '/brands/gdrive.svg');
     expect(genericLogo?.querySelector('svg')).not.toBeNull();
+  });
+
+  it('hosts Buat SRT Massal inside Editor Visual & Massal sidebar and runs sequential audio transcription', async () => {
+    const user = userEvent.setup();
+    const initial = buildStarterJsonTemplate();
+    initial.questions = initial.questions.map((q, idx) =>
+      idx === 0 && q.type !== 'end'
+        ? {
+            ...q,
+            promptAudioUrl: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view',
+            promptAudioSrt: '',
+          }
+        : q,
+    );
+
+    bulkSrtMock.mockResolvedValue({
+      srt: '1\n00:00:00,000 --> 00:00:02,000\nPertanyaan audio pertama',
+      cueCount: 1,
+      durationSec: 2,
+      savedToDb: false,
+      cacheKey: 'abcdef1234567890abcdef1234567890',
+    });
+
+    render(
+      <TooltipProvider>
+        <InterviewFlowchartCoordinator>
+          <InterviewBuilderForm
+            interviewId="00000000-0000-4000-8000-000000000111"
+            initialDefinition={initial}
+            availableDestinations={[]}
+          />
+        </InterviewFlowchartCoordinator>
+      </TooltipProvider>,
+    );
+
+    const sidebarAside = screen.getByText('Editor Visual & Massal').closest('aside');
+    expect(sidebarAside).not.toBeNull();
+    const srtBtn = within(sidebarAside as HTMLElement).getByRole('button', {
+      name: /Buat SRT Massal \(1\)/i,
+    });
+    expect(srtBtn).toBeEnabled();
+
+    await user.click(srtBtn);
+
+    await waitFor(() => {
+      expect(bulkSrtMock).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      await screen.findByText('Selesai: 1 SRT audio berhasil dibuat berurutan.'),
+    ).toBeInTheDocument();
+    expect(
+      within(sidebarAside as HTMLElement).getByRole('button', {
+        name: /Buat Ulang SRT \(1\)/i,
+      }),
+    ).toBeEnabled();
   });
 });
 

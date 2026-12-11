@@ -426,7 +426,7 @@ export function TenantsManagementConsole({
               value={suspendReason}
               maxLength={300}
               onChange={(e) => setSuspendReason(e.target.value)}
-              placeholder="Mis. Pelanggaran kebijakan atau langganan nonaktif"
+              placeholder="Contoh: Pelanggaran kebijakan atau langganan nonaktif"
             />
           </div>
           <DialogFooter>

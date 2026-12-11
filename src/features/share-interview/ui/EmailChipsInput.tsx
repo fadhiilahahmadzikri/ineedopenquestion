@@ -29,7 +29,7 @@ export function EmailChipsInput({
   onRemoveChip,
   onRemoveLastChip,
   onEnterSubmit,
-  placeholder = 'Ketik email lalu spasi...',
+  placeholder = 'Contoh: nama@klinik.id (spasi untuk tambah)',
   disabled = false,
   ariaLabel = 'Daftar email penerima undangan',
 }: EmailChipsInputProps) {
@@ -145,7 +145,7 @@ export function EmailChipsInput({
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         onBlur={handleBlur}
-        className="h-6 min-w-36 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        className="h-6 min-w-36 flex-1 bg-transparent text-sm text-placeholder outline-none placeholder:text-placeholder focus:text-foreground"
       />
     </div>
   );

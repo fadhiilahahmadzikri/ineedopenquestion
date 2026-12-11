@@ -282,6 +282,9 @@ export const EXPORT_CONFIG = {
   JSON_FILENAME: 'jawaban-wawancara.json',
   SQL_FILENAME: 'jawaban-wawancara.sql',
   MISSING_AUDIO_REPORT_FILENAME: 'audio-tidak-tersedia.txt',
+  SELFIE_ZIP_FILENAME_PREFIX: 'foto-selfie',
+  SELFIE_REPORT_TXT_FILENAME: 'laporan-foto-selfie.txt',
+  SELFIE_REPORT_JSON_FILENAME: 'laporan-foto-selfie.json',
 } as const;
 
 export const RATE_LIMIT_WINDOWS = {

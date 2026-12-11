@@ -8,7 +8,6 @@ import {
   MoreVerticalIcon,
   PencilIcon,
   SaveIcon,
-  Share2Icon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
 import type { InterviewVisibility } from '@/shared/config';
@@ -130,17 +129,7 @@ export function InterviewBuilderMobileSnackBar({
       <SnackBarDivider />
 
       {isEditingExisting ? (
-        onOpenShare ? (
-          <SnackBarAction
-            variant="primary"
-            fill
-            onClick={onOpenShare}
-            aria-label="Bagikan wawancara"
-          >
-            <Share2Icon aria-hidden="true" />
-            <span>Bagikan</span>
-          </SnackBarAction>
-        ) : onOpenPublishDrawer ? (
+        onOpenPublishDrawer ? (
           <SnackBarAction
             variant="primary"
             fill

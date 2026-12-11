@@ -114,7 +114,7 @@ function AddDestinationDialogBody({
               <GroupedSection title="Layanan Tujuan">
                 <GroupedList>
                   {DESTINATION_PLATFORM_OPTIONS.map((option) => (
-                    <GroupedListItem key={option.id} interactive className="p-0 sm:p-0">
+                    <GroupedListItem key={option.id} flush interactive>
                       <button
                         type="button"
                         onClick={() => form.selectPlatform(option.id)}

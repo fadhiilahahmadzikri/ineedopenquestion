@@ -462,3 +462,100 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ── Agnostic hold-to-action anticipation & chromatic wave coordination ──── */
+.hold-distortion-target {
+  transform-origin: var(--hold-origin-x, 50%) var(--hold-origin-y, 50%);
+  transition: transform 210ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+.hold-distortion-target:not(tr)[data-hold-state='holding'] {
+  transition: none;
+  transform: translate3d(var(--hold-pull-x, 0px), var(--hold-pull-y, 0px), 0)
+    scale(calc(1 - var(--hold-progress, 0) * 0.008));
+}
+
+.hold-distortion-target:not(tr)[data-hold-state='triggered'] {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(var(--hold-pull-x, 0px), var(--hold-pull-y, 0px), 0)
+    scale(calc(1 + sin(var(--hold-wave, 0) * 3.1415926) * 0.006));
+}
+
+tr.hold-distortion-target[data-hold-state='holding'] > td {
+  background-color: var(--surface-row-hover);
+}
+
+.hold-distortion-target [data-hold-impact='shelter'] {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease;
+}
+
+.hold-distortion-target[data-hold-state='holding'] [data-hold-impact='shelter'] {
+  transition: none;
+  transform: translate3d(
+      calc(var(--hold-pull-x, 0px) * 0.85),
+      calc(var(--hold-pull-y, 0px) * 0.85),
+      0
+    )
+    scale(calc(1 - var(--hold-progress, 0) * 0.055));
+}
+
+.hold-distortion-target[data-hold-state='triggered'] [data-hold-impact='shelter'] {
+  transition: none;
+  transform: scale(calc(1 + sin(var(--hold-wave, 0) * 3.1415926) * 0.075));
+  filter: brightness(calc(1 + (1 - var(--hold-wave, 0)) * 0.14));
+}
+
+.hold-distortion-target [data-hold-impact='content'] {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hold-distortion-target[data-hold-state='holding'] [data-hold-impact='content'] {
+  transition: none;
+  transform: translate3d(
+    calc(var(--hold-pull-x, 0px) * 0.6),
+    calc(var(--hold-pull-y, 0px) * 0.6),
+    0
+  );
+}
+
+.hold-distortion-target [data-hold-impact='badge'] {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+}
+
+.hold-distortion-target[data-hold-state='holding'] [data-hold-impact='badge'] {
+  transition: none;
+  transform: translate3d(
+    calc(var(--hold-pull-x, 0px) * 0.45),
+    calc(var(--hold-pull-y, 0px) * 0.45),
+    0
+  );
+}
+
+.hold-distortion-target[data-hold-state='triggered'] [data-hold-impact='badge'] {
+  filter: brightness(calc(1 + (1 - var(--hold-wave, 0)) * 0.18));
+}
+
+.hold-distortion-target[data-hold-state='triggered'] [data-hold-impact='spine'] {
+  background-color: var(--foreground);
+  opacity: calc(0.25 + (1 - var(--hold-wave, 0)) * 0.45);
+}
+
+.hold-distortion-css-ring[data-hold-state='holding'] {
+  background: radial-gradient(
+    circle at var(--hold-origin-x, 50%) var(--hold-origin-y, 50%),
+    oklch(0.84 0.08 240 / calc(var(--hold-progress, 0) * 0.22)) 0%,
+    transparent calc(16% + var(--hold-progress, 0) * 18%)
+  );
+}
+
+.hold-distortion-css-ring[data-hold-state='triggered'] {
+  background: radial-gradient(
+    circle at var(--hold-origin-x, 50%) var(--hold-origin-y, 50%),
+    transparent calc(var(--hold-wave, 0) * 78%),
+    oklch(0.88 0.09 225 / calc((1 - var(--hold-wave, 0)) * 0.32))
+      calc(var(--hold-wave, 0) * 84% + 2%),
+    oklch(0.76 0.11 265 / calc((1 - var(--hold-wave, 0)) * 0.24))
+      calc(var(--hold-wave, 0) * 88% + 4%),
+    transparent calc(var(--hold-wave, 0) * 94% + 8%)
+  );
+}

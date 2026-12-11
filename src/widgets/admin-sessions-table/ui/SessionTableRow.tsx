@@ -1,8 +1,9 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useLongPress } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
+import { useOptionalHoldDistortionStage } from '@/shared/ui/hold-distortion';
 import { TableRow } from '@/shared/ui/table';
 
 interface SessionTableRowProps {
@@ -24,13 +25,19 @@ export function SessionTableRow({
   onToggleSelect,
   children,
 }: SessionTableRowProps) {
+  const rowRef = useRef<HTMLTableRowElement | null>(null);
+  const stageBridge = useOptionalHoldDistortionStage();
   const longPress = useLongPress({
     disabled: selectionMode || !longPressEnabled,
+    targetRef: rowRef,
+    sourceId: sessionId,
+    stageBridge,
     onLongPress: () => onEnterSelectionMode?.(sessionId),
   });
 
   return (
     <TableRow
+      ref={rowRef}
       data-selected={isSelected || undefined}
       onPointerDown={longPress.onPointerDown}
       onPointerMove={longPress.onPointerMove}
@@ -49,6 +56,7 @@ export function SessionTableRow({
         }
       }}
       className={cn(
+        'hold-distortion-target',
         longPressEnabled && !selectionMode && 'select-none',
         selectionMode && 'cursor-pointer select-none',
         isSelected && 'bg-primary/[0.06]',

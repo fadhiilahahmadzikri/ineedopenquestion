@@ -1,16 +1,15 @@
 import { notFound, redirect } from 'next/navigation';
-import { CalendarClockIcon } from 'lucide-react';
 import { resolveSelfieConfig } from '@/entities/interview';
-import { LiveSessionStatusBadge } from '@/entities/session';
 import { requireAdminServer } from '@/features/admin-auth/server';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
+import { resolveClerkUserProfileBestEffort } from '@/shared/auth/server';
 import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
-import { Badge } from '@/shared/ui/badge';
 import { KpiRadialTile } from '@/shared/ui/kpi-radial-tile';
 import { ExpandableTopperTitle } from '@/shared/ui/topper';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { SessionDetailBrowserShell } from './SessionDetailBrowserShell';
+import { SessionRespondentKernelCard } from './SessionRespondentKernelCard';
 
 export async function AdminSessionDetailPage({
   params,
@@ -37,21 +36,19 @@ export async function AdminSessionDetailPage({
   if (!payload) notFound();
 
   const { session, totalCount, items, branchSummary } = payload;
+  const clerkProfile = await resolveClerkUserProfileBestEffort(session.respondentClerkUserId);
 
-  const respondentName =
+  const metadataRespondentName =
     typeof session.metadata?.respondentName === 'string' && session.metadata.respondentName.trim()
       ? session.metadata.respondentName.trim()
       : null;
+  const respondentName = metadataRespondentName ?? clerkProfile?.fullName ?? null;
 
-  const isBranchAdjusted =
+  const targetAnswerCount =
     branchSummary.isBranchCompleted &&
-    branchSummary.branchQuestionCount < branchSummary.totalBankQuestions;
-  const targetAnswerCount = isBranchAdjusted
-    ? branchSummary.branchQuestionCount
-    : branchSummary.totalBankQuestions;
-  const branchNote = isBranchAdjusted
-    ? `Jalur cabang selesai · bank ${branchSummary.totalBankQuestions} soal`
-    : null;
+    branchSummary.branchQuestionCount < branchSummary.totalBankQuestions
+      ? branchSummary.branchQuestionCount
+      : branchSummary.totalBankQuestions;
   const startedDateLabel = new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
@@ -72,7 +69,7 @@ export async function AdminSessionDetailPage({
       : resolveSelfieConfig(session.definition).ratioValue;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-0">
       <AdminBreadcrumbOverride
         items={[
           { label: 'Jawaban Masuk', href: PAGE_ROUTES.ADMIN_SESSIONS },
@@ -84,59 +81,66 @@ export async function AdminSessionDetailPage({
         ]}
       />
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <ExpandableTopperTitle
-              title={session.definition.title}
-              subtitle={respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
-              className="min-w-0 max-w-full text-xl font-semibold tracking-tight"
-            />
-            <div className="flex flex-wrap items-center gap-1.5">
-              <LiveSessionStatusBadge status={session.status} presenceKey={session.presenceKey} />
-              <Badge variant="squircleNeutral" className="tabular-nums">
-                <CalendarClockIcon aria-hidden="true" />
-                {startedDateLabel} · {startedTimeLabel}
-              </Badge>
-            </div>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {respondentName ? `Narasumber: ${respondentName}` : 'Narasumber anonim'}
-          </p>
+      <div className="sticky top-0 z-30 -mx-4 bg-background px-4 md:-mx-6 md:px-6">
+        <div className="flex h-14 items-center justify-between gap-3">
+          <ExpandableTopperTitle
+            title={session.definition.title}
+            subtitle={`/i/${session.interviewSlug}`}
+            className="flex-1 text-xl font-semibold tracking-tight"
+          />
         </div>
-
-        <KpiRadialTile
-          label="Progres Jawaban"
-          completed={branchSummary.answeredCount}
-          total={targetAnswerCount}
-          unitLabel="jawaban"
-          detailNote={branchNote}
-          tone={
-            targetAnswerCount > 0 && branchSummary.answeredCount >= targetAnswerCount
-              ? 'success'
-              : 'neutral'
-          }
-          className="w-full lg:w-auto lg:min-w-64 lg:shrink-0"
-        />
       </div>
 
-      <SessionDetailBrowserShell
-        sessionId={session.id}
-        interviewSlug={session.interviewSlug}
-        respondentName={respondentName}
-        initialQuery={initialQuery}
-        initialData={{ totalCount, items }}
-        selfie={
-          session.selfiePath
-            ? {
-                selfieUrl: API_ROUTES.ADMIN_SESSION_SELFIE(session.id),
-                downloadUrl: API_ROUTES.ADMIN_SESSION_SELFIE(session.id, true),
-                alt: respondentName ? `Selfie ${respondentName}` : 'Selfie narasumber',
-                aspectRatio: selfieAspectRatio,
-              }
-            : undefined
-        }
-      />
+      <div className="grid grid-cols-1 gap-6 pt-3 lg:grid-cols-[minmax(0,1fr)_304px]">
+        <aside className="order-1 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:order-2 lg:flex lg:flex-col">
+          <KpiRadialTile
+            label="Progres Jawaban"
+            completed={branchSummary.answeredCount}
+            total={targetAnswerCount}
+            unitLabel="jawaban"
+            tone={
+              targetAnswerCount > 0 && branchSummary.answeredCount >= targetAnswerCount
+                ? 'success'
+                : 'neutral'
+            }
+            className="w-full"
+          />
+
+          <div
+            data-slot="session-respondent-sticky-kernel"
+            className="lg:sticky lg:top-14 lg:z-20"
+          >
+            <SessionRespondentKernelCard
+              respondentName={respondentName}
+              respondentAvatarUrl={clerkProfile?.imageUrl ?? null}
+              status={session.status}
+              presenceKey={session.presenceKey}
+              startedDateLabel={startedDateLabel}
+              startedTimeLabel={startedTimeLabel}
+            />
+          </div>
+        </aside>
+
+        <div className="order-2 min-w-0 lg:order-1">
+          <SessionDetailBrowserShell
+            sessionId={session.id}
+            interviewSlug={session.interviewSlug}
+            respondentName={respondentName}
+            initialQuery={initialQuery}
+            initialData={{ totalCount, items }}
+            selfie={
+              session.selfiePath
+                ? {
+                    selfieUrl: API_ROUTES.ADMIN_SESSION_SELFIE(session.id),
+                    downloadUrl: API_ROUTES.ADMIN_SESSION_SELFIE(session.id, true),
+                    alt: respondentName ? `Selfie ${respondentName}` : 'Selfie narasumber',
+                    aspectRatio: selfieAspectRatio,
+                  }
+                : undefined
+            }
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -74,7 +74,7 @@ export function JsonManualPasteDialog({
             aria-invalid={Boolean(validation.getError('jsonText')) || undefined}
             onChange={(e) => onChange(e.target.value)}
             onBlur={() => validation.touch('jsonText')}
-            placeholder='{"schemaVersion": 1, ...} atau @startuml ... @enduml'
+            placeholder='Contoh: {"schemaVersion": 1, ...} atau @startuml ... @enduml'
             className="font-mono text-xs"
           />
           <FieldError

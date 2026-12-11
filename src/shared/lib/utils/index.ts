@@ -44,6 +44,17 @@ export function formatBytes(bytes: number): string {
   return `${scaled >= 10 || exp === 0 ? scaled.toFixed(0) : scaled.toFixed(2)} ${units[exp]}`;
 }
 
+/**
+ * Ensures unfilled sample placeholders carry an explicit "Contoh:" prefix
+ * so users distinguish empty example hints from calm unfocused filled values.
+ */
+export function formatExamplePlaceholder(sample: string): string {
+  const trimmed = sample.trim();
+  if (!trimmed) return '';
+  if (/^contoh\s*:/i.test(trimmed)) return trimmed;
+  return `Contoh: ${trimmed}`;
+}
+
 export {
   compressFilesToZipBlob,
   triggerBlobDownload,

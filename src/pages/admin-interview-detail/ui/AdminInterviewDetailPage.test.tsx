@@ -142,16 +142,17 @@ describe('AdminInterviewDetailPage', () => {
     expect(sidebarAside).not.toBeNull();
     expect(sidebarColumn).not.toBeNull();
 
-    const shareButton = screen.getByRole('button', { name: /Bagikan/i });
+    expect(screen.queryByRole('button', { name: /^Bagikan/i })).not.toBeInTheDocument();
     const actionsButton = screen.getByRole('button', { name: /Menu aksi wawancara/i });
     const stickySidebar = document.querySelector('[data-slot="builder-sticky-sidebar"]');
+    const pageOuter = screen.getByText('Survei Pengalaman Pasien').closest('.mx-auto.flex');
+    expect(pageOuter).toHaveClass('gap-0');
     expect(stickySidebar).not.toBeNull();
     expect(stickySidebar?.className).toContain('lg:sticky');
     expect(stickySidebar?.className).toContain('lg:z-20');
     expect(stickySidebar?.className).toContain('top-14');
-    expect(shareButton.className).toContain('flex-1');
-    expect(sidebarColumn).toContainElement(shareButton);
+    expect(stickySidebar?.className).not.toContain('before:-top-2');
     expect(sidebarColumn).toContainElement(actionsButton);
-    expect(sidebarAside).not.toContainElement(shareButton);
+    expect(sidebarAside).not.toContainElement(actionsButton);
   });
 });

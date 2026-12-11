@@ -47,7 +47,8 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     deleteSpy.mockResolvedValue({ id: INITIAL_ITEM.id });
   });
 
-  afterEach(() => {
+    afterEach(() => {
+    vi.restoreAllMocks();
     Object.defineProperty(window, 'innerWidth', {
       writable: true,
       configurable: true,
@@ -66,6 +67,8 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     expect(screen.getByText('Instagram Resmi')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="grouped-section"]')).not.toBeNull();
     expect(container.querySelector('.font-mono')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Naikkan urutan|Turunkan urutan/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Geser urutan Instagram Resmi' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Tambah Sosmed' }));
     await user.click(await screen.findByRole('button', { name: 'GitHub' }));
@@ -82,7 +85,10 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
       });
     });
 
-    await user.click(screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' }));
+    const moreTrigger = screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' });
+    expect(moreTrigger.className).toContain('hover:bg-muted');
+    expect(moreTrigger.className).not.toContain('var(--btn-outline-bg)');
+    await user.click(moreTrigger);
     await user.click(await screen.findByRole('menuitem', { name: 'Hapus permanen' }));
     expect(
       await screen.findByRole('heading', { name: /Hapus tautan "Instagram Resmi"\?/i }),
@@ -94,7 +100,7 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     });
   });
 
-  it('disables row controls and displays a spinner while move request is pending', async () => {
+  it('reorders via drag handle, disables row controls and displays a spinner while reorder request is pending', async () => {
     const user = userEvent.setup();
     const resolvers: Array<(val: SocialLinkRecord) => void> = [];
     updateSpy.mockImplementation(
@@ -120,11 +126,36 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
       </TooltipProvider>,
     );
 
-    const moveDownBtn = screen.getByRole('button', { name: 'Turunkan urutan Instagram Resmi' });
-    await user.click(moveDownBtn);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const text = this.textContent ?? '';
+      const isSecond = text.includes('GitHub Komunitas') && !text.includes('Instagram Resmi');
+      const top = isSecond ? 64 : 0;
+      return {
+        x: 0,
+        y: top,
+        width: 400,
+        height: 64,
+        top,
+        right: 400,
+        bottom: top + 64,
+        left: 0,
+        toJSON: () => ({}),
+      } as DOMRect;
+    });
 
-    expect(moveDownBtn).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Naikkan urutan GitHub Komunitas' })).toBeDisabled();
+    const dragHandle = screen.getByRole('button', { name: 'Geser urutan Instagram Resmi' });
+    dragHandle.focus();
+    await user.keyboard(' {ArrowDown} ');
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(secondItem.id, { sortOrder: 0 });
+      expect(updateSpy).toHaveBeenCalledWith(INITIAL_ITEM.id, { sortOrder: 1 });
+    });
+
+    expect(screen.getByRole('button', { name: 'Geser urutan Instagram Resmi' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Geser urutan GitHub Komunitas' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' })).toBeDisabled();
     expect(container.querySelector('[role="status"]')).not.toBeNull();
 
@@ -132,16 +163,12 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
       resolve(INITIAL_ITEM);
     }
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Turunkan urutan GitHub Komunitas' }),
-      ).not.toBeDisabled();
-      expect(
-        screen.getByRole('button', { name: 'Naikkan urutan Instagram Resmi' }),
-      ).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Geser urutan GitHub Komunitas' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Geser urutan Instagram Resmi' })).not.toBeDisabled();
     });
   });
 
-  it('moves Naikkan/Turunkan into row MoreVert and Add button into mobile SnackBar at 390px', async () => {
+  it('uses borderless SVG-only drag handle and MoreVert menu and moves Add button into mobile SnackBar at 390px', async () => {
     Object.defineProperty(window, 'innerWidth', {
       writable: true,
       configurable: true,
@@ -167,15 +194,17 @@ describe('AdminSocialsConsole CRUD and template flow', () => {
     const snackBar = screen.getByRole('toolbar', { name: 'Tindakan tautan sosial media' });
     expect(within(snackBar).getByRole('button', { name: 'Tambah Sosmed' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' }));
-    const moveUpItem = await screen.findByRole('menuitem', { name: 'Naikkan urutan' });
-    expect(moveUpItem).toHaveAttribute('aria-disabled', 'true');
-    const moveDownItem = screen.getByRole('menuitem', { name: 'Turunkan urutan' });
-    expect(moveDownItem).not.toHaveAttribute('aria-disabled', 'true');
+    const dragHandle = screen.getByRole('button', { name: 'Geser urutan Instagram Resmi' });
+    expect(dragHandle).toHaveClass('touch-none', 'max-md:size-11');
 
-    await user.click(moveDownItem);
-    await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledTimes(2);
-    });
+    const moreTrigger = screen.getByRole('button', { name: 'Menu tautan Instagram Resmi' });
+    expect(moreTrigger).toHaveClass('max-md:size-11');
+    expect(moreTrigger.className).not.toContain('var(--btn-outline-bg)');
+
+    await user.click(moreTrigger);
+    expect(await screen.findByRole('menuitem', { name: 'Ubah tautan' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Buka tautan' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Hapus permanen' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Naikkan urutan|Turunkan urutan/i })).not.toBeInTheDocument();
   });
 });

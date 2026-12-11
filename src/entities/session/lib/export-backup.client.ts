@@ -9,15 +9,26 @@ import {
 } from '@/shared/lib/utils';
 import { fetchExportSessionsPageClient } from '../api/export-sessions.client';
 import { buildStructuredExportSql } from './export-sql';
-import type { ExportAnswerRecord, ExportSessionRecord } from './export-types';
+import type {
+  ExportAnswerRecord,
+  ExportSessionRecord,
+  SelfieSparseReport,
+} from './export-types';
 import { buildStructuredExportJson } from './export-workbook';
 import { buildExportExcelBlob } from './export-xlsx';
+import {
+  buildSelfieSparseReport,
+  formatSelfieSparseReportText,
+} from './selfie-archive-report';
 
-export interface ZipAudioTask {
+interface ArchiveAssetTask {
   sessionId: string;
-  answer: ExportAnswerRecord;
   archivePath: string;
   streamUrl: string;
+}
+
+export interface ZipAudioTask extends ArchiveAssetTask {
+  answer: ExportAnswerRecord;
 }
 
 export interface BuildClientZipResult {
@@ -25,6 +36,15 @@ export interface BuildClientZipResult {
   downloadedAudioCount: number;
   missingAudioPaths: string[];
   totalBytes: number;
+}
+
+export interface BuildSelfiesZipResult {
+  blob: Blob | null;
+  totalSessions: number;
+  downloadedCount: number;
+  sparseCount: number;
+  totalBytes: number;
+  report: SelfieSparseReport;
 }
 
 function collectAudioTasks(sessions: ReadonlyArray<ExportSessionRecord>): ZipAudioTask[] {
@@ -44,19 +64,84 @@ function collectAudioTasks(sessions: ReadonlyArray<ExportSessionRecord>): ZipAud
   return tasks;
 }
 
-function collectSelfieTasks(
-  sessions: ReadonlyArray<ExportSessionRecord>,
-): Array<{ archivePath: string; streamUrl: string }> {
-  const tasks: Array<{ archivePath: string; streamUrl: string }> = [];
+function collectSelfieTasks(sessions: ReadonlyArray<ExportSessionRecord>): ArchiveAssetTask[] {
+  const tasks: ArchiveAssetTask[] = [];
   for (const session of sessions) {
     if (session.selfieUrl && session.selfieFile) {
       tasks.push({
+        sessionId: session.sessionId,
         archivePath: session.selfieFile,
         streamUrl: session.selfieUrl,
       });
     }
   }
   return tasks;
+}
+
+async function fetchArchiveObjectsConcurrently<TTask extends ArchiveAssetTask>(options: {
+  tasks: ReadonlyArray<TTask>;
+  signal?: AbortSignal;
+  initialDownloadedBytes?: number;
+  onProgress?: (progress: { completed: number; total: number; bytes: number }) => void;
+}): Promise<{
+  entries: AsyncZippable;
+  downloaded: Array<{ task: TTask; sizeBytes: number }>;
+  failed: Array<{ task: TTask; httpStatus: number }>;
+  downloadedBytes: number;
+}> {
+  const { tasks, signal, initialDownloadedBytes = 0, onProgress } = options;
+  const total = tasks.length;
+  let completed = 0;
+  let downloadedBytes = initialDownloadedBytes;
+  const entries: AsyncZippable = {};
+  const downloaded: Array<{ task: TTask; sizeBytes: number }> = [];
+  const failed: Array<{ task: TTask; httpStatus: number }> = [];
+
+  onProgress?.({ completed: 0, total, bytes: downloadedBytes });
+
+  if (total === 0) {
+    return { entries, downloaded, failed, downloadedBytes };
+  }
+
+  let cursor = 0;
+  const workerCount = Math.min(EXPORT_CONFIG.AUDIO_DOWNLOAD_CONCURRENCY, total);
+
+  async function runWorker() {
+    while (true) {
+      if (signal?.aborted) {
+        throw new DOMException('Ekspor ZIP dibatalkan.', 'AbortError');
+      }
+      const idx = cursor;
+      cursor += 1;
+      const task = tasks[idx];
+      if (!task) break;
+
+      const res = await fetch(task.streamUrl, {
+        credentials: 'same-origin',
+        signal,
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        throw new Error('Sesi login admin berakhir. Silakan login kembali.');
+      }
+
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        entries[task.archivePath] = [bytes, { level: 0 }];
+        downloaded.push({ task, sizeBytes: bytes.byteLength });
+        downloadedBytes += bytes.byteLength;
+      } else {
+        failed.push({ task, httpStatus: res.status });
+      }
+
+      completed += 1;
+      onProgress?.({ completed, total, bytes: downloadedBytes });
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return { entries, downloaded, failed, downloadedBytes };
 }
 
 /**
@@ -80,86 +165,27 @@ export async function buildSessionsZipBlob(options: {
     signal,
   } = options;
   const audioTasks = collectAudioTasks(sessions);
-  const totalAudio = audioTasks.length;
-
-  let completedAudio = 0;
-  let downloadedAudioCount = 0;
-  let downloadedBytes = 0;
-  const missingAudioPaths: string[] = [];
-  const audioEntries: AsyncZippable = {};
-
-  onAudioProgress?.({ completed: 0, total: totalAudio, bytes: 0 });
-
-  let cursor = 0;
-  const workerCount = Math.min(EXPORT_CONFIG.AUDIO_DOWNLOAD_CONCURRENCY, Math.max(1, totalAudio));
-
-  async function runWorker() {
-    while (true) {
-      if (signal?.aborted) {
-        throw new DOMException('Ekspor ZIP dibatalkan.', 'AbortError');
-      }
-      const idx = cursor;
-      cursor += 1;
-      const task = audioTasks[idx];
-      if (!task) break;
-
-      const res = await fetch(task.streamUrl, {
-        credentials: 'same-origin',
-        signal,
-      });
-
-      if (res.status === 401 || res.status === 403) {
-        throw new Error('Sesi login admin berakhir. Silakan login kembali.');
-      }
-
-      if (res.ok) {
-        const buf = await res.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        audioEntries[task.archivePath] = [bytes, { level: 0 }];
-        downloadedAudioCount += 1;
-        downloadedBytes += bytes.byteLength;
-      } else {
-        missingAudioPaths.push(`${task.archivePath} (HTTP ${res.status})`);
-      }
-
-      completedAudio += 1;
-      onAudioProgress?.({
-        completed: completedAudio,
-        total: totalAudio,
-        bytes: downloadedBytes,
-      });
-    }
-  }
-
-  if (totalAudio > 0) {
-    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
-  }
+  const audioRes = await fetchArchiveObjectsConcurrently({
+    tasks: audioTasks,
+    signal,
+    onProgress: onAudioProgress,
+  });
 
   const selfieTasks = collectSelfieTasks(sessions);
-  for (const selfieTask of selfieTasks) {
-    if (signal?.aborted) {
-      throw new DOMException('Ekspor ZIP dibatalkan.', 'AbortError');
-    }
-    const res = await fetch(selfieTask.streamUrl, {
-      credentials: 'same-origin',
-      signal,
-    });
-    if (res.status === 401 || res.status === 403) {
-      throw new Error('Sesi login admin berakhir. Silakan login kembali.');
-    }
-    if (res.ok) {
-      const buf = await res.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      audioEntries[selfieTask.archivePath] = [bytes, { level: 0 }];
-      downloadedBytes += bytes.byteLength;
-    } else {
-      missingAudioPaths.push(`${selfieTask.archivePath} (HTTP ${res.status})`);
-    }
-  }
+  const selfieRes = await fetchArchiveObjectsConcurrently({
+    tasks: selfieTasks,
+    signal,
+    initialDownloadedBytes: audioRes.downloadedBytes,
+  });
 
   if (signal?.aborted) {
     throw new DOMException('Ekspor ZIP dibatalkan.', 'AbortError');
   }
+
+  const missingAudioPaths = [
+    ...audioRes.failed.map((f) => `${f.task.archivePath} (HTTP ${f.httpStatus})`),
+    ...selfieRes.failed.map((f) => `${f.task.archivePath} (HTTP ${f.httpStatus})`),
+  ];
 
   onBuildingArchive?.();
 
@@ -173,7 +199,8 @@ export async function buildSessionsZipBlob(options: {
     [EXPORT_CONFIG.JSON_FILENAME]: [jsonBytes, { level: 6 }],
     [EXPORT_CONFIG.SQL_FILENAME]: [sqlBytes, { level: 6 }],
     ...extraFiles,
-    ...audioEntries,
+    ...audioRes.entries,
+    ...selfieRes.entries,
   };
 
   if (missingAudioPaths.length > 0) {
@@ -191,9 +218,87 @@ export async function buildSessionsZipBlob(options: {
 
   return {
     blob,
-    downloadedAudioCount,
+    downloadedAudioCount: audioRes.downloaded.length,
     missingAudioPaths,
     totalBytes: blob.size,
+  };
+}
+
+/**
+ * Downloads only available session selfie images in their original format and bundles them
+ * alongside structured TXT + JSON sparse reports explaining sessions without a photo.
+ * Returns `blob: null` when zero selfie files could be downloaded.
+ */
+export async function buildSelfiesZipBlob(options: {
+  sessions: ReadonlyArray<ExportSessionRecord>;
+  onSelfieProgress?: (progress: { completed: number; total: number; bytes: number }) => void;
+  onBuildingArchive?: () => void;
+  signal?: AbortSignal;
+}): Promise<BuildSelfiesZipResult> {
+  const { sessions, onSelfieProgress, onBuildingArchive, signal } = options;
+  const selfieTasks = collectSelfieTasks(sessions);
+
+  const selfieRes = await fetchArchiveObjectsConcurrently({
+    tasks: selfieTasks,
+    signal,
+    onProgress: onSelfieProgress,
+  });
+
+  if (signal?.aborted) {
+    throw new DOMException('Ekspor foto selfie dibatalkan.', 'AbortError');
+  }
+
+  const downloadedBySessionId = new Map<string, { archiveFile: string; sizeBytes: number }>();
+  for (const item of selfieRes.downloaded) {
+    downloadedBySessionId.set(item.task.sessionId, {
+      archiveFile: item.task.archivePath,
+      sizeBytes: item.sizeBytes,
+    });
+  }
+
+  const failedReasonBySessionId = new Map<string, string>();
+  for (const item of selfieRes.failed) {
+    failedReasonBySessionId.set(item.task.sessionId, `HTTP ${item.httpStatus}`);
+  }
+
+  const report = buildSelfieSparseReport({
+    sessions,
+    downloadedBySessionId,
+    failedReasonBySessionId,
+  });
+
+  if (report.downloadedCount === 0) {
+    return {
+      blob: null,
+      totalSessions: report.totalSessions,
+      downloadedCount: 0,
+      sparseCount: report.sparseCount,
+      totalBytes: 0,
+      report,
+    };
+  }
+
+  onBuildingArchive?.();
+
+  const encoder = new TextEncoder();
+  const reportTextBytes = encoder.encode(formatSelfieSparseReportText(report));
+  const reportJsonBytes = encoder.encode(JSON.stringify(report, null, 2));
+
+  const zipFiles: AsyncZippable = {
+    [EXPORT_CONFIG.SELFIE_REPORT_TXT_FILENAME]: [reportTextBytes, { level: 6 }],
+    [EXPORT_CONFIG.SELFIE_REPORT_JSON_FILENAME]: [reportJsonBytes, { level: 6 }],
+    ...selfieRes.entries,
+  };
+
+  const blob = await compressFilesToZipBlob(zipFiles, signal);
+
+  return {
+    blob,
+    totalSessions: report.totalSessions,
+    downloadedCount: report.downloadedCount,
+    sparseCount: report.sparseCount,
+    totalBytes: blob.size,
+    report,
   };
 }
 

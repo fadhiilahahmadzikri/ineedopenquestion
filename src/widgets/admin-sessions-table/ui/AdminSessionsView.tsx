@@ -3,17 +3,19 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckSquareIcon, Trash2Icon } from 'lucide-react';
+import { ImageIcon, Trash2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { downloadSessionsBackupZip } from '@/entities/session';
 import type { WorkspaceBasicInfo } from '@/entities/workspace';
 import {
   deleteSessionsBatchClient,
   useAdminSessionsQuery,
+  useOptionalExportJobs,
   type AdminSessionListResponse,
   type AdminSessionsQueryParams,
 } from '@/features/export-responses';
 import { ApiHttpError } from '@/shared/api';
+import { EXPORT_CONFIG } from '@/shared/config';
 import { useDebouncedValue, useIsMobile } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
 import { SyncIconButton } from '@/shared/ui/action-icon-button';
@@ -66,6 +68,7 @@ export function AdminSessionsView({
   const router = useRouter();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
+  const exportJobs = useOptionalExportJobs();
 
   const [tenantId, setTenantId] = useState(lockedTenantId ?? initialParams.tenantId ?? 'all');
   const [queryText, setQueryText] = useState(initialParams.query ?? '');
@@ -306,6 +309,24 @@ export function AdminSessionsView({
     />
   );
 
+  function handleDownloadSelectedSelfies() {
+    if (!exportJobs || selectedIds.length === 0) return;
+    const prefix =
+      selectedIds.length === 1
+        ? `${EXPORT_CONFIG.SELFIE_ZIP_FILENAME_PREFIX}-${selectedIds[0]!.slice(0, 8)}`
+        : `${EXPORT_CONFIG.SELFIE_ZIP_FILENAME_PREFIX}-${selectedIds.length}-sesi`;
+    exportJobs.startExportJob({
+      format: 'selfies_zip',
+      title:
+        selectedIds.length === 1
+          ? 'Foto Selfie 1 Sesi'
+          : `Foto Selfie (${selectedIds.length} Sesi)`,
+      tenantId: effectiveTenantId,
+      sessionIds: selectedIds,
+      filenamePrefix: prefix,
+    });
+  }
+
   const singleTarget = deleteTargets?.length === 1 ? deleteTargets[0] : null;
   const singleTargetName =
     singleTarget?.respondentName?.trim() ||
@@ -318,6 +339,14 @@ export function AdminSessionsView({
     if (visibleIds.length > 0) {
       setSelectedIds(visibleIds);
     }
+  };
+
+  const handleSelectAllActionHeader = () => {
+    if (selectionMode) {
+      toggleSelectAllVisible();
+      return;
+    }
+    handleEnterSelectAll();
   };
 
   const onSelectAllMobile =
@@ -337,25 +366,6 @@ export function AdminSessionsView({
             <div className="flex shrink-0 items-center gap-2">
               <SyncIconButton syncing={isFetching} onSync={() => void refetch()} />
               {resolvedHeaderActions}
-
-              {activeData.items.length > 0 ? (
-                <Button
-                  type="button"
-                  variant={selectionMode ? 'secondary' : 'outline'}
-                  size="default"
-                  disabled={selectionMode}
-                  tabIndex={selectionMode ? -1 : undefined}
-                  aria-hidden={selectionMode || undefined}
-                  onClick={handleEnterSelectAll}
-                  className={cn(
-                    'hidden h-10 md:inline-flex',
-                    selectionMode && 'pointer-events-none opacity-45',
-                  )}
-                >
-                  <CheckSquareIcon data-icon="inline-start" aria-hidden="true" />
-                  Pilih Semua
-                </Button>
-              ) : null}
             </div>
           ) : null}
         </div>
@@ -370,6 +380,19 @@ export function AdminSessionsView({
         onCancel={clearSelection}
         ariaLabel="Tindakan pilihan sesi jawaban"
       >
+        {exportJobs ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="default"
+            disabled={selectedIds.length === 0 || deleting || backingUp}
+            onClick={handleDownloadSelectedSelfies}
+            className="h-10 w-full max-md:h-11 sm:w-auto"
+          >
+            <ImageIcon data-icon="inline-start" aria-hidden="true" />
+            Unduh Foto ({selectedIds.length})
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="destructive"
@@ -420,6 +443,7 @@ export function AdminSessionsView({
         onEnterSelectionMode={enterSelectionWithId}
         onToggleSelect={toggleSelectId}
         onToggleSelectAllVisible={toggleSelectAllVisible}
+        onSelectAllActionHeader={handleSelectAllActionHeader}
         onRequestDeleteSession={(session) => setDeleteTargets([session])}
         onPageChange={setPage}
         onResetFilters={handleReset}

@@ -1,12 +1,10 @@
 'use client';
 
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { useRef } from 'react';
 import {
   CaptionsIcon,
   CheckCircle2Icon,
   GitBranchIcon,
-  GripVerticalIcon,
   MoreVerticalIcon,
   PencilIcon,
   PowerIcon,
@@ -14,7 +12,7 @@ import {
   Trash2Icon,
   Volume2Icon,
 } from 'lucide-react';
-import { useLongPress } from '@/shared/lib/hooks';
+import { useLongPress, useSortableRow } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
 import { AnimatedSuccessCheck } from '@/shared/ui/animated-success-check';
 import { Badge } from '@/shared/ui/badge';
@@ -27,8 +25,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
+import { HoldDistortionOverlay } from '@/shared/ui/hold-distortion';
 import { MilestoneTreeItem } from '@/shared/ui/milestone-tree';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { SortableDragHandle } from '@/shared/ui/sortable-list';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { BuilderQuestion } from '../model/builder';
@@ -74,13 +74,16 @@ export function QuestionRowEditor({
     attributes,
     listeners,
     setNodeRef,
-    transform,
+    transformStyle,
     transition,
     isDragging,
-  } = useSortable({ id: q.id, disabled: dragDisabled || selectionMode });
+  } = useSortableRow({ id: q.id, disabled: dragDisabled || selectionMode });
 
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const longPress = useLongPress({
     disabled: selectionMode,
+    targetRef: rowRef,
+    sourceId: q.id,
     onLongPress: () => onEnterSelectionMode?.(),
   });
 
@@ -125,7 +128,7 @@ export function QuestionRowEditor({
     <div
       ref={setNodeRef}
       style={{
-        transform: CSS.Transform.toString(transform),
+        transform: transformStyle,
         transition,
       }}
       className={cn(
@@ -134,40 +137,45 @@ export function QuestionRowEditor({
         isDragging && 'z-20 rounded-xl bg-card/95 shadow-lg ring-1 ring-primary/40',
       )}
     >
-      <MilestoneTreeItem
-        isFirst={isFirst}
-        isLast={isLast}
-        hasError={hasRowError}
-        shelter={<SkeuomorphicShelter tone={shelterTone}>{shelterContent}</SkeuomorphicShelter>}
-      >
-        <div className="flex items-center justify-between gap-2.5">
-          <button
-            type="button"
-            onPointerDown={longPress.onPointerDown}
-            onPointerMove={longPress.onPointerMove}
-            onPointerUp={longPress.onPointerUp}
-            onPointerCancel={longPress.onPointerCancel}
-            onPointerLeave={longPress.onPointerLeave}
-            onClick={() => {
-              if (longPress.consumeLongPress()) return;
-              if (selectionMode) {
-                onToggleSelect?.();
-                return;
+      <div ref={rowRef} className="hold-distortion-target relative overflow-hidden">
+        <HoldDistortionOverlay subscribe={longPress.subscribeDistortion} />
+        <MilestoneTreeItem
+          isFirst={isFirst}
+          isLast={isLast}
+          hasError={hasRowError}
+          className="relative z-[2]"
+          shelter={<SkeuomorphicShelter tone={shelterTone}>{shelterContent}</SkeuomorphicShelter>}
+        >
+          <div className="flex items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onPointerDown={longPress.onPointerDown}
+              onPointerMove={longPress.onPointerMove}
+              onPointerUp={longPress.onPointerUp}
+              onPointerCancel={longPress.onPointerCancel}
+              onPointerLeave={longPress.onPointerLeave}
+              onClick={() => {
+                if (longPress.consumeLongPress()) return;
+                if (selectionMode) {
+                  onToggleSelect?.();
+                  return;
+                }
+                onOpenEditor();
+              }}
+              aria-label={
+                selectionMode
+                  ? `Pilih pertanyaan ${idx + 1}: ${preview}`
+                  : `Ubah pertanyaan ${idx + 1}: ${preview}`
               }
-              onOpenEditor();
-            }}
-            aria-label={
-              selectionMode
-                ? `Pilih pertanyaan ${idx + 1}: ${preview}`
-                : `Ubah pertanyaan ${idx + 1}: ${preview}`
-            }
-            className={cn(
-              'flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 text-left select-none outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring',
-              isDisabled && 'opacity-55',
-            )}
-          >
-            <p className="truncate text-sm font-medium text-foreground">{preview}</p>
-            <div className="flex flex-wrap items-center gap-1.5">
+              className={cn(
+                'flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 text-left select-none outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring',
+                isDisabled && 'opacity-55',
+              )}
+            >
+              <p data-hold-impact="content" className="truncate text-sm font-medium text-foreground">
+                {preview}
+              </p>
+              <div data-hold-impact="badge" className="flex flex-wrap items-center gap-1.5">
               <Badge
                 variant={q.type === 'open' ? 'squircleSky' : 'squircleViolet'}
                 title={q.type === 'open' ? 'Membutuhkan suara' : 'Membutuhkan pilihan'}
@@ -208,27 +216,17 @@ export function QuestionRowEditor({
               />
             ) : (
               <>
-                <button
-                  type="button"
+                <SortableDragHandle
+                  attributes={attributes}
+                  listeners={listeners}
                   disabled={dragDisabled}
-                  aria-label={`Geser urutan pertanyaan ${idx + 1}`}
+                  ariaLabel={`Geser urutan pertanyaan ${idx + 1}`}
                   title={
                     dragDisabled
                       ? 'Reset filter untuk mengubah urutan'
                       : 'Seret untuk mengubah urutan'
                   }
-                  className={cn(
-                    'inline-flex size-9 touch-none select-none items-center justify-center rounded-md text-muted-foreground transition-colors outline-none max-md:size-11',
-                    'hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                    dragDisabled
-                      ? 'cursor-not-allowed opacity-35'
-                      : 'cursor-grab active:cursor-grabbing',
-                  )}
-                  {...attributes}
-                  {...listeners}
-                >
-                  <GripVerticalIcon className="size-4" aria-hidden="true" />
-                </button>
+                />
                 <DropdownMenu>
                   <Tooltip>
                     <TooltipTrigger
@@ -279,6 +277,7 @@ export function QuestionRowEditor({
           </div>
         </div>
       </MilestoneTreeItem>
+      </div>
     </div>
   );
 }

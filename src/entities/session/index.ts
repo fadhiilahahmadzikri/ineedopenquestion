@@ -3,9 +3,11 @@ export {
   type ExportQueryParams,
 } from './api/export-sessions.client';
 export {
+  buildSelfiesZipBlob,
   buildSessionsZipBlob,
   downloadSessionsBackupZip,
   type BuildClientZipResult,
+  type BuildSelfiesZipResult,
   type ZipAudioTask,
 } from './lib/export-backup.client';
 export { buildExportExcelBlob, buildExportExcelBytes } from './lib/export-xlsx';
@@ -24,10 +26,15 @@ export {
   type HydratableSessionInput,
 } from './lib/export-enrich';
 export type {
+  DownloadedSelfieReportEntry,
   ExportAnswerRecord,
   ExportFormat,
   ExportSessionRecord,
   ExportSessionsPagePayload,
+  SelfieConfigMode,
+  SelfieSparseReport,
+  SparseSelfieReasonCode,
+  SparseSelfieReportEntry,
 } from './lib/export-types';
 export { buildExportWorkbookSheets, buildStructuredExportJson } from './lib/export-workbook';
 export {

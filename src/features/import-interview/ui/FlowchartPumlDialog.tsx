@@ -203,7 +203,7 @@ export function FlowchartPumlDialog({
               rows={9}
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
-              placeholder="@startuml&#10;[*] --> p1&#10;..."
+              placeholder="Contoh: @startuml&#10;[*] --> p1&#10;..."
               aria-label="Tempel kode PlantUML hasil edit"
               className="font-mono text-xs leading-relaxed"
             />

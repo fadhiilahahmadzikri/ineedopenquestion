@@ -112,7 +112,7 @@ export function QuestionEditorDialog({
                   <Textarea
                     id={`q-prompt-${q.id}`}
                     rows={3}
-                    placeholder="Tulis pertanyaan atau pernyataan yang akan ditampilkan..."
+                    placeholder="Contoh: Bagaimana pengalaman Anda menggunakan layanan ini?"
                     value={q.prompt}
                     aria-invalid={Boolean(promptError) || undefined}
                     onChange={(e) => onPatch({ prompt: e.target.value })}

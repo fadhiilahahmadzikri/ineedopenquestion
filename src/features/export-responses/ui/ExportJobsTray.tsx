@@ -20,14 +20,15 @@ function describeJobProgress(job: ExportJobState): { label: string; percent: num
     return { label: detail, percent };
   }
 
-  if (job.phase === 'downloading_audio') {
-    const audioRatio = job.totalAudio > 0 ? job.completedAudio / job.totalAudio : 1;
-    const percent = 35 + Math.round(audioRatio * 55);
+  if (job.phase === 'downloading_media') {
+    const mediaRatio = job.totalAudio > 0 ? job.completedAudio / job.totalAudio : 1;
+    const percent = 35 + Math.round(mediaRatio * 55);
     const sizeNote = job.downloadedBytes > 0 ? ` · ${formatBytes(job.downloadedBytes)}` : '';
+    const mediaWord = job.format === 'selfies_zip' ? 'foto selfie' : 'audio';
     const detail =
       job.totalAudio > 0
-        ? `Mengunduh audio (${job.completedAudio}/${job.totalAudio}${sizeNote})…`
-        : 'Menyiapkan audio…';
+        ? `Mengunduh ${mediaWord} (${job.completedAudio}/${job.totalAudio}${sizeNote})…`
+        : `Menyiapkan ${mediaWord}…`;
     return { label: detail, percent };
   }
 
@@ -36,10 +37,12 @@ function describeJobProgress(job: ExportJobState): { label: string; percent: num
   }
 
   if (job.phase === 'completed') {
-    const missingNote =
-      job.missingAudioCount > 0 ? ` · ${job.missingAudioCount} audio sudah diarsipkan` : '';
+    const summaryNote =
+      job.completedSummaryNote ??
+      (job.missingAudioCount > 0 ? `${job.missingAudioCount} audio sudah diarsipkan` : null);
+    const trailing = summaryNote ? ` · ${summaryNote}` : '';
     return {
-      label: `Selesai (${formatBytes(job.downloadedBytes)})${missingNote}`,
+      label: `Selesai (${formatBytes(job.downloadedBytes)})${trailing}`,
       percent: 100,
     };
   }
@@ -63,7 +66,7 @@ export function ExportJobsTray() {
       {jobs.map((job) => {
         const isRunning =
           job.phase === 'fetching_data' ||
-          job.phase === 'downloading_audio' ||
+          job.phase === 'downloading_media' ||
           job.phase === 'building_file';
         const { label, percent } = describeJobProgress(job);
 

@@ -10,12 +10,18 @@ import {
   type SkepticismMode,
 } from '@/entities/interview';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
-import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
+import {
+  GROUPED_ITEM_PADDING_CLASS,
+  GroupedList,
+  GroupedListItem,
+  GroupedSection,
+} from '@/shared/ui/grouped-list';
 import { Input } from '@/shared/ui/input';
 import { ScrubField } from '@/shared/ui/scrub-field';
 import { Textarea } from '@/shared/ui/textarea';
 import { TopperSelectRow, type TopperSelectOption } from '@/shared/ui/topper-select';
 import { SettingToggleRow, TopperAdjustRow } from '@/shared/ui/topper-setting-rows';
+import { cn } from '@/shared/lib/utils';
 import type { InterviewBuilderDraft } from '../model/builder';
 import { QuestionAudioField } from './QuestionAudioField';
 import { SelfieFrameRatioDialog } from './SelfieFrameRatioDialog';
@@ -273,12 +279,15 @@ export function InterviewAdvancedSettingsCard({
           />
 
           {draft.selfieMode !== 'disabled' ? (
-            <GroupedListItem interactive className="p-0">
+            <GroupedListItem flush interactive>
               <button
                 type="button"
                 aria-label="Atur rasio bingkai kamera"
                 onClick={() => setRatioModalOpen(true)}
-                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 px-(--section-card-px,1rem) py-3.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:py-4"
+                className={cn(
+                  'flex min-h-[4.25rem] w-full cursor-pointer items-center justify-between gap-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                  GROUPED_ITEM_PADDING_CLASS,
+                )}
               >
                 <span className="min-w-0 flex-1 space-y-0.5">
                   <span className="block text-sm font-medium text-foreground">
@@ -313,6 +322,7 @@ export function InterviewAdvancedSettingsCard({
               <FieldLabel htmlFor="iv-consent-title">Judul Layar Pembuka</FieldLabel>
               <Input
                 id="iv-consent-title"
+                placeholder="Contoh: Persetujuan Perekaman Wawancara"
                 value={draft.consentTitle}
                 aria-invalid={Boolean(consentTitleError) || undefined}
                 onChange={(e) => onUpdateDraft({ consentTitle: e.target.value })}
@@ -328,6 +338,7 @@ export function InterviewAdvancedSettingsCard({
               <Textarea
                 id="iv-consent-body"
                 rows={3}
+                placeholder="Contoh: Rekaman suara digunakan untuk evaluasi layanan."
                 value={draft.consentBody}
                 aria-invalid={Boolean(consentBodyError) || undefined}
                 onChange={(e) => onUpdateDraft({ consentBody: e.target.value })}
@@ -351,6 +362,7 @@ export function InterviewAdvancedSettingsCard({
               <FieldLabel htmlFor="iv-end-title">Header Halaman Terima Kasih</FieldLabel>
               <Input
                 id="iv-end-title"
+                placeholder="Contoh: Terima kasih atas partisipasi Anda"
                 value={draft.endTitle}
                 aria-invalid={Boolean(endTitleError) || undefined}
                 onChange={(e) => onUpdateDraft({ endTitle: e.target.value })}
@@ -364,6 +376,7 @@ export function InterviewAdvancedSettingsCard({
               <Textarea
                 id="iv-end-msg"
                 rows={3}
+                placeholder="Contoh: Jawaban Anda telah kami terima dengan baik."
                 value={draft.endMessage}
                 aria-invalid={Boolean(endMessageError) || undefined}
                 onChange={(e) => onUpdateDraft({ endMessage: e.target.value })}
@@ -399,7 +412,7 @@ export function InterviewAdvancedSettingsCard({
                 <Input
                   id="iv-end-action-url"
                   type="url"
-                  placeholder="https://contoh.id/selesai"
+                  placeholder="Contoh: https://contoh.id/selesai"
                   value={draft.endActionUrl}
                   aria-invalid={Boolean(endActionUrlError) || undefined}
                   onChange={(e) => onUpdateDraft({ endActionUrl: e.target.value })}

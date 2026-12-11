@@ -36,13 +36,15 @@ export function MilestoneTreeItem({
         {!isFirst ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-px bottom-1/2 left-1/2 z-[1] w-[1.5px] -translate-x-1/2 bg-border"
+            data-hold-impact="spine"
+            className="pointer-events-none absolute -top-px bottom-1/2 left-1/2 z-[1] w-[1.5px] -translate-x-1/2 bg-border transition-colors"
           />
         ) : null}
         {!isLast ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 -bottom-px left-1/2 z-[1] w-[1.5px] -translate-x-1/2 bg-border"
+            data-hold-impact="spine"
+            className="pointer-events-none absolute top-1/2 -bottom-px left-1/2 z-[1] w-[1.5px] -translate-x-1/2 bg-border transition-colors"
           />
         ) : null}
         <div className="relative z-[2] rounded-xl bg-card">{shelter}</div>

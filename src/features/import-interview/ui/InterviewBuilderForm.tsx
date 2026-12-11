@@ -28,6 +28,7 @@ import {
   type InterviewBuilderDraft,
 } from '../model/builder';
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
+import { useBulkQuestionSrt } from '../model/use-bulk-question-srt';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
 import { InterviewBuilderDialogs } from './InterviewBuilderDialogs';
 import { InterviewBuilderMobileDrawer } from './InterviewBuilderMobileDrawer';
@@ -132,6 +133,12 @@ export function InterviewBuilderForm({
     questionsWithAudioCount,
     questionsWithSrtCount,
   } = summarizeBuilderQuestionMetrics(draft.questions, selectedQuestionIds);
+  const bulkSrt = useBulkQuestionSrt({
+    interviewId,
+    locale: draft.locale,
+    questions: draft.questions,
+    onQuestionsChange: (nextQuestions) => updateDraft({ questions: nextQuestions }),
+  });
   const showPublishCard =
     !isEditingExisting || unsavedChangesCount > 0 || selectedQuestions.length > 0;
 
@@ -357,6 +364,8 @@ export function InterviewBuilderForm({
                 questions={draft.questions}
                 defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
                 selectedIds={selectedQuestionIds}
+                bulkRunning={bulkSrt.bulkRunning}
+                bulkStatusById={bulkSrt.bulkStatusById}
                 onSelectedIdsChange={handleSelectedIdsChange}
                 onBulkSetDisabled={handleBulkSetDisabled}
                 onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
@@ -414,7 +423,7 @@ export function InterviewBuilderForm({
             )}
           >
             {sidebarTopSlot ? (
-              <div className="relative mb-2 flex h-14 w-full items-center gap-2 bg-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-background">
+              <div className="mb-2 flex h-14 w-full items-center gap-2 bg-background">
                 {sidebarTopSlot}
               </div>
             ) : (
@@ -423,6 +432,13 @@ export function InterviewBuilderForm({
             <InterviewBuilderSidebarAside
               onOpenJsonModal={() => setJsonModalOpen(true)}
               onOpenFlowchart={() => setFlowchartOpen(true)}
+              audioCount={bulkSrt.audioCount}
+              missingSrtCount={bulkSrt.missingSrtCount}
+              bulkSrtRunning={bulkSrt.bulkRunning}
+              bulkSrtProgress={bulkSrt.bulkProgress}
+              bulkSrtSummary={bulkSrt.bulkSummary}
+              onRunBulkSrt={() => void bulkSrt.runBulkSrt()}
+              onCancelBulkSrt={bulkSrt.cancelBulkSrt}
               {...publishControlsProps}
             />
           </div>

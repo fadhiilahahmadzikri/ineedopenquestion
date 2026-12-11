@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import type { SocialLinkRecord } from '@/entities/social-link';
 import { ApiHttpError } from '@/shared/api';
 import { ADMIN_TABLE_DEFAULT_PAGE_SIZE } from '@/shared/config';
-import { useClientPagination } from '@/shared/lib/hooks';
+import { useClientPagination, type ReorderEventMeta } from '@/shared/lib/hooks';
 import { Button } from '@/shared/ui/button';
 import {
   Empty,
@@ -18,6 +18,7 @@ import {
 } from '@/shared/ui/empty';
 import { GroupedList, GroupedSection } from '@/shared/ui/grouped-list';
 import { DataTablePagination } from '@/shared/ui/pagination';
+import { SortableListContainer } from '@/shared/ui/sortable-list';
 import { TableCard } from '@/shared/ui/table';
 import { deleteSocialLinkClient, updateSocialLinkClient } from '../api/social-links.client';
 import { SocialLinkRow, type SocialRowActionKind } from './SocialLinkRow';
@@ -26,6 +27,7 @@ interface SocialLinksManagerProps {
   items: SocialLinkRecord[];
   onOpenAdd: () => void;
   onEdit: (item: SocialLinkRecord) => void;
+  onReorderOptimistic?: (nextItems: SocialLinkRecord[]) => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -33,12 +35,17 @@ export function SocialLinksManager({
   items,
   onOpenAdd,
   onEdit,
+  onReorderOptimistic,
   onRefresh,
 }: SocialLinksManagerProps) {
   const [busyAction, setBusyAction] = useState<{
     id: string;
     kind: SocialRowActionKind;
   } | null>(null);
+
+  const pagination = useClientPagination(items, {
+    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
+  });
 
   async function handleToggle(item: SocialLinkRecord, nextEnabled: boolean) {
     if (busyAction) return;
@@ -56,31 +63,27 @@ export function SocialLinksManager({
     }
   }
 
-  async function handleMove(index: number, direction: 'up' | 'down') {
+  async function handleReorder(nextVisible: SocialLinkRecord[], meta: ReorderEventMeta) {
     if (busyAction) return;
-    const current = items[index];
-    const swapIdx = direction === 'up' ? index - 1 : index + 1;
-    const neighbor = items[swapIdx];
-    if (!current || !neighbor) return;
+    const nextFull = [...items];
+    for (let i = 0; i < nextVisible.length; i++) {
+      nextFull[pagination.startIndex + i] = nextVisible[i]!;
+    }
+    const normalized = nextFull.map((entry, idx) => ({ ...entry, sortOrder: idx }));
+    const prevOrderById = new Map(items.map((entry) => [entry.id, entry.sortOrder]));
+    const changed = normalized.filter((entry) => prevOrderById.get(entry.id) !== entry.sortOrder);
+    if (changed.length === 0) return;
 
-    setBusyAction({ id: current.id, kind: direction });
+    onReorderOptimistic?.(normalized);
+    setBusyAction({ id: meta.activeId, kind: 'reorder' });
     try {
-      const targetOrder =
-        current.sortOrder === neighbor.sortOrder
-          ? direction === 'up'
-            ? Math.max(0, neighbor.sortOrder - 1)
-            : neighbor.sortOrder + 1
-          : neighbor.sortOrder;
-      const neighborOrder =
-        current.sortOrder === neighbor.sortOrder ? neighbor.sortOrder + 1 : current.sortOrder;
-
-      await Promise.all([
-        updateSocialLinkClient(current.id, { sortOrder: targetOrder }),
-        updateSocialLinkClient(neighbor.id, { sortOrder: neighborOrder }),
-      ]);
+      await Promise.all(
+        changed.map((entry) => updateSocialLinkClient(entry.id, { sortOrder: entry.sortOrder })),
+      );
       await onRefresh();
     } catch (error) {
       toast.error(error instanceof ApiHttpError ? error.message : 'Gagal mengubah urutan tautan.');
+      await onRefresh();
     } finally {
       setBusyAction(null);
     }
@@ -99,10 +102,6 @@ export function SocialLinksManager({
       setBusyAction(null);
     }
   }
-
-  const pagination = useClientPagination(items, {
-    pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
-  });
 
   if (items.length === 0) {
     return (
@@ -135,30 +134,34 @@ export function SocialLinksManager({
     );
   }
 
+  const reorderDisabled = busyAction !== null || pagination.visibleItems.length <= 1;
+
   return (
     <GroupedSection
       title={`Daftar Tautan (${items.length})`}
-      description="Atur urutan, status tampil, atau ubah detail masing-masing tautan."
+      description="Seret ikon untuk mengatur urutan, ubah status tampil, atau buka menu opsi."
     >
-      <GroupedList>
-        {pagination.visibleItems.map((item, localIdx) => {
-          const globalIdx = pagination.startIndex + localIdx;
-          return (
+      <SortableListContainer
+        items={pagination.visibleItems}
+        getId={(item) => item.id}
+        disabled={reorderDisabled}
+        onReorder={(nextVisible, meta) => void handleReorder(nextVisible, meta)}
+      >
+        <GroupedList>
+          {pagination.visibleItems.map((item) => (
             <SocialLinkRow
               key={item.id}
               item={item}
-              isFirst={globalIdx === 0}
-              isLast={globalIdx === items.length - 1}
+              reorderDisabled={reorderDisabled}
               busyKind={busyAction?.id === item.id ? busyAction.kind : null}
               globalBusy={busyAction !== null}
               onToggleEnabled={(checked) => void handleToggle(item, checked)}
-              onMove={(dir) => void handleMove(globalIdx, dir)}
               onEdit={() => onEdit(item)}
               onDelete={() => void handleDelete(item)}
             />
-          );
-        })}
-      </GroupedList>
+          ))}
+        </GroupedList>
+      </SortableListContainer>
 
       <DataTablePagination
         variant="inline"

@@ -1,8 +1,9 @@
 'use client';
 
-import { FileSlidersIcon, WorkflowIcon } from 'lucide-react';
+import { FileSlidersIcon, SparklesIcon, SquareIcon, WorkflowIcon } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
+import { Spinner } from '@/shared/ui/spinner';
 import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import {
   InterviewPublishCardBody,
@@ -13,18 +14,39 @@ interface InterviewBuilderSidebarAsideProps extends InterviewPublishCardBodyProp
   showPublishCard: boolean;
   onOpenJsonModal: () => void;
   onOpenFlowchart?: () => void;
+  audioCount?: number;
+  missingSrtCount?: number;
+  bulkSrtRunning?: boolean;
+  bulkSrtProgress?: { done: number; total: number } | null;
+  bulkSrtSummary?: string | null;
+  onRunBulkSrt?: () => void;
+  onCancelBulkSrt?: () => void;
 }
 
 /**
- * Right-hand desktop builder sidebar (>= lg) containing Flowchart studio / JSON tools
- * and the conditional Publish & Save panel inside the sticky column container.
+ * Right-hand desktop builder sidebar (>= lg) containing Flowchart studio, JSON tools,
+ * bulk SRT generation, and the conditional Publish & Save panel inside the sticky column container.
  */
 export function InterviewBuilderSidebarAside({
   showPublishCard,
   onOpenJsonModal,
   onOpenFlowchart,
+  audioCount = 0,
+  missingSrtCount = 0,
+  bulkSrtRunning = false,
+  bulkSrtProgress = null,
+  bulkSrtSummary = null,
+  onRunBulkSrt,
+  onCancelBulkSrt,
   ...publishProps
 }: InterviewBuilderSidebarAsideProps) {
+  const srtButtonLabel =
+    missingSrtCount > 0
+      ? `Buat SRT Massal (${missingSrtCount})`
+      : audioCount > 0
+        ? `Buat Ulang SRT (${audioCount})`
+        : 'Buat SRT Massal (0)';
+
   return (
     <aside className="relative z-10 hidden space-y-4 lg:block">
       <Card variant="tray" size="sm">
@@ -33,7 +55,7 @@ export function InterviewBuilderSidebarAside({
         </div>
         <div className="space-y-2 rounded-xl bg-card p-3.5 ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Susun node pertanyaan langsung lewat Mode Flowchart, atau impor skema JSON dan PlantUML.
+            Susun node pertanyaan langsung lewat Mode Flowchart, impor skema, atau buat SRT massal.
           </p>
           {onOpenFlowchart ? (
             <Button
@@ -57,6 +79,36 @@ export function InterviewBuilderSidebarAside({
             <FileSlidersIcon className="size-4" aria-hidden="true" />
             Impor &amp; Patch Massal
           </Button>
+          {bulkSrtRunning && onCancelBulkSrt ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full justify-start gap-2"
+              onClick={onCancelBulkSrt}
+            >
+              <Spinner className="size-3.5" aria-hidden="true" />
+              <SquareIcon className="size-3" aria-hidden="true" />
+              Batalkan ({bulkSrtProgress?.done ?? 0}/{bulkSrtProgress?.total ?? 0})
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={audioCount === 0 || !onRunBulkSrt}
+              className="w-full justify-start gap-2"
+              onClick={onRunBulkSrt}
+            >
+              <SparklesIcon className="size-4" aria-hidden="true" />
+              {srtButtonLabel}
+            </Button>
+          )}
+          {bulkSrtSummary ? (
+            <p className="pt-0.5 text-xs leading-relaxed text-muted-foreground" role="status">
+              {bulkSrtSummary}
+            </p>
+          ) : null}
         </div>
       </Card>
 

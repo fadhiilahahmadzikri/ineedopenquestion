@@ -3,7 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { GroupedList } from './grouped-list';
+import { Input } from './input';
 import { ScrubField } from './scrub-field';
+import { TopperSelectRow } from './topper-select';
 import {
   SettingToggleRow,
   TopperAdjustRow,
@@ -12,6 +14,7 @@ import {
 
 function SettingsHarness() {
   const [simpleEnabled, setSimpleEnabled] = useState(false);
+  const [selectedLang, setSelectedLang] = useState<'id' | 'en'>('id');
   const [manualEnabled, setManualEnabled] = useState(false);
   const [manualMinutes, setManualMinutes] = useState(5);
   const [stagedMinutes, setStagedMinutes] = useState(5);
@@ -55,6 +58,18 @@ function SettingsHarness() {
         />
       </TopperToggleAdjustRow>
 
+      <TopperSelectRow
+        title="Bahasa Pilihan"
+        description="Pilih bahasa wawancara."
+        drawerTitle="Bahasa Pilihan"
+        value={selectedLang}
+        options={[
+          { value: 'id', label: 'Indonesia' },
+          { value: 'en', label: 'English' },
+        ]}
+        onValueChange={setSelectedLang}
+      />
+
       <TopperAdjustRow
         title="Batas Rekam"
         description="Maksimal detik per pertanyaan."
@@ -81,7 +96,17 @@ function SettingsHarness() {
 describe('topper-setting-rows primitives', () => {
   it('handles direct toggle, toggle-with-adjust Topper cancel/save/edit/disable, and adjust row', async () => {
     const user = userEvent.setup();
-    render(<SettingsHarness />);
+    const { container } = render(<SettingsHarness />);
+
+    const groupedItems = container.querySelectorAll('[data-slot="grouped-list-item"]');
+    expect(groupedItems).toHaveLength(4);
+    for (const item of groupedItems) {
+      const paddedElements = item.className.includes('py-3.5')
+        ? [item]
+        : item.querySelectorAll('[class*="py-3.5"]');
+      expect(paddedElements).toHaveLength(1);
+      expect(item.querySelector('[class*="min-h-[4.25rem]"]') ?? item).toHaveClass('min-h-[4.25rem]');
+    }
 
     // 1. Direct toggle without adjustment
     const directSwitch = screen.getByRole('switch', { name: 'Opsi Langsung' });
@@ -145,5 +170,11 @@ describe('topper-setting-rows primitives', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Batas Rekam: 120 detik' })).toBeInTheDocument();
     });
+  });
+
+  it('styles Input with subtle unfocused placeholder text color that activates on focus', () => {
+    render(<Input aria-label="Nama Klinik" placeholder="Contoh: Klinik Amanah" />);
+    const input = screen.getByRole('textbox', { name: 'Nama Klinik' });
+    expect(input).toHaveClass('text-placeholder', 'focus:text-foreground');
   });
 });

@@ -93,20 +93,25 @@ function GroupedList({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+const GROUPED_ITEM_PADDING_CLASS = 'px-(--section-card-px,1rem) py-3.5 sm:py-4';
+
 interface GroupedListItemProps extends React.ComponentProps<'div'> {
   interactive?: boolean;
+  flush?: boolean;
 }
 
 function GroupedListItem({
   className,
   interactive = false,
+  flush = false,
   ...props
 }: GroupedListItemProps) {
   return (
     <div
       data-slot="grouped-list-item"
       className={cn(
-        'bg-card px-(--section-card-px,1rem) py-3.5 shadow-[inset_0_1px_0_0_oklch(1_0_0/5%)] transition-colors sm:py-4',
+        'bg-card shadow-[inset_0_1px_0_0_oklch(1_0_0/5%)] transition-colors',
+        !flush && GROUPED_ITEM_PADDING_CLASS,
         interactive && 'hover:bg-surface-row-hover',
         className,
       )}
@@ -115,4 +120,10 @@ function GroupedListItem({
   );
 }
 
-export { GroupedList, GroupedListItem, GroupedSection, GroupedSectionSlot };
+export {
+  GROUPED_ITEM_PADDING_CLASS,
+  GroupedList,
+  GroupedListItem,
+  GroupedSection,
+  GroupedSectionSlot,
+};

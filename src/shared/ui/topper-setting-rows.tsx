@@ -5,7 +5,7 @@ import { ChevronDownIcon, XIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { Button } from './button';
 import { FieldError } from './field';
-import { GroupedListItem } from './grouped-list';
+import { GROUPED_ITEM_PADDING_CLASS, GroupedListItem } from './grouped-list';
 import { Switch } from './switch';
 import {
   Topper,
@@ -45,7 +45,7 @@ export function SettingToggleRow({
   return (
     <GroupedListItem
       interactive
-      className={cn('flex items-center justify-between gap-4', className)}
+      className={cn('flex min-h-[4.25rem] items-center justify-between gap-4', className)}
     >
       <label
         htmlFor={switchId}
@@ -205,7 +205,7 @@ export function TopperAdjustRow({
   }
 
   return (
-    <GroupedListItem interactive className={cn('p-0', className)}>
+    <GroupedListItem flush interactive className={className}>
       <button
         id={id}
         type="button"
@@ -214,7 +214,10 @@ export function TopperAdjustRow({
         aria-expanded={open}
         aria-label={`${title}: ${valueLabel}`}
         onClick={handleOpen}
-        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 px-(--section-card-px,1rem) py-3.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50 sm:py-4"
+        className={cn(
+          'flex min-h-[4.25rem] w-full cursor-pointer items-center justify-between gap-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
+          GROUPED_ITEM_PADDING_CLASS,
+        )}
       >
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="block text-sm font-medium text-foreground">{title}</span>
@@ -338,8 +341,8 @@ export function TopperToggleAdjustRow({
   }
 
   return (
-    <GroupedListItem interactive className={cn('p-0', className)}>
-      <div className="flex items-center gap-3 pr-(--section-card-px,1rem)">
+    <GroupedListItem flush interactive className={className}>
+      <div className="flex min-h-[4.25rem] items-center gap-3 pr-(--section-card-px,1rem)">
         <button
           id={id}
           type="button"
@@ -351,7 +354,7 @@ export function TopperToggleAdjustRow({
             (checked && valueLabel ? `${title}: ${valueLabel}. Ubah` : title)
           }
           onClick={openDrawer}
-          className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 py-3.5 pl-(--section-card-px,1rem) text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50 sm:py-4"
+          className="flex min-h-[4.25rem] min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 py-3.5 pl-(--section-card-px,1rem) text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50 sm:py-4"
         >
           <span className="min-w-0 flex-1 space-y-0.5">
             <span className="block text-sm font-medium text-foreground">{title}</span>

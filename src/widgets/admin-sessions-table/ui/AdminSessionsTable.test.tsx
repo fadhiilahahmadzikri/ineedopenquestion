@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AdminSessionsTable } from './AdminSessionsTable';
 
@@ -106,5 +106,43 @@ describe('AdminSessionsTable', () => {
 
     expect(screen.getByText('Belum selesai')).toBeInTheDocument();
     expect(screen.getByText('Sesi belum berjawab')).toBeInTheDocument();
+  });
+
+  it('renders borderless text+icon Pilih Semua control inside the actions column header and mounts HoldDistortionTableStage', () => {
+    const onSelectAllActionHeader = vi.fn();
+    const { container } = render(
+      <TooltipProvider>
+        <AdminSessionsTable
+          sessions={[
+            {
+              id: '11111111-1111-4111-8111-111111111111',
+              interviewTitle: 'Survei Klinik',
+              status: 'completed',
+              respondentName: 'Budi Santoso',
+              firstAnswerPreview: 'Pelayanan cepat',
+              activeAnswerCount: 4,
+              startedAt: '2026-12-07T09:00:00.000Z',
+            },
+          ]}
+          totalCount={1}
+          page={1}
+          pageSize={10}
+          totalPages={1}
+          basePath="/admin/sessions"
+          onSelectAllActionHeader={onSelectAllActionHeader}
+        />
+      </TooltipProvider>,
+    );
+
+    const header = container.querySelector('[data-slot="table-header"]');
+    const selectAllBtn = screen.getByRole('button', { name: 'Pilih Semua' });
+    expect(header).toContainElement(selectAllBtn);
+    expect(selectAllBtn.className).toContain('bg-transparent');
+    expect(selectAllBtn.className).toContain('h-9');
+    expect(container.querySelector('[data-slot="hold-distortion-stage"]')).toBeInTheDocument();
+    expect(container.querySelector('tr.hold-distortion-target')).toBeInTheDocument();
+
+    fireEvent.click(selectAllBtn);
+    expect(onSelectAllActionHeader).toHaveBeenCalledTimes(1);
   });
 });

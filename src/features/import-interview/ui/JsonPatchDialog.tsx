@@ -251,7 +251,7 @@ export function JsonPatchDialog({
                 setPatchText(e.target.value);
                 setPatchError(null);
               }}
-              placeholder='[{"id": "p1", "promptAudioUrl": "https://drive.google.com/file/d/.../view"}]'
+              placeholder='Contoh: [{"id": "p1", "promptAudioUrl": "https://drive.google.com/file/d/.../view"}]'
               aria-label="Tempel JSON patch parsial"
               className="font-mono text-xs"
             />

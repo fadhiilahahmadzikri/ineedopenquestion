@@ -7,6 +7,7 @@ import { GRANULAR_VARIANT_PRESETS, LED_PALETTES } from './palettes';
 import type {
   GranularPalette,
   GranularPaletteKey,
+  GranularReducedMotionPolicy,
   GranularShelterMode,
   GranularSize,
   GranularSurfaceTone,
@@ -38,6 +39,8 @@ export interface GranularProcessingIndicatorProps {
   shimmerPeriod?: number;
   paused?: boolean;
   speed?: number;
+  /** How OS prefers-reduced-motion affects animation playback (defaults to `'ignore'`). */
+  reducedMotionPolicy?: GranularReducedMotionPolicy;
   ariaLabel?: string;
   onClick?: () => void;
   className?: string;
@@ -62,6 +65,7 @@ export function GranularProcessingIndicator({
   shimmerPeriod,
   paused = false,
   speed = 1,
+  reducedMotionPolicy = 'ignore',
   ariaLabel,
   onClick,
   className,
@@ -74,11 +78,20 @@ export function GranularProcessingIndicator({
     return palette;
   }, [palette, preset.paletteKey]);
 
+  const messagesKey =
+    typeof messages === 'string'
+      ? `s:${messages}`
+      : messages && messages.length > 0
+        ? `a:${messages.join('\u0000')}`
+        : 'd';
+
   const resolvedMessages = useMemo<readonly string[]>(() => {
     if (typeof messages === 'string') return [messages];
     if (messages && messages.length > 0) return messages;
     return preset.defaultMessages;
-  }, [messages, preset.defaultMessages]);
+    // Keyed by joined message content so inline array literals keep clock/shimmer stable across re-renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messagesKey, preset.defaultMessages]);
 
   const metrics = DOT_METRICS[size];
   const showLensHousing = matrixHousing ?? shelter === 'pill';
@@ -104,6 +117,7 @@ export function GranularProcessingIndicator({
         lensHousing={showLensHousing}
         paused={paused}
         speed={speed}
+        reducedMotionPolicy={reducedMotionPolicy}
       />
       <ShimmerLabelMolecule
         messages={resolvedMessages}
@@ -116,6 +130,7 @@ export function GranularProcessingIndicator({
         surfaceTone={shelter === 'pill' ? 'dark' : surfaceTone}
         paused={paused}
         speed={speed}
+        reducedMotionPolicy={reducedMotionPolicy}
       />
     </GranularShelterAtom>
   );

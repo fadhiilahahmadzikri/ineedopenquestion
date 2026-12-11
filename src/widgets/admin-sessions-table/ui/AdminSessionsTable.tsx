@@ -2,28 +2,10 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import {
-  createColumnHelper,
-  createSortedRowModel,
-  rowSortingFeature,
-  sortFns,
-  tableFeatures,
-  useTable,
-} from '@tanstack/react-table';
-import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  EyeIcon,
-  Trash2Icon,
-} from 'lucide-react';
-import { LiveSessionStatusBadge } from '@/entities/session';
-import { PAGE_ROUTES } from '@/shared/config';
+import { useTable } from '@tanstack/react-table';
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
-import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
 import {
   Empty,
   EmptyContent,
@@ -32,9 +14,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/shared/ui/empty';
+import { HoldDistortionTableStage } from '@/shared/ui/hold-distortion';
 import { DataTablePagination } from '@/shared/ui/pagination';
-import { RetroGhostMiniAvatar } from '@/shared/ui/retro-ghost';
-import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import {
   Table,
   TableBody,
@@ -44,20 +25,13 @@ import {
   TableHeader,
 } from '@/shared/ui/table';
 import { SessionTableRow } from './SessionTableRow';
+import {
+  buildSessionTableColumns,
+  sessionTableFeatures,
+  type AdminSessionRowItem,
+} from './session-table-columns';
 
-export interface AdminSessionRowItem {
-  id: string;
-  presenceKey?: string;
-  tenantId?: string;
-  tenantName?: string;
-  interviewTitle: string;
-  interviewSlug?: string;
-  status: string;
-  respondentName: string | null;
-  firstAnswerPreview: string | null;
-  activeAnswerCount: number;
-  startedAt: Date | string;
-}
+export type { AdminSessionRowItem };
 
 interface AdminSessionsTableProps {
   sessions: AdminSessionRowItem[];
@@ -77,18 +51,11 @@ interface AdminSessionsTableProps {
   onEnterSelectionMode?: (sessionId: string) => void;
   onToggleSelect?: (sessionId: string) => void;
   onToggleSelectAllVisible?: () => void;
+  onSelectAllActionHeader?: () => void;
   onRequestDeleteSession?: (session: AdminSessionRowItem) => void;
   onPageChange?: (nextPage: number) => void;
   onResetFilters?: () => void;
 }
-
-const features = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns,
-});
-
-const columnHelper = createColumnHelper<typeof features, AdminSessionRowItem>();
 
 function buildPageHref(
   basePath: string,
@@ -104,22 +71,6 @@ function buildPageHref(
   if (page > 1) params.set('page', String(page));
   const qs = params.toString();
   return qs ? `${basePath}?${qs}` : basePath;
-}
-
-function formatSessionDate(startedAt: Date | string): string {
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(startedAt));
-}
-
-function formatSessionTime(startedAt: Date | string): string {
-  return new Intl.DateTimeFormat('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(startedAt));
 }
 
 function SortIndicator({ sorted }: { sorted: false | 'asc' | 'desc' }) {
@@ -146,179 +97,28 @@ export function AdminSessionsTable({
   onEnterSelectionMode,
   onToggleSelect,
   onToggleSelectAllVisible,
+  onSelectAllActionHeader,
   onRequestDeleteSession,
   onPageChange,
   onResetFilters,
 }: AdminSessionsTableProps) {
   const columns = useMemo(
     () =>
-      columnHelper.columns([
-        ...(selectionMode
-          ? [
-              columnHelper.display({
-                id: 'select',
-                header: () => (
-                  <Checkbox
-                    checked={allVisibleSelected}
-                    onCheckedChange={() => onToggleSelectAllVisible?.()}
-                    aria-label="Pilih semua sesi di halaman ini"
-                  />
-                ),
-                cell: (info) => {
-                  const s = info.row.original;
-                  const label = s.respondentName ?? s.firstAnswerPreview ?? s.interviewTitle;
-                  return (
-                    <div onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
-                        checked={selectedIds?.has(s.id) ?? false}
-                        onCheckedChange={() => onToggleSelect?.(s.id)}
-                        aria-label={`Pilih sesi ${label}`}
-                      />
-                    </div>
-                  );
-                },
-              }),
-            ]
-          : []),
-        columnHelper.accessor(
-          (row) => row.respondentName ?? row.firstAnswerPreview ?? 'Sesi belum berjawab',
-          {
-            id: 'respondent',
-            header: 'Narasumber',
-            cell: (info) => {
-              const s = info.row.original;
-              const primaryLabel = s.respondentName
-                ? s.respondentName
-                : s.firstAnswerPreview
-                  ? `“${s.firstAnswerPreview}”`
-                  : 'Sesi belum berjawab';
-              const secondarySnippet =
-                s.respondentName && s.firstAnswerPreview ? `“${s.firstAnswerPreview}”` : null;
-              const dateLabel = formatSessionDate(s.startedAt);
-              const timeLabel = formatSessionTime(s.startedAt);
-
-              return (
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <SkeuomorphicShelter size="lg">
-                    <RetroGhostMiniAvatar className="size-8" />
-                  </SkeuomorphicShelter>
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    {selectionMode ? (
-                      <span className="block truncate text-sm font-medium text-foreground">
-                        {primaryLabel}
-                      </span>
-                    ) : (
-                      <Link
-                        href={PAGE_ROUTES.ADMIN_SESSION(s.id)}
-                        className="block truncate text-sm font-medium text-foreground hover:underline"
-                      >
-                        {primaryLabel}
-                      </Link>
-                    )}
-                    {secondarySnippet ? (
-                      <p className="truncate text-xs text-muted-foreground">{secondarySnippet}</p>
-                    ) : null}
-                    <p className="truncate text-[11px] text-muted-foreground sm:hidden">
-                      {s.activeAnswerCount} jawaban · {dateLabel} {timeLabel}
-                    </p>
-                  </div>
-                </div>
-              );
-            },
-          },
-        ),
-        ...(showTenantColumn
-          ? [
-              columnHelper.accessor((row) => row.tenantName ?? '-', {
-                id: 'tenant',
-                header: 'Tenant',
-                cell: (info) => (
-                  <Badge variant="outline" className="max-w-36 truncate font-normal">
-                    {info.getValue()}
-                  </Badge>
-                ),
-              }),
-            ]
-          : []),
-        ...(showInterviewColumn
-          ? [
-              columnHelper.accessor('interviewTitle', {
-                id: 'interview',
-                header: 'Wawancara',
-                cell: (info) => (
-                  <span className="block max-w-52 truncate text-xs text-muted-foreground">
-                    {info.getValue()}
-                  </span>
-                ),
-              }),
-            ]
-          : []),
-        columnHelper.accessor('status', {
-          id: 'status',
-          header: 'Status',
-          cell: (info) => (
-            <LiveSessionStatusBadge
-              status={info.row.original.status}
-              presenceKey={info.row.original.presenceKey}
-            />
-          ),
-        }),
-        columnHelper.accessor('activeAnswerCount', {
-          id: 'answers',
-          header: 'Jawaban',
-          cell: (info) => (
-            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-              {info.getValue()} pertanyaan
-            </span>
-          ),
-        }),
-        columnHelper.accessor((row) => new Date(row.startedAt).getTime(), {
-          id: 'startedDate',
-          header: 'Tanggal',
-          cell: (info) => (
-            <span className="whitespace-nowrap text-xs text-muted-foreground">
-              {formatSessionDate(info.row.original.startedAt)}
-            </span>
-          ),
-        }),
-        columnHelper.accessor((row) => new Date(row.startedAt).getTime(), {
-          id: 'startedTime',
-          header: 'Jam',
-          cell: (info) => (
-            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-              {formatSessionTime(info.row.original.startedAt)}
-            </span>
-          ),
-        }),
-        columnHelper.display({
-          id: 'actions',
-          header: () => <span className="sr-only">Aksi</span>,
-          cell: (info) => {
-            const s = info.row.original;
-            const targetLabel = s.respondentName ?? s.interviewTitle;
-            return (
-              <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                <ActionIconLink
-                  href={PAGE_ROUTES.ADMIN_SESSION(s.id)}
-                  label="Lihat detail jawaban"
-                  icon={<EyeIcon className="size-4" aria-hidden="true" />}
-                />
-                {onRequestDeleteSession ? (
-                  <ActionIconButton
-                    label={`Hapus sesi ${targetLabel}`}
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => onRequestDeleteSession(s)}
-                    icon={<Trash2Icon className="size-4" aria-hidden="true" />}
-                  />
-                ) : null}
-              </div>
-            );
-          },
-        }),
-      ]),
+      buildSessionTableColumns({
+        selectionMode,
+        selectedIds,
+        allVisibleSelected,
+        showTenantColumn,
+        showInterviewColumn,
+        onToggleSelect,
+        onToggleSelectAllVisible,
+        onSelectAllActionHeader,
+        onRequestDeleteSession,
+      }),
     [
       allVisibleSelected,
       onRequestDeleteSession,
+      onSelectAllActionHeader,
       onToggleSelect,
       onToggleSelectAllVisible,
       selectedIds,
@@ -329,7 +129,7 @@ export function AdminSessionsTable({
   );
 
   const table = useTable({
-    features,
+    features: sessionTableFeatures,
     data: sessions,
     columns,
     getRowId: (row) => row.id,
@@ -388,98 +188,100 @@ export function AdminSessionsTable({
 
   const safeTotalPages = Math.max(1, totalPages);
 
-  const tableContent = (
-    <>
-      <Table className="text-left">
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id} className="border-b transition-colors">
-              {headerGroup.headers.map((header) => {
-                const colId = header.column.id;
-                const canSort = header.column.getCanSort();
-                const isActions = colId === 'actions';
-                const isSelect = colId === 'select';
-                const hiddenMobile =
-                  colId === 'interview' ||
-                  colId === 'answers' ||
-                  colId === 'startedDate' ||
-                  colId === 'startedTime'
-                    ? 'hidden sm:table-cell'
-                    : '';
-                return (
-                  <TableHead
-                    key={header.id}
-                    scope="col"
-                    className={cn(
-                      isSelect ? 'w-10 pr-0 pl-4 sm:pl-5' : 'px-4 sm:px-5',
-                      hiddenMobile,
-                      isActions && 'sticky right-0 z-10 bg-surface-tray text-right',
-                    )}
-                  >
-                    {header.isPlaceholder ? null : canSort ? (
-                      <button
-                        type="button"
-                        onClick={header.column.getToggleSortingHandler()}
-                        className="inline-flex cursor-pointer items-center gap-1.5 hover:text-foreground"
-                      >
+  return (
+    <TableCard>
+      <HoldDistortionTableStage>
+        <Table className="text-left">
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id} className="border-b transition-colors">
+                {headerGroup.headers.map((header) => {
+                  const colId = header.column.id;
+                  const canSort = header.column.getCanSort();
+                  const isActions = colId === 'actions';
+                  const isSelect = colId === 'select';
+                  const hiddenMobile =
+                    colId === 'interview' ||
+                    colId === 'answers' ||
+                    colId === 'startedDate' ||
+                    colId === 'startedTime'
+                      ? 'hidden sm:table-cell'
+                      : '';
+                  return (
+                    <TableHead
+                      key={header.id}
+                      scope="col"
+                      className={cn(
+                        isSelect ? 'w-10 pr-0 pl-4 sm:pl-5' : 'px-4 sm:px-5',
+                        hiddenMobile,
+                        isActions && 'sticky right-0 z-10 bg-surface-tray text-right',
+                      )}
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          className="inline-flex cursor-pointer items-center gap-1.5 hover:text-foreground"
+                        >
+                          <table.FlexRender header={header} />
+                          <SortIndicator sorted={header.column.getIsSorted()} />
+                        </button>
+                      ) : (
                         <table.FlexRender header={header} />
-                        <SortIndicator sorted={header.column.getIsSorted()} />
-                      </button>
-                    ) : (
-                      <table.FlexRender header={header} />
-                    )}
-                  </TableHead>
-                );
-              })}
-            </tr>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.map((row) => (
-            <SessionTableRow
-              key={row.id}
-              sessionId={row.original.id}
-              selectionMode={selectionMode}
-              isSelected={selectedIds?.has(row.original.id) ?? false}
-              longPressEnabled={Boolean(onEnterSelectionMode)}
-              onEnterSelectionMode={onEnterSelectionMode}
-              onToggleSelect={onToggleSelect}
-            >
-              {row.getAllCells().map((cell) => {
-                const colId = cell.column.id;
-                const isActions = colId === 'actions';
-                const isSelect = colId === 'select';
-                const hiddenMobile =
-                  colId === 'interview' ||
-                  colId === 'answers' ||
-                  colId === 'startedDate' ||
-                  colId === 'startedTime'
-                    ? 'hidden sm:table-cell'
-                    : '';
-                return (
-                  <TableCell
-                    key={cell.id}
-                    className={cn(
-                      isSelect ? 'w-10 py-3 pr-0 pl-4 sm:pl-5' : 'px-4 py-3 sm:px-5',
-                      hiddenMobile,
-                      colId === 'status' ||
-                        colId === 'answers' ||
-                        colId === 'startedDate' ||
-                        colId === 'startedTime'
-                        ? 'whitespace-nowrap'
-                        : 'whitespace-normal',
-                      isActions &&
-                        'sticky right-0 z-10 bg-card text-right transition-colors group-hover/table-row:bg-surface-row-hover',
-                    )}
-                  >
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
-                );
-              })}
-            </SessionTableRow>
-          ))}
-        </TableBody>
-      </Table>
+                      )}
+                    </TableHead>
+                  );
+                })}
+              </tr>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.map((row) => (
+              <SessionTableRow
+                key={row.id}
+                sessionId={row.original.id}
+                selectionMode={selectionMode}
+                isSelected={selectedIds?.has(row.original.id) ?? false}
+                longPressEnabled={Boolean(onEnterSelectionMode)}
+                onEnterSelectionMode={onEnterSelectionMode}
+                onToggleSelect={onToggleSelect}
+              >
+                {row.getAllCells().map((cell) => {
+                  const colId = cell.column.id;
+                  const isActions = colId === 'actions';
+                  const isSelect = colId === 'select';
+                  const hiddenMobile =
+                    colId === 'interview' ||
+                    colId === 'answers' ||
+                    colId === 'startedDate' ||
+                    colId === 'startedTime'
+                      ? 'hidden sm:table-cell'
+                      : '';
+                  return (
+                    <TableCell
+                      key={cell.id}
+                      className={cn(
+                        isSelect ? 'w-10 py-3 pr-0 pl-4 sm:pl-5' : 'px-4 py-3 sm:px-5',
+                        hiddenMobile,
+                        colId === 'status' ||
+                          colId === 'answers' ||
+                          colId === 'startedDate' ||
+                          colId === 'startedTime'
+                          ? 'whitespace-nowrap'
+                          : 'whitespace-normal',
+                        isActions &&
+                          'sticky right-0 z-10 bg-card text-right transition-colors group-hover/table-row:bg-surface-row-hover',
+                      )}
+                    >
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  );
+                })}
+              </SessionTableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </HoldDistortionTableStage>
 
       <DataTablePagination
         page={page}
@@ -494,8 +296,6 @@ export function AdminSessionsTable({
             : (targetPage) => buildPageHref(basePath, targetPage, queryParams)
         }
       />
-    </>
+    </TableCard>
   );
-
-  return <TableCard>{tableContent}</TableCard>;
 }

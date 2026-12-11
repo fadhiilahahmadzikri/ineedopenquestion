@@ -44,6 +44,7 @@ export function SkeuomorphicShelter({
   return (
     <div
       data-slot="skeuomorphic-shelter"
+      data-hold-impact="shelter"
       style={style}
       className={cn(
         'relative inline-flex shrink-0 items-center justify-center border text-xs font-semibold tabular-nums select-none',

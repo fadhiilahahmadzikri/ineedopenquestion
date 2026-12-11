@@ -2,6 +2,8 @@ export type MatrixShape = 'round' | 'square';
 
 export type GranularShelterMode = 'pill' | 'none';
 
+export type GranularReducedMotionPolicy = 'ignore' | 'slow' | 'stop';
+
 export type ShaderCorner =
   | 'none'
   | 'top-left'

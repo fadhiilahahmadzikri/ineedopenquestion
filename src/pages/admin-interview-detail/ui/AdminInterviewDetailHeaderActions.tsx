@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { GlobeIcon, LockIcon, MoreVerticalIcon, Share2Icon } from 'lucide-react';
+import { MoreVerticalIcon } from 'lucide-react';
 import {
   InterviewActionsMenu,
   useOptionalFlowchartCoordinator,
@@ -10,7 +10,6 @@ import { ShareInterviewDialog } from '@/features/share-interview';
 import type { InterviewVisibility } from '@/shared/config';
 import { useIsCompactBuilder } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
-import { Button } from '@/shared/ui/button';
 import { SnackBarAction } from '@/shared/ui/snack-bar';
 
 interface AdminInterviewDetailHeaderActionsProps {
@@ -22,7 +21,6 @@ interface AdminInterviewDetailHeaderActionsProps {
   activeShareCount: number;
   sessionCount: number;
   isEditMode?: boolean;
-  fluidShare?: boolean;
   onSelectAllSessions?: () => void;
   layout?: 'header' | 'snack-bar';
   snackBarLeading?: ReactNode;
@@ -37,7 +35,6 @@ export function AdminInterviewDetailHeaderActions({
   activeShareCount,
   sessionCount,
   isEditMode = false,
-  fluidShare = false,
   onSelectAllSessions,
   layout = 'header',
   snackBarLeading,
@@ -69,19 +66,6 @@ export function AdminInterviewDetailHeaderActions({
       <>
         {snackBarLeading}
 
-        <SnackBarAction
-          variant="primary"
-          fill
-          onClick={() => setShareOpen(true)}
-          aria-label="Bagikan wawancara"
-        >
-          <Share2Icon aria-hidden="true" />
-          <span>Bagikan</span>
-          {visibility === 'private' ? (
-            <span className="opacity-75 tabular-nums">({activeShareCount})</span>
-          ) : null}
-        </SnackBarAction>
-
         <InterviewActionsMenu
           interviewId={interviewId}
           slug={slug}
@@ -107,25 +91,7 @@ export function AdminInterviewDetailHeaderActions({
 
   return (
     <>
-      <div className={cn('flex items-center gap-2', fluidShare && 'w-full')}>
-        <Button
-          type="button"
-          variant="outline"
-          size="default"
-          onClick={() => setShareOpen(true)}
-          className={cn('h-10 max-md:h-11', fluidShare && 'flex-1 justify-center')}
-        >
-          {visibility === 'private' ? (
-            <LockIcon className="size-3.5 text-amber-400" aria-hidden="true" />
-          ) : (
-            <GlobeIcon className="size-3.5 text-emerald-400" aria-hidden="true" />
-          )}
-          <span>Bagikan</span>
-          {visibility === 'private' ? (
-            <span className="text-muted-foreground tabular-nums">({activeShareCount})</span>
-          ) : null}
-        </Button>
-
+      <div className={cn('flex items-center gap-2', isEditMode && 'w-full justify-end')}>
         <InterviewActionsMenu
           interviewId={interviewId}
           slug={slug}

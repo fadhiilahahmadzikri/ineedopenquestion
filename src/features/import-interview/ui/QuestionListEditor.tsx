@@ -1,24 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  TouchSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { useState } from 'react';
 import { GitBranchIcon, PlusIcon } from 'lucide-react';
-import { validateQuestionAudioUrl, type SkepticismMode } from '@/entities/interview';
+import type { SkepticismMode } from '@/entities/interview';
 import { triggerJsonDownload } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -26,9 +10,8 @@ import {
   GroupedList,
   GroupedListItem,
   GroupedSection,
-  GroupedSectionSlot,
 } from '@/shared/ui/grouped-list';
-import { generateQuestionAudioSrtClient } from '../api/interview.client';
+import { SortableListContainer } from '@/shared/ui/sortable-list';
 import {
   END_NODE_ID,
   formatQuestionTargetLabel,
@@ -38,9 +21,10 @@ import {
   withQuestionActiveState,
   type BuilderQuestion,
 } from '../model/builder';
+import type { QuestionBulkSrtStatus } from '../model/use-bulk-question-srt';
 import { QuestionEditorDialog } from './QuestionEditorDialog';
 import { QuestionListToolbar, type QuestionFilterKind } from './QuestionListToolbar';
-import { QuestionRowEditor, type QuestionBulkSrtStatus } from './QuestionRowEditor';
+import { QuestionRowEditor } from './QuestionRowEditor';
 
 interface QuestionListEditorProps {
   interviewId?: string;
@@ -49,6 +33,8 @@ interface QuestionListEditorProps {
   questions: BuilderQuestion[];
   defaultMaxAnswerSeconds: number;
   selectedIds?: readonly string[];
+  bulkRunning?: boolean;
+  bulkStatusById?: Record<string, QuestionBulkSrtStatus>;
   onSelectedIdsChange?: (nextIds: string[]) => void;
   onBulkSetDisabled?: (disabled: boolean) => void;
   onChange: (next: BuilderQuestion[]) => void;
@@ -64,6 +50,8 @@ export function QuestionListEditor({
   questions,
   defaultMaxAnswerSeconds,
   selectedIds: controlledSelectedIds,
+  bulkRunning = false,
+  bulkStatusById = {},
   onSelectedIdsChange,
   onBulkSetDisabled,
   onChange,
@@ -77,27 +65,11 @@ export function QuestionListEditor({
   const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(null);
   const [localSelectedIds, setLocalSelectedIds] = useState<string[]>([]);
   const [localSelectionMode, setLocalSelectionMode] = useState(false);
-  const [bulkStatusById, setBulkStatusById] = useState<Record<string, QuestionBulkSrtStatus>>({});
-  const [bulkRunning, setBulkRunning] = useState(false);
-  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
-  const [bulkSummary, setBulkSummary] = useState<string | null>(null);
-  const bulkCancelRef = useRef(false);
-  const onChangeRef = useRef(onChange);
-
-  useEffect(() => {
-    onChangeRef.current = onChange;
-  }, [onChange]);
 
   const selectedIds = controlledSelectedIds ?? localSelectedIds;
   const setSelectedIds = onSelectedIdsChange ?? setLocalSelectedIds;
   const selectionMode = localSelectionMode || selectedIds.length > 0;
   const selectedSet = new Set(selectedIds);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
 
   function targetLabel(targetId: string): string {
     return formatQuestionTargetLabel(questions, targetId);
@@ -193,85 +165,11 @@ export function QuestionListEditor({
     setDeleteTargetIndex(null);
   }
 
-  function handleDragEnd(event: DragEndEvent) {
+  function handleQuestionReorder(
+    nextVisible: Array<{ question: BuilderQuestion; index: number }>,
+  ) {
     if (isFiltered || bulkRunning || selectionMode) return;
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIndex = questions.findIndex((q) => q.id === active.id);
-    const newIndex = questions.findIndex((q) => q.id === over.id);
-    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
-    onChange(arrayMove(questions, oldIndex, newIndex));
-  }
-
-  async function runBulkSrt(targets: BuilderQuestion[]) {
-    if (targets.length === 0 || bulkRunning) return;
-
-    bulkCancelRef.current = false;
-    setBulkRunning(true);
-    setBulkSummary(null);
-    setBulkProgress({ done: 0, total: targets.length });
-    setBulkStatusById((prev) => {
-      const next = { ...prev };
-      for (const item of targets) next[item.id] = 'idle';
-      return next;
-    });
-
-    let working = [...questions];
-    let okCount = 0;
-    let failCount = 0;
-
-    for (let i = 0; i < targets.length; i++) {
-      if (bulkCancelRef.current) break;
-      const target = targets[i];
-      if (!target) continue;
-
-      setBulkStatusById((prev) => ({ ...prev, [target.id]: 'processing' }));
-      const validUrl = validateQuestionAudioUrl(target.promptAudioUrl.trim());
-      if (!validUrl.ok) {
-        failCount += 1;
-        setBulkStatusById((prev) => ({ ...prev, [target.id]: 'error' }));
-        setBulkProgress({ done: i + 1, total: targets.length });
-        continue;
-      }
-
-      try {
-        const res = await generateQuestionAudioSrtClient({
-          promptAudioUrl: validUrl.value,
-          locale,
-          promptHint: target.prompt.trim() || undefined,
-          interviewId,
-          questionId: target.id,
-        });
-        working = working.map((q) =>
-          q.id === target.id
-            ? {
-                ...q,
-                promptAudioSrt: res.srt,
-                ...(res.cacheKey ? { promptAudioCacheKey: res.cacheKey } : {}),
-              }
-            : q,
-        );
-        onChangeRef.current([...working]);
-        okCount += 1;
-        setBulkStatusById((prev) => ({ ...prev, [target.id]: 'done' }));
-      } catch {
-        failCount += 1;
-        setBulkStatusById((prev) => ({ ...prev, [target.id]: 'error' }));
-      }
-
-      setBulkProgress({ done: i + 1, total: targets.length });
-    }
-
-    const cancelled = bulkCancelRef.current;
-    setBulkRunning(false);
-    setBulkProgress(null);
-    setBulkSummary(
-      cancelled
-        ? `Dihentikan: ${okCount} SRT selesai, ${failCount} gagal.`
-        : failCount === 0
-          ? `Selesai: ${okCount} SRT audio berhasil dibuat berurutan.`
-          : `Selesai dengan catatan: ${okCount} berhasil, ${failCount} gagal.`,
-    );
+    onChange(nextVisible.map((entry) => entry.question));
   }
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -293,10 +191,6 @@ export function QuestionListEditor({
     });
 
   const activeCount = questions.filter((q) => !q.disabled).length;
-  const audioQuestions = questions.filter((q) => Boolean(q.promptAudioUrl.trim()));
-  const missingSrtQuestions = audioQuestions.filter((q) => !q.promptAudioSrt?.trim());
-  const bulkTargets = missingSrtQuestions.length > 0 ? missingSrtQuestions : audioQuestions;
-
   const allVisibleSelected =
     visibleQuestions.length > 0 &&
     visibleQuestions.every(({ question }) => selectedSet.has(question.id));
@@ -316,17 +210,13 @@ export function QuestionListEditor({
           ? `Daftar Pertanyaan (${activeCount} aktif / ${questions.length})`
           : `Daftar Pertanyaan (${questions.length})`
       }
-      description="Ketuk baris untuk mengubah detail, buka menu opsi untuk status atau hapus, atau tekan lama baris untuk pilih massal."
+      description="Ketuk baris untuk ubah, tahan untuk pilih massal, atau seret urutan."
     >
       <QuestionListToolbar
         searchQuery={searchQuery}
         typeFilter={typeFilter}
-        isFiltered={isFiltered}
         hasQuestions={questions.length > 0}
-        audioCount={audioQuestions.length}
-        missingSrtCount={missingSrtQuestions.length}
         bulkRunning={bulkRunning}
-        bulkProgress={bulkProgress}
         selectionMode={selectionMode}
         selectedCount={selectedIds.length}
         allVisibleSelected={allVisibleSelected}
@@ -337,10 +227,6 @@ export function QuestionListEditor({
         onResetFilters={() => {
           setSearchQuery('');
           setTypeFilter('all');
-        }}
-        onRunBulkSrt={() => void runBulkSrt(bulkTargets)}
-        onCancelBulkSrt={() => {
-          bulkCancelRef.current = true;
         }}
         onStartSelection={() => setLocalSelectionMode(true)}
         onToggleSelectAllVisible={() => {
@@ -357,87 +243,79 @@ export function QuestionListEditor({
         onBulkSetDisabled={applyBulkActiveChange}
       />
 
-      {bulkSummary ? (
-        <GroupedSectionSlot>
-          <p className="text-xs text-muted-foreground" role="status">
-            {bulkSummary}
-          </p>
-        </GroupedSectionSlot>
-      ) : null}
-
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext
-          items={visibleQuestions.map(({ question }) => question.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          <GroupedList>
-            {visibleQuestions.length === 0 ? (
-              <GroupedListItem className="flex flex-wrap items-center justify-between gap-3 py-6">
-                <p className="text-sm text-muted-foreground">
-                  Tidak ada pertanyaan yang cocok dengan kata kunci pencarian.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setTypeFilter('all');
-                  }}
-                >
-                  Reset Filter
-                </Button>
-              </GroupedListItem>
-            ) : (
-              visibleQuestions.map(({ question: q, index: idx }, visibleIdx) => (
-                <QuestionRowEditor
-                  key={q.id}
-                  question={q}
-                  index={idx}
-                  isFirst={visibleIdx === 0}
-                  isLast={visibleIdx === visibleQuestions.length - 1}
-                  canDelete={questions.length > 1 && !bulkRunning}
-                  dragDisabled={isFiltered || bulkRunning || selectionMode}
-                  selectionMode={selectionMode}
-                  isSelected={selectedSet.has(q.id)}
-                  bulkStatus={bulkStatusById[q.id] ?? 'idle'}
-                  onOpenEditor={() => setEditingQuestionId(q.id)}
-                  onRequestDelete={() => setDeleteTargetIndex(idx)}
-                  onToggleActive={(active) =>
-                    onChange(
-                      questions.map((item, i) =>
-                        i === idx ? withQuestionActiveState(item, active) : item,
-                      ),
-                    )
-                  }
-                  onEnterSelectionMode={() => enterSelectionWithId(q.id)}
-                  onToggleSelect={() => toggleSelectId(q.id)}
-                  getError={getError}
-                />
-              ))
-            )}
-
-            <div className="grid grid-cols-1 gap-[1px] border-t border-border/55 bg-surface-tray sm:grid-cols-2">
-              <button
+      <SortableListContainer
+        items={visibleQuestions}
+        getId={({ question }) => question.id}
+        disabled={isFiltered || bulkRunning || selectionMode}
+        onReorder={handleQuestionReorder}
+      >
+        <GroupedList>
+          {visibleQuestions.length === 0 ? (
+            <GroupedListItem className="flex flex-wrap items-center justify-between gap-3 py-6">
+              <p className="text-sm text-muted-foreground">
+                Tidak ada pertanyaan yang cocok dengan kata kunci pencarian.
+              </p>
+              <Button
                 type="button"
-                onClick={() => addQuestion('open')}
-                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setTypeFilter('all');
+                }}
               >
-                <PlusIcon className="size-4" aria-hidden="true" />
-                Membutuhkan Suara
-              </button>
-              <button
-                type="button"
-                onClick={() => addQuestion('binary')}
-                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-              >
-                <GitBranchIcon className="size-4" aria-hidden="true" />
-                Membutuhkan Pilihan
-              </button>
-            </div>
-          </GroupedList>
-        </SortableContext>
-      </DndContext>
+                Reset Filter
+              </Button>
+            </GroupedListItem>
+          ) : (
+            visibleQuestions.map(({ question: q, index: idx }, visibleIdx) => (
+              <QuestionRowEditor
+                key={q.id}
+                question={q}
+                index={idx}
+                isFirst={visibleIdx === 0}
+                isLast={visibleIdx === visibleQuestions.length - 1}
+                canDelete={questions.length > 1 && !bulkRunning}
+                dragDisabled={isFiltered || bulkRunning || selectionMode}
+                selectionMode={selectionMode}
+                isSelected={selectedSet.has(q.id)}
+                bulkStatus={bulkStatusById[q.id] ?? 'idle'}
+                onOpenEditor={() => setEditingQuestionId(q.id)}
+                onRequestDelete={() => setDeleteTargetIndex(idx)}
+                onToggleActive={(active) =>
+                  onChange(
+                    questions.map((item, i) =>
+                      i === idx ? withQuestionActiveState(item, active) : item,
+                    ),
+                  )
+                }
+                onEnterSelectionMode={() => enterSelectionWithId(q.id)}
+                onToggleSelect={() => toggleSelectId(q.id)}
+                getError={getError}
+              />
+            ))
+          )}
+
+          <div className="grid grid-cols-1 gap-[1px] border-t border-border/55 bg-surface-tray sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => addQuestion('open')}
+              className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              <PlusIcon className="size-4" aria-hidden="true" />
+              Membutuhkan Suara
+            </button>
+            <button
+              type="button"
+              onClick={() => addQuestion('binary')}
+              className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              <GitBranchIcon className="size-4" aria-hidden="true" />
+              Membutuhkan Pilihan
+            </button>
+          </div>
+        </GroupedList>
+      </SortableListContainer>
 
       <QuestionEditorDialog
         key={editingQuestion?.id ?? 'closed'}

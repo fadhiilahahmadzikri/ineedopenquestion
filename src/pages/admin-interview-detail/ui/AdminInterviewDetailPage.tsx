@@ -17,6 +17,7 @@ import {
 import { PAGE_ROUTES, SESSION_STATUSES } from '@/shared/config';
 import { formatInterviewStatusLabel, formatInterviewVisibilityLabel } from '@/shared/i18n';
 import { ERROR_CODES } from '@/shared/lib/errors';
+import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { KpiStatTile } from '@/shared/ui/kpi-stat-tile';
 import { ExpandableTopperTitle } from '@/shared/ui/topper';
@@ -89,7 +90,12 @@ export async function AdminInterviewDetailPage({
   const detailPath = PAGE_ROUTES.ADMIN_INTERVIEW(interview.id);
 
   const content = (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div
+      className={cn(
+        'mx-auto flex w-full max-w-6xl flex-col',
+        isEditMode ? 'gap-0' : 'gap-6',
+      )}
+    >
       <AdminBreadcrumbOverride
         items={
           isEditMode
@@ -177,7 +183,6 @@ export async function AdminInterviewDetailPage({
               activeShareCount={interview.activeShareCount}
               sessionCount={allSessionsCount.totalCount}
               isEditMode
-              fluidShare
             />
           }
           editLifecycleMeta={{

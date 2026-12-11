@@ -19,11 +19,14 @@ import {
   type ExportSessionRecord,
 } from '@/entities/session';
 import { fetchExportSessionsPageClient } from '../api/sessions.client';
-import { buildClientExportZipBlob } from '../lib/export-zip.client';
+import {
+  buildClientExportZipBlob,
+  buildClientSelfiesZipBlob,
+} from '../lib/export-zip.client';
 
 export type ExportJobPhase =
   | 'fetching_data'
-  | 'downloading_audio'
+  | 'downloading_media'
   | 'building_file'
   | 'completed'
   | 'error'
@@ -43,6 +46,7 @@ export interface ExportJobState {
   downloadUrl: string | null;
   errorMessage: string | null;
   missingAudioCount: number;
+  completedSummaryNote: string | null;
 }
 
 export interface StartExportJobInput {
@@ -51,6 +55,7 @@ export interface StartExportJobInput {
   tenantId?: string;
   interviewId?: string;
   sessionId?: string;
+  sessionIds?: string[];
   status?: string;
   query?: string;
   filenamePrefix?: string;
@@ -72,6 +77,18 @@ function sanitizeFilenamePrefix(raw?: string): string {
     .replace(/[^a-z0-9-_]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return cleaned || 'jawaban-wawancara';
+}
+
+function resolveExportFileExtension(format: ExportFormat): string {
+  switch (format) {
+    case 'xlsx':
+      return 'xlsx';
+    case 'json':
+      return 'json';
+    case 'zip':
+    case 'selfies_zip':
+      return 'zip';
+  }
 }
 
 export function ExportJobsProvider({ children }: { children: ReactNode }) {
@@ -131,7 +148,7 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      const filename = `${sanitizeFilenamePrefix(input.filenamePrefix)}.${input.format}`;
+      const filename = `${sanitizeFilenamePrefix(input.filenamePrefix)}.${resolveExportFileExtension(input.format)}`;
       const controller = new AbortController();
       controllersRef.current.set(id, controller);
 
@@ -149,6 +166,7 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
         downloadUrl: null,
         errorMessage: null,
         missingAudioCount: 0,
+        completedSummaryNote: null,
       };
 
       setJobs((prev) => [initialJob, ...prev.slice(0, 4)]);
@@ -165,6 +183,7 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
                 tenantId: input.tenantId,
                 interviewId: input.interviewId,
                 sessionId: input.sessionId,
+                sessionIds: input.sessionIds,
                 status: input.status,
                 query: input.query,
                 page,
@@ -196,6 +215,7 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
 
           let outputBlob: Blob;
           let missingAudioCount = 0;
+          let completedSummaryNote: string | null = null;
 
           if (input.format === 'xlsx') {
             updateJob(id, { phase: 'building_file' });
@@ -204,8 +224,39 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
             updateJob(id, { phase: 'building_file' });
             const jsonText = buildStructuredExportJson(allSessions);
             outputBlob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+          } else if (input.format === 'selfies_zip') {
+            updateJob(id, { phase: 'downloading_media' });
+            const selfieResult = await buildClientSelfiesZipBlob({
+              sessions: allSessions,
+              signal: controller.signal,
+              onSelfieProgress: ({ completed, total, bytes }) => {
+                updateJob(id, {
+                  completedAudio: completed,
+                  totalAudio: total,
+                  downloadedBytes: bytes,
+                });
+              },
+              onBuildingArchive: () => {
+                updateJob(id, { phase: 'building_file' });
+              },
+            });
+
+            if (controller.signal.aborted) return;
+
+            if (selfieResult.downloadedCount === 0 || !selfieResult.blob) {
+              const noPhotoMsg = `Tidak ada foto selfie tersedia dari ${selfieResult.totalSessions} sesi.`;
+              updateJob(id, { phase: 'error', errorMessage: noPhotoMsg });
+              toast.info(noPhotoMsg);
+              return;
+            }
+
+            outputBlob = selfieResult.blob;
+            completedSummaryNote =
+              selfieResult.sparseCount > 0
+                ? `${selfieResult.downloadedCount}/${selfieResult.totalSessions} foto (${selfieResult.sparseCount} tanpa foto)`
+                : `${selfieResult.downloadedCount}/${selfieResult.totalSessions} foto`;
           } else {
-            updateJob(id, { phase: 'downloading_audio' });
+            updateJob(id, { phase: 'downloading_media' });
             const zipResult = await buildClientExportZipBlob({
               sessions: allSessions,
               signal: controller.signal,
@@ -222,6 +273,9 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
             });
             outputBlob = zipResult.blob;
             missingAudioCount = zipResult.missingAudioPaths.length;
+            if (missingAudioCount > 0) {
+              completedSummaryNote = `${missingAudioCount} audio sudah diarsipkan`;
+            }
           }
 
           if (controller.signal.aborted) return;
@@ -234,10 +288,15 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
             downloadUrl: url,
             downloadedBytes: outputBlob.size,
             missingAudioCount,
+            completedSummaryNote,
           });
 
           triggerUrlDownload(url, filename);
-          toast.success(`Unduhan ${filename} siap.`);
+          toast.success(
+            completedSummaryNote
+              ? `Unduhan ${filename} siap (${completedSummaryNote}).`
+              : `Unduhan ${filename} siap.`,
+          );
         } catch (err) {
           if (
             controller.signal.aborted ||
@@ -263,6 +322,10 @@ export function ExportJobsProvider({ children }: { children: ReactNode }) {
       {children}
     </ExportJobsContext.Provider>
   );
+}
+
+export function useOptionalExportJobs(): ExportJobsContextValue | null {
+  return useContext(ExportJobsContext);
 }
 
 export function useExportJobs(): ExportJobsContextValue {

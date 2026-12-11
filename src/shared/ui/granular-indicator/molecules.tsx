@@ -15,6 +15,7 @@ import {
 import { createMatrixEngine, type MatrixEngine } from './matrix-engines';
 import type {
   GranularPalette,
+  GranularReducedMotionPolicy,
   GranularSize,
   GranularSurfaceTone,
   GranularVariantId,
@@ -32,6 +33,7 @@ interface DotMatrixMoleculeProps {
   lensHousing?: boolean;
   paused?: boolean;
   speed?: number;
+  reducedMotionPolicy?: GranularReducedMotionPolicy;
 }
 
 /**
@@ -47,6 +49,7 @@ export function DotMatrixMolecule({
   lensHousing = true,
   paused = false,
   speed = 1,
+  reducedMotionPolicy = 'ignore',
 }: DotMatrixMoleculeProps) {
   const inheritedShape = useOptionalGranularClockShape();
   const matrixShape = explicitShape ?? inheritedShape ?? 'round';
@@ -89,7 +92,7 @@ export function DotMatrixMolecule({
     [bloomScale, isRound, palette],
   );
 
-  useGranularClockSubscription(paintFrame, { paused, speed });
+  useGranularClockSubscription(paintFrame, { paused, speed, reducedMotionPolicy });
 
   const wrapperPad = lensHousing ? (dotSize > 7 ? (isRound ? 14 : 10) : dotSize >= 4 ? (isRound ? 6 : 5) : 3) : 0;
 
@@ -176,6 +179,7 @@ interface ShimmerLabelMoleculeProps {
   surfaceTone?: GranularSurfaceTone;
   paused?: boolean;
   speed?: number;
+  reducedMotionPolicy?: GranularReducedMotionPolicy;
 }
 
 /**
@@ -193,6 +197,7 @@ export function ShimmerLabelMolecule({
   surfaceTone = 'dark',
   paused = false,
   speed = 1,
+  reducedMotionPolicy = 'ignore',
 }: ShimmerLabelMoleculeProps) {
   const normalizedMessages = useMemo(
     () => (messages.length > 0 ? messages : ['Memproses']),
@@ -306,7 +311,7 @@ export function ShimmerLabelMolecule({
     ],
   );
 
-  useGranularClockSubscription(paintWave, { paused, speed });
+  useGranularClockSubscription(paintWave, { paused, speed, reducedMotionPolicy });
 
   return (
     <span

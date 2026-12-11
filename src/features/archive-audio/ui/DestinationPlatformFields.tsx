@@ -91,7 +91,7 @@ export function DestinationPlatformFields({
             placeholder={
               isEditMode
                 ? `Kosongkan jika tetap (${maskedTarget ?? 'webhook tersimpan'})`
-                : 'https://discord.com/api/webhooks/...'
+                : 'Contoh: https://discord.com/api/webhooks/...'
             }
             value={discordUrl}
             aria-invalid={Boolean(discordUrlError) || undefined}
@@ -109,7 +109,7 @@ export function DestinationPlatformFields({
           <FieldLabel htmlFor="modal-discord-user">Nama Pengirim di Chat (Opsional)</FieldLabel>
           <Input
             id="modal-discord-user"
-            placeholder="Bot Arsip Wawancara"
+            placeholder="Contoh: Bot Arsip Wawancara"
             value={discordUsername}
             aria-invalid={Boolean(discordUserError) || undefined}
             onChange={(e) => onDiscordUsernameChange(e.target.value)}
@@ -135,7 +135,9 @@ export function DestinationPlatformFields({
           <Input
             id="modal-tg-token"
             type="password"
-            placeholder={isEditMode ? 'Kosongkan jika tetap memakai token lama' : '123456789:AAH...'}
+            placeholder={
+              isEditMode ? 'Kosongkan jika tetap memakai token lama' : 'Contoh: 123456789:AAH...'
+            }
             value={telegramToken}
             aria-invalid={Boolean(tgTokenError) || undefined}
             onChange={(e) => onTelegramTokenChange(e.target.value)}
@@ -205,7 +207,7 @@ export function DestinationPlatformFields({
               <FieldLabel htmlFor="modal-tg-chat-id">ID Chat / Grup Tujuan</FieldLabel>
               <Input
                 id="modal-tg-chat-id"
-                placeholder="-1001234567890"
+                placeholder="Contoh: -1001234567890"
                 value={telegramChatId}
                 aria-invalid={Boolean(tgChatIdError) || undefined}
                 onChange={(e) => onTelegramChatIdChange(e.target.value)}
@@ -245,7 +247,7 @@ export function DestinationPlatformFields({
             placeholder={
               isEditMode
                 ? `Kosongkan jika tetap (${maskedTarget ?? 'endpoint tersimpan'})`
-                : 'https://example.com/hooks/archive'
+                : 'Contoh: https://example.com/hooks/archive'
             }
             value={genericUrl}
             aria-invalid={Boolean(genericUrlError) || undefined}
@@ -266,7 +268,9 @@ export function DestinationPlatformFields({
           <Input
             id="modal-generic-auth"
             type="password"
-            placeholder={isEditMode ? 'Kosongkan jika tidak ingin mengubah' : 'Bearer token-rahasia'}
+            placeholder={
+              isEditMode ? 'Kosongkan jika tidak ingin mengubah' : 'Contoh: Bearer token-rahasia'
+            }
             value={genericAuthHeader}
             aria-invalid={Boolean(genericAuthError) || undefined}
             onChange={(e) => onGenericAuthHeaderChange(e.target.value)}
@@ -289,7 +293,7 @@ export function DestinationPlatformFields({
       <Input
         id="modal-gdrive-folder"
         name="folderName"
-        placeholder="open-question-backup"
+        placeholder="Contoh: open-question-backup"
         value={driveFolderName}
         aria-invalid={Boolean(driveFolderError) || undefined}
         onChange={(e) => onDriveFolderNameChange(e.target.value)}

@@ -144,7 +144,7 @@ export function FlowchartFlowItDrawer({
               variant="orbital-breath"
               shelter="none"
               size="sm"
-              messages={flowItState.audioError ? [flowItState.audioError] : ['Memproses audio']}
+              messages={flowItState.audioError ?? 'Memproses audio'}
               surfaceTone="dark"
               ariaLabel={flowItState.audioError ?? 'Memproses audio'}
             />

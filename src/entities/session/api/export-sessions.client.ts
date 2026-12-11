@@ -38,6 +38,7 @@ const exportSessionRecordSchema = z.object({
   selfieFile: z.string().nullish(),
   selfieUrl: z.string().nullish(),
   selfieCapturedAt: z.string().nullish(),
+  selfieMode: z.enum(['disabled', 'optional', 'required']).optional(),
   answers: z.array(exportAnswerRecordSchema),
 });
 

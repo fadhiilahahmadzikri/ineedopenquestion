@@ -11,7 +11,7 @@ import {
   type SocialPlatformTemplate,
 } from '@/entities/social-link';
 import { ApiHttpError } from '@/shared/api';
-import { cn } from '@/shared/lib/utils';
+import { cn, formatExamplePlaceholder } from '@/shared/lib/utils';
 import {
   countRecordFieldChanges,
   createZodValidationPipeline,
@@ -196,7 +196,9 @@ export function SocialLinkFormDialog({
               <Input
                 id="social-url"
                 type="url"
-                placeholder={selectedTemplate?.placeholderUrl ?? 'https://instagram.com/username'}
+                placeholder={formatExamplePlaceholder(
+                  selectedTemplate?.placeholderUrl ?? 'https://instagram.com/username',
+                )}
                 value={values.url}
                 aria-invalid={Boolean(urlError) || undefined}
                 onChange={(e) => setValues((prev) => ({ ...prev, url: e.target.value }))}
@@ -209,7 +211,9 @@ export function SocialLinkFormDialog({
               <FieldLabel htmlFor="social-title">Nama Tampilan</FieldLabel>
               <Input
                 id="social-title"
-                placeholder={selectedTemplate?.defaultTitle ?? 'Contoh: Instagram Resmi'}
+                placeholder={formatExamplePlaceholder(
+                  selectedTemplate?.defaultTitle ?? 'Instagram Resmi',
+                )}
                 value={values.title}
                 aria-invalid={Boolean(titleError) || undefined}
                 onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
@@ -222,7 +226,9 @@ export function SocialLinkFormDialog({
               <FieldLabel htmlFor="social-subtitle">Handle atau Keterangan (opsional)</FieldLabel>
               <Input
                 id="social-subtitle"
-                placeholder={selectedTemplate?.subtitlePlaceholder ?? '@username atau deskripsi singkat'}
+                placeholder={formatExamplePlaceholder(
+                  selectedTemplate?.subtitlePlaceholder ?? '@username atau deskripsi singkat',
+                )}
                 value={values.subtitle}
                 aria-invalid={Boolean(subtitleError) || undefined}
                 onChange={(e) => setValues((prev) => ({ ...prev, subtitle: e.target.value }))}

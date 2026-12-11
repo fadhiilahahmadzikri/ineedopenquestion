@@ -266,7 +266,7 @@ export function QuestionAudioField({
         <Input
           id={`q-audio-${questionId}`}
           type="url"
-          placeholder="https://drive.google.com/file/d/.../view"
+          placeholder="Contoh: https://drive.google.com/file/d/.../view"
           value={value}
           aria-invalid={Boolean(error) || undefined}
           onPaste={handleUrlPaste}

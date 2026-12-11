@@ -49,12 +49,12 @@ describe('Topper master primitive', () => {
     expect(screen.getAllByText(longTitle).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('renders non-blocking BulkSelectionTopper without modal overlay backdrop', async () => {
+  it('renders non-blocking BulkSelectionTopper with toggle select-all alongside footer actions', async () => {
     const user = userEvent.setup();
     const onToggleSelectAll = vi.fn();
     const onCancel = vi.fn();
 
-    render(
+    const { rerender } = render(
       <BulkSelectionTopper
         open
         summaryLabel="2 pertanyaan dipilih"
@@ -71,10 +71,34 @@ describe('Topper master primitive', () => {
     expect(document.querySelector('[data-slot="drawer-overlay"]')).not.toBeInTheDocument();
     expect(screen.getByText('2 pertanyaan dipilih')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Pilih Semua' }));
+    const footerActions = document.querySelector('[data-slot="bulk-selection-actions"]')!;
+    expect(footerActions).toBeInTheDocument();
+    expect(footerActions).toContainElement(screen.getByRole('button', { name: 'Ubah ke Nonaktif' }));
+    const selectAllBtn = screen.getByRole('button', { name: 'Pilih Semua' });
+    const cancelBtn = screen.getByRole('button', { name: 'Batalkan' });
+    expect(footerActions).toContainElement(selectAllBtn);
+    expect(footerActions).toContainElement(cancelBtn);
+
+    await user.click(selectAllBtn);
     expect(onToggleSelectAll).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole('button', { name: 'Batalkan' }));
+    await user.click(cancelBtn);
     expect(onCancel).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <BulkSelectionTopper
+        open
+        summaryLabel="2 pertanyaan dipilih"
+        allSelected
+        onToggleSelectAll={onToggleSelectAll}
+        onCancel={onCancel}
+      >
+        <Button type="button" variant="secondary">
+          Ubah ke Nonaktif
+        </Button>
+      </BulkSelectionTopper>,
+    );
+
+    expect(footerActions).toContainElement(screen.getByRole('button', { name: 'Lepas Semua' }));
   });
 });

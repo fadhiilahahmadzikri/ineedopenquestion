@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionAnswerItem, SessionAnswersResponse } from '@/features/export-responses';
 import { TooltipProvider } from '@/shared/ui/tooltip';
@@ -210,6 +210,7 @@ describe('SessionAnswersBrowser', () => {
     const downloadLinks = screen.getAllByRole('link', { name: 'Unduh rekaman audio' });
     expect(downloadLinks[0]).toHaveAttribute('href', ANSWERS[0]!.audioDownloadUrl);
     expect(downloadLinks[0]).toHaveAttribute('download');
+    expect(screen.queryByRole('button', { name: /Salin transkrip/i })).not.toBeInTheDocument();
   });
 
   it('supports jumping directly to clicked waveform section and exclusive track switching', async () => {
@@ -290,7 +291,13 @@ describe('SessionAnswersBrowser', () => {
     expect(screen.getByText('Menampilkan 1 dari 2 jawaban')).toBeInTheDocument();
   });
 
-  it('clamps card transcripts to two uniform lines and opens detail modal with full transcript and synced waveform', async () => {
+  it('clamps card transcripts to two uniform lines and exposes SVG-animated transcript copy inside detail modal only', async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+
     const longTranscript =
       'Pelayanan dokter dan perawat sangat ramah, antrean tertib, dan seluruh penjelasan mudah dipahami dari awal sampai selesai.';
     const longItem: SessionAnswerItem = {
@@ -303,10 +310,20 @@ describe('SessionAnswersBrowser', () => {
     const cardParagraph = screen.getByText(`“${longTranscript}”`);
     expect(cardParagraph.className).toContain('line-clamp-2');
     expect(cardParagraph.className).toContain('min-h-[2.85rem]');
+    expect(screen.queryByRole('button', { name: /Salin transkrip/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lihat detail jawaban #1' }));
 
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    const copyBtn = within(dialog).getByRole('button', { name: 'Salin transkrip jawaban' });
+    await act(async () => {
+      fireEvent.click(copyBtn);
+      await Promise.resolve();
+    });
+    expect(writeTextMock).toHaveBeenCalledWith(longTranscript);
+    const copiedBtn = within(dialog).getByRole('button', { name: 'Transkrip tersalin' });
+    expect(copiedBtn.querySelector('.success-check-path')).not.toBeNull();
+
     expect(
       screen.getByRole('button', { name: 'Putar audio modal jawaban #1' }),
     ).toBeInTheDocument();
@@ -322,5 +339,20 @@ describe('SessionAnswersBrowser', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('omits transcript copy button in detail modal when item has no transcript text', async () => {
+    const emptyItem: SessionAnswerItem = {
+      ...ANSWERS[0]!,
+      transcript: null,
+      transcriptStatus: 'none',
+    };
+
+    renderWithProviders({ totalCount: 1, items: [emptyItem] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat detail jawaban #1' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Transkrip Jawaban')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Salin transkrip/i })).not.toBeInTheDocument();
   });
 });

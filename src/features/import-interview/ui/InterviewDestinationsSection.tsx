@@ -47,7 +47,7 @@ export function InterviewDestinationsSection({
     >
       {availableDestinations.length === 0 ? (
         <GroupedList>
-          <GroupedListItem className="px-0 py-0 sm:py-0">
+          <GroupedListItem flush>
             <Empty className="py-8 sm:py-10">
               <EmptyHeader>
                 <EmptyMedia variant="emblem" emblemSize="sm" />
