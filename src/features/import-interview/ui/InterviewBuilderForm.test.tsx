@@ -329,6 +329,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
     await user.click(screen.getByRole('button', { name: 'Unduh' }));
     expect(await screen.findByRole('menuitem', { name: 'Unduh PNG' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Unduh SVG' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Unduh PUML' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Kode PUML' }));
     expect(await screen.findByRole('button', { name: 'Copy AI Prompt' })).toBeInTheDocument();

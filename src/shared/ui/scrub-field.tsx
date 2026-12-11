@@ -135,12 +135,18 @@ export function ScrubField({
   const [draft, setDraft] = useState<string | null>(null);
   const display = useMotionValue(value);
   const chipRef = useRef<HTMLDivElement>(null);
+  const fillBarRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ghostRef = useRef<HTMLSpanElement>(null);
+  const [initialFillStyle] = useState<React.CSSProperties>(() => ({
+    transform: `scaleX(${(clamp(value, min, max) - min) / Math.max(max - min, Number.EPSILON)})`,
+  }));
   const drag = useRef<DragState | null>(null);
   const valueRef = useRef(value);
   const typingRef = useRef(false);
   const movedRef = useRef(false);
+  const commitRafRef = useRef<number | null>(null);
+  const pendingCommitRef = useRef<number | null>(null);
   const endRef = useRef<(cancel?: boolean) => void>(() => {});
   const escRef = useRef<((e: KeyboardEvent) => void) | null>(null);
   const mounted = useRef(false);
@@ -171,16 +177,58 @@ export function ScrubField({
   const multiplierOf = (e: Modifiers) =>
     e.shiftKey ? coarseMultiplier : e.altKey ? fineMultiplier : 1;
 
-  const commit = (next: number) => {
-    const rounded = clamp(Number(next.toFixed(fineDecimals)), min, max);
-    if (rounded === valueRef.current) return;
-    valueRef.current = rounded;
-    setValue(rounded);
-    onChange?.(rounded);
-  };
+  const flushPendingCommit = useCallback(() => {
+    if (commitRafRef.current !== null) {
+      window.cancelAnimationFrame(commitRafRef.current);
+      commitRafRef.current = null;
+    }
+    const pending = pendingCommitRef.current;
+    if (pending === null) return;
+    pendingCommitRef.current = null;
+    if (pending === valueRef.current) return;
+    valueRef.current = pending;
+    setValue(pending);
+    onChange?.(pending);
+  }, [onChange]);
+
+  const commit = useCallback(
+    (next: number, options?: { coalesceFrame?: boolean }) => {
+      const rounded = clamp(Number(next.toFixed(fineDecimals)), min, max);
+      if (options?.coalesceFrame && typeof window !== 'undefined' && 'requestAnimationFrame' in window) {
+        pendingCommitRef.current = rounded;
+        if (commitRafRef.current === null) {
+          commitRafRef.current = window.requestAnimationFrame(() => {
+            commitRafRef.current = null;
+            flushPendingCommit();
+          });
+        }
+        return;
+      }
+      pendingCommitRef.current = null;
+      if (commitRafRef.current !== null) {
+        window.cancelAnimationFrame(commitRafRef.current);
+        commitRafRef.current = null;
+      }
+      if (rounded === valueRef.current) return;
+      valueRef.current = rounded;
+      setValue(rounded);
+      onChange?.(rounded);
+    },
+    [fineDecimals, flushPendingCommit, max, min, onChange],
+  );
+
+  const syncFillBar = useCallback(
+    (d: number) => {
+      if (!fillBarRef.current) return;
+      const ratio = (clamp(d, min, max) - min) / Math.max(max - min, Number.EPSILON);
+      fillBarRef.current.style.transform = `scaleX(${ratio})`;
+    },
+    [max, min],
+  );
 
   useMotionValueEvent(display, 'change', (d) => {
     if (!typingRef.current && inputRef.current) inputRef.current.value = fmt(d);
+    syncFillBar(d);
     if (chipRef.current) chipRef.current.dataset.over = d < min || d > max ? 'true' : 'false';
   });
 
@@ -188,20 +236,16 @@ export function ScrubField({
     reduce || !reach ? 0 : clamp((d - clamp(d, min, max)) / reach, -1, 1) * LEAN,
   );
   const chipTransform = useMotionTemplate`translateX(${lean}px)`;
-  const fill = useTransform(
-    display,
-    (d) => (clamp(d, min, max) - min) / Math.max(max - min, Number.EPSILON),
-  );
-  const fillTransform = useMotionTemplate`scaleX(${fill})`;
 
   const adopt = useCallback(
     (next: number) => {
       valueRef.current = next;
       setValue(next);
       display.jump(next);
+      syncFillBar(next);
       if (!typingRef.current && inputRef.current) inputRef.current.value = fmt(next);
     },
-    [display, fmt],
+    [display, fmt, syncFillBar],
   );
 
   useEffect(() => {
@@ -269,9 +313,15 @@ export function ScrubField({
     const raw = g.raw + Math.round((e.clientX - g.x) / sensitivity) * step * m;
     const shown = toShown(raw);
     display.set(shown);
-    commit(clamp(raw, min, max));
+    const liveRounded = clamp(Number(raw.toFixed(fineDecimals)), min, max);
+    if (!typingRef.current && inputRef.current) {
+      inputRef.current.value = fmt(liveRounded);
+    }
+    commit(raw, { coalesceFrame: true });
     if (ghostRef.current) {
-      ghostRef.current.style.translate = `calc(${e.clientX - g.left}px - 50%) -100%`;
+      const currentLeft = chipRef.current ? chipRef.current.getBoundingClientRect().left : g.left;
+      const offsetX = e.clientX - currentLeft;
+      ghostRef.current.style.transform = `translate3d(${offsetX}px, -100%, 0) translateX(-50%)`;
       ghostRef.current.textContent = signed(shown - g.before);
     }
   };
@@ -287,6 +337,11 @@ export function ScrubField({
       escRef.current = null;
     }
     if (cancel) {
+      pendingCommitRef.current = null;
+      if (commitRafRef.current !== null) {
+        window.cancelAnimationFrame(commitRafRef.current);
+        commitRafRef.current = null;
+      }
       commit(g.before);
       display.jump(g.before);
       return;
@@ -295,6 +350,7 @@ export function ScrubField({
       inputRef.current?.focus();
       return;
     }
+    flushPendingCommit();
     const bound = clamp(display.get(), min, max);
     if (display.get() !== bound) {
       if (reduce) display.jump(bound);
@@ -359,6 +415,7 @@ export function ScrubField({
 
   useEffect(
     () => () => {
+      if (commitRafRef.current !== null) window.cancelAnimationFrame(commitRafRef.current);
       document.documentElement.style.cursor = '';
       if (escRef.current) window.removeEventListener('keydown', escRef.current);
     },
@@ -405,9 +462,10 @@ export function ScrubField({
           className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]"
           aria-hidden="true"
         >
-          <motion.span
-            className="absolute inset-0 origin-left [background:color-mix(in_srgb,var(--sf-accent)_16%,transparent)]"
-            style={{ transform: fillTransform }}
+          <span
+            ref={fillBarRef}
+            className="absolute inset-0 origin-left will-change-transform [background:color-mix(in_srgb,var(--sf-accent)_16%,transparent)]"
+            style={initialFillStyle}
           />
         </span>
       ) : null}
@@ -423,7 +481,7 @@ export function ScrubField({
       <input
         ref={inputRef}
         id={id}
-        className="m-0 w-full min-w-0 flex-1 cursor-[inherit] border-0 bg-transparent p-0 text-right font-medium tabular-nums outline-0 [color:inherit] [font-family:inherit] [font-size:inherit] [transition:color_120ms_ease] group-data-[typing=true]:cursor-text group-data-[over=true]:[color:color-mix(in_srgb,currentColor_55%,transparent)]"
+        className="m-0 w-full min-w-0 flex-1 cursor-[inherit] border-0 bg-transparent p-0 text-right font-medium tabular-nums outline-0 [color:inherit] [font-family:inherit] [font-size:inherit] [transition:color_120ms_ease] group-data-[typing=false]:pointer-events-none group-data-[typing=false]:select-none group-data-[typing=true]:cursor-text group-data-[over=true]:[color:color-mix(in_srgb,currentColor_55%,transparent)]"
         type="text"
         inputMode="decimal"
         role="spinbutton"
@@ -441,7 +499,7 @@ export function ScrubField({
       />
       {suffix ? (
         <span
-          className="font-medium text-muted-foreground"
+          className="pointer-events-none font-medium text-muted-foreground"
           aria-hidden="true"
         >
           {suffix}
@@ -450,7 +508,7 @@ export function ScrubField({
       {showDelta ? (
         <span
           ref={ghostRef}
-          className="pointer-events-none absolute -top-1.5 left-0 origin-bottom whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] leading-[1.4] font-semibold tabular-nums opacity-0 [color:var(--sf-ghost-ink)] [translate:0_-100%] [scale:0.95] [background:var(--sf-accent)] [transition:opacity_125ms_var(--sf-ease-out),scale_125ms_var(--sf-ease-out)] group-data-[dragging=true]:opacity-100 group-data-[dragging=true]:[scale:1] motion-reduce:[scale:1] motion-reduce:[transition:opacity_200ms_ease]"
+          className="pointer-events-none absolute -top-1.5 left-0 origin-bottom will-change-transform whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] leading-[1.4] font-semibold tabular-nums opacity-0 [color:var(--sf-ghost-ink)] [background:var(--sf-accent)] [transition:opacity_125ms_var(--sf-ease-out)] group-data-[dragging=true]:opacity-100 motion-reduce:[transition:opacity_200ms_ease]"
           aria-hidden="true"
         />
       ) : null}

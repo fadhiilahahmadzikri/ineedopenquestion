@@ -47,7 +47,7 @@ function nodeDimensions(node: FlowchartNode): { width: number; height: number } 
   };
 }
 
-function wrapSvgTextLines(text: string, maxChars: number): string[] {
+export function wrapFlowchartTextLines(text: string, maxChars: number): string[] {
   const clean = text.trim() || '(Belum ditulis)';
   const out: string[] = [];
   for (const paragraph of clean.split(/\r?\n/)) {
@@ -177,7 +177,7 @@ export function buildFlowchartSvgString(
       const opacityAttr = isDisabled ? ' opacity="0.6"' : '';
 
       if (node.data.nodeViewMode === 'simple') {
-        const lines = wrapSvgTextLines(
+        const lines = wrapFlowchartTextLines(
           q.prompt,
           FLOWCHART_SIMULATION_CONFIG.SIMPLE_CARD_CHARS_PER_LINE,
         );
@@ -207,7 +207,7 @@ export function buildFlowchartSvgString(
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;">${accessibleTitle}<defs><pattern id="oq-dot-grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="rgba(165, 180, 212, 0.14)"/></pattern>${markerDefs}</defs><rect width="100%" height="100%" fill="#070a12"/><rect width="100%" height="100%" fill="url(#oq-dot-grid)"/>${edgeSvg}${nodeSvg}</svg>`;
 }
 
-function sanitizeFilename(raw: string): string {
+export function sanitizeFlowchartFilename(raw: string): string {
   const clean = raw
     .trim()
     .toLowerCase()
@@ -227,7 +227,7 @@ export function downloadFlowchartSvg(
 ): void {
   const svg = buildFlowchartSvgString(nodes, edges, { title });
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-  triggerBlobDownload(blob, `${sanitizeFilename(filenameSlug)}-flowchart.svg`);
+  triggerBlobDownload(blob, `${sanitizeFlowchartFilename(filenameSlug)}-flowchart.svg`);
 }
 
 /**
@@ -273,7 +273,7 @@ export async function downloadFlowchartPng(
       }, 'image/png');
     });
 
-    triggerBlobDownload(pngBlob, `${sanitizeFilename(filenameSlug)}-flowchart.png`);
+    triggerBlobDownload(pngBlob, `${sanitizeFlowchartFilename(filenameSlug)}-flowchart.png`);
   } finally {
     URL.revokeObjectURL(svgUrl);
   }

@@ -440,6 +440,7 @@ export function useFlowchartWorkspaceState({
     handleSaveToForm: io.handleSaveToForm,
     handleDownloadSvg: io.handleDownloadSvg,
     handleDownloadPng: io.handleDownloadPng,
+    handleDownloadPuml: io.handleDownloadPuml,
     ...dialogs,
     viewModes,
     editorApi,

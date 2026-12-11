@@ -158,6 +158,7 @@ export const HTTP_HEADERS = {
 export const MIME_TYPES = {
   JSON: 'application/json',
   CSV: 'text/csv; charset=utf-8',
+  PLAIN_TEXT: 'text/plain; charset=utf-8',
   ZIP: 'application/zip',
   AUDIO_WAV: 'audio/wav',
 } as const;

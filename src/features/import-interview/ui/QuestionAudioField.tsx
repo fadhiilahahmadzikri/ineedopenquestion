@@ -16,6 +16,7 @@ import { parseSrtCues } from '@/shared/lib/stt';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
+import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
@@ -64,15 +65,49 @@ export function QuestionAudioField({
   const [levels, setLevels] = useState<number[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [srtDialogOpen, setSrtDialogOpen] = useState(false);
+  const [srtPromptOpen, setSrtPromptOpen] = useState(false);
+  const [showUrlValidationError, setShowUrlValidationError] = useState(false);
   const [driveTipOpen, setDriveTipOpen] = useState(false);
   const driveTipTimerRef = useRef<number | null>(null);
+  const promptTimerRef = useRef<number | null>(null);
+  const userEditedRef = useRef(false);
+  const pasteValidatedUrlRef = useRef<string | null>(null);
+  const lastPromptedUrlRef = useRef<string>(value.trim());
+  const srtGeneratedLocallyRef = useRef(false);
 
+  const trimmed = value.trim();
+  const urlValidation = useMemo(
+    () => (trimmed ? validateQuestionAudioUrl(trimmed) : null),
+    [trimmed],
+  );
+  const hasValidUrl = Boolean(urlValidation?.ok);
   const srtCues = useMemo(() => (srtValue ? parseSrtCues(srtValue) : []), [srtValue]);
+
+  function clearPromptTimer() {
+    if (promptTimerRef.current !== null) {
+      window.clearTimeout(promptTimerRef.current);
+      promptTimerRef.current = null;
+    }
+  }
+
+  function tryOpenSrtPrompt(candidateUrl: string) {
+    if (!candidateUrl || !onSrtGenerated || generatingSrt) return;
+    if (srtValue.trim() || srtGeneratedLocallyRef.current) return;
+    if (!validateQuestionAudioUrl(candidateUrl).ok) return;
+    if (lastPromptedUrlRef.current === candidateUrl) return;
+    lastPromptedUrlRef.current = candidateUrl;
+    pasteValidatedUrlRef.current = null;
+    userEditedRef.current = false;
+    setSrtPromptOpen(true);
+  }
 
   useEffect(() => {
     return () => {
       if (driveTipTimerRef.current !== null) {
         window.clearTimeout(driveTipTimerRef.current);
+      }
+      if (promptTimerRef.current !== null) {
+        window.clearTimeout(promptTimerRef.current);
       }
       spectrumRef.current?.stop();
       if (audioRef.current) {
@@ -94,9 +129,18 @@ export function QuestionAudioField({
   }
 
   function handleUrlPaste(e: ClipboardEvent<HTMLInputElement>) {
-    const pasted = e.clipboardData?.getData('text') ?? '';
-    if (pasted.trim()) {
-      triggerDriveTip();
+    const pasted = (e.clipboardData?.getData('text') ?? '').trim();
+    if (!pasted) return;
+    triggerDriveTip();
+    const check = validateQuestionAudioUrl(pasted);
+    if (!check.ok) {
+      setShowUrlValidationError(true);
+      return;
+    }
+    setShowUrlValidationError(false);
+    if (pasted !== lastPromptedUrlRef.current) {
+      userEditedRef.current = true;
+      pasteValidatedUrlRef.current = pasted;
     }
   }
 
@@ -206,6 +250,7 @@ export function QuestionAudioField({
         interviewId,
         questionId,
       });
+      srtGeneratedLocallyRef.current = true;
       onSrtGenerated?.({ srt: res.srt, cacheKey: res.cacheKey });
       setStatusIsError(false);
       const sourceNote = res.cacheHit ? ' dari cache IR (0 kuota)' : res.model ? ` via ${res.model}` : '';
@@ -230,7 +275,11 @@ export function QuestionAudioField({
     }
   }
 
-  const trimmed = value.trim();
+  const clientValidationError =
+    showUrlValidationError && urlValidation && !urlValidation.ok
+      ? urlValidation.error.message
+      : undefined;
+  const displayedError = error ?? clientValidationError;
   const plainTranscript = useMemo(
     () =>
       srtCues
@@ -241,7 +290,7 @@ export function QuestionAudioField({
   );
 
   return (
-    <Field data-invalid={Boolean(error)}>
+    <Field data-invalid={Boolean(displayedError)}>
       <div className="flex items-center gap-1.5">
         <FieldLabel htmlFor={`q-audio-${questionId}`}>{label}</FieldLabel>
         <Tooltip open={driveTipOpen} onOpenChange={setDriveTipOpen}>
@@ -268,17 +317,47 @@ export function QuestionAudioField({
           type="url"
           placeholder="Contoh: https://drive.google.com/file/d/.../view"
           value={value}
-          aria-invalid={Boolean(error) || undefined}
+          aria-invalid={Boolean(displayedError) || undefined}
           onPaste={handleUrlPaste}
           onChange={(e) => {
             if (testingState !== 'idle') stopPreview();
+            clearPromptTimer();
             setStatusIsError(false);
             setStatusMessage(null);
-            onChange(e.target.value);
+            setShowUrlValidationError(false);
+            const nextRaw = e.target.value;
+            const nextTrimmed = nextRaw.trim();
+            if (!nextTrimmed) {
+              lastPromptedUrlRef.current = '';
+              pasteValidatedUrlRef.current = null;
+              userEditedRef.current = false;
+            } else {
+              userEditedRef.current = true;
+              if (pasteValidatedUrlRef.current === nextTrimmed) {
+                tryOpenSrtPrompt(nextTrimmed);
+              } else if (validateQuestionAudioUrl(nextTrimmed).ok) {
+                promptTimerRef.current = window.setTimeout(() => {
+                  promptTimerRef.current = null;
+                  if (userEditedRef.current) {
+                    tryOpenSrtPrompt(nextTrimmed);
+                  }
+                }, 450);
+              }
+            }
+            srtGeneratedLocallyRef.current = false;
+            onChange(nextRaw);
           }}
-          onBlur={onBlur}
+          onBlur={() => {
+            clearPromptTimer();
+            if (trimmed && !hasValidUrl) {
+              setShowUrlValidationError(true);
+            } else if (userEditedRef.current) {
+              tryOpenSrtPrompt(trimmed);
+            }
+            onBlur?.();
+          }}
         />
-        {trimmed ? (
+        {hasValidUrl ? (
           <>
             <ActionIconButton
               label={
@@ -341,14 +420,14 @@ export function QuestionAudioField({
           <AudioWaveform levels={levels} className="h-9" />
         </div>
       ) : null}
-      <FieldError errors={error ? [{ message: error }] : undefined} />
+      <FieldError errors={displayedError ? [{ message: displayedError }] : undefined} />
       {statusMessage ? (
         <p className={statusIsError ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'}>
           {statusMessage}
         </p>
       ) : null}
 
-      {trimmed ? (
+      {hasValidUrl ? (
         <QuestionMascotPreviewModal
           open={previewOpen}
           onOpenChange={setPreviewOpen}
@@ -358,7 +437,7 @@ export function QuestionAudioField({
         />
       ) : null}
 
-      {trimmed ? (
+      {hasValidUrl ? (
         <QuestionSrtDialog
           open={srtDialogOpen}
           onOpenChange={setSrtDialogOpen}
@@ -372,6 +451,21 @@ export function QuestionAudioField({
           onSrtChange={onSrtChange}
         />
       ) : null}
+
+      <ConfirmActionDialog
+        open={srtPromptOpen}
+        onOpenChange={setSrtPromptOpen}
+        title="Buat subtitle (SRT) sekarang?"
+        description="Jika dibuat, subtitle mengikuti isi audio asli. Jika tidak, tampilan memakai teks pertanyaan."
+        cancelLabel="Tidak"
+        confirmLabel="Ya, Buat"
+        pendingLabel="Membuat..."
+        pending={generatingSrt}
+        onConfirm={() => {
+          setSrtPromptOpen(false);
+          void handleGenerateSrt();
+        }}
+      />
     </Field>
   );
 }

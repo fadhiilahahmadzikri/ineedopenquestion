@@ -2,6 +2,7 @@
 
 import {
   DownloadIcon,
+  FileCode2Icon,
   ImageIcon,
   PanelLeftCloseIcon,
   PanelLeftIcon,
@@ -37,6 +38,7 @@ interface FlowchartHeaderBarProps {
   exportingPng: boolean;
   onDownloadPng: () => Promise<void> | void;
   onDownloadSvg: () => void;
+  onDownloadPuml: () => void;
 }
 
 /**
@@ -55,6 +57,7 @@ export function FlowchartHeaderBar({
   exportingPng,
   onDownloadPng,
   onDownloadSvg,
+  onDownloadPuml,
 }: FlowchartHeaderBarProps) {
   return (
     <div className="flex flex-col gap-2 border-b border-border/60 px-4 py-2.5 sm:px-5 md:flex-row md:flex-nowrap md:items-center md:justify-between">
@@ -151,6 +154,10 @@ export function FlowchartHeaderBar({
             <DropdownMenuItem onClick={onDownloadSvg}>
               <DownloadIcon aria-hidden="true" />
               Unduh SVG
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onDownloadPuml}>
+              <FileCode2Icon aria-hidden="true" />
+              Unduh PUML
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

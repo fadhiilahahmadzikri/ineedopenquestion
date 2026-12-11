@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { downloadFlowchartPng, downloadFlowchartSvg } from '../lib/export-flowchart-image';
+import { downloadFlowchartPuml } from '../lib/export-flowchart-puml';
 import type { InterviewBuilderDraft } from './builder';
 import type { FlowchartWorkspaceSnapshot } from './flowchart-diff';
 import { computeArrangedFlowchartLayout } from './flowchart-layout-engine';
@@ -171,10 +172,21 @@ export function useFlowchartWorkspaceIo(params: {
     }
   }, [activeSnapshot, edges, nodes]);
 
+  const handleDownloadPuml = useCallback(() => {
+    const { draft, orientation, edgePattern } = activeSnapshot;
+    downloadFlowchartPuml(draft, {
+      orientation,
+      edgePattern,
+      filenameSlug: draft.slug || draft.title || 'wawancara',
+    });
+    toast.success('Flowchart PUML berhasil diunduh.');
+  }, [activeSnapshot]);
+
   return {
     exportingPng,
     handleSaveToForm,
     handleDownloadSvg,
     handleDownloadPng,
+    handleDownloadPuml,
   };
 }

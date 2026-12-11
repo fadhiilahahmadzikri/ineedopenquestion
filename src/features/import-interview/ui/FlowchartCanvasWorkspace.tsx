@@ -114,6 +114,7 @@ export function FlowchartCanvasWorkspace({
           exportingPng={ws.exportingPng}
           onDownloadPng={() => ws.handleDownloadPng()}
           onDownloadSvg={ws.handleDownloadSvg}
+          onDownloadPuml={ws.handleDownloadPuml}
         />
       ) : null}
 
