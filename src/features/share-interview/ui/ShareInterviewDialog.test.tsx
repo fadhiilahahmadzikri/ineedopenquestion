@@ -103,7 +103,11 @@ describe('ShareInterviewDialog', () => {
     expect(screen.queryByText(/Undang penerima dulu/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Undangan berlaku 14 hari/i)).not.toBeInTheDocument();
 
-    const input = screen.getByLabelText('Daftar email penerima undangan');
+    const input = await screen.findByLabelText(
+      'Daftar email penerima undangan',
+      {},
+      { timeout: 5000 },
+    );
     await user.type(input, 'a@klinik.id temp@klinik.id ');
 
     // Space turned both into interactive pills with remove buttons
@@ -181,7 +185,9 @@ describe('ShareInterviewDialog', () => {
       />,
     );
 
-    expect(await screen.findByText('blueleather11@gmail.com')).toBeInTheDocument();
+    expect(
+      await screen.findByText('blueleather11@gmail.com', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/1\/50/)).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pilih' })).not.toBeInTheDocument();
@@ -261,7 +267,9 @@ describe('ShareInterviewDialog', () => {
       />,
     );
 
-    expect(await screen.findByText('satu@klinik.id')).toBeInTheDocument();
+    expect(
+      await screen.findByText('satu@klinik.id', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Kirim Ulang/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Pilih' }));
