@@ -60,10 +60,23 @@ describe('QuestionListEditor', () => {
     expect(screen.queryByText('p3')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    const searchInput = screen.getByRole('searchbox', { name: 'Cari pertanyaan wawancara' });
-    await user.type(searchInput, 'website');
+    expect(screen.queryByRole('searchbox', { name: 'Cari pertanyaan wawancara' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Filter tipe pertanyaan' }));
+    await user.click(await screen.findByRole('radio', { name: 'Membutuhkan pilihan' }));
+    await user.click(screen.getByRole('button', { name: 'Terapkan' }));
 
     expect(screen.queryByText('Bagaimana pengalaman Anda saat mendaftar?')).not.toBeInTheDocument();
+    expect(screen.getByText('Apakah petugas klinik ramah membantu?')).toBeInTheDocument();
+    expect(screen.queryByText('Saran perbaikan website klinik?')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Filter tipe pertanyaan (1 aktif)' }));
+    await user.click(await screen.findByRole('radio', { name: 'Nonaktif saja' }));
+    await user.click(screen.getByRole('button', { name: 'Terapkan' }));
+    expect(screen.getByText('Tidak ada pertanyaan yang cocok dengan filter ini.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset Filter' }));
+
+    expect(screen.getByText('Bagaimana pengalaman Anda saat mendaftar?')).toBeInTheDocument();
     expect(screen.getByText('Saran perbaikan website klinik?')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Opsi pertanyaan 3' }));
@@ -80,7 +93,6 @@ describe('QuestionListEditor', () => {
 
     await user.click(screen.getByRole('button', { name: 'Membutuhkan Suara' }));
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(searchInput).toHaveValue('');
 
     const dragBtn = screen.getByRole('button', { name: 'Geser urutan pertanyaan 1' });
     expect(dragBtn).toHaveClass('touch-none', 'max-md:size-11');

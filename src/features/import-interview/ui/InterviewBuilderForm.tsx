@@ -25,7 +25,9 @@ import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
 import { InterviewBuilderDialogs } from './InterviewBuilderDialogs';
 import { InterviewBuilderMobileDrawer } from './InterviewBuilderMobileDrawer';
 import { InterviewBuilderMobileSnackBar, InterviewDesktopSectionFooter } from './InterviewBuilderMobileSnackBar';
-import { InterviewBuilderSearchDrawer, InterviewBuilderSearchTrigger } from './InterviewBuilderSearchDrawer';
+import { InterviewBuilderRightToolbar } from './InterviewBuilderRightToolbar';
+import { InterviewBuilderSearchDrawer } from './InterviewBuilderSearchDrawer';
+import type { QuestionFilterKind } from '../model/question-filter';
 import { InterviewBuilderSidebarAside } from './InterviewBuilderSidebarAside';
 import { InterviewDestinationsSection, type SelectableWebhookDestination } from './InterviewDestinationsSection';
 import { useOptionalFlowchartCoordinator } from './InterviewFlowchartCoordinator';
@@ -74,6 +76,8 @@ export function InterviewBuilderForm({
   const [slugTouched, setSlugTouched] = useState(Boolean(initialDefinition));
   const [linkedDestIds, setLinkedDestIds] = useState<string[]>(() => savedBaseline.destIds);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
+  const [questionTypeFilter, setQuestionTypeFilter] = useState<QuestionFilterKind>('all');
+  const [questionSelectionMode, setQuestionSelectionMode] = useState(false);
 
   const [activeSection, setActiveSection] = useState<BuilderSectionTab>('general');
   const [localJsonModalOpen, setLocalJsonModalOpen] = useState(false);
@@ -87,16 +91,10 @@ export function InterviewBuilderForm({
 
   const isCompactBuilder = useIsCompactBuilder();
   const flowchartCoordinator = useOptionalFlowchartCoordinator();
-  const flowchartOpen = flowchartCoordinator ? flowchartCoordinator.open : localFlowchartOpen;
-  const setFlowchartOpen = flowchartCoordinator
-    ? flowchartCoordinator.setOpen
-    : setLocalFlowchartOpen;
-  const jsonModalOpen = flowchartCoordinator
-    ? flowchartCoordinator.importOpen
-    : localJsonModalOpen;
-  const setJsonModalOpen = flowchartCoordinator
-    ? flowchartCoordinator.setImportOpen
-    : setLocalJsonModalOpen;
+  const flowchartOpen = flowchartCoordinator?.open ?? localFlowchartOpen;
+  const setFlowchartOpen = flowchartCoordinator?.setOpen ?? setLocalFlowchartOpen;
+  const jsonModalOpen = flowchartCoordinator?.importOpen ?? localJsonModalOpen;
+  const setJsonModalOpen = flowchartCoordinator?.setImportOpen ?? setLocalJsonModalOpen;
 
   const validation = useZodValidationPipeline(interviewBuilderPipeline, draft);
   const autoMinutes = previewEstimatedMinutes(draft);
@@ -110,13 +108,7 @@ export function InterviewBuilderForm({
     onSwitchTab: setActiveSection,
     onRevealQuestion: (questionId) => revealQuestionHandlerRef.current?.(questionId),
   });
-  const {
-    unsavedChangesReport,
-    unsavedChangesCount,
-    modalJumpTarget,
-    clearModalJumpTarget,
-    jumpToDiffTarget,
-  } = useBuilderDiffNavigation({
+  const diffNavigation = useBuilderDiffNavigation({
     baselineDraft: savedBaseline.draft,
     currentDraft: draft,
     baselineDestIds: savedBaseline.destIds,
@@ -128,6 +120,7 @@ export function InterviewBuilderForm({
     onOpenFlowchart: () => setFlowchartOpen(true),
     onJumpToAnchor: builderSearch.jumpToAnchor,
   });
+  const { unsavedChangesReport, unsavedChangesCount, modalJumpTarget, clearModalJumpTarget, jumpToDiffTarget } = diffNavigation;
   const {
     selectedSet, selectedQuestions, selectedActiveCount, selectedInactiveCount,
     activeQuestionCount, questionsWithAudioCount, questionsWithSrtCount,
@@ -161,13 +154,17 @@ export function InterviewBuilderForm({
     setDraft((prev) => ({ ...prev, ...patch }));
     notifyCompactDrawerOnChange(false);
   };
+  const clearQuestionSelection = () => {
+    setSelectedQuestionIds([]);
+    setQuestionSelectionMode(false);
+  };
   const handleBulkSetDisabled = (disabled: boolean) => {
     if (selectedSet.size === 0) return;
     setDraft((prev) => ({
       ...prev,
       questions: prev.questions.map((q) => (selectedSet.has(q.id) ? withQuestionActiveState(q, !disabled) : q)),
     }));
-    setSelectedQuestionIds([]);
+    clearQuestionSelection();
     notifyCompactDrawerOnChange(true);
   };
 
@@ -246,7 +243,7 @@ export function InterviewBuilderForm({
   function handleDiscardAllChanges() {
     setDraft(savedBaseline.draft);
     setLinkedDestIds(savedBaseline.destIds);
-    setSelectedQuestionIds([]);
+    clearQuestionSelection();
     setSlugTouched(Boolean(initialDefinition));
     validation.reset();
     setDiscardDialogOpen(false);
@@ -257,7 +254,8 @@ export function InterviewBuilderForm({
 
   function handleLoadJsonToVisual(def: InterviewDefinition) {
     setDraft(definitionToBuilderDraft(def));
-    setSelectedQuestionIds([]);
+    clearQuestionSelection();
+    setQuestionTypeFilter('all');
     setSlugTouched(true);
     validation.reset();
     setJsonModalOpen(false);
@@ -268,14 +266,13 @@ export function InterviewBuilderForm({
 
   const publishControlsProps = {
     showPublishCard, isEditingExisting, submitting, unsavedChangesCount, unsavedChangesReport, actionsSlot,
-    questionCount: draft.questions.length, activeQuestionCount,
-    questionsWithAudioCount, questionsWithSrtCount,
-    linkedDestinationsCount: linkedDestIds.length,
-    selectedCount: selectedQuestions.length, selectedActiveCount, selectedInactiveCount,
+    questionCount: draft.questions.length, activeQuestionCount, questionsWithAudioCount, questionsWithSrtCount,
+    linkedDestinationsCount: linkedDestIds.length, selectedCount: selectedQuestions.length,
+    selectedActiveCount, selectedInactiveCount,
     onDiscardChanges: () => setDiscardDialogOpen(true),
     onJumpToDiffTarget: jumpToDiffTarget,
     onBulkSetDisabled: handleBulkSetDisabled,
-    onClearSelection: () => setSelectedQuestionIds([]),
+    onClearSelection: clearQuestionSelection,
   };
 
   return (
@@ -317,10 +314,7 @@ export function InterviewBuilderForm({
                 getError={validation.getError}
                 onTouchField={validation.touch}
               />
-              <InterviewDesktopSectionFooter
-                activeSection="general"
-                onSelectSection={switchSection}
-              />
+              <InterviewDesktopSectionFooter activeSection="general" onSelectSection={switchSection} />
             </TabsContent>
 
             <TabsContent value="questions" className="relative z-0 space-y-4">
@@ -332,6 +326,11 @@ export function InterviewBuilderForm({
                 questions={draft.questions}
                 defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
                 selectedIds={selectedQuestionIds}
+                typeFilter={questionTypeFilter}
+                onTypeFilterChange={setQuestionTypeFilter}
+                selectionMode={questionSelectionMode}
+                onSelectionModeChange={setQuestionSelectionMode}
+                hideInlineToolbar={!isCompactBuilder}
                 sessionEditedIds={sessionEditedIds}
                 highlightedAnchorId={builderSearch.highlightedAnchorId}
                 revealQuestionHandlerRef={revealQuestionHandlerRef}
@@ -350,10 +349,7 @@ export function InterviewBuilderForm({
                 onTouchField={validation.touch}
                 onQuestionRemoved={(idx) => validation.clearPathPrefix(`questions.${idx}`)}
               />
-              <InterviewDesktopSectionFooter
-                activeSection="questions"
-                onSelectSection={switchSection}
-              />
+              <InterviewDesktopSectionFooter activeSection="questions" onSelectSection={switchSection} />
             </TabsContent>
 
             <TabsContent value="advanced" className="relative z-0 space-y-4">
@@ -365,10 +361,7 @@ export function InterviewBuilderForm({
                 getError={validation.getError}
                 onTouchField={validation.touch}
               />
-              <InterviewDesktopSectionFooter
-                activeSection="advanced"
-                onSelectSection={switchSection}
-              />
+              <InterviewDesktopSectionFooter activeSection="advanced" onSelectSection={switchSection} />
             </TabsContent>
 
             <TabsContent value="destinations" className="relative z-0 space-y-4">
@@ -402,13 +395,18 @@ export function InterviewBuilderForm({
               stepperStickyTopClassName ?? 'top-14',
             )}
           >
-            <div className="mb-2 flex h-14 w-full shrink-0 items-center gap-2 bg-background">
-              <InterviewBuilderSearchTrigger
-                open={builderSearch.open}
-                onOpen={builderSearch.toggleSearch}
-              />
-              {sidebarTopSlot}
-            </div>
+            <InterviewBuilderRightToolbar
+              searchOpen={builderSearch.open}
+              onToggleSearch={builderSearch.toggleSearch}
+              showQuestionControls={activeSection === 'questions'}
+              questionTypeFilter={questionTypeFilter}
+              hasQuestions={draft.questions.length > 0}
+              bulkRunning={bulkSrt.bulkRunning}
+              questionSelectionMode={questionSelectionMode || selectedQuestionIds.length > 0}
+              onQuestionFilterChange={setQuestionTypeFilter}
+              onStartQuestionSelection={() => setQuestionSelectionMode(true)}
+              sidebarTopSlot={sidebarTopSlot}
+            />
             <InterviewBuilderSidebarAside
               onOpenJsonModal={() => setJsonModalOpen(true)}
               onOpenFlowchart={() => setFlowchartOpen(true)}
@@ -442,9 +440,7 @@ export function InterviewBuilderForm({
               onOpenImport={() => setJsonModalOpen(true)}
               onOpenSearch={builderSearch.toggleSearch}
               onOpenShare={flowchartCoordinator ? flowchartCoordinator.openShare : undefined}
-              onOpenPublishDrawer={
-                showPublishCard ? () => setMobileDrawerOpen(true) : undefined
-              }
+              onOpenPublishDrawer={showPublishCard ? () => setMobileDrawerOpen(true) : undefined}
               interviewId={interviewId}
               interviewSlug={draft.slug || initialDefinition?.slug || 'wawancara'}
               interviewTitle={draft.title || initialDefinition?.title}

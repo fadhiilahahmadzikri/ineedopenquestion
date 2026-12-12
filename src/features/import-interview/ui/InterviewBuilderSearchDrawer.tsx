@@ -32,12 +32,14 @@ const TAB_FILTER_CHIPS: ReadonlyArray<{ value: BuilderSearchTabFilter; label: st
 interface InterviewBuilderSearchTriggerProps {
   onOpen: () => void;
   open?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
 export function InterviewBuilderSearchTrigger({
   onOpen,
   open = false,
+  compact = false,
   className,
 }: InterviewBuilderSearchTriggerProps) {
   return (
@@ -50,13 +52,16 @@ export function InterviewBuilderSearchTrigger({
       aria-label="Cari pertanyaan atau pengaturan formulir"
       onClick={onOpen}
       className={cn(
-        'h-10 max-md:h-11 min-w-0 flex-1 justify-between gap-2 px-3 font-normal text-muted-foreground hover:text-foreground',
+        'h-10 max-md:h-11 min-w-0 flex-1 justify-between gap-1.5 font-normal text-muted-foreground hover:text-foreground',
+        compact ? 'px-2.5' : 'px-3',
         className,
       )}
     >
-      <span className="flex min-w-0 items-center gap-2">
+      <span className="flex min-w-0 items-center gap-1.5">
         <SearchIcon className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="truncate text-xs">Cari pertanyaan, bagian...</span>
+        <span className="truncate text-xs">
+          {compact ? 'Cari...' : 'Cari pertanyaan, bagian...'}
+        </span>
       </span>
       <ShortcutHint hotkey={APP_HOTKEYS['builder.search']} className="hidden shrink-0 sm:inline-flex" />
     </Button>

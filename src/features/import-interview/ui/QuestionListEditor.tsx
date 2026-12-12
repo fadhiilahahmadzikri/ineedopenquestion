@@ -22,6 +22,7 @@ import {
   withQuestionActiveState,
   type BuilderQuestion,
 } from '../model/builder';
+import { matchesQuestionFilter, type QuestionFilterKind } from '../model/question-filter';
 import type { QuestionBulkSrtStatus } from '../model/use-bulk-question-srt';
 import type { QuestionModalJumpTarget } from '../model/use-builder-diff-navigation';
 import {
@@ -29,7 +30,7 @@ import {
   type QuestionCopyContextDraft,
 } from '../model/question-context-export';
 import { QuestionEditorDialog } from './QuestionEditorDialog';
-import { QuestionListToolbar, type QuestionFilterKind } from './QuestionListToolbar';
+import { QuestionListToolbar, QuestionListToolbarActions } from './QuestionListToolbar';
 import { QuestionRowEditor } from './QuestionRowEditor';
 
 interface QuestionListEditorProps {
@@ -40,6 +41,11 @@ interface QuestionListEditorProps {
   questions: BuilderQuestion[];
   defaultMaxAnswerSeconds: number;
   selectedIds?: readonly string[];
+  typeFilter?: QuestionFilterKind;
+  onTypeFilterChange?: (next: QuestionFilterKind) => void;
+  selectionMode?: boolean;
+  onSelectionModeChange?: (next: boolean) => void;
+  hideInlineToolbar?: boolean;
   sessionEditedIds?: ReadonlySet<string>;
   highlightedAnchorId?: string | null;
   revealQuestionHandlerRef?: MutableRefObject<((questionId: string) => void) | null>;
@@ -63,6 +69,11 @@ export function QuestionListEditor({
   questions,
   defaultMaxAnswerSeconds,
   selectedIds: controlledSelectedIds,
+  typeFilter: controlledTypeFilter,
+  onTypeFilterChange,
+  selectionMode: controlledSelectionMode,
+  onSelectionModeChange,
+  hideInlineToolbar = false,
   sessionEditedIds,
   highlightedAnchorId,
   revealQuestionHandlerRef,
@@ -77,16 +88,18 @@ export function QuestionListEditor({
   onTouchField,
   onQuestionRemoved,
 }: QuestionListEditorProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<QuestionFilterKind>('all');
+  const [localTypeFilter, setLocalTypeFilter] = useState<QuestionFilterKind>('all');
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
   const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(null);
   const [localSelectedIds, setLocalSelectedIds] = useState<string[]>([]);
   const [localSelectionMode, setLocalSelectionMode] = useState(false);
 
+  const typeFilter = controlledTypeFilter ?? localTypeFilter;
+  const setTypeFilter = onTypeFilterChange ?? setLocalTypeFilter;
   const selectedIds = controlledSelectedIds ?? localSelectedIds;
   const setSelectedIds = onSelectedIdsChange ?? setLocalSelectedIds;
-  const selectionMode = localSelectionMode || selectedIds.length > 0;
+  const setSelectionMode = onSelectionModeChange ?? setLocalSelectionMode;
+  const selectionMode = (controlledSelectionMode ?? localSelectionMode) || selectedIds.length > 0;
   const selectedSet = new Set(selectedIds);
 
   function targetLabel(targetId: string): string {
@@ -115,7 +128,7 @@ export function QuestionListEditor({
   }
 
   function enterSelectionWithId(questionId: string) {
-    setLocalSelectionMode(true);
+    setSelectionMode(true);
     setSelectedIds(selectedSet.has(questionId) ? [...selectedIds] : [...selectedIds, questionId]);
   }
 
@@ -127,14 +140,14 @@ export function QuestionListEditor({
   }
 
   function clearSelection() {
-    setLocalSelectionMode(false);
+    setSelectionMode(false);
     setSelectedIds([]);
   }
 
   function applyBulkActiveChange(disabled: boolean) {
     if (onBulkSetDisabled) {
       onBulkSetDisabled(disabled);
-      setLocalSelectionMode(false);
+      setSelectionMode(false);
       return;
     }
     if (selectedSet.size === 0) return;
@@ -180,7 +193,6 @@ export function QuestionListEditor({
           };
 
     onChange([...updatedPrev, added]);
-    setSearchQuery('');
     setTypeFilter('all');
     setEditingQuestionId(newId);
   }
@@ -207,23 +219,10 @@ export function QuestionListEditor({
     onChange(nextVisible.map((entry) => entry.question));
   }
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const isFiltered = Boolean(normalizedQuery || typeFilter !== 'all');
+  const isFiltered = typeFilter !== 'all';
   const visibleQuestions = questions
     .map((question, index) => ({ question, index }))
-    .filter(({ question }) => {
-      if (typeFilter === 'active' && question.disabled) return false;
-      if (typeFilter === 'disabled' && !question.disabled) return false;
-      if ((typeFilter === 'open' || typeFilter === 'binary') && question.type !== typeFilter) {
-        return false;
-      }
-      if (!normalizedQuery) return true;
-      return (
-        question.prompt.toLowerCase().includes(normalizedQuery) ||
-        question.id.toLowerCase().includes(normalizedQuery) ||
-        question.helper.toLowerCase().includes(normalizedQuery)
-      );
-    });
+    .filter(({ question }) => matchesQuestionFilter(question, typeFilter));
 
   const activeCount = questions.filter((q) => !q.disabled).length;
   const allVisibleSelected =
@@ -244,14 +243,13 @@ export function QuestionListEditor({
     const visibleSet = new Set(visibleQuestions.map(({ question }) => question.id));
     revealQuestionHandlerRef.current = (targetId: string) => {
       if (!visibleSet.has(targetId)) {
-        setSearchQuery('');
         setTypeFilter('all');
       }
     };
     return () => {
       revealQuestionHandlerRef.current = null;
     };
-  }, [revealQuestionHandlerRef, visibleQuestions]);
+  }, [revealQuestionHandlerRef, visibleQuestions, setTypeFilter]);
 
   return (
     <GroupedSection
@@ -261,24 +259,26 @@ export function QuestionListEditor({
           : `Daftar Pertanyaan (${questions.length})`
       }
       description="Ketuk baris untuk ubah, tahan untuk pilih massal, atau seret urutan."
+      action={
+        !hideInlineToolbar ? (
+          <QuestionListToolbarActions
+            typeFilter={typeFilter}
+            hasQuestions={questions.length > 0}
+            bulkRunning={bulkRunning}
+            selectionMode={selectionMode}
+            onFilterChange={setTypeFilter}
+            onResetFilters={() => setTypeFilter('all')}
+            onStartSelection={() => setSelectionMode(true)}
+          />
+        ) : undefined
+      }
     >
       <QuestionListToolbar
-        searchQuery={searchQuery}
-        typeFilter={typeFilter}
-        hasQuestions={questions.length > 0}
-        bulkRunning={bulkRunning}
         selectionMode={selectionMode}
         selectedCount={selectedIds.length}
         allVisibleSelected={allVisibleSelected}
         selectedActiveCount={selectedActiveCount}
         selectedInactiveCount={selectedInactiveCount}
-        onSearchChange={setSearchQuery}
-        onFilterChange={setTypeFilter}
-        onResetFilters={() => {
-          setSearchQuery('');
-          setTypeFilter('all');
-        }}
-        onStartSelection={() => setLocalSelectionMode(true)}
         onToggleSelectAllVisible={() => {
           if (allVisibleSelected) {
             const visibleIds = new Set(visibleQuestions.map(({ question }) => question.id));
@@ -303,16 +303,13 @@ export function QuestionListEditor({
           {visibleQuestions.length === 0 ? (
             <GroupedListItem className="flex flex-wrap items-center justify-between gap-3 py-6">
               <p className="text-sm text-muted-foreground">
-                Tidak ada pertanyaan yang cocok dengan kata kunci pencarian.
+                Tidak ada pertanyaan yang cocok dengan filter ini.
               </p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setSearchQuery('');
-                  setTypeFilter('all');
-                }}
+                onClick={() => setTypeFilter('all')}
               >
                 Reset Filter
               </Button>

@@ -55,7 +55,7 @@ export function InterviewBuilderSidebarAside({
   return (
     <aside
       data-slot="builder-sidebar-scroll"
-      className="relative z-10 hidden min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 pb-2 lg:block"
+      className="relative z-10 -mx-1.5 hidden min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-2 lg:block"
     >
       <Card variant="tray" size="sm">
         <div className="px-3.5 pt-2.5 pb-2">
@@ -120,6 +120,16 @@ export function InterviewBuilderSidebarAside({
         </div>
       </Card>
 
+      {showPublishCard ? (
+        <Card variant="tray" size="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pt-2.5 pb-2">
+            <CardTitle className="text-sm font-semibold">Terbitkan &amp; Simpan</CardTitle>
+            <UnsavedChangesIndicator count={publishProps.unsavedChangesCount} />
+          </div>
+          <InterviewPublishCardBody {...publishProps} />
+        </Card>
+      ) : null}
+
       <ConfirmActionDialog
         open={confirmSrtOpen}
         onOpenChange={setConfirmSrtOpen}
@@ -135,16 +145,6 @@ export function InterviewBuilderSidebarAside({
           onRunBulkSrt?.();
         }}
       />
-
-      {showPublishCard ? (
-        <Card variant="tray" size="sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pt-2.5 pb-2">
-            <CardTitle className="text-sm font-semibold">Terbitkan &amp; Simpan</CardTitle>
-            <UnsavedChangesIndicator count={publishProps.unsavedChangesCount} />
-          </div>
-          <InterviewPublishCardBody {...publishProps} />
-        </Card>
-      ) : null}
     </aside>
   );
 }

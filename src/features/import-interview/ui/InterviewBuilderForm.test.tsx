@@ -690,6 +690,11 @@ p_ai --> [*]
 
     const stickySidebar = container.querySelector('[data-slot="builder-sticky-sidebar"]') as HTMLElement;
     expect(stickySidebar).not.toBeNull();
+    const rightToolbar = stickySidebar.querySelector('[data-slot="builder-right-toolbar"]') as HTMLElement;
+    const sidebarScroll = stickySidebar.querySelector('[data-slot="builder-sidebar-scroll"]') as HTMLElement;
+    expect(sidebarScroll).toHaveClass('pt-1.5', 'px-1.5', '-mx-1.5');
+    expect(within(rightToolbar).queryByRole('button', { name: /Filter tipe pertanyaan/i })).not.toBeInTheDocument();
+    expect(within(rightToolbar).queryByRole('button', { name: 'Pilih Semua' })).not.toBeInTheDocument();
     const searchTrigger = within(stickySidebar).getByRole('button', {
       name: 'Cari pertanyaan atau pengaturan formulir',
     });
@@ -715,7 +720,7 @@ p_ai --> [*]
     const matchOption = within(listbox).getAllByRole('option')[0]!;
     await user.click(matchOption);
 
-    // Switches to Daftar Pertanyaan tab, auto-scrolls target row, and applies skeleton-shimmer highlight
+    // Switches to Daftar Pertanyaan tab, conditionally moves Filter + Pilih Semua to top-right toolbar, removes inline search, and applies skeleton-shimmer highlight
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: /Daftar Pertanyaan/i })).toHaveAttribute(
         'aria-selected',
@@ -729,7 +734,14 @@ p_ai --> [*]
     });
     expect(scrollIntoViewMock).toHaveBeenCalled();
 
-    // Search an Advanced setting (Selfie) and jump cross-tab to Pengaturan Lanjutan
+    expect(screen.queryByRole('searchbox', { name: 'Cari pertanyaan wawancara' })).not.toBeInTheDocument();
+    expect(within(rightToolbar).getByRole('button', { name: /Filter tipe pertanyaan/i })).toBeInTheDocument();
+    expect(within(rightToolbar).getByRole('button', { name: 'Pilih Semua' })).toBeInTheDocument();
+    const questionSection = container.querySelector('[data-slot="grouped-section"]') as HTMLElement;
+    expect(within(questionSection).queryByRole('button', { name: /Filter tipe pertanyaan/i })).not.toBeInTheDocument();
+    expect(within(questionSection).queryByRole('button', { name: 'Pilih Semua' })).not.toBeInTheDocument();
+
+    // Search an Advanced setting (Selfie) and jump cross-tab to Pengaturan Lanjutan; question toolbar controls hide again
     await user.clear(searchInput);
     await user.type(searchInput, 'selfie');
     const selfieOption = within(
@@ -746,6 +758,8 @@ p_ai --> [*]
       expect(selfieRow).toHaveAttribute('data-search-highlighted', 'true');
       expect(selfieRow).toHaveClass('skeleton-shimmer', 'oq-search-jump-shimmer');
     });
+    expect(within(rightToolbar).queryByRole('button', { name: /Filter tipe pertanyaan/i })).not.toBeInTheDocument();
+    expect(within(rightToolbar).queryByRole('button', { name: 'Pilih Semua' })).not.toBeInTheDocument();
 
     fireEvent.pointerDown(document.body);
     await waitFor(() => {
