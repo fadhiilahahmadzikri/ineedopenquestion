@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import { OPENING_GREETING_ID } from '@/shared/config';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
@@ -9,6 +10,7 @@ import { SettingToggleRow } from '@/shared/ui/topper-setting-rows';
 import type { InterviewBuilderDraft } from '../model/builder';
 import { buildSearchTargetDomProps } from '../lib/builder-search-dom';
 import { QuestionAudioField } from './QuestionAudioField';
+import { QuestionPromptSyncOffer } from './QuestionPromptSyncOffer';
 
 interface InterviewOpeningSettingsSectionProps {
   interviewId?: string;
@@ -34,6 +36,7 @@ export function InterviewOpeningSettingsSection({
   const openingTitleError = getError?.('openingTitle');
   const openingMessageError = getError?.('openingMessage');
   const openingAudioError = getError?.('openingAudioUrl');
+  const openingMessageRef = useRef<HTMLTextAreaElement | null>(null);
 
   return (
     <GroupedSection
@@ -83,10 +86,27 @@ export function InterviewOpeningSettingsSection({
                   'rounded-lg',
                 )}
               >
-                <FieldLabel htmlFor="iv-opening-message">
-                  Naskah / Transkrip Pembuka
-                </FieldLabel>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <FieldLabel htmlFor="iv-opening-message">
+                    Naskah / Transkrip Pembuka
+                  </FieldLabel>
+                  <QuestionPromptSyncOffer
+                    prompt={draft.openingMessage}
+                    audioUrl={draft.openingAudioUrl}
+                    srt={draft.openingAudioSrt}
+                    dialogTitle="Sinkronkan naskah pembuka dari transkrip suara?"
+                    currentFieldTitle="Naskah pembuka saat ini"
+                    onApplyTranscript={(nextPrompt) => {
+                      onUpdateDraft({ openingMessage: nextPrompt });
+                      onTouchField?.('openingMessage');
+                    }}
+                    onKeepManual={() => {
+                      requestAnimationFrame(() => openingMessageRef.current?.focus());
+                    }}
+                  />
+                </div>
                 <Textarea
+                  ref={openingMessageRef}
                   id="iv-opening-message"
                   rows={3}
                   placeholder="Contoh: Halo! Terima kasih sudah meluangkan waktu. Sebelum mulai ke pertanyaan pertama, berikut pengantar singkat kami."

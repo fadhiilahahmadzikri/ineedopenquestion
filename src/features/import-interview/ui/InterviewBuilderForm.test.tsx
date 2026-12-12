@@ -693,12 +693,17 @@ p_ai --> [*]
     const searchTrigger = within(stickySidebar).getByRole('button', {
       name: 'Cari pertanyaan atau pengaturan formulir',
     });
-    expect(searchTrigger).toHaveClass('flex-1', 'min-w-0');
+    expect(searchTrigger).toHaveClass('h-10', 'flex-1', 'min-w-0');
     expect(within(stickySidebar).getByRole('button', { name: 'Menu aksi wawancara' })).toBeInTheDocument();
 
-    // Opens non-blocking right Search Drawer while starting on Informasi Umum tab
+    // Opens non-blocking bottom-up Search Drawer without clutter subtitle, stats at footer, and dismisses on outside click
     await user.click(searchTrigger);
     expect(await screen.findByRole('heading', { name: 'Pencarian Formulir' })).toBeInTheDocument();
+    const drawerEl = screen.getByRole('region', { name: 'Pencarian Formulir' });
+    expect(drawerEl).toHaveAttribute('data-direction', 'bottom');
+    expect(drawerEl).toHaveAttribute('data-anchor', 'bottom-center');
+    expect(within(drawerEl).queryByText(/Cari pertanyaan, bidang, pengaturan/i)).not.toBeInTheDocument();
+    expect(drawerEl.querySelector('[data-slot="builder-search-footer"]')).toBeInTheDocument();
 
     const searchInput = screen.getByRole('searchbox', {
       name: 'Cari di seluruh formulir wawancara',
@@ -740,6 +745,11 @@ p_ai --> [*]
       const selfieRow = container.querySelector('[data-search-target="builder-adv-selfie"]');
       expect(selfieRow).toHaveAttribute('data-search-highlighted', 'true');
       expect(selfieRow).toHaveClass('skeleton-shimmer', 'oq-search-jump-shimmer');
+    });
+
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Pencarian Formulir' })).not.toBeInTheDocument();
     });
   });
 
@@ -787,8 +797,16 @@ p_ai --> [*]
     // Return to Informasi Umum tab before clicking a question diff item to verify cross-tab jump
     await user.click(screen.getByRole('tab', { name: 'Informasi Umum' }));
 
-    // 4) Open Level-1 accordion -> Level-2 Question #1 -> click Batas waktu rekam
+    // 4) Open Level-1 accordion (neutral outline, not yellow, and dual-kernel sidebar scroll container) -> click Batas waktu rekam
     const stickySidebar = container.querySelector('[data-slot="builder-sticky-sidebar"]') as HTMLElement;
+    const sidebarScroll = stickySidebar.querySelector('[data-slot="builder-sidebar-scroll"]') as HTMLElement;
+    expect(sidebarScroll).toHaveClass('overflow-y-auto');
+    expect(within(sidebarScroll).getByText('Editor Visual & Massal')).toBeInTheDocument();
+    expect(within(sidebarScroll).getByText('Terbitkan & Simpan')).toBeInTheDocument();
+
+    const accordionShell = stickySidebar.querySelector('[data-slot="unsaved-changes-accordion"]') as HTMLElement;
+    expect(accordionShell.className).not.toMatch(/amber|yellow/i);
+
     await user.click(within(stickySidebar).getByRole('button', { name: /Rincian perubahan \(4\)/i }));
     await user.click(await within(stickySidebar).findByRole('button', { name: /Pertanyaan #1/i }));
     const timeoutDiffBtn = await within(stickySidebar).findByRole('button', {
@@ -805,7 +823,7 @@ p_ai --> [*]
     });
     expect(firstQuestionId).toBe('p1');
     expect(scrollIntoViewMock).toHaveBeenCalled();
-  });
+  }, 30_000);
 });
 
 function TabsExample({ activeSection }: { activeSection: 'general' | 'questions' | 'advanced' | 'destinations' }) {

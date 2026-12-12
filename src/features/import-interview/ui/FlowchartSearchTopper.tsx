@@ -94,9 +94,10 @@ export function FlowchartSearchTopper({
       anchor="top-center"
       edgeStyle="flush"
       contained
+      dismissOnOutsideClick
+      ignoreOutsideSelector='[data-slot="flowchart-search-trigger"]'
       showHandle
       title="Cari Pertanyaan Diagram"
-      description="Ketik teks, nomor urutan (#3), atau ID, lalu klik hasil untuk menyorot dan membawa diagram ke tengah."
       className="w-[min(34rem,calc(100%-1.5rem))]"
     >
       <div className="space-y-2.5">
@@ -132,15 +133,6 @@ export function FlowchartSearchTopper({
               <XIcon className="size-3.5" aria-hidden="true" />
             </button>
           ) : null}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span className="tabular-nums">
-            {query.trim()
-              ? `Menampilkan ${results.length} dari ${totalCount} pertanyaan`
-              : `${totalCount} pertanyaan terindeks`}
-          </span>
-          <span className="hidden sm:inline">Panah atas/bawah · Enter atau klik untuk tengahkan</span>
         </div>
 
         {results.length === 0 ? (
@@ -253,6 +245,18 @@ export function FlowchartSearchTopper({
             })}
           </div>
         )}
+
+        <div
+          data-slot="flowchart-search-footer"
+          className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground"
+        >
+          <span className="tabular-nums">
+            {query.trim()
+              ? `Menampilkan ${results.length} dari ${totalCount} pertanyaan`
+              : `${totalCount} pertanyaan terindeks`}
+          </span>
+          <span className="hidden sm:inline">Panah atas/bawah · Enter atau klik untuk tengahkan</span>
+        </div>
       </div>
     </FloatingDrawer>
   );

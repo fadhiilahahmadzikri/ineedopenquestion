@@ -11,9 +11,12 @@ import {
 import { validateQuestionAudioUrl } from '@/entities/interview';
 import { ApiHttpError } from '@/shared/api';
 import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
-import { extractPlainTextFromSrt, parseSrtCues } from '@/shared/lib/stt';
+import { parseSrtCues } from '@/shared/lib/stt';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import { generateQuestionAudioSrtClient } from '../api/interview.client';
+import {
+  analyzeTranscriptPromptState,
+} from './question-transcript-sync';
 import {
   checkAudioPreviewAvailability,
   probeAudioPlayability,
@@ -42,10 +45,6 @@ interface StatusFeedback {
   url: string;
   message: string;
   isError: boolean;
-}
-
-function normalizePromptCompare(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
 }
 
 export function useQuestionAudioField({
@@ -420,12 +419,13 @@ export function useQuestionAudioField({
           : `SRT AI siap${sourceNote}. Simpan perubahan wawancara untuk menetapkannya.${seamNote}`,
       });
 
-      const transcriptText = extractPlainTextFromSrt(res.srt);
+      const transcriptState = analyzeTranscriptPromptState({
+        prompt: latestRef.current.questionPrompt,
+        srt: res.srt,
+      });
       const currentSyncHandler = latestRef.current.onSyncQuestionPrompt;
-      const currentPromptNorm = normalizePromptCompare(latestRef.current.questionPrompt);
-      const transcriptNorm = normalizePromptCompare(transcriptText);
-      if (currentSyncHandler && transcriptNorm && transcriptNorm !== currentPromptNorm) {
-        setSyncOffer({ url: trimmedUrl, text: transcriptText });
+      if (currentSyncHandler && transcriptState.isDifferent) {
+        setSyncOffer({ url: trimmedUrl, text: transcriptState.plainTranscript });
       }
     } catch (err) {
       setStatusFeedback({

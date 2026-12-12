@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import {
   CaptionsIcon,
   CheckCircle2Icon,
+  CopyIcon,
   GitBranchIcon,
   MoreVerticalIcon,
   PencilIcon,
@@ -49,6 +50,7 @@ interface QuestionRowEditorProps {
   isJumpHighlighted?: boolean;
   bulkStatus?: QuestionBulkSrtStatus;
   onOpenEditor: () => void;
+  onCopyContext?: () => void;
   onRequestDelete: () => void;
   onToggleActive?: (active: boolean) => void;
   onEnterSelectionMode?: () => void;
@@ -69,6 +71,7 @@ export function QuestionRowEditor({
   isJumpHighlighted = false,
   bulkStatus = 'idle',
   onOpenEditor,
+  onCopyContext,
   onRequestDelete,
   onToggleActive,
   onEnterSelectionMode,
@@ -278,6 +281,12 @@ export function QuestionRowEditor({
                       <PencilIcon aria-hidden="true" />
                       Ubah pertanyaan
                     </DropdownMenuItem>
+                    {onCopyContext ? (
+                      <DropdownMenuItem onClick={onCopyContext}>
+                        <CopyIcon aria-hidden="true" />
+                        Salin konteks
+                      </DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem onClick={() => onToggleActive?.(isDisabled)}>
                       {isDisabled ? (
                         <CheckCircle2Icon aria-hidden="true" />

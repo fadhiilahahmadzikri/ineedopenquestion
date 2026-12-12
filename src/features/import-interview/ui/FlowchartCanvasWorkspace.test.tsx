@@ -607,11 +607,20 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       );
     });
 
-    // Closing triggers agnostic AlertDialog mentioning count, NOT color-only copy
+    // Closing triggers agnostic AlertDialog with chevron dropdown detailing what changed
     await user.click(screen.getByRole('button', { name: 'Tutup mode flowchart' }));
     expect(await screen.findByRole('heading', { name: 'Simpan perubahan?' })).toBeInTheDocument();
     expect(screen.getByText(/Terdapat 1 perubahan yang belum disimpan\./i)).toBeInTheDocument();
     expect(screen.queryByText(/mengubah alur atau warna/i)).not.toBeInTheDocument();
+
+    const chevronBtn = screen.getByRole('button', { name: 'Lihat rincian perubahan flowchart' });
+    expect(chevronBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(chevronBtn);
+    expect(chevronBtn).toHaveAttribute('aria-expanded', 'true');
+    const breakdownBox = document.querySelector('[data-slot="flowchart-close-diff-details"]') as HTMLElement;
+    expect(breakdownBox).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Pertanyaan #1/i }));
+    expect(await screen.findByText('Teks pertanyaan')).toBeInTheDocument();
 
     // Choosing Simpan saves and closes cleanly
     await user.click(screen.getByRole('button', { name: 'Simpan', hidden: false }));

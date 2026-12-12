@@ -43,13 +43,14 @@ export function InterviewBuilderSearchTrigger({
   return (
     <Button
       type="button"
+      data-slot="builder-search-trigger"
       variant="outline"
       size="sm"
       aria-expanded={open}
       aria-label="Cari pertanyaan atau pengaturan formulir"
       onClick={onOpen}
       className={cn(
-        'h-9 min-w-0 flex-1 justify-between gap-2 px-3 font-normal text-muted-foreground hover:text-foreground',
+        'h-10 max-md:h-11 min-w-0 flex-1 justify-between gap-2 px-3 font-normal text-muted-foreground hover:text-foreground',
         className,
       )}
     >
@@ -111,7 +112,7 @@ interface InterviewBuilderSearchDrawerProps {
 }
 
 /**
- * Right-anchored non-blocking Search Drawer for the non-flowchart Interview Builder.
+ * Bottom-up non-blocking Search Drawer for the non-flowchart Interview Builder.
  * Evaluates a pre-indexed client index across all tabs and smoothly jumps + shimmers targets.
  */
 export function InterviewBuilderSearchDrawer({
@@ -176,12 +177,14 @@ export function InterviewBuilderSearchDrawer({
       <FloatingDrawer
         open={search.open}
         onClose={search.closeSearch}
-        direction="right"
-        anchor="bottom-right"
+        direction="bottom"
+        anchor="bottom-center"
+        edgeStyle="flush"
+        dismissOnOutsideClick
+        ignoreOutsideSelector='[data-slot="builder-search-trigger"]'
         showHandle
         title="Pencarian Formulir"
-        description="Cari pertanyaan, bidang, pengaturan, atau webhook lalu klik untuk melompat."
-        className="bottom-20 w-[min(23.5rem,calc(100%-1.5rem))] lg:right-4 lg:bottom-4"
+        className="w-[min(36rem,calc(100%-1.5rem))] max-lg:bottom-20 max-lg:rounded-b-2xl max-lg:border-b max-lg:pb-1.5"
       >
         <div className="space-y-2.5">
           <div className="relative">
@@ -246,15 +249,6 @@ export function InterviewBuilderSearchDrawer({
                 </button>
               );
             })}
-          </div>
-
-          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span className="tabular-nums">
-              {search.query.trim()
-                ? `${search.results.length} hasil dari ${search.totalCount} indeks`
-                : `${search.totalCount} item terindeks`}
-            </span>
-            <span className="hidden sm:inline">Enter / klik untuk lompat</span>
           </div>
 
           {search.results.length === 0 ? (
@@ -344,6 +338,18 @@ export function InterviewBuilderSearchDrawer({
               })}
             </div>
           )}
+
+          <div
+            data-slot="builder-search-footer"
+            className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground"
+          >
+            <span className="tabular-nums">
+              {search.query.trim()
+                ? `${search.results.length} hasil dari ${search.totalCount} indeks`
+                : `${search.totalCount} item terindeks`}
+            </span>
+            <span className="hidden sm:inline">Enter / klik untuk lompat</span>
+          </div>
         </div>
       </FloatingDrawer>
     </>

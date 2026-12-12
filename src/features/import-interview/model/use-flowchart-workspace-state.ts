@@ -15,9 +15,10 @@ import {
   type InterviewBuilderDraft,
 } from './builder';
 import {
+  buildFlowchartUnsavedChangesReport,
   computeFlowchartSnapshotDiff,
-  countFlowchartUnsavedChanges,
 } from './flowchart-diff';
+import type { BuilderUnsavedChangesReport } from './builder-unsaved-diff';
 import {
   collectFlowchartNodePositions,
   focusFlowchartNodeInViewport,
@@ -57,6 +58,7 @@ interface UseFlowchartWorkspaceStateOptions {
   onCommitDraftToForm: (nextDraft: InterviewBuilderDraft) => void;
   onDirtyChange: (isDirty: boolean) => void;
   onUnsavedChangeCountChange?: (count: number) => void;
+  onUnsavedChangesReportChange?: (report: BuilderUnsavedChangesReport) => void;
 }
 
 /**
@@ -73,6 +75,7 @@ export function useFlowchartWorkspaceState({
   onCommitDraftToForm,
   onDirtyChange,
   onUnsavedChangeCountChange,
+  onUnsavedChangesReportChange,
 }: UseFlowchartWorkspaceStateOptions) {
   const reactFlow = useReactFlow<FlowchartNode, FlowchartEdge>();
 
@@ -102,15 +105,23 @@ export function useFlowchartWorkspaceState({
   const activeSnapshot = history.snapshot;
   const displayedSnapshot = history.previewEntry?.snapshot ?? activeSnapshot;
 
-  const unsavedChangeCount = useMemo(
-    () => countFlowchartUnsavedChanges(history.baselineSnapshot, history.snapshot),
+  const unsavedChangesReport = useMemo(
+    () => buildFlowchartUnsavedChangesReport(history.baselineSnapshot, history.snapshot),
     [history.baselineSnapshot, history.snapshot],
   );
+  const unsavedChangeCount = unsavedChangesReport.totalCount;
 
   useEffect(() => {
     onDirtyChange(unsavedChangeCount > 0);
     onUnsavedChangeCountChange?.(unsavedChangeCount);
-  }, [onDirtyChange, onUnsavedChangeCountChange, unsavedChangeCount]);
+    onUnsavedChangesReportChange?.(unsavedChangesReport);
+  }, [
+    onDirtyChange,
+    onUnsavedChangeCountChange,
+    onUnsavedChangesReportChange,
+    unsavedChangeCount,
+    unsavedChangesReport,
+  ]);
 
   const sessionEditedNodeIds = useMemo(
     () =>
@@ -442,7 +453,7 @@ export function useFlowchartWorkspaceState({
   });
 
   return {
-    activeDraft, activeSnapshot, history, unsavedChangeCount, sessionEditedNodeIds,
+    activeDraft, activeSnapshot, history, unsavedChangeCount, unsavedChangesReport, sessionEditedNodeIds,
     previewDiff, flowIt, search, flowItNodeLabel, activeFlowQuestion, viewModes, editorApi,
     exportingPng: io.exportingPng, handleSaveToForm: io.handleSaveToForm, handleDiscardChanges: io.handleDiscardChanges,
     handleDownloadSvg: io.handleDownloadSvg, handleDownloadPng: io.handleDownloadPng, handleDownloadPuml: io.handleDownloadPuml,

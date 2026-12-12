@@ -127,33 +127,39 @@ describe('QuestionListEditor', () => {
       </TooltipProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Opsi pertanyaan 1' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Nonaktifkan pertanyaan' }));
-    expect(onChange).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ id: 'p1', disabled: true })]),
-    );
+    try {
+      await user.click(screen.getByRole('button', { name: 'Opsi pertanyaan 1' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Nonaktifkan pertanyaan' }));
+      expect(onChange).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.objectContaining({ id: 'p1', disabled: true })]),
+      );
 
-    const row2Btn = screen.getByRole('button', {
-      name: /Ubah pertanyaan 2: Apakah petugas klinik ramah membantu/i,
-    });
-    fireEvent.pointerDown(row2Btn, { clientX: 20, clientY: 20, pointerType: 'touch', button: 0 });
-    act(() => {
-      vi.advanceTimersByTime(450);
-    });
-    fireEvent.pointerUp(row2Btn);
-    fireEvent.click(row2Btn);
+      const row2Btn = screen.getByRole('button', {
+        name: /Ubah pertanyaan 2: Apakah petugas klinik ramah membantu/i,
+      });
+      fireEvent.pointerDown(row2Btn, { clientX: 20, clientY: 20, pointerType: 'touch', button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(450);
+      });
+      fireEvent.pointerUp(row2Btn);
+      fireEvent.click(row2Btn);
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    const checkboxes = screen.getAllByRole('checkbox', { name: /Pilih pertanyaan/i });
-    expect(checkboxes).toHaveLength(3);
-    expect(checkboxes[1]).toBeChecked();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      const checkboxes = screen.getAllByRole('checkbox', { name: /Pilih pertanyaan/i });
+      expect(checkboxes).toHaveLength(3);
+      expect(checkboxes[1]).toBeChecked();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ubah ke Nonaktif' }));
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.arrayContaining([expect.objectContaining({ id: 'p2', disabled: true })]),
-    );
+      fireEvent.click(screen.getByRole('button', { name: 'Ubah ke Nonaktif' }));
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.arrayContaining([expect.objectContaining({ id: 'p2', disabled: true })]),
+      );
 
-    vi.useRealTimers();
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders ambient warm amber-gold corner shader and accessible cue only on session-edited question rows', () => {
@@ -178,5 +184,80 @@ describe('QuestionListEditor', () => {
     expect(shaders).toHaveLength(1);
     expect(rows[1]?.querySelector('[data-slot="session-edited-shader"]')).not.toBeNull();
     expect(screen.getAllByText('Diubah pada sesi ini')).toHaveLength(1);
+  });
+
+  it('copies complete question record context JSON via Salin konteks menu action', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const originalClipboard = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    try {
+      const richQuestions: BuilderQuestion[] = [
+        {
+          ...SAMPLE_QUESTIONS[0]!,
+          promptAudioSrt: '1\n00:00:00,000 --> 00:00:02,000\nTranskrip audio pertanyaan satu.',
+          promptAudioCacheKey: 'cache_p1_key',
+          nodeColor: '#38bdf8',
+        },
+        SAMPLE_QUESTIONS[1]!,
+        SAMPLE_QUESTIONS[2]!,
+      ];
+
+      render(
+        <TooltipProvider>
+          <QuestionListEditor
+            interviewId="int_ctx_copy"
+            draftContext={{
+              slug: 'survei-pasien',
+              title: 'Survei Layanan Pasien',
+              locale: 'id-ID',
+              startId: 'p1',
+              flowchartPositions: { p1: { x: 120, y: 240 } },
+            }}
+            questions={richQuestions}
+            defaultMaxAnswerSeconds={90}
+            onChange={vi.fn()}
+          />
+        </TooltipProvider>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Opsi pertanyaan 1' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Salin konteks' }));
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = JSON.parse(String(writeText.mock.calls[0]?.[0])) as {
+        interview: { id: string; slug: string; title: string };
+        positionInList: { orderNumber: number; isStartQuestion: boolean };
+        question: { id: string; promptAudioCacheKey: string; nodeColor: string };
+        routing: { incomingFrom: Array<{ sourceId: string }>; outgoing: { nextTargetId: string } };
+        audio: { transcriptPlainText: string };
+        flowchart: { position: { x: number; y: number } };
+      };
+      expect(copied.interview).toMatchObject({
+        id: 'int_ctx_copy',
+        slug: 'survei-pasien',
+        title: 'Survei Layanan Pasien',
+      });
+      expect(copied.positionInList).toMatchObject({ orderNumber: 1, isStartQuestion: true });
+      expect(copied.question).toMatchObject({
+        id: 'p1',
+        promptAudioCacheKey: 'cache_p1_key',
+        nodeColor: '#38bdf8',
+      });
+      expect(copied.routing.incomingFrom[0]?.sourceId).toBe('MULAI');
+      expect(copied.routing.outgoing.nextTargetId).toBe('p2');
+      expect(copied.audio.transcriptPlainText).toBe('Transkrip audio pertanyaan satu.');
+      expect(copied.flowchart.position).toEqual({ x: 120, y: 240 });
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(window.navigator, 'clipboard', originalClipboard);
+      } else {
+        Reflect.deleteProperty(window.navigator, 'clipboard');
+      }
+    }
   });
 });

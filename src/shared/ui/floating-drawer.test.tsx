@@ -90,4 +90,37 @@ describe('FloatingDrawer', () => {
     const bottomDrawer = screen.getByRole('region', { name: 'Warna Flush' });
     expect(bottomDrawer).toHaveClass('bottom-0', 'rounded-b-none', 'border-b-0');
   });
+
+  it('closes on outside pointerdown when dismissOnOutsideClick is true while ignoring drawer internals and ignored trigger selector', () => {
+    const onClose = vi.fn();
+    render(
+      <div>
+        <button type="button" data-slot="test-drawer-trigger">
+          <span>Pemicu</span>
+        </button>
+        <div data-testid="outside-area">Luar panel</div>
+        <FloatingDrawer
+          open
+          direction="bottom"
+          anchor="bottom-center"
+          edgeStyle="flush"
+          dismissOnOutsideClick
+          ignoreOutsideSelector='[data-slot="test-drawer-trigger"]'
+          onClose={onClose}
+          title="Panel Luar"
+        >
+          <button type="button">Aksi di dalam</button>
+        </FloatingDrawer>
+      </div>,
+    );
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Aksi di dalam' }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(screen.getByText('Pemicu'));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(screen.getByTestId('outside-area'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

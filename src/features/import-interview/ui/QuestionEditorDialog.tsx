@@ -27,6 +27,7 @@ import type { QuestionModalFieldKey } from '../model/builder-unsaved-diff';
 import { buildModalFieldTargetDomProps } from '../lib/builder-search-dom';
 import { DecisionBranchEditor } from './DecisionBranchEditor';
 import { QuestionAudioField } from './QuestionAudioField';
+import { QuestionPromptSyncOffer } from './QuestionPromptSyncOffer';
 
 interface QuestionEditorDialogProps {
   open: boolean;
@@ -64,6 +65,7 @@ export function QuestionEditorDialog({
     nonce: number;
   } | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
+  const promptInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const activeHighlightKey =
     open && highlightedField && highlightPulse?.nonce === highlightedField.nonce
@@ -174,8 +176,23 @@ export function QuestionEditorDialog({
                   data-invalid={Boolean(promptError)}
                   {...buildModalFieldTargetDomProps('prompt', activeHighlightKey)}
                 >
-                  <FieldLabel htmlFor={`q-prompt-${q.id}`}>Teks Pertanyaan</FieldLabel>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <FieldLabel htmlFor={`q-prompt-${q.id}`}>Teks Pertanyaan</FieldLabel>
+                    <QuestionPromptSyncOffer
+                      prompt={q.prompt}
+                      audioUrl={q.promptAudioUrl}
+                      srt={q.promptAudioSrt}
+                      onApplyTranscript={(nextPrompt) => {
+                        onPatch({ prompt: nextPrompt });
+                        onTouchField?.(`questions.${idx}.prompt`);
+                      }}
+                      onKeepManual={() => {
+                        requestAnimationFrame(() => promptInputRef.current?.focus());
+                      }}
+                    />
+                  </div>
                   <Textarea
+                    ref={promptInputRef}
                     id={`q-prompt-${q.id}`}
                     rows={3}
                     placeholder="Contoh: Bagaimana pengalaman Anda menggunakan layanan ini?"

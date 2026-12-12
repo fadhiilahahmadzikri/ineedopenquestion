@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createEmptyBuilderDraft, END_NODE_ID } from './builder';
 import { collectSessionEditedQuestionIds } from './builder-mutations';
 import {
+  buildFlowchartUnsavedChangesReport,
   computeBranchPathIsolation,
   computeFlowchartSnapshotDiff,
   countFlowchartUnsavedChanges,
@@ -161,6 +162,45 @@ describe('flowchart-diff', () => {
 
     // 1 metadata change (title) + 1 content change (q1 SRT) + 1 arrowStyle + 1 moved node (q1)
     expect(countFlowchartUnsavedChanges(baseSnap, editedSnap)).toBe(4);
+
+    const report = buildFlowchartUnsavedChangesReport(baseSnap, editedSnap);
+    expect(report.totalCount).toBe(4);
+    expect(report.groups.map((g) => g.id)).toEqual([
+      'section:general',
+      'question:q1',
+      'section:flowchart',
+    ]);
+    const canvasGroup = report.groups.find((g) => g.id === 'section:flowchart');
+    expect(canvasGroup?.items.map((item) => item.fieldLabel)).toEqual([
+      'Gaya panah alur',
+      'Posisi Pertanyaan #1',
+    ]);
+  });
+
+  it('merges edge color overrides cleanly with canvas layout diffs without duplicate group keys', () => {
+    const baseDraft = buildBranchingDraft();
+    const baseSnap: FlowchartWorkspaceSnapshot = {
+      draft: baseDraft,
+      positions: { q1: { x: 0, y: 0 } },
+      orientation: 'horizontal',
+      arrowStyle: 'orthogonal',
+      edgePattern: 'dashed',
+      animateEdges: true,
+      highlightWidth: 2,
+    };
+    const currSnap: FlowchartWorkspaceSnapshot = {
+      ...baseSnap,
+      orientation: 'vertical',
+      draft: {
+        ...baseDraft,
+        flowchartEdgeColors: { start: '#22c55e' },
+      },
+    };
+
+    const report = buildFlowchartUnsavedChangesReport(baseSnap, currSnap);
+    const flowchartGroups = report.groups.filter((g) => g.id === 'section:flowchart');
+    expect(flowchartGroups).toHaveLength(1);
+    expect(flowchartGroups[0]?.changeCount).toBe(2);
   });
 
   it('tracks session-edited question IDs stably across neighbor reordering without marking untouched rows', () => {

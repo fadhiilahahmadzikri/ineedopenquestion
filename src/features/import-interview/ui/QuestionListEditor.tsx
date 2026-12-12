@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type MutableRefObject } from 'react';
 import { GitBranchIcon, PlusIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import type { SkepticismMode } from '@/entities/interview';
 import { triggerJsonDownload } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -23,12 +24,17 @@ import {
 } from '../model/builder';
 import type { QuestionBulkSrtStatus } from '../model/use-bulk-question-srt';
 import type { QuestionModalJumpTarget } from '../model/use-builder-diff-navigation';
+import {
+  buildQuestionFullContextJson,
+  type QuestionCopyContextDraft,
+} from '../model/question-context-export';
 import { QuestionEditorDialog } from './QuestionEditorDialog';
 import { QuestionListToolbar, type QuestionFilterKind } from './QuestionListToolbar';
 import { QuestionRowEditor } from './QuestionRowEditor';
 
 interface QuestionListEditorProps {
   interviewId?: string;
+  draftContext?: QuestionCopyContextDraft;
   locale?: 'id-ID' | 'en-US';
   skepticismMode?: SkepticismMode;
   questions: BuilderQuestion[];
@@ -51,6 +57,7 @@ interface QuestionListEditorProps {
 
 export function QuestionListEditor({
   interviewId,
+  draftContext,
   locale = 'id-ID',
   skepticismMode = 'global',
   questions,
@@ -88,6 +95,23 @@ export function QuestionListEditor({
 
   function updateAt(idx: number, patch: Partial<BuilderQuestion>) {
     onChange(patchBuilderQuestionAtIndex(questions, idx, patch));
+  }
+
+  async function handleCopyQuestionContext(q: BuilderQuestion, idx: number) {
+    try {
+      const payloadJson = buildQuestionFullContextJson({
+        question: q,
+        index: idx,
+        questions,
+        interviewId,
+        draftContext,
+        getError,
+      });
+      await navigator.clipboard.writeText(payloadJson);
+      toast.success(`Seluruh konteks Pertanyaan #${idx + 1} disalin.`);
+    } catch {
+      toast.error('Gagal menyalin konteks pertanyaan ke clipboard.');
+    }
   }
 
   function enterSelectionWithId(questionId: string) {
@@ -312,6 +336,7 @@ export function QuestionListEditor({
                   onClearModalJumpTarget?.();
                   setEditingQuestionId(q.id);
                 }}
+                onCopyContext={() => void handleCopyQuestionContext(q, idx)}
                 onRequestDelete={() => setDeleteTargetIndex(idx)}
                 onToggleActive={(active) =>
                   onChange(

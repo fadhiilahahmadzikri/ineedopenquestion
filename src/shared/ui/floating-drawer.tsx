@@ -1,8 +1,8 @@
 'use client';
 
+import { useEffect, useRef, type ReactNode } from 'react';
 import { XIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import type { ReactNode } from 'react';
 import { useHotkey } from '@/shared/hotkeys';
 import { cn } from '@/shared/lib/utils';
 import { Button } from './button';
@@ -24,6 +24,8 @@ export interface FloatingDrawerProps {
   anchor?: FloatingDrawerAnchor;
   edgeStyle?: FloatingDrawerEdgeStyle;
   contained?: boolean;
+  dismissOnOutsideClick?: boolean;
+  ignoreOutsideSelector?: string;
   showHandle?: boolean;
   showCloseButton?: boolean;
   title?: string;
@@ -79,6 +81,8 @@ export function FloatingDrawer({
   anchor = 'top-center',
   edgeStyle = 'floating',
   contained = false,
+  dismissOnOutsideClick = false,
+  ignoreOutsideSelector,
   showHandle = true,
   showCloseButton = Boolean(onClose),
   title,
@@ -90,10 +94,26 @@ export function FloatingDrawer({
   'aria-label': ariaLabel,
 }: FloatingDrawerProps) {
   const prefersReducedMotion = useReducedMotion();
+  const drawerRef = useRef<HTMLDivElement | null>(null);
   const offset = prefersReducedMotion
     ? REDUCED_DIRECTION_OFFSETS[direction]
     : DIRECTION_OFFSETS[direction];
   const isFlush = edgeStyle === 'flush';
+
+  useEffect(() => {
+    if (!open || !dismissOnOutsideClick || !onClose) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (drawerRef.current?.contains(target)) return;
+      if (ignoreOutsideSelector && target.closest(ignoreOutsideSelector)) return;
+      onClose();
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [dismissOnOutsideClick, ignoreOutsideSelector, onClose, open]);
 
   useHotkey(
     'Escape',
@@ -129,6 +149,7 @@ export function FloatingDrawer({
     <AnimatePresence initial={false}>
       {open ? (
         <motion.div
+          ref={drawerRef}
           role="region"
           aria-label={title ?? ariaLabel ?? 'Panel mengambang'}
           data-slot="floating-drawer"

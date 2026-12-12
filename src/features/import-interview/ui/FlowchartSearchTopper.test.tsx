@@ -90,11 +90,15 @@ describe('FlowchartSearchTopper and question search indexing', () => {
     const topperRegion = await screen.findByRole('region', { name: 'Cari Pertanyaan Diagram' });
     expect(topperRegion).toHaveAttribute('data-direction', 'top');
     expect(topperRegion).toHaveAttribute('data-anchor', 'top-center');
-    expect(within(topperRegion).getByText('3 pertanyaan terindeks')).toBeInTheDocument();
+    expect(within(topperRegion).queryByText(/Ketik teks, nomor urutan/i)).not.toBeInTheDocument();
+
+    const footer = topperRegion.querySelector('[data-slot="flowchart-search-footer"]') as HTMLElement;
+    expect(footer).not.toBeNull();
+    expect(within(footer).getByText('3 pertanyaan terindeks')).toBeInTheDocument();
 
     const searchInput = within(topperRegion).getByLabelText('Cari item pertanyaan di flowchart');
     await user.type(searchInput, 'obat');
-    expect(within(topperRegion).getByText('Menampilkan 1 dari 3 pertanyaan')).toBeInTheDocument();
+    expect(within(footer).getByText('Menampilkan 1 dari 3 pertanyaan')).toBeInTheDocument();
 
     const q1Card = baseElement.querySelector('[data-testid="flowchart-node-q1"]') as HTMLElement;
     const q2Card = baseElement.querySelector('[data-testid="flowchart-node-q2"]') as HTMLElement;
@@ -113,7 +117,23 @@ describe('FlowchartSearchTopper and question search indexing', () => {
     const q2Wrapper = baseElement.querySelector('.react-flow__node[data-id="q2"]') as HTMLElement;
     expect(q2Wrapper.className).toContain('selected');
 
-    // Re-open with Mod+F hotkey and dismiss cleanly via Escape
+    // Re-open with Mod+F hotkey and dismiss cleanly via outside pointerdown
+    act(() => {
+      fireEvent.keyDown(document, { key: 'f', code: 'KeyF', ctrlKey: true });
+      fireEvent.keyUp(document, { key: 'f', code: 'KeyF', ctrlKey: true });
+    });
+    expect(
+      await screen.findByRole('region', { name: 'Cari Pertanyaan Diagram' }),
+    ).toBeInTheDocument();
+
+    act(() => {
+      fireEvent.pointerDown(baseElement.querySelector('.react-flow__pane') ?? document.body);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Cari Pertanyaan Diagram' })).not.toBeInTheDocument();
+    });
+
+    // Re-open again and dismiss cleanly via Escape
     act(() => {
       fireEvent.keyDown(document, { key: 'f', code: 'KeyF', ctrlKey: true });
       fireEvent.keyUp(document, { key: 'f', code: 'KeyF', ctrlKey: true });

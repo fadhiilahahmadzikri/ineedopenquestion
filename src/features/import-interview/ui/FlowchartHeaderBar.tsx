@@ -77,6 +77,7 @@ export function FlowchartHeaderBar({
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 md:justify-end">
         <Button
           type="button"
+          data-slot="flowchart-search-trigger"
           variant={searchOpen ? 'secondary' : 'outline'}
           size="sm"
           disabled={isFlowActive}

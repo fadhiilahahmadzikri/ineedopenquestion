@@ -291,12 +291,7 @@ export function InterviewBuilderForm({
           <Tabs
             value={activeSection}
             onValueChange={(v) => {
-              if (
-                v === 'general' ||
-                v === 'questions' ||
-                v === 'advanced' ||
-                v === 'destinations'
-              ) {
+              if (v === 'general' || v === 'questions' || v === 'advanced' || v === 'destinations') {
                 setActiveSection(v);
               }
             }}
@@ -331,6 +326,7 @@ export function InterviewBuilderForm({
             <TabsContent value="questions" className="relative z-0 space-y-4">
               <QuestionListEditor
                 interviewId={interviewId}
+                draftContext={draft}
                 locale={draft.locale}
                 skepticismMode={draft.skepticismMode}
                 questions={draft.questions}
@@ -401,11 +397,12 @@ export function InterviewBuilderForm({
           <div
             data-slot="builder-sticky-sidebar"
             className={cn(
-              'hidden lg:sticky lg:z-20 lg:block',
+              'hidden lg:sticky lg:z-20 lg:flex lg:flex-col',
+              stepperStickyTopClassName === 'top-0' ? 'lg:max-h-dvh' : 'lg:max-h-[calc(100dvh-4.25rem)]',
               stepperStickyTopClassName ?? 'top-14',
             )}
           >
-            <div className="mb-2 flex h-14 w-full items-center gap-2 bg-background">
+            <div className="mb-2 flex h-14 w-full shrink-0 items-center gap-2 bg-background">
               <InterviewBuilderSearchTrigger
                 open={builderSearch.open}
                 onOpen={builderSearch.toggleSearch}

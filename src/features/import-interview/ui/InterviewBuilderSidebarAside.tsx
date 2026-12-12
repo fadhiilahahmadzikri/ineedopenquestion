@@ -53,7 +53,10 @@ export function InterviewBuilderSidebarAside({
   const srtTargetCount = missingSrtCount > 0 ? missingSrtCount : audioCount;
 
   return (
-    <aside className="relative z-10 hidden space-y-4 lg:block">
+    <aside
+      data-slot="builder-sidebar-scroll"
+      className="relative z-10 hidden min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 pb-2 lg:block"
+    >
       <Card variant="tray" size="sm">
         <div className="px-3.5 pt-2.5 pb-2">
           <CardTitle className="text-sm font-semibold">Editor Visual &amp; Massal</CardTitle>

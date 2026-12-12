@@ -7,11 +7,15 @@ import type {
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import {
   END_NODE_ID,
-  countInterviewBuilderUnsavedChanges,
   resolveDraftStartId,
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
+import {
+  buildBuilderUnsavedChangesReport,
+  type BuilderUnsavedChangeDetail,
+  type BuilderUnsavedChangesReport,
+} from './builder-unsaved-diff';
 import { FLOWCHART_START_NODE_ID } from './flowchart-layout-engine';
 
 export interface FlowchartWorkspaceSnapshot {
@@ -75,35 +79,85 @@ function stripWorkspaceSnapshotManagedFields(draft: InterviewBuilderDraft): Inte
   };
 }
 
+const ARROW_STYLE_LABELS: Record<FlowchartArrowStyle, string> = {
+  orthogonal: 'Siku lurus',
+  curved: 'Melengkung halus',
+  straight: 'Garis lurus',
+};
+
 /**
- * Counts agnostic net differences between the baseline and active flowchart snapshots
- * across question fields, audio/SRT, routing, styling, layout options, and moved positions.
+ * Produces an itemized, human-friendly Indonesian change report comparing baseline
+ * and active flowchart snapshots across questions, colors, branches, canvas style,
+ * and node positions. Single source of truth for close confirmation badge + chevron.
  */
-export function countFlowchartUnsavedChanges(
+export function buildFlowchartUnsavedChangesReport(
   baseline: FlowchartWorkspaceSnapshot,
   current: FlowchartWorkspaceSnapshot,
-): number {
-  let changes = countInterviewBuilderUnsavedChanges({
+): BuilderUnsavedChangesReport {
+  const baseReport = buildBuilderUnsavedChangesReport({
     baselineDraft: stripWorkspaceSnapshotManagedFields(baseline.draft),
     currentDraft: stripWorkspaceSnapshotManagedFields(current.draft),
     baselineDestIds: [],
     currentDestIds: [],
   });
 
-  if (baseline.orientation !== current.orientation) changes += 1;
-  if (baseline.arrowStyle !== current.arrowStyle) changes += 1;
-  if (baseline.edgePattern !== current.edgePattern) changes += 1;
-  if (baseline.animateEdges !== current.animateEdges) changes += 1;
-  if (baseline.highlightWidth !== current.highlightWidth) changes += 1;
+  const groups = baseReport.groups.map((group) => ({ ...group, items: [...group.items] }));
+  const canvasDetails: BuilderUnsavedChangeDetail[] = [];
+  const pushCanvas = (id: string, fieldLabel: string, changeSummary: string) => {
+    canvasDetails.push({ id, fieldLabel, changeSummary, target: { kind: 'flowchart_studio' } });
+  };
+
+  if (baseline.orientation !== current.orientation) {
+    pushCanvas(
+      'flowchart:orientation',
+      'Orientasi diagram',
+      current.orientation === 'vertical'
+        ? 'Diubah menjadi menurun (vertikal)'
+        : 'Diubah menjadi mendatar (horizontal)',
+    );
+  }
+  if (baseline.arrowStyle !== current.arrowStyle) {
+    pushCanvas(
+      'flowchart:arrowStyle',
+      'Gaya panah alur',
+      `Diubah menjadi ${ARROW_STYLE_LABELS[current.arrowStyle] ?? current.arrowStyle}`,
+    );
+  }
+  if (baseline.edgePattern !== current.edgePattern) {
+    pushCanvas(
+      'flowchart:edgePattern',
+      'Pola garis alur',
+      current.edgePattern === 'solid'
+        ? 'Diubah menjadi garis penuh (solid)'
+        : 'Diubah menjadi garis putus-putus',
+    );
+  }
+  if (baseline.animateEdges !== current.animateEdges) {
+    pushCanvas(
+      'flowchart:animateEdges',
+      'Animasi aliran garis',
+      current.animateEdges ? 'Animasi aliran diaktifkan' : 'Animasi aliran dimatikan',
+    );
+  }
+  if (baseline.highlightWidth !== current.highlightWidth) {
+    pushCanvas(
+      'flowchart:highlightWidth',
+      'Ketebalan sorotan simulasi',
+      `Diubah dari ${baseline.highlightWidth} px menjadi ${current.highlightWidth} px`,
+    );
+  }
 
   const baseQuestionIds = new Set(baseline.draft.questions.map((q) => q.id));
   const currQuestionIds = new Set(current.draft.questions.map((q) => q.id));
+  const currOrderById = new Map(current.draft.questions.map((q, idx) => [q.id, idx + 1] as const));
+  const baseOrderById = new Map(baseline.draft.questions.map((q, idx) => [q.id, idx + 1] as const));
   const allPosIds = new Set([
     FLOWCHART_START_NODE_ID,
     END_NODE_ID,
     ...Object.keys(baseline.positions),
     ...Object.keys(current.positions),
   ]);
+
   for (const id of allPosIds) {
     const isAddedOrRemovedQuestion =
       (currQuestionIds.has(id) && !baseQuestionIds.has(id)) ||
@@ -113,11 +167,50 @@ export function countFlowchartUnsavedChanges(
       getPositionDistance(baseline.positions[id], current.positions[id]) >
       FLOWCHART_SIMULATION_CONFIG.POSITION_DIFF_THRESHOLD_PX
     ) {
-      changes += 1;
+      const nodeLabel =
+        id === FLOWCHART_START_NODE_ID
+          ? 'Posisi node Mulai'
+          : id === END_NODE_ID
+            ? 'Posisi node Selesai'
+            : `Posisi Pertanyaan #${currOrderById.get(id) ?? baseOrderById.get(id) ?? id}`;
+      pushCanvas(`flowchart:pos:${id}`, nodeLabel, 'Letak node di kanvas digeser');
     }
   }
 
-  return changes;
+  if (canvasDetails.length > 0) {
+    const existingIdx = groups.findIndex((g) => g.id === 'section:flowchart');
+    if (existingIdx >= 0) {
+      const existing = groups[existingIdx]!;
+      const merged = [...existing.items, ...canvasDetails];
+      groups[existingIdx] = {
+        ...existing,
+        title: 'Pengaturan & Tampilan Kanvas',
+        items: merged,
+        changeCount: merged.length,
+      };
+    } else {
+      groups.push({
+        id: 'section:flowchart',
+        title: 'Pengaturan & Tampilan Kanvas',
+        changeCount: canvasDetails.length,
+        items: canvasDetails,
+      });
+    }
+  }
+
+  const totalCount = groups.reduce((acc, group) => acc + group.changeCount, 0);
+  return { totalCount, groups };
+}
+
+/**
+ * Counts agnostic net differences between the baseline and active flowchart snapshots
+ * across question fields, audio/SRT, routing, styling, layout options, and moved positions.
+ */
+export function countFlowchartUnsavedChanges(
+  baseline: FlowchartWorkspaceSnapshot,
+  current: FlowchartWorkspaceSnapshot,
+): number {
+  return buildFlowchartUnsavedChangesReport(baseline, current).totalCount;
 }
 
 /**

@@ -20,6 +20,7 @@ import {
 
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
 import type { BuilderQuestion, InterviewBuilderDraft } from '../model/builder';
+import type { BuilderUnsavedChangesReport } from '../model/builder-unsaved-diff';
 import { FlowItSpectrumProvider } from '../model/flow-it-spectrum-context';
 import { useFlowchartWorkspaceState } from '../model/use-flowchart-workspace-state';
 import { FlowchartCanvasContextMenu } from './FlowchartCanvasContextMenu';
@@ -45,6 +46,7 @@ export interface FlowchartCanvasWorkspaceProps {
   onCommitDraftToForm: (nextDraft: InterviewBuilderDraft) => void;
   onDirtyChange: (isDirty: boolean) => void;
   onUnsavedChangeCountChange?: (count: number) => void;
+  onUnsavedChangesReportChange?: (report: BuilderUnsavedChangesReport) => void;
   actionsRef?: MutableRefObject<FlowchartWorkspaceActionsHandle | null>;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
@@ -63,6 +65,7 @@ export function FlowchartCanvasWorkspace({
   onCommitDraftToForm,
   onDirtyChange,
   onUnsavedChangeCountChange,
+  onUnsavedChangesReportChange,
   actionsRef,
   getError,
   onTouchField,
@@ -82,6 +85,7 @@ export function FlowchartCanvasWorkspace({
     onCommitDraftToForm,
     onDirtyChange,
     onUnsavedChangeCountChange,
+    onUnsavedChangesReportChange,
   });
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CheckIcon, GitBranchIcon, MicIcon } from 'lucide-react';
 import type { SkepticismMode } from '@/entities/interview';
 import { cn } from '@/shared/lib/utils';
@@ -27,6 +27,7 @@ import {
 import type { CreateVisualNodeInput } from '../model/flowchart-workspace-actions';
 import { DecisionBranchEditor } from './DecisionBranchEditor';
 import { QuestionAudioField } from './QuestionAudioField';
+import { QuestionPromptSyncOffer } from './QuestionPromptSyncOffer';
 
 interface FlowchartNodeDrawerProps {
   question: BuilderQuestion | null;
@@ -75,6 +76,7 @@ export function FlowchartNodeDrawer({
   const [negativeLabel, setNegativeLabel] = useState(() =>
     question?.type === 'binary' ? question.negativeLabel : 'Tidak',
   );
+  const promptInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   if (!question) return null;
 
@@ -147,8 +149,23 @@ export function FlowchartNodeDrawer({
               <GroupedList>
                 <GroupedListItem className="space-y-4">
                   <Field data-invalid={Boolean(promptError)}>
-                    <FieldLabel htmlFor={`new-node-prompt-${question.id}`}>Teks Pertanyaan</FieldLabel>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <FieldLabel htmlFor={`new-node-prompt-${question.id}`}>Teks Pertanyaan</FieldLabel>
+                      <QuestionPromptSyncOffer
+                        prompt={prompt}
+                        audioUrl={needsAudio ? audioUrl : ''}
+                        srt={needsAudio ? audioSrt : ''}
+                        onApplyTranscript={(nextPrompt) => {
+                          setPrompt(nextPrompt);
+                          setPromptError(null);
+                        }}
+                        onKeepManual={() => {
+                          requestAnimationFrame(() => promptInputRef.current?.focus());
+                        }}
+                      />
+                    </div>
                     <Textarea
+                      ref={promptInputRef}
                       id={`new-node-prompt-${question.id}`}
                       rows={3}
                       autoFocus

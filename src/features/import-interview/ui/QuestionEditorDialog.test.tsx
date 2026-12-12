@@ -193,4 +193,48 @@ describe('QuestionEditorDialog minimalist sections and Topper selectors', () => 
       prompt: 'Ceritakan kendala utama saat mendaftar online?',
     });
   });
+
+  it('offers inline Ambil dari transkrip audio button opposite Teks Pertanyaan label with manual vs transcript choice', async () => {
+    const user = userEvent.setup();
+    const onPatch = vi.fn();
+
+    render(
+      <TooltipProvider>
+        <QuestionEditorDialog
+          open
+          onOpenChange={vi.fn()}
+          question={{
+            ...SAMPLE_QUESTION,
+            prompt: 'Pertanyaan manual yang masih berbeda',
+            promptAudioUrl: 'https://cdn.example.com/audio/q1.mp3',
+            promptAudioSrt: '1\n00:00:00,000 --> 00:00:02,000\nTranskrip suara asli untuk pertanyaan ini.',
+          }}
+          index={0}
+          questions={[SAMPLE_QUESTION]}
+          targetLabel={() => 'Selesai (Halaman Terima Kasih)'}
+          onPatch={onPatch}
+        />
+      </TooltipProvider>,
+    );
+
+    const offerBtn = screen.getByRole('button', { name: 'Ambil dari transkrip audio' });
+    await user.click(offerBtn);
+
+    const syncHeading = await screen.findByRole('heading', {
+      name: 'Sinkronkan teks pertanyaan dari transkrip audio?',
+    });
+    const syncDialog = syncHeading.closest('[role="dialog"]') as HTMLElement;
+    expect(syncDialog).toBeInTheDocument();
+    expect(syncDialog).toHaveTextContent('Pertanyaan manual yang masih berbeda');
+    expect(syncDialog).toHaveTextContent('Transkrip suara asli untuk pertanyaan ini.');
+
+    await user.click(screen.getByRole('button', { name: 'Pertahankan / Input Manual' }));
+    expect(onPatch).not.toHaveBeenCalled();
+
+    await user.click(offerBtn);
+    await user.click(await screen.findByRole('button', { name: 'Ganti dengan Transkrip Audio' }));
+    expect(onPatch).toHaveBeenCalledWith({
+      prompt: 'Transkrip suara asli untuk pertanyaan ini.',
+    });
+  });
 });
