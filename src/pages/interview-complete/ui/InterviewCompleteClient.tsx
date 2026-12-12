@@ -9,16 +9,11 @@ import { usePromptAudio } from '@/features/play-question-audio';
 import { CreateOwnInterviewPrompt } from '@/features/start-interview';
 import { PUBLIC_SOUND_ASSETS } from '@/shared/config';
 import { getHtmlLang, useT } from '@/shared/i18n';
-import {
-  deriveCueWordsWithTimings,
-  findActiveSrtCue,
-  parseSrtCues,
-  type TimedSrtWord,
-} from '@/shared/lib/stt';
+import { parseSrtCues, type TimedSrtWord } from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
 import { AnimatedSuccessCheck } from '@/shared/ui/animated-success-check';
 import { Button, buttonVariants } from '@/shared/ui/button';
-import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
+import { RetroGhostMascot, buildGhostExternalBubble } from '@/shared/ui/retro-ghost';
 
 interface InterviewCompleteClientProps {
   locale: 'id-ID' | 'en-US';
@@ -163,25 +158,17 @@ export function InterviewCompleteClient({
 
   const isAudiblePlaying = promptAudio.isPlaying && promptAudio.currentTimeSec > 0;
 
-  const activeBubble = useMemo(() => {
-    if (!isAudiblePlaying) return null;
-
-    if (srtCues.length > 0) {
-      const active = findActiveSrtCue(srtCues, promptAudio.currentTimeSec);
-      if (!active) return null;
-      return {
-        id: active.index,
-        text: active.text,
-        cueStartSec: active.startSec,
-        cueEndSec: active.endSec,
-        words: deriveCueWordsWithTimings(active, closingWords),
+  const activeBubble = useMemo(
+    () =>
+      buildGhostExternalBubble({
+        cues: srtCues,
         currentTimeSec: promptAudio.currentTimeSec,
-      };
-    }
-
-    const clean = message.trim();
-    return clean ? { id: 'closing-fallback', text: clean } : null;
-  }, [closingWords, isAudiblePlaying, message, promptAudio.currentTimeSec, srtCues]);
+        irWords: closingWords,
+        fallbackText: message,
+        isPlaying: isAudiblePlaying,
+      }),
+    [closingWords, isAudiblePlaying, message, promptAudio.currentTimeSec, srtCues],
+  );
 
   const safeActionUrl = isSafeHttpOrRelativeUrl(actionUrl);
   const customCtaLabel = actionLabel?.trim();

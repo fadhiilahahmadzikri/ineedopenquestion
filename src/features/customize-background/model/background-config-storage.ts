@@ -21,6 +21,8 @@ export interface DashboardDitherContextValue {
 
 export const DashboardDitherContext = createContext<DashboardDitherContextValue | null>(null);
 
+export const DITHER_SYNC_CHANNEL_NAME = 'oq:dither-studio-sync';
+
 export function broadcastDitherConfigChange(next: DashboardDitherConfig): DashboardDitherConfig {
   const sanitized = saveDashboardDitherConfig(next);
   if (typeof window !== 'undefined') {
@@ -29,6 +31,15 @@ export function broadcastDitherConfigChange(next: DashboardDitherConfig): Dashbo
         detail: sanitized,
       }),
     );
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const ch = new BroadcastChannel(DITHER_SYNC_CHANNEL_NAME);
+        ch.postMessage(sanitized);
+        ch.close();
+      } catch {
+        // Ignore cross-tab channel restriction errors
+      }
+    }
   }
   return sanitized;
 }

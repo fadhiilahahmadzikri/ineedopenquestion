@@ -158,6 +158,8 @@ export function evalClothArmSDF(arm: ClothArmSpec, x: number, y: number): ClothA
   };
 }
 
+export type ConcreteMascotHandPose = Exclude<MascotHandPose, 'auto'>;
+
 export interface ArmPoseTargets {
   reachL: number;
   reachR: number;
@@ -168,31 +170,23 @@ export interface ArmPoseTargets {
 }
 
 export function resolveHandPoseTargets(params: {
-  pose: MascotHandPose;
+  pose: ConcreteMascotHandPose;
   emotion: GhostEmotion;
-  roamMode: string;
-  isSpoofClose: boolean;
   elapsed: number;
 }): ArmPoseTargets {
-  const { pose, emotion, roamMode, isSpoofClose, elapsed } = params;
-  if (roamMode === 'spoof-prep') {
-    return { reachL: 0, reachR: 0, liftL: 0, liftR: 0, hipL: 0, hipR: 0 };
-  }
-  if (isSpoofClose) {
-    return { reachL: 1.02, reachR: 1.02, liftL: 0.9, liftR: 0.9, hipL: 0, hipR: 0 };
-  }
-  if (emotion === 'angry') {
-    return {
-      reachL: 0.96,
-      reachR: 0.96,
-      liftL: 0.34 + Math.sin(elapsed * 10.5) * 0.14,
-      liftR: 0.34 + Math.cos(elapsed * 11.2) * 0.14,
-      hipL: 0,
-      hipR: 0,
-    };
-  }
+  const { pose, emotion, elapsed } = params;
   if (emotion === 'sleepy' || emotion === 'dark') {
     return { reachL: 0, reachR: 0, liftL: 0, liftR: 0, hipL: 0, hipR: 0 };
+  }
+  if (emotion === 'angry' && pose !== 'rest' && pose !== 'both-hips') {
+    return {
+      reachL: 0.94,
+      reachR: 0.94,
+      liftL: 0.26 + Math.sin(elapsed * 9.5) * 0.14,
+      liftR: 0.26 + Math.cos(elapsed * 10.2) * 0.14,
+      hipL: pose === 'right-up-left-hip' ? 0.55 : 0,
+      hipR: pose === 'left-up-right-hip' ? 0.55 : 0,
+    };
   }
 
   switch (pose) {

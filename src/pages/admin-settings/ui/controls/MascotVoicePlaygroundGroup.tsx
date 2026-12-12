@@ -84,7 +84,7 @@ export function MascotVoicePlaygroundGroup({
 
         <GroupedListItem flush className="space-y-2 p-3">
           <span className="text-[11px] font-medium text-muted-foreground">Aksi Instan</span>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
             <Button
               type="button"
               size="sm"
@@ -102,15 +102,6 @@ export function MascotVoicePlaygroundGroup({
               className="text-xs"
             >
               Vanish Warp
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => onTriggerCommand({ type: 'spoof' })}
-              className="text-xs"
-            >
-              Boo! Lunge
             </Button>
           </div>
         </GroupedListItem>

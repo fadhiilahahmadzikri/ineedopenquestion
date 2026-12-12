@@ -102,7 +102,7 @@ export function FluidAmbientWave({
       const rect = canvas.getBoundingClientRect();
       const logicalW = rect.width || canvas.clientWidth || 800;
       const logicalH = rect.height || canvas.clientHeight || 260;
-      const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+      const dpr = typeof window !== 'undefined' ? Math.min(1.5, window.devicePixelRatio || 1) : 1;
       renderer.resize(logicalW, logicalH, dpr);
       lastTime = performance.now();
       drawFrame(lastTime);

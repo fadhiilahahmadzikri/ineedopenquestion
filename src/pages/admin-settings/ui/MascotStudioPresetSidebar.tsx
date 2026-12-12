@@ -22,7 +22,7 @@ export function MascotStudioPresetSidebar({
     <BentoWorkspaceSidebar
       open={open}
       side="left"
-      widthClassName="w-[260px] sm:w-[276px]"
+      widthClassName="w-[272px] sm:w-[288px] lg:w-[304px]"
       className="z-20 max-sm:absolute max-sm:inset-y-0 max-sm:left-0 max-sm:shadow-xl"
     >
       <div className="flex h-full flex-col bg-card">

@@ -127,7 +127,7 @@ export function DitherStudioDialog({ open, onOpenChange }: DitherStudioDialogPro
         <DialogContent
           flush
           showCloseButton={false}
-          className="h-[90dvh] max-h-[920px] w-[96vw] max-w-[1440px] sm:max-w-[96vw] xl:max-w-[1440px]"
+          className="h-[96dvh] max-h-none w-[calc(100vw-0.75rem)] max-w-none sm:w-[98vw] sm:max-w-[98vw] xl:max-w-none"
         >
           <DitherStudioWorkspace
             draft={draft}

@@ -56,7 +56,7 @@ export function DitherStudioGallerySidebar({
     <BentoWorkspaceSidebar
       open={open}
       side="left"
-      widthClassName="w-[296px] sm:w-[316px]"
+      widthClassName="w-[300px] sm:w-[320px] lg:w-[344px]"
       className="z-20 max-sm:absolute max-sm:inset-y-0 max-sm:left-0 max-sm:shadow-xl"
     >
       <div className="flex h-full min-h-0 flex-col bg-card">

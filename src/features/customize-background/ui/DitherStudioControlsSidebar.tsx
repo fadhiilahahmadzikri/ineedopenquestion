@@ -52,7 +52,7 @@ export function DitherStudioControlsSidebar({
     <BentoWorkspaceSidebar
       open={open}
       side="right"
-      widthClassName="w-[300px] sm:w-[324px]"
+      widthClassName="w-[336px] sm:w-[364px] lg:w-[388px]"
       className="z-20 max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:shadow-xl"
     >
       <div className="h-full overflow-y-auto bg-card divide-y divide-border/65">

@@ -76,8 +76,7 @@ export function BentoWorkspaceSidebar({
     >
       <div
         className={cn(
-          'flex min-h-0 w-64 shrink-0 flex-1 flex-col',
-          widthClassName === 'md:w-80' ? 'md:w-80' : 'md:w-56',
+          'flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden',
           side === 'left' ? 'ml-auto' : 'mr-auto',
         )}
       >

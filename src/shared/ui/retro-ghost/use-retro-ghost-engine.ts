@@ -91,25 +91,16 @@ export function useRetroGhostEngine({
     };
     if (color !== undefined) merged.color = color;
     if (eyeStyle !== undefined) merged.eyeStyle = eyeStyle;
-    if (confinement === 'strip') {
-      merged.decoyEnabled = false;
-      merged.autoRoam = false;
-    } else if (decoyEnabled !== undefined) {
+    if (decoyEnabled !== undefined) {
       merged.decoyEnabled = decoyEnabled;
     }
     return merged;
-  }, [color, configOverride, confinement, decoyEnabled, eyeStyle, studioContextConfig]);
+  }, [color, configOverride, decoyEnabled, eyeStyle, studioContextConfig]);
 
   const effectiveDecoyEnabled =
-    confinement === 'strip'
-      ? false
-      : decoyEnabled !== undefined
-        ? decoyEnabled && resolvedStudioConfig.decoyEnabled
-        : resolvedStudioConfig.decoyEnabled;
+    decoyEnabled !== undefined ? decoyEnabled : resolvedStudioConfig.decoyEnabled;
   const effectiveWanderEnabled =
-    wanderEnabled !== undefined
-      ? wanderEnabled && resolvedStudioConfig.autoRoam
-      : resolvedStudioConfig.autoRoam;
+    wanderEnabled !== undefined ? wanderEnabled : resolvedStudioConfig.autoRoam;
   const effectiveSoundEnabled =
     soundEnabled === undefined
       ? resolvedStudioConfig.soundEnabled
@@ -124,7 +115,7 @@ export function useRetroGhostEngine({
   const tipOffsetRef = useRef<number | null>(null);
 
   const [activeBubble, setActiveBubble] = useState<RetroBubbleMeta | null>(null);
-  const [activeEmotion, setActiveEmotion] = useState<GhostEmotion>('happy');
+  const [activeEmotion, setActiveEmotion] = useState<GhostEmotion>('angry');
 
   const cfgRef = useRef<GhostEngineLiveConfig>({
     studioConfig: resolvedStudioConfig,
@@ -133,8 +124,7 @@ export function useRetroGhostEngine({
     size,
     decoyIdleTimeoutMs,
     wanderEnabled: effectiveWanderEnabled,
-    idleMessages: idleMessages ?? MASCOT_PHRASES.idleByEmotion.happy,
-    spoofMessages: MASCOT_PHRASES.spoofMessages,
+    idleMessages: idleMessages ?? MASCOT_PHRASES.idleByEmotion.angry,
     voiceReactive,
     voiceLevel,
     positioning,
@@ -159,8 +149,46 @@ export function useRetroGhostEngine({
 
   const soundEngineRef = useRef<RetroSoundEngine | null>(null);
   const activeBubbleMetaRef = useRef<RetroBubbleMeta | null>(null);
-  const activeEmotionRef = useRef<GhostEmotion>('happy');
+  const displayedBubbleRef = useRef<RetroBubbleMeta | null>(null);
+  const activeEmotionRef = useRef<GhostEmotion>('angry');
   const idleMessagesRef = useRef(idleMessages);
+
+  const displayedBubble = useMemo<RetroBubbleMeta | null>(() => {
+    if (externalBubble === undefined) return activeBubble;
+    if (!externalBubble) return null;
+    const auraColor =
+      activeEmotion === 'angry' && resolvedStudioConfig.angryAuraColor !== 'auto'
+        ? resolvedStudioConfig.angryAuraColor
+        : resolvedStudioConfig.auraColor;
+    return {
+      id: externalBubble.id,
+      text: externalBubble.text,
+      variant: 'subtitle',
+      emotion: activeEmotion,
+      auraColor,
+      angryBubbleColor: resolvedStudioConfig.angryBubbleColor,
+      angryBubbleTextColor: resolvedStudioConfig.angryBubbleTextColor,
+      darkVoidColor: resolvedStudioConfig.darkVoidColor,
+      tailSide: 'center',
+      cueStartSec: externalBubble.cueStartSec,
+      cueEndSec: externalBubble.cueEndSec,
+      words: externalBubble.words,
+      currentTimeSec: externalBubble.currentTimeSec,
+    };
+  }, [
+    activeBubble,
+    activeEmotion,
+    externalBubble,
+    resolvedStudioConfig.angryAuraColor,
+    resolvedStudioConfig.angryBubbleColor,
+    resolvedStudioConfig.angryBubbleTextColor,
+    resolvedStudioConfig.auraColor,
+    resolvedStudioConfig.darkVoidColor,
+  ]);
+
+  useEffect(() => {
+    displayedBubbleRef.current = displayedBubble;
+  }, [displayedBubble]);
 
   const onLiveVisemeRef = useRef(onLiveViseme);
   const onConfigPatchRef = useRef(onConfigPatch);
@@ -178,7 +206,7 @@ export function useRetroGhostEngine({
     const emotionPool =
       idleMessages ??
       MASCOT_PHRASES.idleByEmotion[activeEmotionRef.current] ??
-      MASCOT_PHRASES.idleByEmotion.happy;
+      MASCOT_PHRASES.idleByEmotion.angry;
     cfgRef.current = {
       studioConfig: resolvedStudioConfig,
       targetRgb: hexToRgb(resolvedStudioConfig.color),
@@ -187,7 +215,6 @@ export function useRetroGhostEngine({
       decoyIdleTimeoutMs,
       wanderEnabled: effectiveWanderEnabled,
       idleMessages: emotionPool,
-      spoofMessages: MASCOT_PHRASES.spoofMessages,
       voiceReactive,
       voiceLevel,
       positioning,
@@ -269,6 +296,7 @@ export function useRetroGhostEngine({
       externalCommandRef,
       soundEngine,
       activeBubbleMetaRef,
+      displayedBubbleRef,
       activeEmotionRef,
       onBubbleChange: setActiveBubble,
       onEmotionChange: (next) => {
@@ -297,6 +325,7 @@ export function useRetroGhostEngine({
     bubbleWrapRef,
     tipOffsetRef,
     activeBubble,
+    displayedBubble,
     activeEmotion,
     resolvedStudioConfig,
     handleBubbleOpen,

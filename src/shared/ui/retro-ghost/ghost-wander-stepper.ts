@@ -6,17 +6,18 @@ import type {
 import {
   advanceGazeStep,
   startSmoothGlide,
-  triggerSpoofSequence,
 } from './ghost-behavior-state';
 import { pickWanderTarget } from './motion-helpers';
 import { clamp, lerp } from './palette';
 
 export function stepDecoyChase(
   state: GhostKinematicState,
+  nowMs: number,
   dt: number,
   elapsed: number,
   vw: number,
   vh: number,
+  squashMult: number,
   effects: StepBehaviorEffects,
   stripBounds?: StripBoundsBox | null,
 ): void {
@@ -28,65 +29,92 @@ export function stepDecoyChase(
     state.dynSquash.impulse(-0.55);
   }
 
-  const pointerDx = state.pointerX - state.posX;
-  const pointerDy = state.pointerY - state.posY;
-  const distToPointer = Math.hypot(pointerDx, pointerDy);
-  const dodgeAngle = Math.atan2(pointerDy, pointerDx) + Math.PI * 0.72;
-  const evadeRadius = stripBounds
-    ? Math.min(72, Math.max(40, (stripBounds.right - stripBounds.left) * 0.2))
-    : state.pointerIsTouch
-      ? 68
-      : Math.min(130, vw * 0.16);
+  const idlePointerMs = nowMs - state.lastPointerMoveTimeMs;
+  const idlePointerSec = idlePointerMs / 1000;
 
-  const safeMarginX = stripBounds ? 0 : Math.min(82, vw * 0.14);
-  const safeMarginY = stripBounds ? 0 : Math.min(82, vh * 0.14);
-  let targetX = state.pointerX + Math.cos(dodgeAngle) * evadeRadius;
-  let targetY = state.pointerY + Math.sin(dodgeAngle) * evadeRadius - 14;
-
+  let targetX = state.pointerX + 46;
+  let targetY = state.pointerY - 38;
   if (stripBounds) {
     targetX = clamp(targetX, stripBounds.left, stripBounds.right);
     targetY = clamp(targetY, stripBounds.minY, stripBounds.maxY);
   } else {
-    targetX = clamp(targetX, safeMarginX, Math.max(safeMarginX, vw - safeMarginX));
-    targetY = clamp(targetY, safeMarginY, Math.max(safeMarginY, vh - safeMarginY));
+    const safeX = Math.min(78, vw * 0.12);
+    const safeY = Math.min(80, vh * 0.12);
+    targetX = clamp(targetX, safeX, Math.max(safeX, vw - safeX));
+    targetY = clamp(targetY, safeY, Math.max(safeY, vh - safeY));
   }
 
-  state.goalX = lerp(state.goalX, targetX, 1 - Math.exp(-dt * 7.5));
-  state.goalY = lerp(state.goalY, targetY, 1 - Math.exp(-dt * 7.5));
-  state.goalZ = stripBounds
-    ? clamp(0.06 + (1 - Math.min(1, distToPointer / 220)) * 0.08, -0.06, 0.14)
-    : clamp(0.18 + (1 - Math.min(1, distToPointer / 280)) * 0.22, -0.1, 0.42);
-  state.targetGazeYaw = clamp((pointerDx / Math.max(vw * 0.35, 160)) * 0.92, -0.95, 0.95);
-  state.targetGazePitch = clamp((pointerDy / Math.max(vh * 0.35, 160)) * 0.42, -0.35, 0.35);
+  state.goalX = targetX;
+  state.goalY = targetY;
+  state.goalZ = 0;
 
+  const dxGoal = state.goalX - state.posX;
+  const dyGoal = state.goalY - state.posY;
+  const distGoal = Math.hypot(dxGoal, dyGoal);
   const curSpeed = Math.hypot(state.velX, state.velY);
-  if (curSpeed > 220 && Math.random() < dt * 7) {
+
+  const cursorIsMoving = state.pointerActive && idlePointerSec < 0.22;
+  const shouldBeMist = cursorIsMoving || distGoal > 46 || curSpeed > 155;
+  let targetVanish = 0;
+
+  if (shouldBeMist) {
+    targetVanish = distGoal > 95 || cursorIsMoving ? 1.0 : 0.78;
+    if (distGoal > 6) {
+      state.vanishDirX = lerp(state.vanishDirX, dxGoal / distGoal, Math.min(1, dt * 12));
+      state.vanishDirY = lerp(state.vanishDirY, dyGoal / distGoal, Math.min(1, dt * 12));
+    }
+    if (!state.decoyWasVanished && state.vanishAmount > 0.3) {
+      state.decoyWasVanished = true;
+      if (elapsed - state.lastPointerZipSfxSec > 0.5) {
+        state.lastPointerZipSfxSec = elapsed;
+        effects.onPlayPhase?.(false);
+      }
+      effects.onSpawnSmoke(
+        state.posX,
+        state.posY,
+        dxGoal,
+        dyGoal,
+        Math.pow(1.9, state.posZ),
+        'vanish-out',
+      );
+    }
+    state.decoyTrailCooldown -= dt;
+    if (state.decoyTrailCooldown <= 0) {
+      state.decoyTrailCooldown = 0.032;
+      effects.onSpawnSmoke(
+        state.posX,
+        state.posY,
+        dxGoal,
+        dyGoal,
+        Math.pow(1.9, state.posZ) * 0.96,
+        'trail',
+      );
+    }
+  } else if (state.decoyWasVanished && state.vanishAmount < 0.55) {
+    state.decoyWasVanished = false;
+    state.dynSquash.impulse(0.75 * squashMult);
+    if (elapsed - state.lastPointerZipSfxSec > 0.35) {
+      state.lastPointerZipSfxSec = elapsed;
+      effects.onPlayPhase?.(true);
+    }
     effects.onSpawnSmoke(
       state.posX,
       state.posY,
-      state.velX,
-      state.velY,
-      Math.pow(1.9, state.posZ) * 0.82,
-      'trail',
+      state.vanishDirX,
+      state.vanishDirY,
+      Math.pow(1.9, state.posZ),
+      'reappear',
     );
   }
-  if (curSpeed > 440 && !state.wasFastDecoy) {
-    state.wasFastDecoy = true;
-    state.dynSquash.impulse(-0.62);
-    effects.onSpawnSmoke(
-      state.posX,
-      state.posY,
-      state.velX,
-      state.velY,
-      Math.pow(1.9, state.posZ) * 0.85,
-      'trail',
-    );
-    if (elapsed - state.lastPointerZipSfxSec > 0.6) {
-      effects.onPlayZip();
-      state.lastPointerZipSfxSec = elapsed;
-    }
-  } else if (curSpeed < 190) {
-    state.wasFastDecoy = false;
+
+  const vanishRate = targetVanish > state.vanishAmount ? 9.0 : 3.6;
+  state.vanishAmount = lerp(state.vanishAmount, targetVanish, Math.min(1, dt * vanishRate));
+
+  if (state.pointerActive && idlePointerSec < 1.35) {
+    state.targetGazeYaw = clamp((state.pointerX - state.posX) / 130, -1, 1);
+    state.targetGazePitch = clamp((state.pointerY - state.posY) / 140, -0.65, 0.65);
+  } else {
+    advanceGazeStep(state, dt);
   }
 }
 
@@ -116,6 +144,7 @@ export function stepReturningHome(
     state.mode = 'home-idle';
     state.modeTimer = 2.6 + Math.random() * 2.4;
     state.idleBubbleCooldown = 2.0 + Math.random() * 2.2;
+    state.decoyWasVanished = false;
     state.targetGazeYaw = 0;
     state.targetGazePitch = 0;
     state.dynSquash.impulse(0.65);
@@ -158,43 +187,37 @@ export function stepHomeIdle(
 
   if (state.modeTimer <= 0) {
     if (allowWander) {
-      if (Math.random() < 0.2 && !stripBounds) {
-        triggerSpoofSequence(state, vw, vh, effects, stripBounds);
-      } else {
-        const next = pickWanderTarget(vw, vh, stripBounds);
-        state.pendingX = next.x;
-        state.pendingY = next.y;
-        state.pendingZ = stripBounds ? 0 : (Math.random() - 0.5) * 0.45;
-        startSmoothGlide(
-          state,
-          next.x,
-          next.y,
-          state.pendingZ,
-          elapsed,
-          vw,
-          vh,
-          effects,
-          stripBounds ? 2.2 : 1.7,
-        );
-      }
+      const next = pickWanderTarget(vw, vh, stripBounds);
+      state.pendingX = next.x;
+      state.pendingY = next.y;
+      state.pendingZ = stripBounds ? 0 : (Math.random() - 0.5) * 0.45;
+      startSmoothGlide(
+        state,
+        next.x,
+        next.y,
+        state.pendingZ,
+        elapsed,
+        vw,
+        vh,
+        effects,
+        stripBounds ? 2.2 : 1.7,
+      );
     } else {
       state.modeTimer = 3.2 + Math.random() * 2.4;
     }
   }
 }
 
-export function stepWanderAndSpoof(
+export function stepWander(
   state: GhostKinematicState,
   dt: number,
   elapsed: number,
   vw: number,
-  vh: number,
+  _vh: number,
   effects: StepBehaviorEffects,
   stripBounds?: StripBoundsBox | null,
-): { isSpoofClose: boolean; isDashMotion: boolean } {
+): { isDashMotion: boolean } {
   const driftBias = Math.min(vw, 360) * 0.08;
-  const maxSpoofZ = stripBounds ? 0.14 : 0.72;
-  const returnZ = stripBounds ? 0 : 0.04;
   const hoverAmp = stripBounds ? 7.5 : 13;
 
   if (state.mode === 'wander-zip') {
@@ -226,7 +249,7 @@ export function stepWanderAndSpoof(
         }
       }
     }
-    return { isSpoofClose: false, isDashMotion: false };
+    return { isDashMotion: false };
   }
 
   if (state.mode === 'wander-hover') {
@@ -242,86 +265,22 @@ export function stepWanderAndSpoof(
     state.goalZ = state.pendingZ + Math.sin(elapsed * 0.7) * (stripBounds ? 0.04 : 0.06);
 
     if (state.modeTimer <= 0) {
-      if (Math.random() < 0.16 && !stripBounds) {
-        triggerSpoofSequence(state, vw, vh, effects, stripBounds);
-      } else {
-        state.goalX = state.anchorX;
-        state.goalY = state.anchorY;
-        state.goalZ = 0;
-        state.mode = 'returning';
-        state.returningBurstFired = false;
-        effects.onSpawnSmoke(
-          state.posX,
-          state.posY,
-          state.anchorX - state.posX,
-          state.anchorY - state.posY,
-          0.95,
-          'trail',
-        );
-      }
+      state.goalX = state.anchorX;
+      state.goalY = state.anchorY;
+      state.goalZ = 0;
+      state.mode = 'returning';
+      state.returningBurstFired = false;
+      effects.onSpawnSmoke(
+        state.posX,
+        state.posY,
+        state.anchorX - state.posX,
+        state.anchorY - state.posY,
+        0.95,
+        'trail',
+      );
     }
-    return { isSpoofClose: false, isDashMotion: false };
+    return { isDashMotion: false };
   }
 
-  if (state.mode === 'spoof-prep') {
-    state.goalX = lerp(state.goalX, state.anchorX, dt * 2.5);
-    state.goalY = lerp(state.goalY, state.anchorY + 12, dt * 2.5);
-    state.targetGazeYaw = 0;
-    state.targetGazePitch = 0;
-    if (state.modeTimer <= 0) {
-      state.goalX = state.targetX;
-      state.goalY = state.targetY;
-      state.goalZ = maxSpoofZ;
-      state.mode = 'spoof-close';
-      state.modeTimer = 0.6;
-      state.dynSquash.impulse(-0.9);
-      effects.onPlaySpoofLunge();
-      effects.onSpawnSmoke(state.posX, state.posY, 0, -1, 0.9, 'spoof');
-    }
-    return { isSpoofClose: false, isDashMotion: false };
-  }
-
-  if (state.mode === 'spoof-close') {
-    if (state.posZ > maxSpoofZ * 0.45 || state.modeTimer <= 0) {
-      state.mode = 'spoof-hold';
-      state.modeTimer = 1.65;
-      state.dynSquash.impulse(0.9);
-      effects.onPlayBounce(1.3);
-      effects.onSpawnBubble('spoof');
-      effects.onSpawnSmoke(state.posX, state.posY + 18, 0, 1, 1.35, 'spoof');
-    }
-    return { isSpoofClose: true, isDashMotion: true };
-  }
-
-  if (state.mode === 'spoof-hold') {
-    state.targetGazeYaw = Math.sin(elapsed * 2.4) * 0.14;
-    state.goalY = state.targetY + Math.sin(elapsed * 3.8) * (stripBounds ? 3 : 5.5);
-    if (state.modeTimer <= 0) {
-      if (stripBounds) {
-        state.goalX = state.anchorX;
-        state.goalY = state.anchorY;
-        state.goalZ = 0;
-        state.mode = 'returning';
-        state.returningBurstFired = false;
-      } else {
-        const next = pickWanderTarget(vw, vh, stripBounds);
-        state.goalX = next.x;
-        state.goalY = next.y;
-        state.goalZ = returnZ;
-        state.mode = 'returning';
-        state.returningBurstFired = false;
-        effects.onSpawnSmoke(
-          state.posX,
-          state.posY,
-          next.x - state.posX,
-          next.y - state.posY,
-          1.15,
-          'trail',
-        );
-      }
-    }
-    return { isSpoofClose: true, isDashMotion: false };
-  }
-
-  return { isSpoofClose: false, isDashMotion: false };
+  return { isDashMotion: false };
 }

@@ -8,7 +8,6 @@ import {
 } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { BentoWorkspaceSidebar } from '@/shared/ui/bento-workspace-shell';
-import { HorizontalScrollStrip } from '@/shared/ui/horizontal-scroll-strip';
 import type { RetroGhostCommand } from '@/shared/ui/retro-ghost';
 import { MascotAuraFxGroup } from './controls/MascotAuraFxGroup';
 import { MascotBodyPhysicsGroup } from './controls/MascotBodyPhysicsGroup';
@@ -55,35 +54,33 @@ export function MascotStudioControlsSidebar({
     <BentoWorkspaceSidebar
       open={open}
       side="right"
-      widthClassName="w-[310px] sm:w-[344px]"
+      widthClassName="w-[340px] sm:w-[368px] lg:w-[392px]"
       className="z-20 max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:shadow-xl"
     >
       <div className="flex h-full flex-col bg-card">
-        <div className="shrink-0 border-b border-border/75 px-3 py-2">
-          <HorizontalScrollStrip fadeSurface="card">
-            <div className="flex items-center gap-1" role="tablist" aria-label="Kategori kontrol maskot">
-              {MASCOT_STUDIO_GROUP_TABS.map((tab) => {
-                const active = tab.id === activeGroup;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => onSelectGroup(tab.id)}
-                    className={cn(
-                      'shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </HorizontalScrollStrip>
+        <div className="shrink-0 border-b border-border/75 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Kategori kontrol maskot">
+            {MASCOT_STUDIO_GROUP_TABS.map((tab) => {
+              const active = tab.id === activeGroup;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onSelectGroup(tab.id)}
+                  className={cn(
+                    'rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-3.5">

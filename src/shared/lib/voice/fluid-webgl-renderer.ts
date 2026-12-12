@@ -27,7 +27,7 @@ const CONTEXT_OPTIONS: WebGLContextAttributes = {
   antialias: false,
   depth: false,
   stencil: false,
-  powerPreference: 'high-performance',
+  powerPreference: 'default',
   preserveDrawingBuffer: false,
 };
 

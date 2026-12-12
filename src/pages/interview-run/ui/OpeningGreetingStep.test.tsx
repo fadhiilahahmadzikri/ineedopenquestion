@@ -39,11 +39,15 @@ vi.mock('@/features/play-question-audio', () => ({
   },
 }));
 
-vi.mock('@/shared/ui/retro-ghost', () => ({
-  RetroGhostMascot: ({ ariaLabel }: { ariaLabel: string }) => (
-    <div data-testid="mock-ghost" aria-label={ariaLabel} />
-  ),
-}));
+vi.mock('@/shared/ui/retro-ghost', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/ui/retro-ghost')>();
+  return {
+    ...actual,
+    RetroGhostMascot: ({ ariaLabel }: { ariaLabel: string }) => (
+      <div data-testid="mock-ghost" aria-label={ariaLabel} />
+    ),
+  };
+});
 
 const BASE_DEF: InterviewDefinition = {
   schemaVersion: 1,

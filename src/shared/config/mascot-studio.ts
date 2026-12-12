@@ -17,6 +17,7 @@ export const MASCOT_EYE_STYLES = [
 export type MascotEyeStyle = (typeof MASCOT_EYE_STYLES)[number];
 
 export const MASCOT_HAND_POSES = [
+  'auto',
   'rest',
   'right-up-left-hip',
   'left-up-right-hip',
@@ -85,6 +86,7 @@ export const MASCOT_EYE_STYLE_OPTIONS: ReadonlyArray<MascotOptionItem<MascotEyeS
 ];
 
 export const MASCOT_HAND_POSE_OPTIONS: ReadonlyArray<MascotOptionItem<MascotHandPose>> = [
+  { id: 'auto', label: 'Auto (Campur Pose)' },
   { id: 'rest', label: 'Diam' },
   { id: 'right-up-left-hip', label: 'Tangan Kanan / Pinggul Kiri' },
   { id: 'left-up-right-hip', label: 'Tangan Kiri / Pinggul Kanan' },
@@ -279,7 +281,7 @@ export const DEFAULT_MASCOT_CONFIG: MascotStudioConfig = {
   eyeStyle: 'auto',
   eyeColor: MASCOT_STUDIO_CONFIG.AUTO_TOKEN,
   eyeGlowColor: MASCOT_STUDIO_CONFIG.AUTO_TOKEN,
-  pose: 'right-up-left-hip',
+  pose: 'auto',
   scale: MASCOT_SLIDER_BOUNDS.scale.defaultVal,
   floatAmp: MASCOT_SLIDER_BOUNDS.floatAmp.defaultVal,
   floatSpeed: MASCOT_SLIDER_BOUNDS.floatSpeed.defaultVal,
@@ -313,7 +315,6 @@ export const DEFAULT_MASCOT_CONFIG: MascotStudioConfig = {
 
 export const MASCOT_PHRASES: {
   idleByEmotion: Record<MascotEmotion, readonly string[]>;
-  spoofMessages: readonly string[];
 } = {
   idleByEmotion: {
     happy: [
@@ -344,10 +345,4 @@ export const MASCOT_PHRASES: {
       'hihihi... gelap itu tenang...',
     ],
   },
-  spoofMessages: [
-    'BAAA!! DEKET KAN?!',
-    'CIILUUUK... BAA!!',
-    'HEHE KAGET YA?!',
-    'HIHUUUUU..!!',
-  ],
 };

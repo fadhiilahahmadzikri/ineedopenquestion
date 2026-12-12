@@ -153,7 +153,6 @@ export function resolveGhostMouthViseme(params: {
   voiceLevel: number;
   talkEnergy: number;
   elapsed: number;
-  isSpoofClose: boolean;
 }): { viseme: MouthVisemeKey; mouthOpenEnergy: number } {
   const {
     emotion,
@@ -165,7 +164,6 @@ export function resolveGhostMouthViseme(params: {
     voiceLevel,
     talkEnergy,
     elapsed,
-    isSpoofClose,
   } = params;
 
   if (manualVowel) {
@@ -176,9 +174,6 @@ export function resolveGhostMouthViseme(params: {
   }
   if (timedSample?.isActive) {
     return { viseme: timedSample.viseme, mouthOpenEnergy: timedSample.energy };
-  }
-  if (isSpoofClose) {
-    return { viseme: 'A', mouthOpenEnergy: 1 };
   }
   if (typingAgeSec < 0.24 && lastTypedChar) {
     const chViseme = charToMouthViseme(lastTypedChar);

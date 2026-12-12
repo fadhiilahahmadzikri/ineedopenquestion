@@ -26,13 +26,6 @@ const IDLE_TONE_RAMP: readonly [RgbColor, RgbColor, RgbColor, RgbColor] = [
   [166, 177, 242],
 ];
 
-const SPOOF_TONE_RAMP: readonly [RgbColor, RgbColor, RgbColor, RgbColor] = [
-  [255, 253, 247],
-  [255, 243, 218],
-  [255, 224, 174],
-  [244, 198, 132],
-];
-
 const DARK_TONE_RAMP: readonly [RgbColor, RgbColor, RgbColor, RgbColor] = [
   [42, 46, 74],
   [30, 34, 58],
@@ -57,12 +50,9 @@ function mixRgb(a: RgbColor, b: RgbColor, t: number): RgbColor {
 }
 
 function resolveBubblePalette(
-  variant: BubbleVariant,
+  _variant: BubbleVariant,
   theme?: BubbleThemeOptions,
 ): { border: RgbColor; ramp: readonly [RgbColor, RgbColor, RgbColor, RgbColor] } {
-  if (variant === 'spoof') {
-    return { border: BORDER_RGB, ramp: SPOOF_TONE_RAMP };
-  }
   const emotion = theme?.emotion ?? 'happy';
   if (emotion === 'angry') {
     const customBubble =
@@ -117,7 +107,6 @@ export function resolveBubbleTextColorHex(
   variant: BubbleVariant,
   theme?: BubbleThemeOptions,
 ): string {
-  if (variant === 'spoof') return '#121629';
   const emotion = theme?.emotion ?? 'happy';
   if (emotion === 'angry' && theme?.angryBubbleTextColor && theme.angryBubbleTextColor !== 'auto') {
     return theme.angryBubbleTextColor;
@@ -249,8 +238,7 @@ export function renderUnifiedBubblePixelFrame(
   const x0 = 2;
   const x1 = x0 + bodyGridWidth - 1;
   const y1 = 1 + bodyGridHeight - 1;
-  const isSpoof = variant === 'spoof';
-  const speed = isSpoof ? 5.2 : 2.9;
+  const speed = 2.9;
   const { border: borderRgb, ramp } = resolveBubblePalette(variant, theme);
   const shadeSpan = Math.max(6, Math.round(bodyGridHeight * 0.42));
   const bodyShadeStart = y1 - shadeSpan;

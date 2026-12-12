@@ -7,6 +7,7 @@ import {
   type DashboardDitherConfig,
 } from '@/shared/config';
 import {
+  DITHER_SYNC_CHANNEL_NAME,
   DashboardDitherContext,
   syncDashboardDitherCache,
 } from '../model/background-config-storage';
@@ -38,7 +39,25 @@ export function DashboardDitherConfigProvider({
       }
     };
     window.addEventListener(DASHBOARD_DITHER_CONFIG.CHANGE_EVENT, handleChange);
-    return () => window.removeEventListener(DASHBOARD_DITHER_CONFIG.CHANGE_EVENT, handleChange);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel(DITHER_SYNC_CHANNEL_NAME);
+        bc.onmessage = (msg) => {
+          if (msg.data && typeof msg.data === 'object') {
+            setOverride({ base: initialConfig, value: msg.data as DashboardDitherConfig });
+          }
+        };
+      } catch {
+        bc = null;
+      }
+    }
+
+    return () => {
+      window.removeEventListener(DASHBOARD_DITHER_CONFIG.CHANGE_EVENT, handleChange);
+      bc?.close();
+    };
   }, [initialConfig]);
 
   const config =

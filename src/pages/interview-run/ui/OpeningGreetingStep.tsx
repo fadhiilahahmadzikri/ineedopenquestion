@@ -5,14 +5,9 @@ import { ArrowRightIcon, RotateCcwIcon, SquareIcon, Volume2Icon } from 'lucide-r
 import { usePromptAudio } from '@/features/play-question-audio';
 import { OPENING_GREETING_ID } from '@/shared/config';
 import { useT } from '@/shared/i18n';
-import {
-  deriveCueWordsWithTimings,
-  findActiveSrtCue,
-  parseSrtCues,
-  type TimedSrtWord,
-} from '@/shared/lib/stt';
+import { parseSrtCues, type TimedSrtWord } from '@/shared/lib/stt';
 import { Button } from '@/shared/ui/button';
-import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
+import { RetroGhostMascot, buildGhostExternalBubble } from '@/shared/ui/retro-ghost';
 
 interface OpeningGreetingStepProps {
   locale: 'id-ID' | 'en-US';
@@ -56,22 +51,17 @@ export function OpeningGreetingStep({
   const trimmedTitle = title?.trim() || t.openingDefaultTitle;
   const trimmedMessage = message?.trim() || '';
 
-  const activeBubble = useMemo(() => {
-    if (!isAudiblePlaying) return null;
-    if (srtCues.length > 0) {
-      const cue = findActiveSrtCue(srtCues, promptAudio.currentTimeSec);
-      if (!cue) return null;
-      return {
-        id: cue.index,
-        text: cue.text,
-        cueStartSec: cue.startSec,
-        cueEndSec: cue.endSec,
-        words: deriveCueWordsWithTimings(cue, openingAudioWords),
+  const activeBubble = useMemo(
+    () =>
+      buildGhostExternalBubble({
+        cues: srtCues,
         currentTimeSec: promptAudio.currentTimeSec,
-      };
-    }
-    return trimmedMessage ? { id: 'opening-fallback', text: trimmedMessage } : null;
-  }, [isAudiblePlaying, openingAudioWords, promptAudio.currentTimeSec, srtCues, trimmedMessage]);
+        irWords: openingAudioWords,
+        fallbackText: trimmedMessage,
+        isPlaying: isAudiblePlaying,
+      }),
+    [isAudiblePlaying, openingAudioWords, promptAudio.currentTimeSec, srtCues, trimmedMessage],
+  );
 
   const waitingSleep = Boolean(
     openingAudioSrc &&
@@ -93,8 +83,8 @@ export function OpeningGreetingStep({
       <RetroGhostMascot
         confinement="strip"
         anchorRef={ghostStripRef}
-        decoyEnabled={false}
-        wanderEnabled={false}
+        decoyEnabled={!isAudiblePlaying}
+        wanderEnabled={!isAudiblePlaying}
         enableBubble={Boolean(openingAudioSrc || activeBubble)}
         externalBubble={activeBubble}
         voiceReactive={isAudiblePlaying}

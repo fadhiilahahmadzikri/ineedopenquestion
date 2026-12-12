@@ -20,7 +20,9 @@ export interface StudioMascotConfigProviderProps {
   children: ReactNode;
 }
 
-/** Broadcasts freshly persisted DB mascot configuration to all mounted mascot instances immediately. */
+const MASCOT_SYNC_CHANNEL_NAME = 'oq:mascot-studio-sync';
+
+/** Broadcasts freshly persisted DB mascot configuration to all mounted instances across tabs cleanly. */
 export function broadcastMascotConfigChange(nextConfig: MascotStudioConfig): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
@@ -28,6 +30,15 @@ export function broadcastMascotConfigChange(nextConfig: MascotStudioConfig): voi
       detail: nextConfig,
     }),
   );
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const ch = new BroadcastChannel(MASCOT_SYNC_CHANNEL_NAME);
+      ch.postMessage(nextConfig);
+      ch.close();
+    } catch {
+      // Ignore cross-tab channel restriction errors
+    }
+  }
 }
 
 /**
@@ -52,7 +63,25 @@ export function StudioMascotConfigProvider({
       }
     };
     window.addEventListener(MASCOT_STUDIO_CONFIG.CHANGE_EVENT, handleChange);
-    return () => window.removeEventListener(MASCOT_STUDIO_CONFIG.CHANGE_EVENT, handleChange);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel(MASCOT_SYNC_CHANNEL_NAME);
+        bc.onmessage = (msg) => {
+          if (msg.data && typeof msg.data === 'object') {
+            setOverride({ base: initialConfig, value: msg.data as MascotStudioConfig });
+          }
+        };
+      } catch {
+        bc = null;
+      }
+    }
+
+    return () => {
+      window.removeEventListener(MASCOT_STUDIO_CONFIG.CHANGE_EVENT, handleChange);
+      bc?.close();
+    };
   }, [initialConfig]);
 
   const liveConfig =

@@ -18,7 +18,6 @@ export interface RetroSoundEngine {
   playGhostPhase: (enabled: boolean, isReappear?: boolean) => void;
   playBubblePop: (enabled: boolean) => void;
   playJellyBounce: (enabled: boolean, intensity?: number) => void;
-  playSpoofLunge: (enabled: boolean) => void;
   playZipDash: (enabled: boolean) => void;
 }
 
@@ -234,25 +233,6 @@ export function createRetroSoundEngine(): RetroSoundEngine {
         duration: 0.125,
         volume: 0.042,
       });
-    },
-    playSpoofLunge(enabled) {
-      if (!enabled) return;
-      playTone(true, {
-        type: 'square',
-        startFreq: 190,
-        endFreq: 860,
-        duration: 0.15,
-        volume: 0.065,
-      });
-      setTimeout(() => {
-        playTone(true, {
-          type: 'triangle',
-          startFreq: 760,
-          endFreq: 520,
-          duration: 0.14,
-          volume: 0.05,
-        });
-      }, 65);
     },
     playZipDash(enabled) {
       playTone(enabled, {

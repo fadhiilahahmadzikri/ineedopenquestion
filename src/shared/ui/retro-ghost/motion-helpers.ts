@@ -390,7 +390,7 @@ export function applyGhostDomTransforms(params: {
 
   wrapper.style.opacity = wrapperOpacity.toFixed(3);
   wrapper.style.filter = filterParts.length > 0 ? filterParts.join(' ') : 'none';
-  wrapper.style.transformOrigin = '50% 62%';
+  wrapper.style.transformOrigin = '50% 50%';
   wrapper.style.transform = `translate3d(${state.posX.toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
   wrapper.style.zIndex = elevatedOverlay ? '55' : clampedZ > 0.35 ? '25' : '20';
 

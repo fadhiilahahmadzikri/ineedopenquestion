@@ -1,5 +1,6 @@
 import type { BubbleVariant } from './constants';
 import { GAZE_SEQUENCE } from './constants';
+import type { ConcreteMascotHandPose } from './arm-sdf';
 import { pickWanderTarget } from './motion-helpers';
 import { clamp } from './palette';
 import { SecondOrderDynamics } from './physics';
@@ -15,12 +16,9 @@ export type GhostBehaviorMode =
   | 'decoy-chase'
   | 'returning'
   | 'wander-zip'
-  | 'wander-hover'
-  | 'spoof-prep'
-  | 'spoof-close'
-  | 'spoof-hold';
+  | 'wander-hover';
 
-export type SmokeBurstMode = 'trail' | 'vanish-out' | 'reappear' | 'spoof';
+export type SmokeBurstMode = 'trail' | 'vanish-out' | 'reappear';
 
 export interface StripBoundsBox {
   left: number;
@@ -75,6 +73,8 @@ export interface GhostKinematicState {
   idleBubbleCooldown: number;
   returningBurstFired: boolean;
   wasFastDecoy: boolean;
+  decoyWasVanished: boolean;
+  decoyTrailCooldown: number;
   clickReactionCount: number;
 
   targetX: number;
@@ -89,6 +89,8 @@ export interface GhostKinematicState {
   pendingDoubleBlink: boolean;
   autoEmotion: GhostEmotion;
   autoEmotionTimer: number;
+  autoPose: ConcreteMascotHandPose;
+  poseChangeCooldown: number;
 
   styleVariationTimer: number;
   idleEyeStyle: GhostEyeStyle;
@@ -128,7 +130,6 @@ export interface StepBehaviorEffects {
   onClearBubble: () => void;
   onPlayZip: () => void;
   onPlayBounce: (intensity?: number) => void;
-  onPlaySpoofLunge: () => void;
   onPlayPhase?: (isReappear: boolean) => void;
   onSpawnSmoke: (
     originX: number,
@@ -141,8 +142,8 @@ export interface StepBehaviorEffects {
 }
 
 export interface StepBehaviorResult {
-  isSpoofClose: boolean;
   isDashMotion: boolean;
+  resolvedPose: ConcreteMascotHandPose;
   rightHopPx: number;
   hopVelY: number;
   rightTiltDeg: number;
@@ -178,9 +179,33 @@ export function pickSafeInterviewEmotion(
   allowExtreme = false,
 ): GhostEmotion {
   const pool = allowExtreme ? EXTREME_INTERVIEW_EMOTION_POOL : INTERVIEW_EMOTION_POOL;
+  if (allowExtreme && current !== 'angry' && Math.random() < 0.5) {
+    return 'angry';
+  }
   const candidates = pool.filter((e) => e !== current);
   if (candidates.length === 0) return 'happy';
   return candidates[Math.floor(Math.random() * candidates.length)] ?? 'happy';
+}
+
+const POSE_MIX_WEIGHTS: ReadonlyArray<{ pose: ConcreteMascotHandPose; weight: number }> = [
+  { pose: 'rest', weight: 36 },
+  { pose: 'both-hips', weight: 20 },
+  { pose: 'right-up-left-hip', weight: 14 },
+  { pose: 'left-up-right-hip', weight: 14 },
+  { pose: 'wave-right', weight: 10 },
+  { pose: 'cheer', weight: 6 },
+];
+
+export function pickMixedHandPose(current: ConcreteMascotHandPose): ConcreteMascotHandPose {
+  const candidates = POSE_MIX_WEIGHTS.filter((item) => item.pose !== current);
+  const totalWeight = candidates.reduce((acc, item) => acc + item.weight, 0);
+  if (totalWeight <= 0) return 'rest';
+  let roll = Math.random() * totalWeight;
+  for (const item of candidates) {
+    roll -= item.weight;
+    if (roll <= 0) return item.pose;
+  }
+  return candidates[0]?.pose ?? 'rest';
 }
 
 export function createInitialGhostState(anchorX: number, anchorY: number): GhostKinematicState {
@@ -228,6 +253,8 @@ export function createInitialGhostState(anchorX: number, anchorY: number): Ghost
     idleBubbleCooldown: 2.5,
     returningBurstFired: false,
     wasFastDecoy: false,
+    decoyWasVanished: false,
+    decoyTrailCooldown: 0,
     clickReactionCount: 0,
 
     targetX: anchorX,
@@ -240,8 +267,10 @@ export function createInitialGhostState(anchorX: number, anchorY: number): Ghost
     blinkPhase: -1,
     blinkCooldown: 2.2,
     pendingDoubleBlink: false,
-    autoEmotion: 'happy',
-    autoEmotionTimer: 6.2,
+    autoEmotion: 'angry',
+    autoEmotionTimer: 5.5,
+    autoPose: 'rest',
+    poseChangeCooldown: 5.0,
 
     styleVariationTimer: 5.5,
     idleEyeStyle: 'auto',
@@ -275,30 +304,6 @@ export function createInitialGhostState(anchorX: number, anchorY: number): Ghost
     typingAgeSec: 99,
     lastTypedChar: '',
   };
-}
-
-export function triggerSpoofSequence(
-  state: GhostKinematicState,
-  vw: number,
-  vh: number,
-  effects: StepBehaviorEffects,
-  stripBounds?: StripBoundsBox | null,
-): void {
-  effects.onClearBubble();
-  if (stripBounds) {
-    state.targetX = stripBounds.centerX + (Math.random() - 0.5) * 28;
-    state.targetY = stripBounds.centerY - 4;
-    state.targetZ = 0.24;
-  } else {
-    state.targetX = vw * (0.46 + (Math.random() - 0.5) * 0.22);
-    state.targetY = vh * (0.44 + (Math.random() - 0.5) * 0.16);
-    state.targetZ = 0.65;
-  }
-  state.mode = 'spoof-prep';
-  state.modeTimer = 0.28;
-  state.goalZ = stripBounds ? -0.06 : -0.18;
-  state.dynSquash.impulse(-0.6);
-  effects.onSpawnSmoke(state.posX, state.posY, 0, 1, 0.85, 'trail');
 }
 
 export function triggerVanishWarp(

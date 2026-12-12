@@ -5,7 +5,6 @@ import { cn } from '@/shared/lib/utils';
 import {
   DEFAULT_DECOY_IDLE_TIMEOUT_MS,
   DEFAULT_FOG_COLOR,
-  type RetroBubbleMeta,
   type RetroGhostMascotProps,
 } from './constants';
 import { RetroGhostBubble } from './RetroGhostBubble';
@@ -72,32 +71,7 @@ export function RetroGhostMascot({
     containerRef: stageContainerRef,
   });
 
-  const studio = engine.resolvedStudioConfig;
-  const resolvedBubbleAuraColor =
-    engine.activeEmotion === 'angry' && studio.angryAuraColor !== 'auto'
-      ? studio.angryAuraColor
-      : studio.auraColor;
-
-  const displayedBubble: RetroBubbleMeta | null =
-    externalBubble !== undefined
-      ? externalBubble
-        ? {
-            id: externalBubble.id,
-            text: externalBubble.text,
-            variant: 'subtitle',
-            emotion: engine.activeEmotion,
-            auraColor: resolvedBubbleAuraColor,
-            angryBubbleColor: studio.angryBubbleColor,
-            angryBubbleTextColor: studio.angryBubbleTextColor,
-            darkVoidColor: studio.darkVoidColor,
-            tailSide: 'center',
-            cueStartSec: externalBubble.cueStartSec,
-            cueEndSec: externalBubble.cueEndSec,
-            words: externalBubble.words,
-            currentTimeSec: externalBubble.currentTimeSec,
-          }
-        : null
-      : engine.activeBubble;
+  const { displayedBubble } = engine;
 
   const overlayNodes = (
     <>

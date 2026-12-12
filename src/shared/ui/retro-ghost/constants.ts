@@ -48,7 +48,6 @@ export const GHOST_COLOR_PRESETS: readonly GhostColorPreset[] = DEFAULT_MASCOT_C
 );
 
 export const DEFAULT_IDLE_MESSAGES = MASCOT_PHRASES.idleByEmotion.happy;
-export const SPOOF_MESSAGES = MASCOT_PHRASES.spoofMessages;
 export const EMOTION_IDLE_MESSAGES = MASCOT_PHRASES.idleByEmotion;
 
 export interface GazeStep {
@@ -66,7 +65,7 @@ export const GAZE_SEQUENCE: readonly GazeStep[] = [
   { yaw: -0.65, pitch: 0.08, hold: 1.7 },
 ];
 
-export type BubbleVariant = 'idle' | 'spoof' | 'subtitle' | 'custom';
+export type BubbleVariant = 'idle' | 'subtitle' | 'custom';
 export type BubbleTailSide = 'center' | 'left' | 'right';
 export type RetroGhostConfinement = 'viewport' | 'strip';
 export type RetroGhostPositioning = 'viewport' | 'container';
@@ -109,8 +108,7 @@ export interface RetroGhostSize {
 export type RetroGhostCommand =
   | { type: 'say'; text: string }
   | { type: 'pose'; pose?: MascotHandPose }
-  | { type: 'warp' }
-  | { type: 'spoof' };
+  | { type: 'warp' };
 
 export interface RetroGhostMascotProps {
   /** Base tint color override for standalone tests or specific surfaces. */
@@ -157,7 +155,7 @@ export interface RetroGhostMascotProps {
   configOverride?: Partial<MascotStudioConfig>;
   /** Optional Web Audio AnalyserNode for real-time vocal formant mouth animation. */
   audioAnalyserRef?: React.RefObject<AnalyserNode | null>;
-  /** Ref populated with imperative trigger bridge for Studio actions (`say`/`pose`/`warp`/`spoof`). */
+  /** Ref populated with imperative trigger bridge for Studio actions (`say`/`pose`/`warp`). */
   externalCommandRef?: React.MutableRefObject<((command: RetroGhostCommand) => void) | null>;
   /** Held vowel mouth shape preview in Studio. */
   manualVowel?: MascotVowel | null;

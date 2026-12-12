@@ -55,7 +55,7 @@ export function RetroGhostSpriteCanvas({
         ref={wrapperRef}
         role="img"
         aria-label={ariaLabel}
-        style={{ ...boxVars, transformOrigin: '50% 62%' }}
+        style={{ ...boxVars, transformOrigin: '50% 50%' }}
         className={cn(
           'retro-ghost-box pointer-events-none top-0 left-0 z-20 will-change-transform select-none',
           posClass,

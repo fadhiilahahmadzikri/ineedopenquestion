@@ -1,5 +1,5 @@
 import { DEFAULT_MASCOT_CONFIG, type MascotStudioConfig } from '@/shared/config';
-import { resolveHandPoseTargets } from './arm-sdf';
+import { resolveHandPoseTargets, type ConcreteMascotHandPose } from './arm-sdf';
 import type {
   GhostBehaviorMode,
   GhostKinematicState,
@@ -10,24 +10,25 @@ import type {
 } from './ghost-behavior-state';
 import {
   createInitialGhostState,
+  pickMixedHandPose,
   pickSafeInterviewEmotion,
-  triggerSpoofSequence,
   triggerVanishWarp,
 } from './ghost-behavior-state';
 import {
   stepDecoyChase,
   stepHomeIdle,
   stepReturningHome,
-  stepWanderAndSpoof,
+  stepWander,
 } from './ghost-wander-stepper';
 import { clamp, lerp, smoothstep } from './palette';
 import type { GhostEmotion, GhostEyeStyle } from './viseme';
 
 export {
   createInitialGhostState,
+  pickMixedHandPose,
   pickSafeInterviewEmotion,
-  triggerSpoofSequence,
   triggerVanishWarp,
+  type ConcreteMascotHandPose,
   type GhostBehaviorMode,
   type GhostKinematicState,
   type SmokeBurstMode,
@@ -82,7 +83,15 @@ export function stepGhostBehavior(params: {
         state.autoEmotion,
         studioConfig.allowExtremeAutoEmotions,
       );
-      state.autoEmotionTimer = 5.4 + Math.random() * 4.4;
+      state.autoEmotionTimer = 4.5 + Math.random() * 3.5;
+    }
+  }
+
+  if (studioConfig.pose === 'auto') {
+    state.poseChangeCooldown -= dt;
+    if (state.poseChangeCooldown <= 0) {
+      state.autoPose = pickMixedHandPose(state.autoPose);
+      state.poseChangeCooldown = 4.2 + Math.random() * 4.2;
     }
   }
 
@@ -92,10 +101,7 @@ export function stepGhostBehavior(params: {
       ? state.autoEmotion
       : studioConfig.emotion;
 
-  const isSpoofSequence =
-    state.mode === 'spoof-prep' || state.mode === 'spoof-close' || state.mode === 'spoof-hold';
-
-  let effectiveEmotion: GhostEmotion = isSpoofSequence ? 'happy' : clampedEmotionTarget;
+  let effectiveEmotion: GhostEmotion = clampedEmotionTarget;
   if (isTalkingOrTyping && effectiveEmotion === 'sleepy') {
     effectiveEmotion = 'happy';
   }
@@ -113,40 +119,7 @@ export function stepGhostBehavior(params: {
 
   const stiffMult = clamp(studioConfig.stiffness, 0.35, 2.5);
   const bounceDamping = lerp(0.88, 0.34, clamp(studioConfig.bounce, 0, 1));
-  state.dynX.setParams(2.1 * stiffMult, 0.72, 0.0);
-  state.dynY.setParams(2.1 * stiffMult, 0.72, 0.0);
   state.dynSquash.setParams(3.3 * Math.sqrt(stiffMult), bounceDamping, 0.0);
-
-  if (state.vanishPhase === 'out') {
-    state.vanishAmount = Math.min(1, state.vanishAmount + dt * 4.6);
-    if (state.vanishAmount >= 1) {
-      state.dynX.reset(state.pendingX);
-      state.dynY.reset(state.pendingY);
-      state.dynZ.reset(state.pendingZ);
-      state.posX = state.pendingX;
-      state.posY = state.pendingY;
-      state.posZ = state.pendingZ;
-      state.goalX = state.pendingX;
-      state.goalY = state.pendingY;
-      state.goalZ = state.pendingZ;
-      state.vanishPhase = 'in';
-      state.dynSquash.impulse(-0.65);
-      effects.onPlayPhase?.(true);
-      effects.onSpawnSmoke(
-        state.pendingX,
-        state.pendingY,
-        state.vanishDirX,
-        state.vanishDirY,
-        1.0,
-        'reappear',
-      );
-    }
-  } else if (state.vanishPhase === 'in') {
-    state.vanishAmount = Math.max(0, state.vanishAmount - dt * 4.2);
-    if (state.vanishAmount <= 0) {
-      state.vanishPhase = 'none';
-    }
-  }
 
   state.modeTimer -= dt;
   const idleElapsedMs = nowMs - state.lastPointerMoveTimeMs;
@@ -157,38 +130,78 @@ export function stepGhostBehavior(params: {
     state.pointerActive &&
     (state.pointerTouchDown || idleElapsedMs < idleTimeoutMs);
 
+  const springMult = decoyEngaged ? 2.5 : 2.1;
+  state.dynX.setParams(springMult * stiffMult, decoyEngaged ? bounceDamping : 0.72, 0.0);
+  state.dynY.setParams(springMult * stiffMult, decoyEngaged ? bounceDamping : 0.72, 0.0);
+  state.dynZ.setParams(springMult * stiffMult, decoyEngaged ? bounceDamping : 0.72, 0.0);
+
   if (!decoyEngaged && state.mode === 'decoy-chase') {
     state.pointerActive = false;
     state.pointerTouchDown = false;
     state.returningBurstFired = false;
+    state.decoyWasVanished = false;
     state.mode = 'returning';
   }
 
-  let isSpoofClose = false;
   let isDashMotion = false;
 
   if (decoyEngaged) {
-    stepDecoyChase(state, dt, elapsed, vw, vh, effects, stripBounds);
-  } else if (state.mode === 'returning') {
-    stepReturningHome(state, stripBounds, effects);
-  } else if (state.mode === 'home-idle') {
-    const allowWander = wanderEnabled && !overlayOpen && !lockAnchor;
-    stepHomeIdle(
-      state,
-      dt,
-      elapsed,
-      vw,
-      vh,
-      allowWander,
-      lockAnchor,
-      effects,
-      stripBounds,
-      voiceEnergy,
-    );
+    stepDecoyChase(state, nowMs, dt, elapsed, vw, vh, studioConfig.squash, effects, stripBounds);
   } else {
-    const res = stepWanderAndSpoof(state, dt, elapsed, vw, vh, effects, stripBounds);
-    isSpoofClose = res.isSpoofClose;
-    isDashMotion = res.isDashMotion;
+    state.decoyWasVanished = false;
+    if (state.vanishPhase === 'out') {
+      state.vanishAmount = Math.min(1, state.vanishAmount + dt * 4.6);
+      if (state.vanishAmount >= 1) {
+        state.dynX.reset(state.pendingX);
+        state.dynY.reset(state.pendingY);
+        state.dynZ.reset(state.pendingZ);
+        state.posX = state.pendingX;
+        state.posY = state.pendingY;
+        state.posZ = state.pendingZ;
+        state.goalX = state.pendingX;
+        state.goalY = state.pendingY;
+        state.goalZ = state.pendingZ;
+        state.vanishPhase = 'in';
+        state.dynSquash.impulse(-0.65);
+        effects.onPlayPhase?.(true);
+        effects.onSpawnSmoke(
+          state.pendingX,
+          state.pendingY,
+          state.vanishDirX,
+          state.vanishDirY,
+          1.0,
+          'reappear',
+        );
+      }
+    } else if (state.vanishPhase === 'in') {
+      state.vanishAmount = Math.max(0, state.vanishAmount - dt * 4.2);
+      if (state.vanishAmount <= 0) {
+        state.vanishPhase = 'none';
+      }
+    } else if (state.vanishAmount > 0.001) {
+      state.vanishAmount = Math.max(0, lerp(state.vanishAmount, 0, Math.min(1, dt * 8.5)));
+    }
+
+    if (state.mode === 'returning') {
+      stepReturningHome(state, stripBounds, effects);
+    } else if (state.mode === 'home-idle') {
+      const allowWander = wanderEnabled && !overlayOpen && !lockAnchor;
+      stepHomeIdle(
+        state,
+        dt,
+        elapsed,
+        vw,
+        vh,
+        allowWander,
+        lockAnchor,
+        effects,
+        stripBounds,
+        voiceEnergy,
+      );
+    } else {
+      const res = stepWander(state, dt, elapsed, vw, vh, effects, stripBounds);
+      isDashMotion = res.isDashMotion;
+    }
   }
 
   let posX = state.dynX.update(dt, state.goalX);
@@ -253,11 +266,12 @@ export function stepGhostBehavior(params: {
   const clothTailX = state.dynClothTailX.update(dt, targetClothTailX);
   const clothTailY = state.dynClothTailY.update(dt, targetClothTailY);
 
+  const resolvedPose: ConcreteMascotHandPose =
+    studioConfig.pose === 'auto' ? state.autoPose : studioConfig.pose;
+
   const armTargets = resolveHandPoseTargets({
-    pose: studioConfig.pose,
+    pose: resolvedPose,
     emotion: effectiveEmotion,
-    roamMode: state.mode,
-    isSpoofClose,
     elapsed,
   });
   const armMult = clamp(studioConfig.armReach, 0, 1.5);
@@ -304,7 +318,7 @@ export function stepGhostBehavior(params: {
       const closeAmt = bp < 0.42 ? smoothstep(0, 0.42, bp) : 1.0 - smoothstep(0.42, 1.0, bp);
       blinkScaleY = 1.0 - closeAmt * 0.92;
     }
-  } else if (studioConfig.autoBlink && !isSpoofClose && effectiveEmotion !== 'sleepy') {
+  } else if (studioConfig.autoBlink && effectiveEmotion !== 'sleepy') {
     state.blinkCooldown -= dt;
     if (state.blinkCooldown <= 0) {
       state.blinkPhase = 0.0;
@@ -313,13 +327,13 @@ export function stepGhostBehavior(params: {
   }
 
   state.voiceEyeBoost = lerp(state.voiceEyeBoost, clampedVoice * 0.16, Math.min(1, dt * 16));
-  const eyeWideFactor = (isSpoofClose ? 1.2 : 1.0) + state.voiceEyeBoost;
+  const eyeWideFactor = 1.0 + state.voiceEyeBoost;
 
   const eyeStyle: GhostEyeStyle = studioConfig.eyeStyle;
 
   return {
-    isSpoofClose,
     isDashMotion,
+    resolvedPose,
     rightHopPx,
     hopVelY,
     rightTiltDeg,

@@ -19,7 +19,6 @@ import { createEtherealFxState, spawnEtherealWake } from './ethereal-fx-renderer
 import {
   createInitialGhostState,
   stepGhostBehavior,
-  triggerSpoofSequence,
   triggerVanishWarp,
   type StepBehaviorEffects,
 } from './ghost-behavior-stepper';
@@ -57,7 +56,6 @@ export interface GhostEngineLiveConfig {
   decoyIdleTimeoutMs: number;
   wanderEnabled: boolean;
   idleMessages: readonly string[];
-  spoofMessages: readonly string[];
   voiceReactive: boolean;
   voiceLevel: number;
   positioning: RetroGhostPositioning;
@@ -96,6 +94,7 @@ export function mountGhostCanvasRuntime(params: {
   externalCommandRef?: MutableRefObject<((cmd: RetroGhostCommand) => void) | null>;
   soundEngine: RetroSoundEngine;
   activeBubbleMetaRef: MutableRefObject<RetroBubbleMeta | null>;
+  displayedBubbleRef: RefObject<RetroBubbleMeta | null>;
   activeEmotionRef: MutableRefObject<GhostEmotion>;
   onBubbleChange: (next: RetroBubbleMeta | null) => void;
   onEmotionChange: (next: GhostEmotion) => void;
@@ -123,6 +122,7 @@ export function mountGhostCanvasRuntime(params: {
     externalCommandRef,
     soundEngine,
     activeBubbleMetaRef,
+    displayedBubbleRef,
     activeEmotionRef,
     onBubbleChange,
     onEmotionChange,
@@ -150,23 +150,23 @@ export function mountGhostCanvasRuntime(params: {
     return cachedSpace;
   };
 
-  const resizeOverlayCanvases = () =>
+  let lastOverlayVw = 0;
+  let lastOverlayVh = 0;
+  const resizeOverlayCanvases = () => {
+    const space = refreshCachedSpace();
+    lastOverlayVw = space.vw;
+    lastOverlayVh = space.vh;
     resizeGhostOverlayCanvases({
-      space: refreshCachedSpace(),
+      space,
       fxCanvas,
       blurCanvas,
       eyeGlowCanvas,
       eyeGlowCtx,
     });
+  };
   resizeOverlayCanvases();
 
-  const initialAnchor = measureHomeAnchor(
-    anchorRef.current,
-    cachedSpace.vw,
-    cachedSpace.vh,
-    cachedSpace.originX,
-    cachedSpace.originY,
-  );
+  const initialAnchor = measureHomeAnchor(anchorRef.current, cachedSpace.vw, cachedSpace.vh, cachedSpace.originX, cachedSpace.originY);
   const state = createInitialGhostState(initialAnchor.x, initialAnchor.y);
   const imageData = ctx.createImageData(GRID_SIZE, GRID_SIZE);
   const data = imageData.data;
@@ -190,25 +190,12 @@ export function mountGhostCanvasRuntime(params: {
 
   const getStripBounds = () =>
     confinementRef.current === 'strip'
-      ? measureStripBounds(
-          anchorRef.current,
-          state.anchorX,
-          state.anchorY,
-          44,
-          cachedSpace.originX,
-          cachedSpace.originY,
-        )
+      ? measureStripBounds(anchorRef.current, state.anchorX, state.anchorY, 44, cachedSpace.originX, cachedSpace.originY)
       : null;
 
   const updateHomeAnchor = () => {
     const space = refreshCachedSpace();
-    const pt = measureHomeAnchor(
-      anchorRef.current,
-      space.vw,
-      space.vh,
-      space.originX,
-      space.originY,
-    );
+    const pt = measureHomeAnchor(anchorRef.current, space.vw, space.vh, space.originX, space.originY);
     state.anchorX = pt.x;
     state.anchorY = pt.y;
     if (state.mode === 'home-idle') {
@@ -220,9 +207,8 @@ export function mountGhostCanvasRuntime(params: {
   const spawnBubble = (variant: BubbleVariant = 'idle', explicitText?: string) => {
     if (!enableBubbleRef.current && variant !== 'custom') return;
     if (cfgRef.current.externalBubble) return;
-    if (decoyEnabledRef.current && variant === 'idle') return;
 
-    const pool = variant === 'spoof' ? cfgRef.current.spoofMessages : cfgRef.current.idleMessages;
+    const pool = cfgRef.current.idleMessages;
     const text = explicitText?.trim() || pickNextBubbleMessage(pool, state) || '';
     if (!text) return;
 
@@ -238,8 +224,7 @@ export function mountGhostCanvasRuntime(params: {
     });
     activeBubbleMetaRef.current = nextMeta;
     onBubbleChange(nextMeta);
-    state.bubbleTimer =
-      variant === 'spoof' ? 2.1 : Math.max(3.2, Math.min(6.4, text.length * 0.085 + 1.8));
+    state.bubbleTimer = Math.max(3.2, Math.min(6.4, text.length * 0.085 + 1.8));
   };
 
   const clearBubble = () => {
@@ -256,7 +241,6 @@ export function mountGhostCanvasRuntime(params: {
     onPlayZip: () => soundEngine.playZipDash(soundEnabledRef.current),
     onPlayBounce: (intensity = 1) =>
       soundEngine.playJellyBounce(soundEnabledRef.current, intensity),
-    onPlaySpoofLunge: () => soundEngine.playSpoofLunge(soundEnabledRef.current),
     onPlayPhase: (isReappear) => soundEngine.playGhostPhase(soundEnabledRef.current, isReappear),
     onSpawnSmoke: (originX, originY, dirX, dirY, depthScale, mode) =>
       spawnEtherealWake({
@@ -278,17 +262,16 @@ export function mountGhostCanvasRuntime(params: {
         spawnBubble('custom', cmd.text);
         state.dynSquash.impulse(-0.55);
       } else if (cmd.type === 'pose') {
+        const concretePoses = MASCOT_HAND_POSES.filter((p) => p !== 'auto');
         const curPose = cfgRef.current.studioConfig.pose;
-        const idx = MASCOT_HAND_POSES.indexOf(curPose);
+        const idx = concretePoses.indexOf(curPose as (typeof concretePoses)[number]);
         const nextPose: MascotHandPose =
-          cmd.pose ?? MASCOT_HAND_POSES[(Math.max(0, idx) + 1) % MASCOT_HAND_POSES.length]!;
+          cmd.pose ?? concretePoses[(Math.max(0, idx) + 1) % concretePoses.length]!;
         onConfigPatch?.({ pose: nextPose });
         state.dynSquash.impulse(0.65);
         soundEngine.playJellyBounce(soundEnabledRef.current, 1.1);
       } else if (cmd.type === 'warp') {
         triggerVanishWarp(state, cachedSpace.vw, cachedSpace.vh, effects, getStripBounds());
-      } else if (cmd.type === 'spoof') {
-        triggerSpoofSequence(state, cachedSpace.vw, cachedSpace.vh, effects, getStripBounds());
       }
     };
   }
@@ -321,6 +304,10 @@ export function mountGhostCanvasRuntime(params: {
     const cfg = cfgRef.current;
     const studio = cfg.studioConfig;
     const space = refreshCachedSpace();
+    if (Math.round(space.vw) !== Math.round(lastOverlayVw) || Math.round(space.vh) !== Math.round(lastOverlayVh)) {
+      resizeOverlayCanvases();
+      updateHomeAnchor();
+    }
     const stripBounds = getStripBounds();
 
     const colorLerp = Math.min(1, dt * 8);
@@ -401,13 +388,15 @@ export function mountGhostCanvasRuntime(params: {
       voiceLevel: smoothedVoice,
       talkEnergy: smoothedVoice,
       elapsed,
-      isSpoofClose: step.isSpoofClose,
     });
 
     if (onLiveViseme && desiredVisemeKey !== lastReportedViseme) {
       lastReportedViseme = desiredVisemeKey;
       onLiveViseme(desiredVisemeKey);
     }
+
+    const effectiveBubbleMeta =
+      cfg.externalBubble !== undefined ? displayedBubbleRef.current : activeBubbleMetaRef.current;
 
     eyeGlowHadPixels = renderGhostFramePipeline({
       ctx,
@@ -428,7 +417,7 @@ export function mountGhostCanvasRuntime(params: {
       canvas,
       bubbleWrapEl: bubbleWrapRef.current,
       tipOffsetRef,
-      activeBubbleMeta: activeBubbleMetaRef.current,
+      activeBubbleMeta: effectiveBubbleMeta,
       smoothFace,
       state,
       step,
@@ -460,6 +449,10 @@ export function mountGhostCanvasRuntime(params: {
       } else {
         stopRaf();
       }
+    },
+    onContainerResize: () => {
+      resizeOverlayCanvases();
+      updateHomeAnchor();
     },
   });
 

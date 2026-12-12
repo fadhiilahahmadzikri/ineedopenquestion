@@ -79,7 +79,7 @@ export function spawnEtherealWake(params: {
   dirX: number;
   dirY: number;
   depthScale: number;
-  mode: 'trail' | 'vanish-out' | 'reappear' | 'spoof';
+  mode: 'trail' | 'vanish-out' | 'reappear';
   mistDensity: number;
 }): void {
   const { fxState, originX, originY, dirX, dirY, depthScale, mode, mistDensity } = params;
@@ -105,7 +105,7 @@ export function spawnEtherealWake(params: {
     if (fxState.breadcrumbNodes.length > 44) fxState.breadcrumbNodes.shift();
   }
 
-  const rawWisp = mode === 'vanish-out' ? 8 : mode === 'reappear' || mode === 'spoof' ? 7 : 3;
+  const rawWisp = mode === 'vanish-out' ? 8 : mode === 'reappear' ? 7 : 3;
   const wispCount = Math.max(1, Math.round(rawWisp * mistDensity));
 
   for (let i = 0; i < wispCount; i++) {
@@ -164,7 +164,7 @@ export function spawnEtherealWake(params: {
   const rawOrb =
     mode === 'vanish-out'
       ? 5
-      : mode === 'reappear' || mode === 'spoof'
+      : mode === 'reappear'
         ? 4
         : Math.random() < 0.72
           ? 1

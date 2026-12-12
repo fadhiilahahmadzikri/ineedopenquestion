@@ -80,10 +80,14 @@ export function DitherBackground({
   useEffect(() => {
     if (!shouldAnimate) return;
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined') {
+        if (document.hidden) return;
+        if (transparentBackground && document.querySelector('[role="dialog"]') !== null) return;
+      }
       setAnimPhase((prev) => prev + DASHBOARD_DITHER_CONFIG.ANIMATION_PHASE_STEP);
     }, DASHBOARD_DITHER_CONFIG.ANIMATION_FRAME_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [shouldAnimate]);
+  }, [shouldAnimate, transparentBackground]);
 
   const field = useMemo(
     () => executeGenerateTextureMatrix(dimensions.width, dimensions.height, config),

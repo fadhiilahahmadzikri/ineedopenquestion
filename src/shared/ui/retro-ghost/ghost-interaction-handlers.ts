@@ -7,7 +7,7 @@ import type {
   StepBehaviorEffects,
   StripBoundsBox,
 } from './ghost-behavior-state';
-import { startSmoothGlide, triggerSpoofSequence } from './ghost-behavior-state';
+import { startSmoothGlide } from './ghost-behavior-state';
 import {
   isInteractiveGhostUiTarget,
   isOverlayDialogOpen,
@@ -126,19 +126,6 @@ export function attachGhostWindowListeners({
     if (isOverlayDialogOpen() || isInteractiveGhostUiTarget(e.target)) return;
 
     state.clickReactionCount += 1;
-    const isSpoofActive =
-      state.mode === 'spoof-prep' || state.mode === 'spoof-close' || state.mode === 'spoof-hold';
-    const shouldSpoof =
-      confinementRef.current !== 'strip' &&
-      !isSpoofActive &&
-      (!decoyEnabledRef.current || state.clickReactionCount % 2 === 0);
-
-    if (shouldSpoof) {
-      state.pointerActive = false;
-      triggerSpoofSequence(state, window.innerWidth, window.innerHeight, effects);
-      return;
-    }
-
     if (confinementRef.current !== 'strip' && Math.random() < 0.45) {
       const target = pickWanderTarget(window.innerWidth, window.innerHeight, getStripBounds());
       startSmoothGlide(

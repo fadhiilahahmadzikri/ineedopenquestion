@@ -22,8 +22,9 @@ export function attachGhostVisibilityObservers(params: {
   positioning: RetroGhostPositioning;
   containerEl?: HTMLElement | null;
   onVisibilityChange: (visible: boolean) => void;
+  onContainerResize?: () => void;
 }): () => void {
-  const { positioning, containerEl, onVisibilityChange } = params;
+  const { positioning, containerEl, onVisibilityChange, onContainerResize } = params;
   let inViewport = true;
   let pageVisible = typeof document === 'undefined' || !document.hidden;
 
@@ -52,8 +53,15 @@ export function attachGhostVisibilityObservers(params: {
   };
   document.addEventListener('visibilitychange', handleVisibilityChange);
 
+  const resizeObserver =
+    containerEl && onContainerResize && typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(onContainerResize)
+      : null;
+  if (containerEl) resizeObserver?.observe(containerEl);
+
   return () => {
     intersectionObserver?.disconnect();
+    resizeObserver?.disconnect();
     document.removeEventListener('visibilitychange', handleVisibilityChange);
   };
 }

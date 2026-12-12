@@ -37,7 +37,7 @@ export function resizeGhostOverlayCanvases(params: {
     blurCanvas.height = Math.max(1, Math.floor(space.vh / BLUR_PIXEL_RATIO));
   }
   if (eyeGlowCanvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     eyeGlowCanvas.width = Math.max(1, Math.floor(space.vw * dpr));
     eyeGlowCanvas.height = Math.max(1, Math.floor(space.vh * dpr));
     if (eyeGlowCtx) {

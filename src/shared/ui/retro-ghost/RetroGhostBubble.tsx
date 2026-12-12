@@ -88,9 +88,17 @@ function SubtitleBubbleText({
   }
 
   const activePage = pages[activePageIdx]!;
-  const visibleWords = hasClock
+  const startedWords = hasClock
     ? activePage.words.filter((w) => bubble.currentTimeSec! >= w.startSec)
     : activePage.words;
+  const visibleWords =
+    hasClock &&
+    startedWords.length === 0 &&
+    bubble.cueStartSec !== undefined &&
+    bubble.currentTimeSec! >= bubble.cueStartSec &&
+    activePage.words[0]
+      ? [activePage.words[0]]
+      : startedWords;
 
   if (visibleWords.length === 0) return null;
 
@@ -111,7 +119,7 @@ function SubtitleBubbleText({
   );
 }
 
-function IdleOrSpoofBubbleText({
+function IdleBubbleText({
   bubble,
   emotion,
   textColorHex,
@@ -124,7 +132,6 @@ function IdleOrSpoofBubbleText({
   onTypeChar?: (ch: string, charIndex: number, emotion: GhostEmotion) => void;
   onTypingViseme?: (viseme: MouthVisemeKey, energy: number, isTyping: boolean) => void;
 }) {
-  const isSpoof = bubble.variant === 'spoof';
   const pages = useMemo(
     () => splitTextIntoBubblePages(bubble.text, QUESTION_SRT_CONFIG.BUBBLE_PAGE_CHARS),
     [bubble.text],
@@ -180,7 +187,7 @@ function IdleOrSpoofBubbleText({
 
       if (index < currentPage.length) {
         const isPause = ch === '.' || ch === '!' || ch === '?' || ch === ',';
-        const baseDelay = activeEmo === 'sleepy' ? 68 : isSpoof ? 34 : 44;
+        const baseDelay = activeEmo === 'sleepy' ? 68 : 44;
         const delay = isPause ? baseDelay + 85 : baseDelay + (index % 3) * 10;
         timerId = window.setTimeout(tick, delay);
       } else {
@@ -196,7 +203,7 @@ function IdleOrSpoofBubbleText({
       if (closeMouthTimer !== null) window.clearTimeout(closeMouthTimer);
       onTypingVisemeRef.current?.('CLOSED', 0, false);
     };
-  }, [currentPage, isSpoof]);
+  }, [currentPage]);
 
   const shownText = currentPage.slice(0, visibleCount);
   const isTyping = visibleCount < currentPage.length;
@@ -204,11 +211,7 @@ function IdleOrSpoofBubbleText({
 
   return (
     <p
-      className={
-        isSpoof
-          ? 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-semibold leading-[1.35] tracking-tight sm:text-[14px]'
-          : 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight sm:text-[14px]'
-      }
+      className="relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight sm:text-[14px]"
       style={{ color: textColorHex }}
     >
       {wordTokens.map((word, wordIdx) => (
@@ -409,7 +412,7 @@ function ActiveRetroGhostBubble({
                 textColorHex={textColorHex}
               />
             ) : (
-              <IdleOrSpoofBubbleText
+              <IdleBubbleText
                 key={`${bubble.id}:${bubble.text}`}
                 bubble={bubble}
                 emotion={resolvedEmotion}
@@ -451,8 +454,12 @@ export function RetroGhostBubble({
     if (!bubble) return false;
     if (bubble.variant === 'subtitle' && bubble.currentTimeSec !== undefined) {
       if (bubble.currentTimeSec <= 0) return false;
-      const firstStart = resolvedSubtitleWords?.[0]?.startSec;
-      if (firstStart === undefined || bubble.currentTimeSec < firstStart) return false;
+      const firstWordStart = resolvedSubtitleWords?.[0]?.startSec;
+      const thresholdSec =
+        bubble.cueStartSec !== undefined && firstWordStart !== undefined
+          ? Math.min(bubble.cueStartSec, firstWordStart)
+          : firstWordStart ?? bubble.cueStartSec;
+      if (thresholdSec === undefined || bubble.currentTimeSec < thresholdSec) return false;
     }
     return true;
   }, [bubble, resolvedSubtitleWords]);

@@ -47,4 +47,19 @@ describe('RetroGhostMascot', () => {
     expect(container.querySelector('[data-slot="retro-ghost-anchor"]')).toBeNull();
     expect(() => unmount()).not.toThrow();
   });
+
+  it('keeps external SRT subtitles bridged continuously across short inter-cue pauses', async () => {
+    const { buildGhostExternalBubble } = await import('./subtitle-bubble');
+    const cues = [
+      { index: 1, startSec: 0.2, endSec: 1.5, text: 'Halo selamat datang.' },
+      { index: 2, startSec: 2.1, endSec: 3.4, text: 'Ceritakan pengalaman Anda.' },
+    ];
+    const bridged = buildGhostExternalBubble({
+      cues,
+      currentTimeSec: 1.78,
+      fallbackText: 'Fallback',
+      isPlaying: true,
+    });
+    expect(bridged?.text).toBe('Halo selamat datang.');
+  });
 });

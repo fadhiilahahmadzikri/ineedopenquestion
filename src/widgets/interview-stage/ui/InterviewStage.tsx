@@ -12,16 +12,11 @@ import {
   UnsupportedBrowser,
 } from '@/features/record-answer';
 import { useT } from '@/shared/i18n';
-import {
-  deriveCueWordsWithTimings,
-  findActiveSrtCue,
-  parseSrtCues,
-  type TimedSrtWord,
-} from '@/shared/lib/stt';
+import { parseSrtCues, type TimedSrtWord } from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
-import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
+import { RetroGhostMascot, buildGhostExternalBubble } from '@/shared/ui/retro-ghost';
 import { useInterviewStageController } from '../model/use-interview-stage-controller';
 import { QuestionTextDrawer } from './QuestionTextDrawer';
 import { SavedAnswerPreviewCard } from './SavedAnswerPreviewCard';
@@ -98,19 +93,19 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       (!isPromptAudioPlaying && (hasPromptAudioFinished || Boolean(existingAnswer)));
     const hideCenterPrompt = hasPromptAudio && srtCues.length > 0;
     const isAudiblePlaying = isPromptAudioPlaying && promptAudioTimeSec > 0;
-    const activeSrtBubble = useMemo(() => {
-      if (!hideCenterPrompt || !isAudiblePlaying) return null;
-      const cue = findActiveSrtCue(srtCues, promptAudioTimeSec);
-      if (!cue) return null;
-      return {
-        id: cue.index,
-        text: cue.text,
-        cueStartSec: cue.startSec,
-        cueEndSec: cue.endSec,
-        words: deriveCueWordsWithTimings(cue, promptAudioWords),
-        currentTimeSec: promptAudioTimeSec,
-      };
-    }, [hideCenterPrompt, isAudiblePlaying, promptAudioTimeSec, promptAudioWords, srtCues]);
+    const activeSrtBubble = useMemo(
+      () =>
+        hideCenterPrompt
+          ? buildGhostExternalBubble({
+              cues: srtCues,
+              currentTimeSec: promptAudioTimeSec,
+              irWords: promptAudioWords,
+              fallbackText: targetQuestion.prompt,
+              isPlaying: isAudiblePlaying,
+            })
+          : null,
+      [hideCenterPrompt, isAudiblePlaying, promptAudioTimeSec, promptAudioWords, srtCues, targetQuestion.prompt],
+    );
 
     const ctrl = useInterviewStageController({
       sessionId,
@@ -176,17 +171,6 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
 
     const hasSavedPreview = Boolean(existingAnswer && !ctrl.isDrawerOpen);
     const modalOrDrawerOpen = ctrl.isDrawerOpen || textDrawerOpen;
-    const waitingGhostSleep =
-      (hasPromptAudio &&
-        !controlsUnlocked &&
-        !isPromptAudioPlaying &&
-        !isPromptAudioBlocked &&
-        !promptAudioLoadFailed &&
-        !ctrl.isDrawerOpen) ||
-      (outboxPendingCount > 0 &&
-        !isPromptAudioPlaying &&
-        !ctrl.isDrawerOpen &&
-        hasSavedPreview);
 
     return (
       <>
@@ -206,7 +190,6 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             enableBubble={hideCenterPrompt && !modalOrDrawerOpen}
             externalBubble={hideCenterPrompt ? activeSrtBubble : undefined}
             voiceReactive={isAudiblePlaying}
-            waitingSleep={waitingGhostSleep}
             voiceLevel={0}
             elevatedOverlay={false}
             size={{ mobile: 204, desktop: 236 }}

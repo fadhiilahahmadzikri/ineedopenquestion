@@ -4,6 +4,8 @@ import { detectVocalFormantFromBins } from '@/shared/lib/voice';
 import { buildClothArmSpec, resolveHandPoseTargets } from './arm-sdf';
 import {
   createInitialGhostState,
+  pickMixedHandPose,
+  pickSafeInterviewEmotion,
   stepGhostBehavior,
   triggerVanishWarp,
   type StepBehaviorEffects,
@@ -21,14 +23,13 @@ function createNoopEffects(): StepBehaviorEffects {
     onClearBubble: vi.fn(),
     onPlayZip: vi.fn(),
     onPlayBounce: vi.fn(),
-    onPlaySpoofLunge: vi.fn(),
     onPlayPhase: vi.fn(),
     onSpawnSmoke: vi.fn(),
   };
 }
 
 describe('stepGhostBehavior and POC core kinematics', () => {
-  it('chases active decoy pointer and returns to home anchor after idle timeout expires', () => {
+  it('follows POC decoy dissolve chase beside pointer without zigzag and returns home after idle timeout', () => {
     const state = createInitialGhostState(200, 300);
     const effects = createNoopEffects();
 
@@ -54,6 +55,8 @@ describe('stepGhostBehavior and POC core kinematics', () => {
     }
 
     expect(state.mode).toBe('decoy-chase');
+    expect(state.goalX).toBe(606);
+    expect(state.goalY).toBe(142);
     expect(state.posX).toBeGreaterThan(220);
     expect(state.posY).toBeLessThan(305);
     expect(effects.onSpawnSmoke).toHaveBeenCalled();
@@ -94,7 +97,7 @@ describe('stepGhostBehavior and POC core kinematics', () => {
     expect(Math.hypot(state.posX - state.anchorX, state.posY - state.anchorY)).toBeLessThan(18);
   });
 
-  it('performs subtle micro-motion at home-idle and starts wander-zip or spoof-prep on timer expiry', () => {
+  it('performs subtle micro-motion at home-idle and transitions directly to wander-zip without spoof lunge', () => {
     const state = createInitialGhostState(200, 300);
     const effects = createNoopEffects();
 
@@ -131,7 +134,7 @@ describe('stepGhostBehavior and POC core kinematics', () => {
       effects,
     });
 
-    expect(['wander-zip', 'spoof-prep']).toContain(state.mode);
+    expect(state.mode).toBe('wander-zip');
   });
 
   it('spawns greeting bubbles in home-idle and tracks voice hop vertical velocity', () => {
@@ -275,10 +278,15 @@ describe('stepGhostBehavior and POC core kinematics', () => {
     expect(resolveHandPoseTargets({
       pose: 'right-up-left-hip',
       emotion: 'happy',
-      roamMode: 'home-idle',
-      isSpoofClose: false,
       elapsed: 0,
     }).hipL).toBe(1);
+
+    let angryCount = 0;
+    for (let i = 0; i < 200; i++) {
+      if (pickSafeInterviewEmotion('happy', true) === 'angry') angryCount += 1;
+    }
+    expect(angryCount).toBeGreaterThan(60);
+    expect(pickMixedHandPose('cheer')).not.toBe('cheer');
 
     expect(charToMouthViseme('A')).toBe('A');
     expect(charToMouthViseme('i')).toBe('I');
