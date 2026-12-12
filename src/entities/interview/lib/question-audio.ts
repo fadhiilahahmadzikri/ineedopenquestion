@@ -47,6 +47,10 @@ export function buildGoogleDriveDirectDownloadUrl(fileId: string): string {
   return `https://drive.usercontent.google.com/download?${params.toString()}`;
 }
 
+export function buildGoogleDriveShareViewUrl(fileId: string): string {
+  return `https://drive.google.com/file/d/${encodeURIComponent(fileId.trim())}/view`;
+}
+
 export function validateQuestionAudioUrl(rawUrl: string): Result<string, AppError> {
   const trimmed = rawUrl.trim();
   const parsedRes = parsePublicHttpsUrl(trimmed);

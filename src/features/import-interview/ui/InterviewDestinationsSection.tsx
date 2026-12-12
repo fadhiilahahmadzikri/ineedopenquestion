@@ -28,6 +28,11 @@ export interface SelectableWebhookDestination {
   platform: ArchiveDestinationPlatform;
   maskedTarget: string;
   isEnabled: boolean;
+  credentialHealthy?: boolean;
+  meta?: {
+    folderName?: string;
+    accountEmail?: string;
+  };
 }
 
 interface InterviewDestinationsSectionProps {

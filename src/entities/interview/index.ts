@@ -5,6 +5,7 @@ export type {
 } from './model/public-catalog';
 export {
   buildGoogleDriveDirectDownloadUrl,
+  buildGoogleDriveShareViewUrl,
   extractGoogleDriveFileId,
   inferAudioContentType,
   isGoogleDriveHost,

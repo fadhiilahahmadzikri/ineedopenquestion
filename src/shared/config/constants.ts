@@ -220,6 +220,11 @@ export const QUESTION_AUDIO_CONFIG = {
   GOOGLE_TTS_EMBED_URL:
     'https://www.gstatic.com/cloud-site-ux/text_to_speech/text_to_speech.min.html' as const,
   GOOGLE_TTS_EMBED_TITLE: 'Panel Google Cloud Text-to-Speech' as const,
+  GDRIVE_AUDIO_FOLDER: 'wawancara' as const,
+  GDRIVE_DEFAULT_CONNECTOR_FOLDER: 'open-question-backup' as const,
+  GDRIVE_DEFAULT_CONNECTOR_NAME: 'Google Drive Wawancara' as const,
+  GDRIVE_OAUTH_MESSAGE_TYPE: 'oq:gdrive-oauth-result' as const,
+  GDRIVE_ALLOWED_EXTENSIONS: ['.mp3', '.wav', '.m4a', '.ogg', '.webm'] as const,
 } as const;
 
 export const QUESTION_SRT_CONFIG = {

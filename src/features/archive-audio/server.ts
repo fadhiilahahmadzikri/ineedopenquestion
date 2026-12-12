@@ -43,7 +43,17 @@ export {
   beginGoogleDriveOAuthUseCase,
   completeGoogleDriveOAuthUseCase,
   GDRIVE_OAUTH_STATE_COOKIE,
+  inspectOAuthStatePopupFlag,
+  sanitizeSafeAdminReturnTo,
 } from './api/google-drive-oauth.server';
+export {
+  executePreparedGoogleDriveAudioUpload,
+  prepareQuestionAudioGoogleDriveUploadUseCase,
+  type PreparedQuestionAudioUpload,
+  type UploadQuestionAudioToGoogleDriveInput,
+  type UploadQuestionAudioToGoogleDriveResult,
+} from './api/google-drive-question-audio.server';
+export type { GoogleDriveAudioUploadStage } from './api/transports/google-drive.transport';
 export {
   getAdminStorageConfigUseCase,
   updateAdminStorageConfigUseCase,

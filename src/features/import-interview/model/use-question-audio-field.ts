@@ -479,6 +479,18 @@ export function useQuestionAudioField({
       setSyncOffer(null);
     },
     dismissTranscriptSync: () => setSyncOffer(null),
-    handleUrlPaste, handleUrlChange, handleUrlBlur, handleTestAudio, handleGenerateSrt,
+    handleUrlPaste,
+    handleUrlChange,
+    applyVerifiedShareUrl: (shareUrl: string) => {
+      const cleaned = shareUrl.trim();
+      if (!cleaned) return;
+      verifyImmediatelyRef.current = true;
+      userEditedRef.current = true;
+      pasteValidatedUrlRef.current = cleaned;
+      handleUrlChange(cleaned);
+    },
+    handleUrlBlur,
+    handleTestAudio,
+    handleGenerateSrt,
   };
 }

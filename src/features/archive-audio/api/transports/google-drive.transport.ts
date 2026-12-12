@@ -1,8 +1,28 @@
 import 'server-only';
-import { ARCHIVE_EXTERNAL_HOSTS, ARCHIVE_LIMITS, HTTP_HEADERS, MIME_TYPES } from '@/shared/config';
+import { buildGoogleDriveShareViewUrl } from '@/entities/interview';
+import {
+  ARCHIVE_EXTERNAL_HOSTS,
+  ARCHIVE_LIMITS,
+  HTTP_HEADERS,
+  MIME_TYPES,
+  QUESTION_AUDIO_CONFIG,
+} from '@/shared/config';
 import { getServerEnv } from '@/shared/lib/env-server';
 import { postWithRetry } from './http-retry';
 import type { ArchiveTransport, ZipPartPayload } from './transport.interface';
+
+export type GoogleDriveAudioUploadStage =
+  | 'authenticating'
+  | 'ensuring_folder'
+  | 'uploading_file'
+  | 'creating_public_link';
+
+export interface GoogleDriveUploadAudioResult {
+  fileId: string;
+  shareUrl: string;
+  fileName: string;
+  folderName: string;
+}
 
 interface TokenResponseBody {
   access_token?: string;
@@ -12,6 +32,7 @@ interface TokenResponseBody {
 
 interface DriveFileResponse {
   id?: string;
+  name?: string;
   trashed?: boolean;
 }
 
@@ -43,9 +64,14 @@ function buildDriveMultipartBody(
 export async function findOrCreateDriveFolder(
   accessToken: string,
   folderName: string,
+  parentFolderId?: string,
 ): Promise<string> {
-  const safeName = folderName.trim().replace(/'/g, "\\'") || 'open-question-backup';
-  const query = `mimeType='${FOLDER_MIME}' and name='${safeName}' and trashed=false`;
+  const safeName =
+    folderName.trim().replace(/'/g, "\\'") || QUESTION_AUDIO_CONFIG.GDRIVE_DEFAULT_CONNECTOR_FOLDER;
+  const parentFilter = parentFolderId
+    ? ` and '${parentFolderId.replace(/'/g, "\\'")}' in parents`
+    : '';
+  const query = `mimeType='${FOLDER_MIME}' and name='${safeName}'${parentFilter} and trashed=false`;
   const listUrl = `${ARCHIVE_EXTERNAL_HOSTS.GOOGLE_DRIVE_API_BASE}/files?q=${encodeURIComponent(query)}&fields=files(id,name)&pageSize=1`;
 
   const listRes = await fetch(listUrl, {
@@ -65,8 +91,9 @@ export async function findOrCreateDriveFolder(
       [HTTP_HEADERS.CONTENT_TYPE]: MIME_TYPES.JSON,
     },
     body: JSON.stringify({
-      name: folderName.trim() || 'open-question-backup',
+      name: folderName.trim() || QUESTION_AUDIO_CONFIG.GDRIVE_DEFAULT_CONNECTOR_FOLDER,
       mimeType: FOLDER_MIME,
+      ...(parentFolderId ? { parents: [parentFolderId] } : {}),
     }),
     signal: AbortSignal.timeout(ARCHIVE_LIMITS.FETCH_TIMEOUT_MS),
   });
@@ -217,5 +244,113 @@ export class GoogleDriveTransport implements ArchiveTransport {
         body,
       };
     });
+  }
+
+  private async deleteOrphanFile(accessToken: string, fileId: string): Promise<void> {
+    await fetch(
+      `${ARCHIVE_EXTERNAL_HOSTS.GOOGLE_DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(ARCHIVE_LIMITS.FETCH_TIMEOUT_MS),
+      },
+    ).catch(() => undefined);
+  }
+
+  async uploadFileAndSetPublicShare(input: {
+    filename: string;
+    contentType: string;
+    bytes: Uint8Array;
+    subfolderName?: string;
+    onProgress?: (stage: GoogleDriveAudioUploadStage, message: string) => void;
+  }): Promise<GoogleDriveUploadAudioResult> {
+    input.onProgress?.('authenticating', 'Menghubungkan ke akun Google Drive...');
+    const accessToken = await this.fetchAccessToken();
+    const rootFolderId = await this.resolveActiveFolderId(accessToken);
+
+    const requestedSubfolder = input.subfolderName?.trim();
+    let targetParentId = rootFolderId;
+    let resolvedFolderLabel = this.folderName;
+    if (requestedSubfolder) {
+      input.onProgress?.(
+        'ensuring_folder',
+        `Menyiapkan folder '${requestedSubfolder}' di Google Drive...`,
+      );
+      targetParentId = await findOrCreateDriveFolder(accessToken, requestedSubfolder, rootFolderId);
+      resolvedFolderLabel = requestedSubfolder;
+    }
+
+    input.onProgress?.('uploading_file', 'Mengunggah audio ke Google Drive...');
+    const { body, multipartHeader } = buildDriveMultipartBody(
+      {
+        name: input.filename,
+        parents: [targetParentId],
+      },
+      input.contentType,
+      input.bytes,
+    );
+
+    const uploadRes = await fetch(
+      `${ARCHIVE_EXTERNAL_HOSTS.GOOGLE_DRIVE_UPLOAD_URL}?uploadType=multipart&fields=id,name`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          [HTTP_HEADERS.CONTENT_TYPE]: multipartHeader,
+        },
+        body,
+        signal: AbortSignal.timeout(ARCHIVE_LIMITS.FETCH_TIMEOUT_MS),
+      },
+    );
+
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text().catch(() => '');
+      throw new Error(
+        `Gagal mengunggah audio ke Google Drive (${uploadRes.status}): ${errText.slice(0, 180)}`,
+      );
+    }
+
+    const uploaded = (await uploadRes.json().catch(() => ({}))) as DriveFileResponse;
+    if (!uploaded.id) {
+      throw new Error('Google Drive tidak mengembalikan ID file hasil unggahan.');
+    }
+
+    input.onProgress?.('creating_public_link', 'Membuka akses tautan publik...');
+    const permRes = await fetch(
+      `${ARCHIVE_EXTERNAL_HOSTS.GOOGLE_DRIVE_API_BASE}/files/${encodeURIComponent(uploaded.id)}/permissions?fields=id`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          [HTTP_HEADERS.CONTENT_TYPE]: MIME_TYPES.JSON,
+        },
+        body: JSON.stringify({
+          role: 'reader',
+          type: 'anyone',
+          allowFileDiscovery: false,
+        }),
+        signal: AbortSignal.timeout(ARCHIVE_LIMITS.FETCH_TIMEOUT_MS),
+      },
+    );
+
+    if (!permRes.ok) {
+      await this.deleteOrphanFile(accessToken, uploaded.id);
+      const errText = await permRes.text().catch(() => '');
+      if (permRes.status === 403 || permRes.status === 400) {
+        throw new Error(
+          'Kebijakan Google Drive menolak pembagian tautan publik ("Siapa saja yang memiliki link"). Izinkan pembagian eksternal atau gunakan akun Drive lain.',
+        );
+      }
+      throw new Error(
+        `Gagal mengatur izin publik file Google Drive (${permRes.status}): ${errText.slice(0, 160)}`,
+      );
+    }
+
+    return {
+      fileId: uploaded.id,
+      shareUrl: buildGoogleDriveShareViewUrl(uploaded.id),
+      fileName: uploaded.name ?? input.filename,
+      folderName: resolvedFolderLabel,
+    };
   }
 }

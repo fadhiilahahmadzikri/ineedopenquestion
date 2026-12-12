@@ -1,9 +1,16 @@
 import 'server-only';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { API_ROUTES, ARCHIVE_EXTERNAL_HOSTS, ARCHIVE_LIMITS, HTTP_HEADERS } from '@/shared/config';
+import {
+  API_ROUTES,
+  ARCHIVE_EXTERNAL_HOSTS,
+  ARCHIVE_LIMITS,
+  HTTP_HEADERS,
+  QUESTION_AUDIO_CONFIG,
+} from '@/shared/config';
 import { getServerEnv } from '@/shared/lib/env-server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
+import type { MaskedDestination } from '../model/types';
 import { listDecryptedDestinationsByIds, upsertGoogleDriveDestinationUseCase } from './destinations.server';
 import { findOrCreateDriveFolder } from './transports/google-drive.transport';
 
@@ -13,6 +20,8 @@ interface OAuthStatePayload {
   nonce: string;
   tenantId: string;
   scopedRedirect?: boolean;
+  popup?: boolean;
+  returnTo?: string;
   adminUserId: string;
   name: string;
   folderName: string;
@@ -20,6 +29,21 @@ interface OAuthStatePayload {
   interviewIds?: string[];
   redirectUri: string;
   exp: number;
+}
+
+export function sanitizeSafeAdminReturnTo(raw?: string | null): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  if (!trimmed.startsWith('/admin') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+export function inspectOAuthStatePopupFlag(signedCookieValue?: string): boolean {
+  const env = getServerEnv();
+  const state = verifySignedState(signedCookieValue, env.SESSION_TOKEN_PEPPER);
+  return Boolean(state?.popup);
 }
 
 function signState(payload: OAuthStatePayload, pepper: string): string {
@@ -53,6 +77,8 @@ export async function beginGoogleDriveOAuthUseCase(input: {
   requestOrigin: string;
   tenantId: string;
   scopedRedirect?: boolean;
+  popup?: boolean;
+  returnTo?: string;
   adminUserId: string;
   name?: string;
   folderName?: string;
@@ -70,8 +96,10 @@ export async function beginGoogleDriveOAuthUseCase(input: {
     );
   }
 
-  let resolvedName = input.name?.trim() || 'Google Drive Arsip';
-  let resolvedFolder = input.folderName?.trim() || 'open-question-backup';
+  let resolvedName = input.name?.trim() || QUESTION_AUDIO_CONFIG.GDRIVE_DEFAULT_CONNECTOR_NAME;
+  let resolvedFolder =
+    input.folderName?.trim() || QUESTION_AUDIO_CONFIG.GDRIVE_DEFAULT_CONNECTOR_FOLDER;
+  const safeReturnTo = sanitizeSafeAdminReturnTo(input.returnTo);
 
   if (input.reconnectDestinationId) {
     const existing = await listDecryptedDestinationsByIds(
@@ -94,6 +122,8 @@ export async function beginGoogleDriveOAuthUseCase(input: {
     nonce,
     tenantId: input.tenantId,
     ...(input.scopedRedirect ? { scopedRedirect: true } : {}),
+    ...(input.popup ? { popup: true } : {}),
+    ...(safeReturnTo ? { returnTo: safeReturnTo } : {}),
     adminUserId: input.adminUserId,
     name: resolvedName.slice(0, 80),
     folderName: resolvedFolder.slice(0, 80),
@@ -128,7 +158,19 @@ export async function completeGoogleDriveOAuthUseCase(input: {
   code: string;
   stateParam: string;
   signedCookieValue: string | undefined;
-}): Promise<Result<{ destinationName: string; tenantId: string; scopedRedirect: boolean }, AppError>> {
+}): Promise<
+  Result<
+    {
+      destinationName: string;
+      destination: MaskedDestination;
+      tenantId: string;
+      scopedRedirect: boolean;
+      popup: boolean;
+      returnTo?: string;
+    },
+    AppError
+  >
+> {
   const env = getServerEnv();
   if (!env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET) {
     return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Google OAuth belum dikonfigurasi.', 400));
@@ -212,7 +254,10 @@ export async function completeGoogleDriveOAuthUseCase(input: {
   if (!saved.ok) return saved;
   return ok({
     destinationName: saved.value.name,
+    destination: saved.value,
     tenantId: state.tenantId,
     scopedRedirect: Boolean(state.scopedRedirect),
+    popup: Boolean(state.popup),
+    returnTo: sanitizeSafeAdminReturnTo(state.returnTo),
   });
 }

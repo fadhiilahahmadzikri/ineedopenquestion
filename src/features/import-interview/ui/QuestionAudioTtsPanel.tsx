@@ -1,35 +1,53 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   CheckIcon,
   ChevronUpIcon,
   CopyIcon,
   ExternalLinkIcon,
+  UploadIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { cn } from '@/shared/lib/utils';
 import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
+import type { SelectableWebhookDestination } from './InterviewDestinationsSection';
+
+export interface QuestionAudioTtsDriveControls {
+  hasHealthyDrive: boolean;
+  isUploading: boolean;
+  isReconnect: boolean;
+  healthyDriveDestinations: readonly SelectableWebhookDestination[];
+  resolvedDriveId: string;
+  onSelectDriveId: (id: string) => void;
+  onTriggerFilePicker: () => void;
+  onDropAudioFile: (file: File) => void;
+  onOpenConsent: () => void;
+}
 
 interface QuestionAudioTtsPanelProps {
   panelId: string;
   questionId: string;
   questionPrompt: string;
+  driveControls?: QuestionAudioTtsDriveControls;
   onClose: () => void;
 }
 
 /**
  * Inline expandable Google Cloud Text-to-Speech demo iframe panel embedded cleanly within
- * QuestionAudioField without extra modal wrappers or popovers.
+ * QuestionAudioField with copy-text helper and direct Google Drive auto-upload dropzone.
  */
 export function QuestionAudioTtsPanel({
   panelId,
   questionId,
   questionPrompt,
+  driveControls,
   onClose,
 }: QuestionAudioTtsPanelProps) {
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const trimmedPrompt = questionPrompt.trim();
 
@@ -56,6 +74,22 @@ export function QuestionAudioTtsPanel({
       }, 2000);
     } catch {
       toast.error('Gagal menyalin teks ke clipboard.');
+    }
+  }
+
+  function handleDragOver(e: DragEvent<HTMLDivElement>) {
+    if (!driveControls || driveControls.isUploading) return;
+    e.preventDefault();
+    setDragOver(true);
+  }
+
+  function handleDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragOver(false);
+    if (!driveControls || driveControls.isUploading) return;
+    const dropped = e.dataTransfer?.files?.[0];
+    if (dropped) {
+      driveControls.onDropAudioFile(dropped);
     }
   }
 
@@ -111,10 +145,75 @@ export function QuestionAudioTtsPanel({
         />
       </div>
 
-      <p className="px-1.5 pt-1.5 pb-0.5 text-[11px] leading-relaxed text-muted-foreground">
-        Tempel teks di panel atas, unduh audio hasilnya, unggah ke R2 atau Google Drive, lalu tempel
-        URL HTTPS ke kolom audio di atas.
-      </p>
+      {driveControls ? (
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+          className={cn(
+            'mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition-colors',
+            dragOver
+              ? 'border-emerald-500/60 bg-emerald-500/10'
+              : 'border-border/60 bg-background/50',
+          )}
+        >
+          <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-muted-foreground">
+            {driveControls.hasHealthyDrive
+              ? `Unduh audio dari panel atas, lalu pilih atau seret file ke sini (maks 4 MB) untuk otomatis diunggah ke folder "${QUESTION_AUDIO_CONFIG.GDRIVE_AUDIO_FOLDER}" & diisi tautannya.`
+              : 'Hubungkan Google Drive agar audio hasil unduhan bisa langsung diunggah & diisi tautan publiknya.'}
+          </p>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            {driveControls.healthyDriveDestinations.length > 1 ? (
+              <select
+                aria-label="Pilih akun Google Drive tujuan"
+                value={driveControls.resolvedDriveId}
+                disabled={driveControls.isUploading}
+                onChange={(e) => driveControls.onSelectDriveId(e.target.value)}
+                className="h-8 max-w-44 truncate rounded-md border border-border/80 bg-input-surface px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-11"
+              >
+                {driveControls.healthyDriveDestinations.map((dest) => (
+                  <option key={dest.id} value={dest.id}>
+                    {dest.meta?.accountEmail || dest.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+
+            {driveControls.hasHealthyDrive ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={driveControls.isUploading}
+                onClick={driveControls.onTriggerFilePicker}
+                className="max-md:h-11 max-md:px-3"
+              >
+                <UploadIcon data-icon="inline-start" aria-hidden="true" />
+                <span>Unggah Audio ke Drive</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={driveControls.onOpenConsent}
+                className="max-md:h-11 max-md:px-3"
+              >
+                <span>
+                  {driveControls.isReconnect ? 'Hubungkan Ulang Google' : 'Hubungkan Google Drive'}
+                </span>
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="px-1.5 pt-1.5 pb-0.5 text-[11px] leading-relaxed text-muted-foreground">
+          Tempel teks di panel atas, unduh audio hasilnya, unggah ke Google Drive, lalu tempel URL
+          HTTPS ke kolom audio di atas.
+        </p>
+      )}
     </div>
   );
 }
+

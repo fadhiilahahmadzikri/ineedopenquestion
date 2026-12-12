@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildGoogleDriveDirectDownloadUrl,
+  buildGoogleDriveShareViewUrl,
   extractGoogleDriveFileId,
   inferAudioContentType,
   resolveBackendQuestionAudioSrc,
@@ -66,6 +67,12 @@ describe('question-audio helper', () => {
     ).toBe('audio/mp4');
     expect(inferAudioContentType('audio/mpeg', 'attachment; filename="intro.webm"')).toBe(
       'audio/mpeg',
+    );
+  });
+
+  it('builds canonical Google Drive viewer links safely', () => {
+    expect(buildGoogleDriveShareViewUrl(' 1AbCdEfGhIjKlMnOpQrStUvWxYz ')).toBe(
+      'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view',
     );
   });
 });

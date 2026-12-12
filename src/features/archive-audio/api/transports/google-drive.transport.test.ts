@@ -78,4 +78,124 @@ describe('GoogleDriveTransport', () => {
     const transport = new GoogleDriveTransport('expired-tok', 'folder-1', 'open-question-backup');
     await expect(transport.sendTestPing()).rejects.toThrow(/Hubungkan ulang Google/i);
   });
+
+  it('creates or reuses wawancara subfolder, uploads audio, opens public link, and emits stages', async () => {
+    const stages: string[] = [];
+    const fetchMock = vi
+      .fn()
+      // 1. OAuth access token exchange
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ access_token: 'tok-live', expires_in: 3600 }), {
+          status: 200,
+        }),
+      )
+      // 2. Verify configured root folder exists
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 'folder-1',
+            name: 'open-question-backup',
+            mimeType: 'application/vnd.google-apps.folder',
+            trashed: false,
+          }),
+          { status: 200 },
+        ),
+      )
+      // 3. List children for 'wawancara' subfolder -> empty
+      .mockResolvedValueOnce(new Response(JSON.stringify({ files: [] }), { status: 200 }))
+      // 4. Create 'wawancara' subfolder
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 'sub-wawancara', name: 'wawancara' }), { status: 200 }),
+      )
+      // 5. Upload audio multipart
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 'file-audio-1', name: 'p1.mp3' }), { status: 200 }),
+      )
+      // 6. Grant public anyone:reader permission
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'anyoneWithLink' }), { status: 200 }));
+
+    global.fetch = fetchMock as typeof fetch;
+
+    const transport = new GoogleDriveTransport('ref-tok', 'folder-1', 'open-question-backup');
+    const res = await transport.uploadFileAndSetPublicShare({
+      filename: 'p1.mp3',
+      contentType: 'audio/mpeg',
+      bytes: new Uint8Array([0x49, 0x44, 0x33]),
+      subfolderName: 'wawancara',
+      onProgress: (stage) => stages.push(stage),
+    });
+
+    expect(stages).toEqual([
+      'authenticating',
+      'ensuring_folder',
+      'uploading_file',
+      'creating_public_link',
+    ]);
+    expect(res).toEqual({
+      fileId: 'file-audio-1',
+      fileName: 'p1.mp3',
+      folderName: 'wawancara',
+      shareUrl: 'https://drive.google.com/file/d/file-audio-1/view',
+    });
+
+    const permCall = fetchMock.mock.calls[5];
+    expect(permCall?.[0]).toContain('/files/file-audio-1/permissions');
+    const permInit = permCall?.[1] as RequestInit;
+    expect(JSON.parse(String(permInit.body))).toEqual({
+      role: 'reader',
+      type: 'anyone',
+      allowFileDiscovery: false,
+    });
+  });
+
+  it('deletes the uploaded orphan file when setting anyone permission fails', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ access_token: 'tok-live', expires_in: 3600 }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 'folder-1',
+            name: 'open-question-backup',
+            mimeType: 'application/vnd.google-apps.folder',
+            trashed: false,
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ files: [{ id: 'sub-wawancara', name: 'wawancara' }] }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 'orphan-file-77', name: 'p1.mp3' }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: 'Sharing restricted by domain' } }), {
+          status: 403,
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    global.fetch = fetchMock as typeof fetch;
+
+    const transport = new GoogleDriveTransport('ref-tok', 'folder-1', 'open-question-backup');
+    await expect(
+      transport.uploadFileAndSetPublicShare({
+        filename: 'p1.mp3',
+        contentType: 'audio/mpeg',
+        bytes: new Uint8Array([0x49, 0x44, 0x33]),
+        subfolderName: 'wawancara',
+      }),
+    ).rejects.toThrow(/pembagian tautan publik/i);
+
+    const deleteCall = fetchMock.mock.calls[5];
+    expect(deleteCall?.[0]).toContain('/files/orphan-file-77');
+    expect((deleteCall?.[1] as RequestInit)?.method).toBe('DELETE');
+  });
 });

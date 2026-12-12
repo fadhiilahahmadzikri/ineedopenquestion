@@ -400,3 +400,33 @@ export async function listAllInterviewDestinationLinks(
     isActive: r.isActive,
   }));
 }
+
+export async function listDecryptedGoogleDriveDestinations(
+  tenantId?: string,
+  destinationId?: string,
+): Promise<DecryptedDestination[]> {
+  const db = getDb();
+  const conds = [
+    eq(archiveDestinations.platform, 'google_drive'),
+    eq(archiveDestinations.isEnabled, true),
+  ];
+  if (tenantId) {
+    conds.push(eq(archiveDestinations.tenantId, tenantId));
+  }
+  if (destinationId) {
+    conds.push(eq(archiveDestinations.id, destinationId));
+  }
+  const rows = await db
+    .select()
+    .from(archiveDestinations)
+    .where(and(...conds))
+    .orderBy(asc(archiveDestinations.createdAt));
+
+  return rows.map((row) => ({
+    id: row.id,
+    tenantId: row.tenantId,
+    name: row.name,
+    config: parseDestinationConfig(row),
+    isEnabled: row.isEnabled,
+  }));
+}

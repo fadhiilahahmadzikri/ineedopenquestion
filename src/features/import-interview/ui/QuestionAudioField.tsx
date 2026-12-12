@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   CaptionsIcon,
   EyeIcon,
@@ -8,8 +8,10 @@ import {
   SparklesIcon,
   SpeechIcon,
   SquareIcon,
+  UploadIcon,
   Volume2Icon,
 } from 'lucide-react';
+import { ALLOWED_AUDIO_BASE_MIMES, QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -17,10 +19,18 @@ import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
+import { useQuestionAudioDriveUpload } from '../model/use-question-audio-drive-upload';
 import { useQuestionAudioField } from '../model/use-question-audio-field';
+import type { SelectableWebhookDestination } from './InterviewDestinationsSection';
+import { QuestionAudioDriveStatusStrip } from './QuestionAudioDriveStatusStrip';
 import { QuestionAudioTtsPanel } from './QuestionAudioTtsPanel';
 import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
 import { QuestionSrtDialog } from './QuestionSrtDialog';
+
+const AUDIO_FILE_ACCEPT = [
+  ...ALLOWED_AUDIO_BASE_MIMES,
+  ...QUESTION_AUDIO_CONFIG.GDRIVE_ALLOWED_EXTENSIONS,
+].join(',');
 
 interface QuestionAudioFieldProps {
   interviewId?: string;
@@ -32,6 +42,7 @@ interface QuestionAudioFieldProps {
   srtValue?: string;
   cacheKeyValue?: string;
   enableTtsGenerator?: boolean;
+  googleDriveDestinations?: readonly SelectableWebhookDestination[];
   onChange: (nextValue: string) => void;
   onSrtGenerated?: (next: { srt: string; cacheKey?: string }) => void;
   onSrtChange?: (nextSrt: string) => void;
@@ -50,6 +61,7 @@ export function QuestionAudioField({
   srtValue = '',
   cacheKeyValue = '',
   enableTtsGenerator = true,
+  googleDriveDestinations,
   onChange,
   onSrtGenerated,
   onSrtChange,
@@ -58,6 +70,7 @@ export function QuestionAudioField({
   onBlur,
 }: QuestionAudioFieldProps) {
   const [ttsOpenForId, setTtsOpenForId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const ttsPanelId = `q-tts-panel-${questionId}`;
   const ttsOpen = enableTtsGenerator && ttsOpenForId === questionId;
 
@@ -73,6 +86,13 @@ export function QuestionAudioField({
     onSyncQuestionPrompt,
     error,
     onBlur,
+  });
+
+  const driveUpload = useQuestionAudioDriveUpload({
+    questionId,
+    interviewId,
+    explicitDestinations: googleDriveDestinations,
+    onUploadedShareUrl: audio.applyVerifiedShareUrl,
   });
 
   return (
@@ -109,6 +129,18 @@ export function QuestionAudioField({
           onBlur={audio.handleUrlBlur}
           className="min-w-[12rem] flex-1"
         />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={AUDIO_FILE_ACCEPT}
+          aria-label={`Pilih file audio Google Drive untuk ${questionId}`}
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void driveUpload.uploadFile(file);
+          }}
+        />
         {enableTtsGenerator ? (
           <ActionIconButton
             label={ttsOpen ? 'Tutup generator audio Google TTS' : 'Buat audio lewat Google TTS'}
@@ -121,6 +153,27 @@ export function QuestionAudioField({
             icon={<SpeechIcon className="size-4" aria-hidden="true" />}
           />
         ) : null}
+        <ActionIconButton
+          label={
+            driveUpload.hasHealthyDrive
+              ? 'Unggah file audio ke Google Drive'
+              : 'Hubungkan Google Drive untuk unggah audio'
+          }
+          variant={
+            driveUpload.isUploading || driveUpload.isConsentRequired ? 'secondary' : 'outline'
+          }
+          size="icon"
+          disabled={driveUpload.isUploading}
+          onClick={() => driveUpload.triggerUploadFlow(() => fileInputRef.current?.click())}
+          className="shrink-0"
+          icon={
+            driveUpload.isUploading ? (
+              <Spinner />
+            ) : (
+              <UploadIcon className="size-4" aria-hidden="true" />
+            )
+          }
+        />
         {audio.isAudioVerified ? (
           <>
             <ActionIconButton
@@ -203,11 +256,41 @@ export function QuestionAudioField({
         </p>
       ) : null}
 
+      {driveUpload.uploadedSummary && !driveUpload.isUploading && audio.activeStatus === null ? (
+        <p className="text-xs text-emerald-600 dark:text-emerald-400">
+          Tersimpan ke folder Google Drive &ldquo;{driveUpload.uploadedSummary.folderName}&rdquo;.
+        </p>
+      ) : null}
+
+      <QuestionAudioDriveStatusStrip
+        isUploading={driveUpload.isUploading}
+        isConsentRequired={driveUpload.isConsentRequired}
+        hasError={driveUpload.hasError}
+        isReconnect={Boolean(driveUpload.reconnectCandidate)}
+        statusMessage={driveUpload.statusMessage}
+        pendingFilename={driveUpload.pendingFilename}
+        fallbackConsentUrl={driveUpload.fallbackConsentUrl}
+        onOpenConsent={driveUpload.openGoogleDriveConsent}
+        onCancelUpload={driveUpload.cancelUpload}
+        onDismiss={driveUpload.dismissStatus}
+      />
+
       {ttsOpen ? (
         <QuestionAudioTtsPanel
           panelId={ttsPanelId}
           questionId={questionId}
           questionPrompt={questionPrompt}
+          driveControls={{
+            hasHealthyDrive: driveUpload.hasHealthyDrive,
+            isUploading: driveUpload.isUploading,
+            isReconnect: Boolean(driveUpload.reconnectCandidate),
+            healthyDriveDestinations: driveUpload.healthyDriveDestinations,
+            resolvedDriveId: driveUpload.resolvedDriveId,
+            onSelectDriveId: driveUpload.setSelectedDriveId,
+            onTriggerFilePicker: () => fileInputRef.current?.click(),
+            onDropAudioFile: (file) => void driveUpload.uploadFile(file),
+            onOpenConsent: driveUpload.openGoogleDriveConsent,
+          }}
           onClose={() => setTtsOpenForId(null)}
         />
       ) : null}

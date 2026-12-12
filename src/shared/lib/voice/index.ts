@@ -46,7 +46,13 @@ export {
   type AudioFrameCallback,
   type LevelSample,
 } from './level-meter';
-export { baseMime, extensionForMime, pickRecorderMime } from './mime';
+export {
+  baseMime,
+  canonicalizeAudioMime,
+  detectAudioMimeFromBytes,
+  extensionForMime,
+  pickRecorderMime,
+} from './mime';
 export {
   PcmLiveTranscriber,
   downsampleToInt16Pcm,
