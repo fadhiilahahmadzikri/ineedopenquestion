@@ -15,6 +15,7 @@ export default defineConfig([
     'next-env.d.ts',
     'src/shared/api/supabase/database.types.ts',
     'prd/**',
+    'public/vad/**',
     'myghost.tsx',
   ]),
   {

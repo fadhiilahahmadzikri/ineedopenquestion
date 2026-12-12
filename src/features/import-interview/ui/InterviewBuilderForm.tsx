@@ -21,7 +21,7 @@ import { useBuilderSearch } from '../model/use-builder-search';
 import { useSessionEditedQuestions } from '../model/use-session-edited-questions';
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { useBulkQuestionSrt } from '../model/use-bulk-question-srt';
-import { BuilderDestinationsProvider } from './BuilderDestinationsContext';
+import { BuilderSessionProviders } from './BuilderSessionProviders';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
 import { InterviewBuilderDialogs } from './InterviewBuilderDialogs';
 import { InterviewBuilderMobileDrawer } from './InterviewBuilderMobileDrawer';
@@ -277,7 +277,7 @@ export function InterviewBuilderForm({
   };
 
   return (
-    <BuilderDestinationsProvider destinations={availableDestinations}>
+    <BuilderSessionProviders destinations={availableDestinations}>
       <form
         id="interview-builder-form"
         onSubmit={submitVisual}
@@ -484,6 +484,6 @@ export function InterviewBuilderForm({
         search={builderSearch}
         hotkeyEnabled={!flowchartOpen && !jsonModalOpen && !discardDialogOpen && !pendingDefinition}
       />
-    </BuilderDestinationsProvider>
+    </BuilderSessionProviders>
   );
 }

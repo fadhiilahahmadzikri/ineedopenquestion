@@ -95,3 +95,12 @@ export {
   type CaptureStrategy,
   type VoicePlatform,
 } from './voice-capability-matrix';
+export {
+  QUESTION_AUDIO_CAPTURE_CONFIG,
+  QUESTION_AUDIO_EXPORT_FORMATS,
+  QUESTION_AUDIO_EXPORT_FORMAT_LIST,
+  type QuestionAudioCaptureSourceMode,
+  type QuestionAudioExportFormat,
+  type QuestionAudioExportFormatSpec,
+  type QuestionAudioVadEngineId,
+} from './question-audio-capture';

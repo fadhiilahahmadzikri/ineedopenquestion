@@ -1,7 +1,10 @@
 import type { NextConfig } from 'next';
 
 const securityHeaders = [
-  { key: 'Permissions-Policy', value: 'microphone=(self), camera=(self), geolocation=(), payment=()' },
+  {
+    key: 'Permissions-Policy',
+    value: 'microphone=(self), display-capture=(self), camera=(self), geolocation=(), payment=()',
+  },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -23,6 +26,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/sessions/*/transcribe': ['./node_modules/ffmpeg-static/**/*'],
     '/api/admin/media/question-audio/srt': ['./node_modules/ffmpeg-static/**/*'],
+    '/api/admin/media/question-audio/preprocess': ['./node_modules/ffmpeg-static/**/*'],
     '/api/cron/retention': ['./public/images/brand-icon.png', './public/images/email/**/*'],
     '/api/admin/interviews/**': ['./public/images/brand-icon.png', './public/images/email/**/*'],
   },

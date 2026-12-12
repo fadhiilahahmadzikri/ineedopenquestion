@@ -10,9 +10,15 @@ const { generateSrtSpy } = vi.hoisted(() => ({
   generateSrtSpy: vi.fn(),
 }));
 
-vi.mock('../api/interview.client', () => ({
-  generateQuestionAudioSrtClient: (...args: unknown[]) => generateSrtSpy(...args),
-}));
+vi.mock('../api/interview.client', async () => {
+  const actual = await vi.importActual<typeof import('../api/interview.client')>(
+    '../api/interview.client',
+  );
+  return {
+    ...actual,
+    generateQuestionAudioSrtClient: (...args: unknown[]) => generateSrtSpy(...args),
+  };
+});
 
 interface ProbeStubOptions {
   fetchOk?: boolean;

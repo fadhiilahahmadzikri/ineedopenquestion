@@ -23,18 +23,24 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock, refresh: refreshMock }),
 }));
 
-vi.mock('../api/interview.client', () => ({
-  publishInterviewClient: (...args: unknown[]) => publishMock(...(args as [])),
-  deleteInterviewClient: vi.fn(async () => {}),
-  generateQuestionAudioSrtClient: (...args: unknown[]) => bulkSrtMock(...(args as [])),
-  fetchInterviewDefinitionClient: vi.fn(async (id: string) => ({
-    interviewId: id,
-    slug: 'survei-uji',
-    title: 'Survei Uji',
-    definition: { schemaVersion: 1, slug: 'survei-uji' },
-  })),
-  updateInterviewStatusClient: vi.fn(async () => ({ id: 'id-1', status: 'archived' })),
-}));
+vi.mock('../api/interview.client', async () => {
+  const actual = await vi.importActual<typeof import('../api/interview.client')>(
+    '../api/interview.client',
+  );
+  return {
+    ...actual,
+    publishInterviewClient: (...args: unknown[]) => publishMock(...(args as [])),
+    deleteInterviewClient: vi.fn(async () => {}),
+    generateQuestionAudioSrtClient: (...args: unknown[]) => bulkSrtMock(...(args as [])),
+    fetchInterviewDefinitionClient: vi.fn(async (id: string) => ({
+      interviewId: id,
+      slug: 'survei-uji',
+      title: 'Survei Uji',
+      definition: { schemaVersion: 1, slug: 'survei-uji' },
+    })),
+    updateInterviewStatusClient: vi.fn(async () => ({ id: 'id-1', status: 'archived' })),
+  };
+});
 
 describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', () => {
   it('renders visual section tabs without outer Editor Visual tab, supports opening Impor & Patch JSON modal from tray, and confirms save via AlertDialog', async () => {

@@ -19,8 +19,9 @@ interface QuestionAudioDriveStatusStripProps {
 
 /**
  * Live background-tasking & OAuth consent strip for direct Google Drive question-audio uploads.
- * Intentionally pairs square `emerald-aurora` LED pixels with a right-edge ambient emerald shader
- * to distinguish Drive cloud sync cleanly from circular sky-blue browser audio playback.
+ * Releases the inner pill wrapper (`shelter="none"`) and pairs the round 37-LED `emerald-aurora`
+ * pixel contour (`matrixShape="round"`) with a right-edge ambient emerald shader to distinguish
+ * Drive cloud sync from sky-blue browser audio playback.
  */
 export function QuestionAudioDriveStatusStrip({
   isUploading,
@@ -39,7 +40,8 @@ export function QuestionAudioDriveStatusStrip({
     return (
       <div
         data-slot="question-drive-upload-progress"
-        className="relative mt-2 flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-xl border border-emerald-500/25 bg-[oklch(0.14_0.014_168)] px-2.5 py-2 text-zinc-100 shadow-xs"
+        data-shader-corner="right"
+        className="relative mt-2 flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-xl border border-emerald-500/25 bg-[oklch(0.14_0.014_168)] px-3 py-2 text-zinc-100 shadow-xs"
         style={{
           backgroundImage:
             'radial-gradient(68% 155% at 100% 50%, rgba(16, 185, 129, 0.24) 0%, rgba(52, 211, 153, 0.08) 46%, transparent 78%)',
@@ -48,10 +50,9 @@ export function QuestionAudioDriveStatusStrip({
         <div className="relative z-10 min-w-0 flex-1">
           <GranularProcessingIndicator
             variant="emerald-aurora"
-            matrixShape="square"
-            shelter="pill"
-            shaderCorner="right"
-            shaderIntensity={0.38}
+            matrixShape="round"
+            shelter="none"
+            surfaceTone="dark"
             size="sm"
             messages={activeLabel}
             ariaLabel={activeLabel}

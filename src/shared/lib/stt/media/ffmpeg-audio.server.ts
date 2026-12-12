@@ -1,12 +1,10 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import ffmpegPath from 'ffmpeg-static';
 import { GROQ_PIPELINE_CONFIG } from '@/shared/config';
+import { runFfmpegBinary, withTempFfmpegDir } from '@/shared/lib/voice/index.server';
 import type { ChunkPlan, Ms, SilenceInterval } from '../groq-types';
 
 export interface MasterFlacResult {
@@ -66,57 +64,6 @@ export function parseFfmpegAudioDiagnostics(stderr: string): {
   return { sourceDurationMs, encodedDurationMs, silences };
 }
 
-async function runFfmpegCommand(args: string[], signal?: AbortSignal): Promise<string> {
-  const binaryPath = ffmpegPath;
-  if (!binaryPath) {
-    throw new Error('ffmpeg-static binary path is unavailable.');
-  }
-
-  return new Promise<string>((resolve, reject) => {
-    const proc = spawn(binaryPath, args, { windowsHide: true });
-    const stderrChunks: Buffer[] = [];
-    let settled = false;
-
-    const cleanup = () => {
-      signal?.removeEventListener('abort', onAbort);
-    };
-
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      proc.kill('SIGTERM');
-      reject(new Error('ffmpeg processing aborted.'));
-    };
-
-    if (signal?.aborted) {
-      onAbort();
-      return;
-    }
-
-    signal?.addEventListener('abort', onAbort, { once: true });
-    proc.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
-
-    proc.on('error', (error) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(error);
-    });
-
-    proc.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      const stderr = Buffer.concat(stderrChunks).toString('utf8');
-      if (code === 0) {
-        resolve(stderr);
-      } else {
-        reject(new Error(`ffmpeg exited with code ${code}: ${stderr.slice(-400)}`));
-      }
-    });
-  });
-}
-
 async function hashFileSha256(filePath: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const hash = createHash('sha256');
@@ -130,12 +77,7 @@ async function hashFileSha256(filePath: string): Promise<string> {
 export async function withTempAudioWorkDir<T>(
   fn: (workDir: string) => Promise<T>,
 ): Promise<T> {
-  const workDir = await mkdtemp(path.join(os.tmpdir(), 'groq-stt-'));
-  try {
-    return await fn(workDir);
-  } finally {
-    await rm(workDir, { recursive: true, force: true }).catch(() => {});
-  }
+  return withTempFfmpegDir('groq-stt-', fn);
 }
 
 export async function normalizeToMasterFlac(
@@ -153,7 +95,7 @@ export async function normalizeToMasterFlac(
   const minSilenceSec = (GROQ_PIPELINE_CONFIG.SNAP_MIN_SILENCE_MS / 1000).toFixed(2);
   const filterGraph = `aresample=async=1:first_pts=0,silencedetect=noise=${GROQ_PIPELINE_CONFIG.SILENCE_NOISE_DB}:d=${minSilenceSec}`;
 
-  const stderr = await runFfmpegCommand(
+  const stderr = await runFfmpegBinary(
     [
       '-y',
       '-i',
@@ -171,7 +113,7 @@ export async function normalizeToMasterFlac(
       'flac',
       masterPath,
     ],
-    signal,
+    { signal },
   );
 
   const diag = parseFfmpegAudioDiagnostics(stderr);
@@ -215,9 +157,9 @@ export async function extractFlacChunkBuffer(
   const startSec = (Math.max(0, chunk.extStartMs) / 1000).toFixed(3);
   const durSec = (Math.max(50, chunk.extEndMs - chunk.extStartMs) / 1000).toFixed(3);
 
-  await runFfmpegCommand(
+  await runFfmpegBinary(
     ['-y', '-ss', startSec, '-t', durSec, '-i', masterPath, '-c:a', 'flac', chunkPath],
-    signal,
+    { signal },
   );
 
   return readFile(chunkPath);

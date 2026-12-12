@@ -14,6 +14,10 @@ import { cn } from '@/shared/lib/utils';
 import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
 import type { SelectableWebhookDestination } from './InterviewDestinationsSection';
+import {
+  QuestionAudioRecorderDock,
+  type QuestionAudioRecorderDockProps,
+} from './QuestionAudioRecorderDock';
 
 export interface QuestionAudioTtsDriveControls {
   hasHealthyDrive: boolean;
@@ -31,6 +35,7 @@ interface QuestionAudioTtsPanelProps {
   panelId: string;
   questionId: string;
   questionPrompt: string;
+  recorderDockProps?: QuestionAudioRecorderDockProps;
   driveControls?: QuestionAudioTtsDriveControls;
   onClose: () => void;
 }
@@ -43,6 +48,7 @@ export function QuestionAudioTtsPanel({
   panelId,
   questionId,
   questionPrompt,
+  recorderDockProps,
   driveControls,
   onClose,
 }: QuestionAudioTtsPanelProps) {
@@ -99,40 +105,43 @@ export function QuestionAudioTtsPanel({
       data-slot="question-tts-panel"
       className="mt-2.5 overflow-hidden rounded-xl border border-border/80 bg-surface-tray p-1.5 shadow-[var(--shadow-clerk-tray)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pb-1.5">
-        <span className="text-xs font-medium text-foreground">Google Cloud TTS</span>
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={!trimmedPrompt}
-            onClick={() => void handleCopyPrompt()}
-            className="max-md:h-11 max-md:px-3"
-          >
-            {copiedPrompt ? (
-              <CheckIcon data-icon="inline-start" aria-hidden="true" />
-            ) : (
-              <CopyIcon data-icon="inline-start" aria-hidden="true" />
-            )}
-            <span>{copiedPrompt ? 'Tersalin' : 'Salin Teks'}</span>
-          </Button>
-          <ActionIconLink
-            href={QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_URL}
-            external
-            variant="ghost"
-            size="icon-sm"
-            label="Buka di tab baru"
-            icon={<ExternalLinkIcon className="size-3.5" aria-hidden="true" />}
-          />
-          <ActionIconButton
-            variant="ghost"
-            size="icon-sm"
-            label="Tutup panel Google TTS"
-            onClick={onClose}
-            icon={<ChevronUpIcon className="size-4" aria-hidden="true" />}
-          />
+      <div className="flex flex-col gap-1.5 px-1.5 pb-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium text-foreground">Google Cloud TTS</span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={!trimmedPrompt}
+              onClick={() => void handleCopyPrompt()}
+              className="max-md:h-11 max-md:px-3"
+            >
+              {copiedPrompt ? (
+                <CheckIcon data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <CopyIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              <span>{copiedPrompt ? 'Tersalin' : 'Salin Teks'}</span>
+            </Button>
+            <ActionIconLink
+              href={QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_URL}
+              external
+              variant="ghost"
+              size="icon-sm"
+              label="Buka di tab baru"
+              icon={<ExternalLinkIcon className="size-3.5" aria-hidden="true" />}
+            />
+            <ActionIconButton
+              variant="ghost"
+              size="icon-sm"
+              label="Tutup panel Google TTS"
+              onClick={onClose}
+              icon={<ChevronUpIcon className="size-4" aria-hidden="true" />}
+            />
+          </div>
         </div>
+        {recorderDockProps ? <QuestionAudioRecorderDock {...recorderDockProps} embedded /> : null}
       </div>
 
       <div className="overflow-hidden rounded-lg border border-border/75 bg-white">

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { ApiHttpError, fetchJson, isProblemBody } from '@/shared/api';
-import { API_ROUTES } from '@/shared/config';
+import {
+  API_ROUTES,
+  QUESTION_AUDIO_EXPORT_FORMATS,
+  type QuestionAudioExportFormat,
+} from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 
 const publishResponseSchema = z.object({
@@ -208,6 +212,69 @@ export async function uploadQuestionAudioToGoogleDriveClient(
   }
 
   return finalResult;
+}
+
+export async function preprocessQuestionAudioClient(input: {
+  file: File;
+  questionId: string;
+  interviewId?: string;
+  format: QuestionAudioExportFormat;
+  disposition?: 'attachment' | 'inline';
+  normalizeLoudness?: boolean;
+  trimStartMs?: number;
+  trimEndMs?: number;
+  signal?: AbortSignal;
+}): Promise<{ blob: Blob; filename: string; mimeType: string; durationMs: number }> {
+  const formData = new FormData();
+  formData.append('file', input.file);
+  formData.append('questionId', input.questionId);
+  formData.append('format', input.format);
+  formData.append('disposition', input.disposition ?? 'inline');
+  formData.append('normalizeLoudness', String(input.normalizeLoudness ?? true));
+  if (input.interviewId) formData.append('interviewId', input.interviewId);
+  if (input.trimStartMs !== undefined) {
+    formData.append('trimStartMs', String(Math.round(input.trimStartMs)));
+  }
+  if (input.trimEndMs !== undefined) {
+    formData.append('trimEndMs', String(Math.round(input.trimEndMs)));
+  }
+
+  const response = await fetch(API_ROUTES.ADMIN_QUESTION_AUDIO_PREPROCESS, {
+    method: 'POST',
+    body: formData,
+    signal: input.signal,
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    if (isProblemBody(body)) {
+      throw new ApiHttpError(
+        body.error.code,
+        body.error.message,
+        response.status,
+        body.error.details,
+      );
+    }
+    throw new ApiHttpError(
+      ERROR_CODES.INTERNAL_ERROR,
+      `Gagal memproses format audio (${response.status}).`,
+      response.status,
+    );
+  }
+
+  const blob = await response.blob();
+  const formatSpec = QUESTION_AUDIO_EXPORT_FORMATS[input.format];
+  const headerDuration = Number(response.headers.get('X-Audio-Duration-Ms') ?? 0);
+  const filename =
+    response.headers.get('X-Audio-Filename') ||
+    `${input.questionId}-trimmed.${formatSpec.extension}`;
+
+  return {
+    blob,
+    filename,
+    mimeType: response.headers.get('Content-Type') || formatSpec.mimeType,
+    durationMs: Number.isFinite(headerDuration) ? headerDuration : 0,
+  };
 }
 
 export async function generateQuestionAudioSrtClient(input: {

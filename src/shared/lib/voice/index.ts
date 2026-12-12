@@ -16,7 +16,23 @@ export {
   type DecodedAudioAnalysis,
 } from './audio-buffer-analyzer';
 export { AudioElementSpectrum, attachAudioElementAnalyser } from './audio-element-spectrum';
+export {
+  createPcmAudioTrack,
+  createWebAudioBufferFromTrack,
+  excisePcmAudioRange,
+  mixChannelsToMono,
+  parseAudioBlobToPcm,
+  slicePcmAudioSegment,
+  type PcmAudioTrack,
+} from './audio-trim-engine';
 export { detectCapabilities, type VoiceCapabilities } from './capabilities';
+export {
+  getAudioCaptureEngine,
+  releaseCaptureStream,
+  type AudioCaptureSourceEngine,
+  type CaptureAcquireFailure,
+  type CaptureAcquireResult,
+} from './capture-engine';
 export {
   VoiceCaptureSession,
   type CaptureResult,
@@ -41,11 +57,29 @@ export { isSpeechEngineAvailable } from './engine-registry';
 export type { CaptureStrategy, DegradeReason } from './errors';
 export {
   SPECTRUM_BAR_COUNT,
+  LevelMeter,
   computeSpectrumEnergy,
   getAudioContextConstructor,
   type AudioFrameCallback,
   type LevelSample,
 } from './level-meter';
+export { AudioRecorderAdapter, type RecorderOutput } from './recorder';
+export {
+  SpectralEnergySpeechDetector,
+  SileroVadSpeechDetector,
+  computeSpeechBoundsFromFrameScores,
+  detectSpeechTrimBoundsWithVad,
+  resampleMonoPcm,
+  type ResolvedVadEngineId,
+  type SpeechBoundsDetectionResult,
+  type SpeechBoundsDetector,
+  type SpeechSegment,
+} from './vad-detector';
+export {
+  encodeInt16ChunksToWav,
+  encodePcmChannelsToWav,
+  writeWavHeader,
+} from './wav-encoder';
 export {
   baseMime,
   canonicalizeAudioMime,

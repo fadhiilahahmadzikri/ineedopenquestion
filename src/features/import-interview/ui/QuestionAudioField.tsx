@@ -5,6 +5,7 @@ import {
   CaptionsIcon,
   EyeIcon,
   InfoIcon,
+  MicIcon,
   SparklesIcon,
   SpeechIcon,
   SquareIcon,
@@ -21,8 +22,11 @@ import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { useQuestionAudioDriveUpload } from '../model/use-question-audio-drive-upload';
 import { useQuestionAudioField } from '../model/use-question-audio-field';
+import { useQuestionAudioRecorder } from '../model/use-question-audio-recorder';
 import type { SelectableWebhookDestination } from './InterviewDestinationsSection';
 import { QuestionAudioDriveStatusStrip } from './QuestionAudioDriveStatusStrip';
+import { QuestionAudioPreprocessWorkbench } from './QuestionAudioPreprocessWorkbench';
+import { QuestionAudioRecorderDock } from './QuestionAudioRecorderDock';
 import { QuestionAudioTtsPanel } from './QuestionAudioTtsPanel';
 import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
 import { QuestionSrtDialog } from './QuestionSrtDialog';
@@ -70,9 +74,12 @@ export function QuestionAudioField({
   onBlur,
 }: QuestionAudioFieldProps) {
   const [ttsOpenForId, setTtsOpenForId] = useState<string | null>(null);
+  const [recorderOpenForId, setRecorderOpenForId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const localTrimInputRef = useRef<HTMLInputElement | null>(null);
   const ttsPanelId = `q-tts-panel-${questionId}`;
   const ttsOpen = enableTtsGenerator && ttsOpenForId === questionId;
+  const standaloneRecorderOpen = !ttsOpen && recorderOpenForId === questionId;
 
   const audio = useQuestionAudioField({
     interviewId,
@@ -94,6 +101,29 @@ export function QuestionAudioField({
     explicitDestinations: googleDriveDestinations,
     onUploadedShareUrl: audio.applyVerifiedShareUrl,
   });
+
+  const recorder = useQuestionAudioRecorder({
+    questionId,
+    interviewId,
+    onSendFileToDrive: (file) => driveUpload.uploadFile(file),
+  });
+
+  const recorderDockProps = {
+    sourceMode: recorder.sourceMode,
+    stage: recorder.stage,
+    elapsedMs: recorder.elapsedMs,
+    levels: recorder.levels,
+    isSessionArmed: recorder.isSessionArmed,
+    isSourceSupported: recorder.isSourceSupported,
+    errorMessage: recorder.errorMessage,
+    onSelectSourceMode: recorder.setSourceMode,
+    onArmSource: () => void recorder.armCurrentSource(),
+    onStartRecording: () => void recorder.startRecording(),
+    onStopRecording: () => void recorder.stopRecordingAndProcess(),
+    onCancelRecording: recorder.cancelRecording,
+    onReleaseSessionPermission: recorder.releaseSessionPermission,
+    onPickLocalFileForTrim: () => localTrimInputRef.current?.click(),
+  };
 
   return (
     <Field data-invalid={Boolean(audio.displayedError)}>
@@ -140,6 +170,35 @@ export function QuestionAudioField({
             e.target.value = '';
             if (file) void driveUpload.uploadFile(file);
           }}
+        />
+        <input
+          ref={localTrimInputRef}
+          type="file"
+          accept={AUDIO_FILE_ACCEPT}
+          aria-label={`Pilih file audio lokal untuk dipotong pada ${questionId}`}
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void recorder.loadLocalFileForTrim(file);
+          }}
+        />
+        <ActionIconButton
+          label={
+            standaloneRecorderOpen
+              ? 'Tutup perekam audio sesi'
+              : recorder.isSessionArmed
+                ? 'Rekam suara (izin sesi siap)'
+                : 'Rekam suara atau audio tab'
+          }
+          variant={standaloneRecorderOpen || recorder.stage === 'recording' ? 'secondary' : 'outline'}
+          size="icon"
+          aria-expanded={standaloneRecorderOpen}
+          onClick={() =>
+            setRecorderOpenForId((prev) => (prev === questionId ? null : questionId))
+          }
+          className="shrink-0"
+          icon={<MicIcon className="size-4" aria-hidden="true" />}
         />
         {enableTtsGenerator ? (
           <ActionIconButton
@@ -262,6 +321,31 @@ export function QuestionAudioField({
         </p>
       ) : null}
 
+      {standaloneRecorderOpen ? <QuestionAudioRecorderDock {...recorderDockProps} /> : null}
+
+      {recorder.snapshot ? (
+        <QuestionAudioPreprocessWorkbench
+          snapshot={recorder.snapshot}
+          stage={recorder.stage}
+          vadEngine={recorder.vadEngine}
+          exportFormat={recorder.exportFormat}
+          normalizeLoudness={recorder.normalizeLoudness}
+          previewPlaying={recorder.previewPlaying}
+          previewProgressSec={recorder.previewProgressSec}
+          hasHealthyDrive={driveUpload.hasHealthyDrive}
+          onSelectExportFormat={recorder.setExportFormat}
+          onToggleNormalizeLoudness={recorder.setNormalizeLoudness}
+          onSetTrimBounds={recorder.setTrimBounds}
+          onRerunAutoCut={(engine) => void recorder.rerunAutoCut(engine)}
+          onCutMiddleRange={recorder.cutMiddleRange}
+          onResetOriginal={recorder.resetToOriginalTrack}
+          onTogglePreview={recorder.togglePreviewPlayback}
+          onDownload={(fmt) => void recorder.exportForDownload(fmt)}
+          onSendToDrive={() => void recorder.sendPreparedToDrive()}
+          onDismiss={recorder.dismissWorkbench}
+        />
+      ) : null}
+
       <QuestionAudioDriveStatusStrip
         isUploading={driveUpload.isUploading}
         isConsentRequired={driveUpload.isConsentRequired}
@@ -280,6 +364,7 @@ export function QuestionAudioField({
           panelId={ttsPanelId}
           questionId={questionId}
           questionPrompt={questionPrompt}
+          recorderDockProps={recorderDockProps}
           driveControls={{
             hasHealthyDrive: driveUpload.hasHealthyDrive,
             isUploading: driveUpload.isUploading,

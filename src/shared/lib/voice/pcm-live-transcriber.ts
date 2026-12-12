@@ -1,4 +1,5 @@
-import { AUDIO_VOICED_RMS_THRESHOLD, LIVE_STT_CONFIG, MIME_TYPES } from '@/shared/config';
+import { AUDIO_VOICED_RMS_THRESHOLD, LIVE_STT_CONFIG } from '@/shared/config';
+import { encodeInt16ChunksToWav } from './wav-encoder';
 
 export type LiveChunkTranscribeFn = (
   wavBlob: Blob,
@@ -54,45 +55,7 @@ export function encodePcm16kWav(
   chunks: readonly Int16Array[],
   sampleRate: number = LIVE_STT_CONFIG.SAMPLE_RATE,
 ): Blob {
-  let totalSamples = 0;
-  for (const chunk of chunks) {
-    totalSamples += chunk.length;
-  }
-
-  const bytesPerSample = LIVE_STT_CONFIG.BIT_DEPTH / 8;
-  const dataBytes = totalSamples * bytesPerSample;
-  const buffer = new ArrayBuffer(44 + dataBytes);
-  const view = new DataView(buffer);
-
-  const writeAscii = (offset: number, str: string) => {
-    for (let i = 0; i < str.length; i++) {
-      view.setUint8(offset + i, str.charCodeAt(i));
-    }
-  };
-
-  writeAscii(0, 'RIFF');
-  view.setUint32(4, 36 + dataBytes, true);
-  writeAscii(8, 'WAVE');
-  writeAscii(12, 'fmt ');
-  view.setUint32(16, 16, true); // PCM fmt chunk size
-  view.setUint16(20, 1, true); // Linear PCM
-  view.setUint16(22, LIVE_STT_CONFIG.CHANNELS, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * LIVE_STT_CONFIG.CHANNELS * bytesPerSample, true);
-  view.setUint16(32, LIVE_STT_CONFIG.CHANNELS * bytesPerSample, true);
-  view.setUint16(34, LIVE_STT_CONFIG.BIT_DEPTH, true);
-  writeAscii(36, 'data');
-  view.setUint32(40, dataBytes, true);
-
-  let byteOffset = 44;
-  for (const chunk of chunks) {
-    for (let i = 0; i < chunk.length; i++) {
-      view.setInt16(byteOffset, chunk[i] ?? 0, true);
-      byteOffset += 2;
-    }
-  }
-
-  return new Blob([buffer], { type: MIME_TYPES.AUDIO_WAV });
+  return encodeInt16ChunksToWav(chunks, sampleRate, LIVE_STT_CONFIG.CHANNELS);
 }
 
 function isAbortError(error: unknown): boolean {

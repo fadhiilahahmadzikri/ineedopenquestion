@@ -116,6 +116,7 @@ export const API_ROUTES = {
   ADMIN_QUESTION_AUDIO_PREVIEW: (url: string) =>
     `/api/admin/media/question-audio?url=${encodeURIComponent(url)}`,
   ADMIN_QUESTION_AUDIO_SRT: '/api/admin/media/question-audio/srt',
+  ADMIN_QUESTION_AUDIO_PREPROCESS: '/api/admin/media/question-audio/preprocess',
   ADMIN_QUESTION_AUDIO_UPLOAD_GDRIVE: '/api/admin/media/question-audio/upload-gdrive',
   ADMIN_GROQ_CACHE_EXPORT: (
     cacheKey: string,

@@ -144,7 +144,7 @@ describe('QuestionAudioField Google Drive upload & OAuth consent flow', () => {
     windowOpenSpy.mockRestore();
   });
 
-  it('renders right-ambient emerald square granular indicator during upload and auto-pastes share link', async () => {
+  it('renders unwrapped bare round emerald granular indicator with right ambient glow during upload and auto-pastes share link', async () => {
     const onChangeMock = vi.fn();
 
     let resolveUpload!: (val: {
@@ -198,8 +198,14 @@ describe('QuestionAudioField Google Drive upload & OAuth consent flow', () => {
       ).toBeTruthy();
     });
 
-    const cornerShader = container.querySelector('[data-slot="granular-corner-shader"]');
-    expect(cornerShader?.getAttribute('data-shader-corner')).toBe('right');
+    const progressStrip = container.querySelector('[data-slot="question-drive-upload-progress"]');
+    expect(progressStrip?.getAttribute('data-shader-corner')).toBe('right');
+    const shelter = container.querySelector('[data-slot="granular-shelter"]');
+    expect(shelter?.getAttribute('data-shelter')).toBe('none');
+    expect(container.querySelector('[data-slot="granular-corner-shader"]')).toBeNull();
+    const matrix = container.querySelector('[data-slot="granular-matrix"]');
+    expect(matrix?.getAttribute('data-shape')).toBe('round');
+    expect(matrix?.querySelectorAll('.opacity-0').length).toBe(12);
     expect(container.textContent).toContain("Menyiapkan folder 'wawancara' di Google Drive...");
 
     act(() => {
