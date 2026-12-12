@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm';
-import type { InterviewVisibility } from '@/shared/config';
+import { OPENING_GREETING_ID, type InterviewVisibility } from '@/shared/config';
 import {
   archiveBatches,
   archiveDestinations,
@@ -417,6 +417,32 @@ export async function saveQuestionAudioSrt(
     const parsed = interviewSchema.safeParse(existing.definition);
     if (!parsed.success) {
       return err(appError(ERROR_CODES.VALIDATION_ERROR, 'Definisi wawancara tidak valid.', 400));
+    }
+
+    if (questionId === OPENING_GREETING_ID) {
+      const opening = parsed.data.settings.opening;
+      if (!opening) {
+        return ok({ saved: false });
+      }
+      const nextDefinition: InterviewDefinition = {
+        ...parsed.data,
+        settings: {
+          ...parsed.data.settings,
+          opening: {
+            ...opening,
+            promptAudioSrt: srt,
+            ...(cacheKey ? { promptAudioCacheKey: cacheKey } : {}),
+          },
+        },
+      };
+      await tx
+        .update(interviews)
+        .set({
+          definition: nextDefinition as unknown as Record<string, unknown>,
+          updatedAt: new Date(),
+        })
+        .where(eq(interviews.id, existing.id));
+      return ok({ saved: true });
     }
 
     let matched = false;

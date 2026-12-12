@@ -320,6 +320,24 @@
     animation: oqSkeletonShimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     will-change: transform;
   }
+
+  .oq-search-jump-shimmer {
+    --skeleton-sheen: oklch(0.62 0.17 240 / 22%);
+    box-shadow:
+      inset 0 0 0 1.5px oklch(0.58 0.18 240 / 55%),
+      0 0 18px -4px oklch(0.62 0.17 240 / 28%);
+  }
+
+  .dark .oq-search-jump-shimmer {
+    --skeleton-sheen: oklch(0.76 0.14 235 / 18%);
+    box-shadow:
+      inset 0 0 0 1.5px oklch(0.74 0.15 235 / 62%),
+      0 0 20px -4px oklch(0.72 0.15 235 / 26%);
+  }
+
+  .oq-search-jump-shimmer::after {
+    z-index: 3;
+  }
 }
 
 @keyframes oqSkeletonShimmer {
@@ -558,4 +576,42 @@ tr.hold-distortion-target[data-hold-state='holding'] > td {
       calc(var(--hold-wave, 0) * 88% + 4%),
     transparent calc(var(--hold-wave, 0) * 94% + 8%)
   );
+}
+
+/* ── Session-edited ambient corner shader (amber-gold recognition cue) ──── */
+.oq-session-edited-shader {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      62% 130% at 98% 22%,
+      rgba(217, 119, 6, 0.2) 0%,
+      rgba(180, 83, 9, 0.1) 38%,
+      rgba(245, 158, 11, 0.03) 65%,
+      transparent 88%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 55%,
+      rgba(217, 119, 6, 0.08) 100%
+    );
+  box-shadow: inset -2px 0 0 0 rgba(217, 119, 6, 0.42);
+}
+
+.dark .oq-session-edited-shader {
+  background:
+    radial-gradient(
+      62% 135% at 98% 22%,
+      rgba(245, 158, 11, 0.24) 0%,
+      rgba(180, 118, 22, 0.13) 40%,
+      rgba(146, 64, 14, 0.05) 68%,
+      transparent 90%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 52%,
+      rgba(245, 158, 11, 0.1) 100%
+    );
+  box-shadow: inset -2px 0 0 0 rgba(245, 158, 11, 0.45);
 }

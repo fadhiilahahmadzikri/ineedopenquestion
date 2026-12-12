@@ -159,6 +159,7 @@ export interface HydratableSessionInput {
   interviewTitle: string;
   interviewSlug: string;
   respondentName: string | null;
+  respondentAge?: number | null;
   status: string;
   startedAt: Date | string;
   completedAt: Date | string | null;
@@ -192,6 +193,7 @@ export function hydrateExportSessions(
       interviewTitle: session.interviewTitle,
       interviewSlug: session.interviewSlug,
       respondentName: session.respondentName,
+      respondentAge: session.respondentAge ?? null,
       status: session.status,
       startedAt:
         session.startedAt instanceof Date ? session.startedAt.toISOString() : session.startedAt,

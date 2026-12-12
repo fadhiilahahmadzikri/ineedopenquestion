@@ -52,6 +52,7 @@ export function buildStructuredExportSql(
     '  interview_slug text NOT NULL,',
     '  interview_title text NOT NULL,',
     '  respondent_name text,',
+    '  respondent_age integer,',
     '  status text NOT NULL,',
     '  status_label text NOT NULL,',
     '  started_at timestamptz NOT NULL,',
@@ -86,10 +87,10 @@ export function buildStructuredExportSql(
   for (const s of sessions) {
     lines.push(
       'INSERT INTO archived_interview_sessions (',
-      '  id, interview_id, interview_slug, interview_title, respondent_name,',
+      '  id, interview_id, interview_slug, interview_title, respondent_name, respondent_age,',
       '  status, status_label, started_at, completed_at, selfie_file, selfie_captured_at',
       ') VALUES (',
-      `  ${sqlLiteral(s.sessionId)}::uuid, ${sqlLiteral(s.interviewId)}::uuid, ${sqlLiteral(s.interviewSlug)}, ${sqlLiteral(s.interviewTitle)}, ${sqlLiteral(s.respondentName)},`,
+      `  ${sqlLiteral(s.sessionId)}::uuid, ${sqlLiteral(s.interviewId)}::uuid, ${sqlLiteral(s.interviewSlug)}, ${sqlLiteral(s.interviewTitle)}, ${sqlLiteral(s.respondentName)}, ${sqlLiteral(s.respondentAge ?? null)},`,
       `  ${sqlLiteral(s.status)}, ${sqlLiteral(formatSessionStatusLabel(s.status))}, ${sqlTimestamp(s.startedAt)}, ${sqlTimestamp(s.completedAt)}, ${sqlLiteral(s.selfieFile ?? null)}, ${sqlTimestamp(s.selfieCapturedAt ?? null)}`,
       ') ON CONFLICT (id) DO NOTHING;',
     );

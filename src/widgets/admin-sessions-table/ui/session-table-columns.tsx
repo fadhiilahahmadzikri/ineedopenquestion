@@ -27,6 +27,7 @@ export interface AdminSessionRowItem {
   interviewSlug?: string;
   status: string;
   respondentName: string | null;
+  respondentAge?: number | null;
   firstAnswerPreview: string | null;
   activeAnswerCount: number;
   startedAt: Date | string;
@@ -130,18 +131,28 @@ export function buildSessionTableColumns({
                 <RetroGhostMiniAvatar className="size-8" />
               </SkeuomorphicShelter>
               <div data-hold-impact="content" className="min-w-0 flex-1 space-y-0.5">
-                {selectionMode ? (
-                  <span className="block truncate text-sm font-medium text-foreground">
-                    {primaryLabel}
-                  </span>
-                ) : (
-                  <Link
-                    href={PAGE_ROUTES.ADMIN_SESSION(s.id)}
-                    className="block truncate text-sm font-medium text-foreground hover:underline"
-                  >
-                    {primaryLabel}
-                  </Link>
-                )}
+                <div className="flex min-w-0 items-center gap-1.5">
+                  {selectionMode ? (
+                    <span className="block truncate text-sm font-medium text-foreground">
+                      {primaryLabel}
+                    </span>
+                  ) : (
+                    <Link
+                      href={PAGE_ROUTES.ADMIN_SESSION(s.id)}
+                      className="block truncate text-sm font-medium text-foreground hover:underline"
+                    >
+                      {primaryLabel}
+                    </Link>
+                  )}
+                  {typeof s.respondentAge === 'number' ? (
+                    <Badge
+                      variant="secondary"
+                      className="h-5 shrink-0 px-1.5 text-[11px] font-medium tabular-nums"
+                    >
+                      {s.respondentAge} thn
+                    </Badge>
+                  ) : null}
+                </div>
                 {secondarySnippet ? (
                   <p className="truncate text-xs text-muted-foreground">{secondarySnippet}</p>
                 ) : null}

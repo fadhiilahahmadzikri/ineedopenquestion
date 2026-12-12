@@ -5,12 +5,13 @@ import {
   extractGoogleDriveFileId,
   inferAudioContentType,
   resolveBackendQuestionAudioSrc,
+  resolveInterviewMediaNode,
   validateQuestionAudioUrl,
   type InterviewDefinition,
 } from '@/entities/interview';
 import { saveQuestionAudioSrt } from '@/entities/interview/server';
 import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
-import { GROQ_PIPELINE_CONFIG, QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { GROQ_PIPELINE_CONFIG, OPENING_GREETING_ID, QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { getDb, groqTranscriptionCache } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { fetchExternalAudioBuffer, proxyRangeAudioStream } from '@/shared/lib/http';
@@ -32,6 +33,16 @@ export function resolveQuestionAudioMap(
   definition: InterviewDefinition,
 ): Record<string, string> {
   const map: Record<string, string> = {};
+  if (definition.settings.opening?.enabled && definition.settings.opening.promptAudioUrl) {
+    const openingSrc = resolveBackendQuestionAudioSrc(
+      slug,
+      OPENING_GREETING_ID,
+      definition.settings.opening.promptAudioUrl,
+    );
+    if (openingSrc) {
+      map[OPENING_GREETING_ID] = openingSrc;
+    }
+  }
   for (const q of definition.questions) {
     if (!q.promptAudioUrl) continue;
     const src = resolveBackendQuestionAudioSrc(slug, q.id, q.promptAudioUrl);
@@ -85,12 +96,12 @@ export async function streamPublicQuestionAudioUseCase(
 
   const definition = access.interview.definition;
 
-  const question = definition.questions.find((q) => q.id === questionId);
-  if (!question || !question.promptAudioUrl) {
+  const mediaNode = resolveInterviewMediaNode(definition, questionId);
+  if (!mediaNode || !mediaNode.promptAudioUrl) {
     return err(appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Question audio not configured.', 404));
   }
 
-  const driveId = extractGoogleDriveFileId(question.promptAudioUrl);
+  const driveId = extractGoogleDriveFileId(mediaNode.promptAudioUrl);
   if (!driveId) {
     return err(
       appError(ERROR_CODES.AUDIO_NOT_FOUND, 'Question audio is not a Google Drive file.', 404),
@@ -187,9 +198,19 @@ export async function generateQuestionAudioSrtUseCase(
 export async function resolveQuestionAudioWordsMap(
   definition: InterviewDefinition,
 ): Promise<Record<string, TimedSrtWord[]>> {
-  const questionCacheKeys = definition.questions
-    .filter((q) => Boolean(q.promptAudioCacheKey))
-    .map((q) => ({ questionId: q.id, cacheKey: q.promptAudioCacheKey! }));
+  const questionCacheKeys = [
+    ...(definition.settings.opening?.enabled && definition.settings.opening.promptAudioCacheKey
+      ? [
+          {
+            questionId: OPENING_GREETING_ID,
+            cacheKey: definition.settings.opening.promptAudioCacheKey,
+          },
+        ]
+      : []),
+    ...definition.questions
+      .filter((q) => Boolean(q.promptAudioCacheKey))
+      .map((q) => ({ questionId: q.id, cacheKey: q.promptAudioCacheKey! })),
+  ];
 
   if (questionCacheKeys.length === 0) return {};
 

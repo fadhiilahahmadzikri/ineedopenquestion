@@ -9,6 +9,7 @@ const SAMPLE_SQL_SESSIONS: ExportSessionRecord[] = [
     interviewTitle: "Klinik's Feedback",
     interviewSlug: 'klinik-feedback',
     respondentName: "O'Connor",
+    respondentAge: 31,
     status: 'completed',
     startedAt: '2026-12-07T09:44:48.438Z',
     completedAt: '2026-12-07T09:50:12.000Z',
@@ -55,6 +56,8 @@ describe('buildStructuredExportSql', () => {
     expect(sqlText).toContain('CREATE TABLE IF NOT EXISTS archived_interview_sessions');
     expect(sqlText).toContain('CREATE TABLE IF NOT EXISTS archived_interview_answers');
     expect(sqlText).toContain("'O''Connor'");
+    expect(sqlText).toContain('respondent_age integer');
+    expect(sqlText).toContain(', 31,');
     expect(sqlText).toContain("'Sangat baik; tidak ada ''DROP TABLE answers;--'");
     expect(sqlText).toContain(
       "'selfies/klinik-feedback/8d4fbd76-741b-4bb7-a2eb-08c22b920c52.webp'",

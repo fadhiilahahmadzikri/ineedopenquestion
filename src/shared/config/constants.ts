@@ -214,6 +214,7 @@ export const PUBLIC_SOUND_ASSETS = {
 export const QUESTION_AUDIO_CONFIG = {
   MAX_BYTES: 4 * 1024 * 1024, // 4 MiB Vercel streaming ceiling
   FETCH_TIMEOUT_MS: 15_000,
+  VERIFY_DEBOUNCE_MS: 450,
   CACHE_CONTROL: 'public, s-maxage=3600, stale-while-revalidate=86400',
   GOOGLE_DRIVE_HOSTS: ['drive.google.com', 'docs.google.com', 'drive.usercontent.google.com'] as const,
 } as const;
@@ -335,6 +336,8 @@ export const RECORDING_PROGRESS_CONFIG = {
 export const FLOWCHART_SIMULATION_CONFIG = {
   SILENT_STEP_HOLD_MS: 2200,
   END_SCREEN_HOLD_MS: 1800,
+  MIN_RESUME_HOLD_MS: 180,
+  POSITION_DIFF_THRESHOLD_PX: 2,
   VIEWPORT_PAN_MS: 380,
   DEFAULT_NODE_COLOR: '#38bdf8',
   MAX_HISTORY_STEPS: 50,
@@ -446,3 +449,15 @@ export const EMAIL_THEME_TOKENS = {
 } as const;
 
 export const PREVIOUSLY_ANSWERED_CAPTURE_REASON = 'answered_previously' as const;
+
+export const RESPONDENT_AGE_LIMITS = {
+  MIN: 1,
+  MAX: 120,
+} as const;
+
+export const OPENING_GREETING_ID = '__opening__' as const;
+
+export const BUILDER_SEARCH_CONFIG = {
+  JUMP_HIGHLIGHT_DURATION_MS: 2600,
+  MAX_SCROLL_ATTEMPTS: 14,
+} as const;

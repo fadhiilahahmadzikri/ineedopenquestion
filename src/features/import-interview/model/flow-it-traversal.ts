@@ -1,5 +1,45 @@
-import { advanceDisabledQuestion, type Question } from '@/entities/interview';
-import { builderDraftToDefinition, END_NODE_ID, type InterviewBuilderDraft } from './builder';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { advanceDisabledQuestion, type Question, validateQuestionAudioUrl } from '@/entities/interview';
+import { API_ROUTES, FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
+import {
+  builderDraftToDefinition,
+  END_NODE_ID,
+  type BuilderQuestion,
+  type InterviewBuilderDraft,
+} from './builder';
+
+export type FlowItPhase =
+  | 'idle'
+  | 'loading_audio'
+  | 'playing_audio'
+  | 'holding'
+  | 'awaiting_branch'
+  | 'paused'
+  | 'completed';
+export type FlowItActivePhase = Exclude<FlowItPhase, 'idle' | 'paused'>;
+export type BranchFlickerPolarity = 'positive' | 'negative' | null;
+
+export interface FlowItState {
+  phase: FlowItPhase;
+  pausedFromPhase: FlowItActivePhase | null;
+  currentNodeId: string | null;
+  visitedNodeIds: ReadonlySet<string>;
+  visitedEdgeKeys: ReadonlySet<string>;
+  pendingBinaryNodeId: string | null;
+  branchFlickerPolarity: BranchFlickerPolarity;
+  audioError: string | null;
+}
+
+export const INITIAL_FLOW_IT_STATE: FlowItState = {
+  phase: 'idle',
+  pausedFromPhase: null,
+  currentNodeId: null,
+  visitedNodeIds: new Set<string>(),
+  visitedEdgeKeys: new Set<string>(),
+  pendingBinaryNodeId: null,
+  branchFlickerPolarity: null,
+  audioError: null,
+};
 
 export function makeFlowEdgeKey(
   sourceId: string,
@@ -7,6 +47,13 @@ export function makeFlowEdgeKey(
   targetId: string,
 ): string {
   return `${sourceId}->${sourceHandle}->${targetId}`;
+}
+
+export function resolveExpectedQuestionAudioSrc(question: BuilderQuestion): string | null {
+  const trimmed = question.promptAudioUrl.trim();
+  if (!trimmed) return null;
+  const valid = validateQuestionAudioUrl(trimmed);
+  return valid.ok ? API_ROUTES.ADMIN_QUESTION_AUDIO_PREVIEW(valid.value) : null;
 }
 
 /**
@@ -49,4 +96,45 @@ export function resolveNextFlowItTarget(
   }
 
   return { resolvedId: cursor, skippedEdgeKeys, skippedNodeIds };
+}
+
+export function scheduleFlowItBranchFlicker(params: {
+  token: number;
+  runTokenRef: RefObject<number>;
+  flickerTimersRef: RefObject<number[]>;
+  setState: Dispatch<SetStateAction<FlowItState>>;
+}) {
+  const { token, runTokenRef, flickerTimersRef, setState } = params;
+  if (typeof window === 'undefined') return;
+  const totalAlternations = FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_CYCLES * 2;
+  for (let step = 1; step < totalAlternations; step += 1) {
+    const polarity: BranchFlickerPolarity = step % 2 === 0 ? 'positive' : 'negative';
+    const tid = window.setTimeout(() => {
+      if (runTokenRef.current !== token) return;
+      setState((prev) =>
+        prev.phase === 'awaiting_branch' ? { ...prev, branchFlickerPolarity: polarity } : prev,
+      );
+    }, step * FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
+    flickerTimersRef.current.push(tid);
+  }
+  const settleTid = window.setTimeout(() => {
+    if (runTokenRef.current !== token) return;
+    setState((prev) =>
+      prev.phase === 'awaiting_branch' ? { ...prev, branchFlickerPolarity: null } : prev,
+    );
+  }, totalAlternations * FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
+  flickerTimersRef.current.push(settleTid);
+}
+
+export function withVisitedFlowItEntries(
+  prev: FlowItState,
+  addedNodeIds: readonly string[],
+  addedEdgeKeys: readonly string[],
+  overrides: Partial<FlowItState>,
+): FlowItState {
+  const visitedNodeIds = new Set(prev.visitedNodeIds);
+  addedNodeIds.forEach((id) => visitedNodeIds.add(id));
+  const visitedEdgeKeys = new Set(prev.visitedEdgeKeys);
+  addedEdgeKeys.forEach((key) => visitedEdgeKeys.add(key));
+  return { ...prev, ...overrides, visitedNodeIds, visitedEdgeKeys };
 }

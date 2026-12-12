@@ -24,6 +24,7 @@ export interface AdminSessionListItemDto {
   status: string;
   locale: string;
   respondentName: string | null;
+  respondentAge?: number | null;
   firstAnswerPreview: string | null;
   startedAt: string;
   lastSeenAt: string;

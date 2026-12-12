@@ -60,6 +60,7 @@ interface ParsedStructuredJson {
     interviewTitle: string;
     interviewSlug: string;
     respondentName: string | null;
+    respondentAge?: number | null;
     status: string;
     startedAt: string;
     completedAt: string | null;
@@ -235,6 +236,7 @@ export async function mergeArchiveZips(
                 interviewTitle: s.interviewTitle,
                 interviewSlug: s.interviewSlug,
                 respondentName: s.respondentName,
+                respondentAge: typeof s.respondentAge === 'number' ? s.respondentAge : null,
                 status: s.status,
                 startedAt: s.startedAt,
                 completedAt: s.completedAt,
@@ -245,6 +247,9 @@ export async function mergeArchiveZips(
             } else {
               sessionsById.set(s.sessionId, {
                 ...existing,
+                respondentAge:
+                  existing.respondentAge ??
+                  (typeof s.respondentAge === 'number' ? s.respondentAge : null),
                 completedAt: existing.completedAt ?? s.completedAt,
                 selfieFile: existing.selfieFile ?? s.selfieFile ?? null,
                 selfieCapturedAt: existing.selfieCapturedAt ?? s.selfieCapturedAt ?? null,

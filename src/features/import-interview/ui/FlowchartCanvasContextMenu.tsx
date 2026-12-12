@@ -10,6 +10,7 @@ import {
   Maximize2Icon,
   Minimize2Icon,
   PaletteIcon,
+  PauseIcon,
   PencilIcon,
   PlayIcon,
   PlusIcon,
@@ -33,6 +34,7 @@ interface FlowchartCanvasContextMenuProps {
   swapMenu: SwapMenuState | null;
   contextMenu: FlowchartCanvasContextMenuState | null;
   isFlowPlaying: boolean;
+  isFlowPaused?: boolean;
   nodeViewMode?: FlowchartNodeViewMode;
   canvasChromeMode?: FlowchartCanvasChromeMode;
   minimapOpen?: boolean;
@@ -52,6 +54,7 @@ interface FlowchartCanvasContextMenuProps {
   onSwapSelectedNodes?: (firstId: string, secondId: string) => void;
   onDeleteSelectedNodes?: () => void;
   onToggleFlowIt: () => void;
+  onStopFlowIt?: () => void;
   onSpawnNodeAtPoint?: (centerPoint: { x: number; y: number }) => void;
   onToggleSimpleView?: () => void;
   onToggleCleanView?: () => void;
@@ -68,6 +71,7 @@ export function FlowchartCanvasContextMenu({
   swapMenu,
   contextMenu,
   isFlowPlaying,
+  isFlowPaused = false,
   nodeViewMode = 'standard',
   canvasChromeMode = 'full',
   minimapOpen = true,
@@ -83,6 +87,7 @@ export function FlowchartCanvasContextMenu({
   onSwapSelectedNodes,
   onDeleteSelectedNodes,
   onToggleFlowIt,
+  onStopFlowIt,
   onSpawnNodeAtPoint,
   onToggleSimpleView,
   onToggleCleanView,
@@ -317,17 +322,34 @@ export function FlowchartCanvasContextMenu({
           autoFocus
           icon={
             isFlowPlaying ? (
-              <SquareIcon className="size-3.5 fill-current text-rose-500" aria-hidden="true" />
+              <PauseIcon className="size-3.5 fill-current text-amber-500" aria-hidden="true" />
             ) : (
               <PlayIcon className="size-3.5 fill-current text-sky-500" aria-hidden="true" />
             )
           }
-          label={isFlowPlaying ? 'Hentikan Flow It' : 'Putar Simulasi Alur (Flow It)'}
+          label={
+            isFlowPlaying
+              ? 'Jeda Simulasi Alur'
+              : isFlowPaused
+                ? 'Lanjutkan Simulasi Alur'
+                : 'Putar Simulasi Alur (Flow It)'
+          }
           onSelect={() => {
             onToggleFlowIt();
             onDismissContext();
           }}
         />
+        {(isFlowPlaying || isFlowPaused) && onStopFlowIt ? (
+          <FloatingContextMenuItem
+            tone="destructive"
+            icon={<SquareIcon className="size-3.5 fill-current" aria-hidden="true" />}
+            label="Hentikan & Ulang dari Awal"
+            onSelect={() => {
+              onStopFlowIt();
+              onDismissContext();
+            }}
+          />
+        ) : null}
         {contextMenu.hasOutgoing ? (
           <FloatingContextMenuItem
             tone="destructive"

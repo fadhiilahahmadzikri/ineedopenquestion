@@ -62,6 +62,7 @@ export function buildExportWorkbookSheets(
       'No.',
       'Wawancara',
       'Narasumber',
+      'Umur (Tahun)',
       'Status Sesi',
       'Pertanyaan',
       'Jawaban (Transkrip)',
@@ -78,6 +79,7 @@ export function buildExportWorkbookSheets(
     headerRow([
       'Wawancara',
       'Narasumber',
+      'Umur (Tahun)',
       'Status Sesi',
       'Jumlah Jawaban',
       'Waktu Mulai',
@@ -91,10 +93,15 @@ export function buildExportWorkbookSheets(
   sessions.forEach((session, sIdx) => {
     const statusLabel = formatSessionStatusLabel(session.status);
     const respondentLabel = session.respondentName?.trim() || 'Anonim';
+    const ageCell = (rowIndex: number) =>
+      session.respondentAge !== null && session.respondentAge !== undefined
+        ? dataCell(session.respondentAge, { rowIndex, align: 'right', type: Number })
+        : dataCell('-', { rowIndex, align: 'center' });
 
     summaryRows.push([
       dataCell(session.interviewTitle, { rowIndex: sIdx }),
       dataCell(respondentLabel, { rowIndex: sIdx }),
+      ageCell(sIdx),
       dataCell(statusLabel, { rowIndex: sIdx }),
       dataCell(session.answers.length, { rowIndex: sIdx, align: 'right', type: Number }),
       dataCell(formatLocalTimestamp(session.startedAt), { rowIndex: sIdx }),
@@ -117,6 +124,7 @@ export function buildExportWorkbookSheets(
         dataCell(ans.questionNumber, { rowIndex: idx, align: 'center', type: Number }),
         dataCell(session.interviewTitle, { rowIndex: idx }),
         dataCell(respondentLabel, { rowIndex: idx }),
+        ageCell(idx),
         dataCell(statusLabel, { rowIndex: idx }),
         dataCell(ans.questionPrompt, { rowIndex: idx }),
         dataCell(ans.transcript?.trim() || '-', { rowIndex: idx }),
@@ -137,6 +145,7 @@ export function buildExportWorkbookSheets(
       { width: 7 },
       { width: 26 },
       { width: 22 },
+      { width: 13 },
       { width: 16 },
       { width: 40 },
       { width: 46 },
@@ -156,6 +165,7 @@ export function buildExportWorkbookSheets(
     columns: [
       { width: 28 },
       { width: 24 },
+      { width: 13 },
       { width: 18 },
       { width: 16 },
       { width: 22 },
@@ -185,6 +195,7 @@ export function buildStructuredExportJson(
       interviewTitle: session.interviewTitle,
       interviewSlug: session.interviewSlug,
       respondentName: session.respondentName,
+      respondentAge: session.respondentAge ?? null,
       status: session.status,
       statusLabel: formatSessionStatusLabel(session.status),
       startedAt: session.startedAt,

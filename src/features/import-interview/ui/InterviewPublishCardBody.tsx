@@ -5,11 +5,17 @@ import { SaveIcon, Undo2Icon, XIcon } from 'lucide-react';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Spinner } from '@/shared/ui/spinner';
+import type {
+  BuilderDiffJumpTarget,
+  BuilderUnsavedChangesReport,
+} from '../model/builder-unsaved-diff';
+import { BuilderUnsavedChangesAccordion } from './BuilderUnsavedChangesAccordion';
 
 export interface InterviewPublishCardBodyProps {
   isEditingExisting: boolean;
   submitting: boolean;
   unsavedChangesCount: number;
+  unsavedChangesReport?: BuilderUnsavedChangesReport;
   questionCount: number;
   activeQuestionCount: number;
   questionsWithAudioCount: number;
@@ -20,6 +26,7 @@ export interface InterviewPublishCardBodyProps {
   selectedInactiveCount?: number;
   actionsSlot?: ReactNode;
   onDiscardChanges?: () => void;
+  onJumpToDiffTarget?: (target: BuilderDiffJumpTarget) => void;
   onBulkSetDisabled?: (disabled: boolean) => void;
   onClearSelection?: () => void;
 }
@@ -32,6 +39,7 @@ export function InterviewPublishCardBody({
   isEditingExisting,
   submitting,
   unsavedChangesCount,
+  unsavedChangesReport,
   questionCount,
   activeQuestionCount,
   questionsWithAudioCount,
@@ -42,6 +50,7 @@ export function InterviewPublishCardBody({
   selectedInactiveCount = 0,
   actionsSlot,
   onDiscardChanges,
+  onJumpToDiffTarget,
   onBulkSetDisabled,
   onClearSelection,
 }: InterviewPublishCardBodyProps) {
@@ -120,6 +129,13 @@ export function InterviewPublishCardBody({
             <Undo2Icon data-icon="inline-start" aria-hidden="true" />
             Batalkan perubahan ({unsavedChangesCount})
           </Button>
+        ) : null}
+
+        {unsavedChangesReport && onJumpToDiffTarget ? (
+          <BuilderUnsavedChangesAccordion
+            report={unsavedChangesReport}
+            onJumpToTarget={onJumpToDiffTarget}
+          />
         ) : null}
       </div>
 

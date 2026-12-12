@@ -518,4 +518,155 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
       expect(within(q1Card).getByText('1')).toBeInTheDocument();
     });
   }, 30_000);
+
+  it('skips close AlertDialog when 0 changes exist, shows agnostic save/discard prompt when dirty, and highlights session-edited nodes', async () => {
+    const user = userEvent.setup();
+    const initialDraft = createEmptyBuilderDraft();
+    initialDraft.title = 'Close Guard & Shader Test';
+    initialDraft.startId = 'p1';
+    initialDraft.questions = [
+      {
+        id: 'p1',
+        type: 'open',
+        prompt: 'Pertanyaan Satu',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'p2',
+      },
+      {
+        id: 'p2',
+        type: 'open',
+        prompt: 'Pertanyaan Dua',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: END_NODE_ID,
+      },
+    ];
+
+    const onOpenChange = vi.fn();
+    const onApplyDraft = vi.fn();
+
+    // Case 1: Closing with zero changes skips confirmation AlertDialog completely
+    const cleanRender = render(
+      <InterviewFlowchartDialog
+        open
+        onOpenChange={onOpenChange}
+        interviewId="int_clean_close_test"
+        draft={initialDraft}
+        sessionBaselineQuestions={initialDraft.questions}
+        onApplyDraft={onApplyDraft}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Tutup mode flowchart' }));
+    expect(screen.queryByRole('heading', { name: 'Simpan perubahan?' })).not.toBeInTheDocument();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    cleanRender.unmount();
+
+    // Case 2: Session baseline differs on p2 -> shader appears on p2 only; new edit triggers agnostic AlertDialog with Save & Discard
+    const dirtyBaselineQuestions = initialDraft.questions.map((q) =>
+      q.id === 'p2' ? { ...q, prompt: 'Prompt Sebelum Sesi' } : q,
+    );
+    const onDirtyOpenChange = vi.fn();
+    const onDirtyApplyDraft = vi.fn();
+
+    const { baseElement } = render(
+      <InterviewFlowchartDialog
+        open
+        onOpenChange={onDirtyOpenChange}
+        interviewId="int_dirty_close_test"
+        draft={initialDraft}
+        sessionBaselineQuestions={dirtyBaselineQuestions}
+        onApplyDraft={onDirtyApplyDraft}
+      />,
+    );
+
+    const p1Card = baseElement.querySelector('[data-testid="flowchart-node-p1"]') as HTMLElement;
+    const p2Card = baseElement.querySelector('[data-testid="flowchart-node-p2"]') as HTMLElement;
+    expect(p1Card).not.toHaveAttribute('data-session-edited', 'true');
+    expect(p2Card).toHaveAttribute('data-session-edited', 'true');
+    expect(p2Card.querySelector('[data-slot="session-edited-shader"]')).not.toBeNull();
+
+    // Make 1 edit on p1 inside Mode Flowchart
+    await user.click(screen.getByRole('button', { name: 'Edit pertanyaan #1' }));
+    expect(await screen.findByRole('heading', { name: 'Ubah Pertanyaan' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Teks Pertanyaan'), {
+      target: { value: 'Pertanyaan Satu Diedit' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Selesai' }));
+
+    // Now p1 ALSO has session-edited shader
+    await waitFor(() => {
+      expect(baseElement.querySelector('[data-testid="flowchart-node-p1"]')).toHaveAttribute(
+        'data-session-edited',
+        'true',
+      );
+    });
+
+    // Closing triggers agnostic AlertDialog mentioning count, NOT color-only copy
+    await user.click(screen.getByRole('button', { name: 'Tutup mode flowchart' }));
+    expect(await screen.findByRole('heading', { name: 'Simpan perubahan?' })).toBeInTheDocument();
+    expect(screen.getByText(/Terdapat 1 perubahan yang belum disimpan\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/mengubah alur atau warna/i)).not.toBeInTheDocument();
+
+    // Choosing Simpan saves and closes cleanly
+    await user.click(screen.getByRole('button', { name: 'Simpan', hidden: false }));
+    await waitFor(() => {
+      expect(onDirtyApplyDraft).toHaveBeenCalledTimes(1);
+      expect(onDirtyOpenChange).toHaveBeenCalledWith(false);
+    });
+  }, 30_000);
+
+  it('discards flowchart edits and clears local draft storage when choosing Buang on close AlertDialog', async () => {
+    const user = userEvent.setup();
+    const draft = createEmptyBuilderDraft();
+    draft.title = 'Discard Flowchart Draft Test';
+    draft.startId = 'p1';
+    draft.questions = [
+      {
+        id: 'p1',
+        type: 'open',
+        prompt: 'Awal',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: END_NODE_ID,
+      },
+    ];
+
+    const onOpenChange = vi.fn();
+    const onApplyDraft = vi.fn();
+
+    render(
+      <InterviewFlowchartDialog
+        open
+        onOpenChange={onOpenChange}
+        interviewId="int_discard_close_test"
+        draft={draft}
+        onApplyDraft={onApplyDraft}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit pertanyaan #1' }));
+    expect(await screen.findByRole('heading', { name: 'Ubah Pertanyaan' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Teks Pertanyaan'), {
+      target: { value: 'Diubah lalu dibuang' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Selesai' }));
+
+    await user.click(screen.getByRole('button', { name: 'Tutup mode flowchart' }));
+    expect(await screen.findByRole('heading', { name: 'Simpan perubahan?' })).toBeInTheDocument();
+    expect(screen.getByText(/Terdapat 1 perubahan yang belum disimpan\./i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Buang' }));
+    await waitFor(() => {
+      expect(onApplyDraft).not.toHaveBeenCalled();
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+  }, 30_000);
 });

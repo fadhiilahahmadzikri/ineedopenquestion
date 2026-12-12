@@ -1,6 +1,6 @@
 'use client';
 
-import type { InterviewDefinition } from '@/entities/interview';
+import type { FlowchartNodePositions, InterviewDefinition } from '@/entities/interview';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   Dialog,
@@ -9,13 +9,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
-import type { InterviewBuilderDraft } from '../model/builder';
+import type { BuilderQuestion, InterviewBuilderDraft } from '../model/builder';
 import { InterviewFlowchartDialog } from './InterviewFlowchartDialog';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 
 interface InterviewBuilderDialogsProps {
   interviewId?: string;
   draft: InterviewBuilderDraft;
+  sessionBaselineQuestions?: readonly BuilderQuestion[];
+  sessionBaselinePositions?: FlowchartNodePositions;
   isEditingExisting: boolean;
   submitting: boolean;
   unsavedChangesCount: number;
@@ -42,6 +44,8 @@ interface InterviewBuilderDialogsProps {
 export function InterviewBuilderDialogs({
   interviewId,
   draft,
+  sessionBaselineQuestions,
+  sessionBaselinePositions,
   isEditingExisting,
   submitting,
   unsavedChangesCount,
@@ -122,6 +126,8 @@ export function InterviewBuilderDialogs({
         onOpenChange={onFlowchartOpenChange}
         interviewId={interviewId}
         draft={draft}
+        sessionBaselineQuestions={sessionBaselineQuestions}
+        sessionBaselinePositions={sessionBaselinePositions}
         onApplyDraft={onApplyFlowchartDraft}
         getError={getError}
         onTouchField={onTouchField}

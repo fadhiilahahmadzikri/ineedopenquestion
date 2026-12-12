@@ -223,12 +223,22 @@ export function FlowchartNodeDrawer({
                       value={audioUrl}
                       srtValue={audioSrt}
                       cacheKeyValue={audioCacheKey}
-                      onChange={setAudioUrl}
+                      onChange={(nextUrl) => {
+                        setAudioUrl(nextUrl);
+                        if (nextUrl.trim() !== audioUrl.trim()) {
+                          setAudioSrt('');
+                          setAudioCacheKey('');
+                        }
+                      }}
                       onSrtGenerated={(next) => {
                         setAudioSrt(next.srt);
                         if (next.cacheKey) setAudioCacheKey(next.cacheKey);
                       }}
                       onSrtChange={setAudioSrt}
+                      onSyncQuestionPrompt={(nextPrompt) => {
+                        setPrompt(nextPrompt);
+                        setPromptError(null);
+                      }}
                     />
                   </GroupedListItem>
                 ) : null}

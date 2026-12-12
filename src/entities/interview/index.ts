@@ -22,6 +22,10 @@ export {
   type Polarity,
 } from './model/flow';
 export {
+  resolveInterviewMediaNode,
+  type ResolvedInterviewMediaNode,
+} from './model/media-node';
+export {
   computeProgress,
   estimateInterviewMinutes,
   shortestRemaining,
@@ -54,6 +58,7 @@ export {
   formatSelfieAspectLabel,
   interviewSchema,
   openQuestionSchema,
+  openingGreetingSchema,
   qidSchema,
   questionSchema,
   resolveSelfieConfig,

@@ -206,4 +206,195 @@ describe('useFlowchartFlowIt', () => {
     expect(result.current.state.currentNodeId).toBe(END_NODE_ID);
     expect(result.current.state.phase).toBe('completed');
   });
+
+  it('pauses and resumes audio playback from the same Audio element without restarting from the start node', () => {
+    const createdAudios: Array<{
+      src: string;
+      currentTime: number;
+      onplaying: (() => void) | null;
+      oncanplay: (() => void) | null;
+      onended: (() => void) | null;
+      play: ReturnType<typeof vi.fn>;
+      pause: ReturnType<typeof vi.fn>;
+      load: ReturnType<typeof vi.fn>;
+      removeAttribute: ReturnType<typeof vi.fn>;
+    }> = [];
+
+    class MockAudio {
+      src: string;
+      crossOrigin: string | null = null;
+      currentTime = 0;
+      onplaying: (() => void) | null = null;
+      oncanplay: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      load = vi.fn();
+      removeAttribute = vi.fn();
+      constructor(src: string) {
+        this.src = src;
+        createdAudios.push(this);
+      }
+    }
+
+    vi.stubGlobal('Audio', MockAudio);
+
+    const draft = createEmptyBuilderDraft();
+    draft.startId = 'p1';
+    draft.questions = [
+      {
+        id: 'p1',
+        type: 'open',
+        prompt: 'Pertanyaan 1 audio',
+        helper: '',
+        promptAudioUrl: 'https://cdn.example.com/q1.mp3',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'p2',
+      },
+      {
+        id: 'p2',
+        type: 'open',
+        prompt: 'Pertanyaan 2 diam',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: END_NODE_ID,
+      },
+    ];
+
+    const { result } = renderHook(() => useFlowchartFlowIt({ draft }));
+
+    act(() => {
+      result.current.startFlowIt();
+    });
+    act(() => {
+      createdAudios[0]!.onplaying?.();
+    });
+    expect(result.current.state.phase).toBe('playing_audio');
+
+    createdAudios[0]!.currentTime = 4.25;
+    act(() => {
+      result.current.pauseFlowIt();
+    });
+
+    expect(createdAudios[0]!.pause).toHaveBeenCalledTimes(1);
+    expect(createdAudios).toHaveLength(1);
+    expect(result.current.state.phase).toBe('paused');
+    expect(result.current.state.currentNodeId).toBe('p1');
+    expect(result.current.isPaused).toBe(true);
+    expect(result.current.isPlaying).toBe(false);
+    expect(result.current.isActive).toBe(true);
+
+    act(() => {
+      result.current.resumeFlowIt();
+    });
+
+    expect(createdAudios).toHaveLength(1);
+    expect(createdAudios[0]!.play).toHaveBeenCalledTimes(2);
+    expect(createdAudios[0]!.currentTime).toBe(4.25);
+
+    act(() => {
+      createdAudios[0]!.onplaying?.();
+    });
+    expect(result.current.state.phase).toBe('playing_audio');
+    expect(result.current.isPlaying).toBe(true);
+    expect(result.current.isPaused).toBe(false);
+
+    act(() => {
+      createdAudios[0]!.onended?.();
+    });
+    expect(result.current.state.currentNodeId).toBe('p2');
+    expect(result.current.state.phase).toBe('holding');
+
+    act(() => {
+      result.current.stopFlowIt();
+    });
+    expect(result.current.state.phase).toBe('idle');
+    expect(result.current.state.currentNodeId).toBeNull();
+    expect(result.current.isActive).toBe(false);
+  });
+
+  it('preserves remaining silent hold time across pause and resume and supports pausing during awaiting_branch', () => {
+    const draft = createEmptyBuilderDraft();
+    draft.startId = 'p1';
+    draft.questions = [
+      {
+        id: 'p1',
+        type: 'open',
+        prompt: 'Diam 1',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'p_bin',
+      },
+      {
+        id: 'p_bin',
+        type: 'binary',
+        prompt: 'Cabang',
+        helper: '',
+        promptAudioUrl: '',
+        positiveLabel: 'Ya',
+        positiveNext: END_NODE_ID,
+        negativeLabel: 'Tidak',
+        negativeNext: END_NODE_ID,
+      },
+    ];
+
+    const { result } = renderHook(() => useFlowchartFlowIt({ draft }));
+
+    act(() => {
+      result.current.startFlowIt();
+    });
+    expect(result.current.state.phase).toBe('holding');
+    expect(result.current.state.currentNodeId).toBe('p1');
+
+    act(() => {
+      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS - 350);
+      result.current.pauseFlowIt();
+    });
+    expect(result.current.state.phase).toBe('paused');
+    expect(result.current.state.currentNodeId).toBe('p1');
+
+    // Advancing timers while paused must NOT advance to p_bin
+    act(() => {
+      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS * 2);
+    });
+    expect(result.current.state.phase).toBe('paused');
+    expect(result.current.state.currentNodeId).toBe('p1');
+
+    act(() => {
+      result.current.resumeFlowIt();
+    });
+    expect(result.current.state.phase).toBe('holding');
+
+    // Only remaining ~350ms is needed to transition to p_bin
+    act(() => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(result.current.state.currentNodeId).toBe('p_bin');
+
+    act(() => {
+      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS);
+    });
+    expect(result.current.state.phase).toBe('awaiting_branch');
+
+    act(() => {
+      result.current.pauseFlowIt();
+    });
+    expect(result.current.state.phase).toBe('paused');
+
+    act(() => {
+      result.current.resumeFlowIt();
+    });
+    expect(result.current.state.phase).toBe('awaiting_branch');
+
+    act(() => {
+      result.current.chooseBranch('p_bin', 'positive');
+    });
+    expect(result.current.state.currentNodeId).toBe(END_NODE_ID);
+  });
 });

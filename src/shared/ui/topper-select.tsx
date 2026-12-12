@@ -196,6 +196,7 @@ export interface TopperSelectRowProps<TValue extends string> extends TopperSelec
   description?: string;
   valueLabel?: string;
   className?: string;
+  itemProps?: React.ComponentProps<'div'>;
 }
 
 /**
@@ -208,6 +209,7 @@ export function TopperSelectRow<TValue extends string>({
   description,
   valueLabel,
   className,
+  itemProps,
   placeholder = 'Pilih',
   disabled = false,
   ...drawerProps
@@ -217,7 +219,12 @@ export function TopperSelectRow<TValue extends string>({
   const displayValue = valueLabel ?? selectedOption?.label ?? placeholder;
 
   return (
-    <GroupedListItem flush interactive className={className}>
+    <GroupedListItem
+      flush
+      interactive
+      {...itemProps}
+      className={cn(className, itemProps?.className)}
+    >
       <button
         id={id}
         type="button"

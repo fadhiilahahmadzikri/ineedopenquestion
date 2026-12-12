@@ -84,6 +84,7 @@ interface UseFlowchartDecoratedGraphSyncParams {
   dropTargetId: string | null;
   connectHoverNodeId: string | null;
   isPlaying: boolean;
+  isPaused?: boolean;
   isPreviewing: boolean;
   orientation: FlowchartOrientation;
   nodeViewMode: FlowchartNodeViewMode;
@@ -92,6 +93,7 @@ interface UseFlowchartDecoratedGraphSyncParams {
   highlightWidth: number;
   flowItState: FlowItState;
   searchHighlightedNodeIds: ReadonlySet<string> | null;
+  sessionEditedNodeIds?: ReadonlySet<string>;
   previewDiff: FlowchartDiffResult | null;
   onEditQuestion: (questionId: string) => void;
   onDeleteQuestion: (questionId: string) => void;
@@ -121,6 +123,7 @@ export function useFlowchartDecoratedGraphSync({
   dropTargetId,
   connectHoverNodeId,
   isPlaying,
+  isPaused = false,
   isPreviewing,
   orientation,
   nodeViewMode,
@@ -129,6 +132,7 @@ export function useFlowchartDecoratedGraphSync({
   highlightWidth,
   flowItState,
   searchHighlightedNodeIds,
+  sessionEditedNodeIds,
   previewDiff,
   onEditQuestion,
   onDeleteQuestion,
@@ -146,9 +150,10 @@ export function useFlowchartDecoratedGraphSync({
     return selectedEdges.length === 1 ? (selectedEdges[0]?.id ?? null) : null;
   }, [edges, nodes]);
 
+  const isFlowSessionActive = isPlaying || isPaused;
   const activeHoveredEdgeId = branchHoverEdgeId ?? edgeHoverEdgeId ?? singleSelectedEdgeId;
   const branchIsolation = useMemo(() => {
-    if (!activeHoveredEdgeId || isPlaying || isPreviewing) return null;
+    if (!activeHoveredEdgeId || isFlowSessionActive || isPreviewing) return null;
     const hoveredEdge = edges.find((e) => e.id === activeHoveredEdgeId);
     if (!hoveredEdge) return null;
     return computeBranchPathIsolation(displayedDraft, {
@@ -156,19 +161,21 @@ export function useFlowchartDecoratedGraphSync({
       sourceHandle: hoveredEdge.sourceHandle,
       target: hoveredEdge.target,
     });
-  }, [activeHoveredEdgeId, displayedDraft, edges, isPlaying, isPreviewing]);
+  }, [activeHoveredEdgeId, displayedDraft, edges, isFlowSessionActive, isPreviewing]);
 
   const nodeDecorationOptions = useMemo<NodeDecorationOptions>(
     () => ({
       dropTargetId,
       connectHoverNodeId,
       isPlaying,
+      isPaused,
       isPreviewing,
       orientation,
       nodeViewMode,
       highlightWidth,
       flowItState,
       isolatedNodeIds: branchIsolation?.activeNodeIds ?? searchHighlightedNodeIds,
+      sessionEditedNodeIds,
       previewDiff,
       onEditQuestion,
       onDeleteQuestion,
@@ -181,6 +188,7 @@ export function useFlowchartDecoratedGraphSync({
       dropTargetId,
       flowItState,
       highlightWidth,
+      isPaused,
       isPlaying,
       isPreviewing,
       nodeViewMode,
@@ -191,6 +199,7 @@ export function useFlowchartDecoratedGraphSync({
       orientation,
       previewDiff,
       searchHighlightedNodeIds,
+      sessionEditedNodeIds,
     ],
   );
 
@@ -201,6 +210,7 @@ export function useFlowchartDecoratedGraphSync({
       highlightWidth,
       hoveredEdgeId: activeHoveredEdgeId,
       isPlaying,
+      isPaused,
       isPreviewing,
       flowItState,
       isolatedEdgeIds: branchIsolation?.activeEdgeIds ?? null,
@@ -216,6 +226,7 @@ export function useFlowchartDecoratedGraphSync({
       edgePattern,
       flowItState,
       highlightWidth,
+      isPaused,
       isPlaying,
       isPreviewing,
       onChooseBranch,

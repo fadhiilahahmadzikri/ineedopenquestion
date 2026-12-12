@@ -35,6 +35,8 @@ export const INTERVIEW_FIELD_LIMITS = {
   END_MESSAGE_MIN: 1,
   END_MESSAGE_MAX: 2000,
   END_ACTION_LABEL_MAX: 60,
+  OPENING_TITLE_MAX: 200,
+  OPENING_MESSAGE_MAX: 2000,
   CONSENT_VERSION_MIN: 1,
   CONSENT_VERSION_MAX: 60,
   CONSENT_TITLE_MIN: 1,
@@ -145,6 +147,27 @@ export const binaryQuestionSchema = z.strictObject({
   type: z.literal('binary'),
   positive: branchSchema,
   negative: branchSchema,
+});
+
+export const openingGreetingSchema = z.strictObject({
+  enabled: z.boolean().default(false),
+  title: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.OPENING_TITLE_MAX,
+      `Judul sambutan maksimal ${INTERVIEW_FIELD_LIMITS.OPENING_TITLE_MAX} karakter.`,
+    )
+    .optional(),
+  message: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.OPENING_MESSAGE_MAX,
+      `Naskah sambutan maksimal ${INTERVIEW_FIELD_LIMITS.OPENING_MESSAGE_MAX} karakter.`,
+    )
+    .optional(),
+  promptAudioUrl: baseQuestionFields.promptAudioUrl,
+  promptAudioSrt: baseQuestionFields.promptAudioSrt,
+  promptAudioCacheKey: baseQuestionFields.promptAudioCacheKey,
 });
 
 export const endQuestionSchema = z.strictObject({
@@ -336,6 +359,8 @@ export const interviewSchema = z.strictObject({
       skepticismMode: skepticismModeSchema.optional(),
     }),
     collectRespondentName: z.boolean().optional(),
+    collectRespondentAge: z.boolean().optional(),
+    opening: openingGreetingSchema.optional(),
     selfie: selfieSettingsSchema.optional(),
     flowchart: flowchartSettingsSchema.optional(),
     maxAnswerSeconds: z

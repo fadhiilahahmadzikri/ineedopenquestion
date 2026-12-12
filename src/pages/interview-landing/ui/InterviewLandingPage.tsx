@@ -55,6 +55,7 @@ export async function InterviewLandingPage({
         locale={def.locale}
         consent={def.settings.consent}
         collectRespondentName={Boolean(def.settings.collectRespondentName)}
+        collectRespondentAge={Boolean(def.settings.collectRespondentAge)}
         existingSessionState={existingSessionState}
         isAuthenticated={Boolean(viewer)}
       />

@@ -32,6 +32,7 @@ const exportSessionRecordSchema = z.object({
   interviewTitle: z.string(),
   interviewSlug: z.string(),
   respondentName: z.string().nullable(),
+  respondentAge: z.number().int().nullable().optional(),
   status: z.string(),
   startedAt: z.string(),
   completedAt: z.string().nullable(),

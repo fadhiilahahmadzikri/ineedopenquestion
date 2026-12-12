@@ -21,6 +21,7 @@ const adminSessionItemSchema = z.object({
   status: z.string(),
   locale: z.string(),
   respondentName: z.string().nullable(),
+  respondentAge: z.number().int().nullable().optional(),
   firstAnswerPreview: z.string().nullable(),
   startedAt: z.string(),
   lastSeenAt: z.string(),

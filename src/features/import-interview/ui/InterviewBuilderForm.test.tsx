@@ -93,12 +93,11 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
       expect(manualSwitch).toHaveAttribute('aria-checked', 'true');
     });
     expect(screen.getByText('Perkiraan durasi diset ke 9 menit.')).toBeInTheDocument();
-    await user.click(manualSwitch);
+    await user.click(screen.getByRole('button', { name: /Batalkan perubahan/i }));
+    await user.click(screen.getByRole('button', { name: 'Ya, Batalkan' }));
     await waitFor(() => {
       expect(manualSwitch).toHaveAttribute('aria-checked', 'false');
     });
-    await user.click(screen.getByRole('button', { name: /Batalkan perubahan/i }));
-    await user.click(screen.getByRole('button', { name: 'Ya, Batalkan' }));
 
     await user.click(screen.getByRole('button', { name: /Lanjut ke Daftar Pertanyaan/i }));
     expect(screen.getByRole('tab', { name: /Daftar Pertanyaan/i })).toHaveAttribute(
@@ -259,7 +258,7 @@ describe('InterviewBuilderForm section tabs, sticky JSON card, and validation', 
 
     expect(screen.queryByText(/perubahan belum disimpan/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Terbitkan & Simpan')).not.toBeInTheDocument();
-  }, 30_000);
+  }, 45_000);
 
   it('opens Mode Flowchart canvas modal via header MoreVert menu and exposes PNG/SVG downloads', async () => {
     const user = userEvent.setup();
@@ -370,20 +369,44 @@ p_ai --> [*]
     fireEvent.change(positiveArrowInput, { target: { value: '#8b5cf6' } });
     expect(screen.getByText('#8b5cf6')).toBeInTheDocument();
 
-    // Trigger Flow It sequential simulation on silent starter template: top-right audio spectrum drawer stays closed
+    // Trigger Flow It sequential simulation on silent starter template: Pause -> Resume -> Stop works cleanly
     await user.click(screen.getByRole('button', { name: 'Putar simulasi alur (Flow It)' }));
-    const stopFlowBtn = await screen.findByRole('button', {
-      name: 'Hentikan simulasi alur (Flow It)',
+    const pauseFlowBtn = await screen.findByRole('button', {
+      name: 'Jeda simulasi alur (Flow It)',
     });
     expect(screen.queryByRole('region', { name: /Pertanyaan #1/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Memutar audio pertanyaan/i)).not.toBeInTheDocument();
-    await user.click(stopFlowBtn);
 
-    // Save buffered edits to form and verify dirty counter updates on InterviewBuilderForm
+    await user.click(pauseFlowBtn);
+    const resumeFlowBtn = await screen.findByRole('button', {
+      name: 'Lanjutkan simulasi alur (Flow It)',
+    });
+    expect(screen.getByText('Simulasi dijeda')).toBeInTheDocument();
+
+    await user.click(resumeFlowBtn);
+    expect(
+      await screen.findByRole('button', { name: 'Jeda simulasi alur (Flow It)' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Hentikan Flow It dari navbar' }));
+    expect(
+      await screen.findByRole('button', { name: 'Putar simulasi alur (Flow It)' }),
+    ).toBeInTheDocument();
+
+    // Save buffered edits to form and verify dirty counter & session-edited shader update on InterviewBuilderForm
     await user.click(flowchartSaveBtn);
     expect(screen.getAllByText(/perubahan belum disimpan/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('button', { name: 'Tutup mode flowchart' })).toBeInTheDocument();
-  }, 30_000);
+    const closeBtn = screen.getByRole('button', { name: 'Tutup mode flowchart' });
+    expect(closeBtn).toBeInTheDocument();
+
+    await user.click(closeBtn);
+    // Clean close after Simpan does not trigger AlertDialog; Daftar Pertanyaan shows session-edited shader
+    expect(screen.queryByRole('heading', { name: 'Simpan perubahan?' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Daftar Pertanyaan/i }));
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-slot="session-edited-shader"]').length).toBeGreaterThanOrEqual(1);
+    });
+  }, 45_000);
 
   describe('mobile Android responsive stepper, header import, and on-demand publish drawer', () => {
     afterEach(() => {
@@ -636,6 +659,152 @@ p_ai --> [*]
         name: /Buat Ulang SRT \(1\)/i,
       }),
     ).toBeEnabled();
+  });
+
+  it('exposes fluid search trigger beside actions slot, opens right search drawer, switches tabs on jump, auto-scrolls, and shimmers target record', async () => {
+    const user = userEvent.setup();
+    const initial = buildStarterJsonTemplate();
+    const scrollIntoViewMock = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoViewMock,
+    });
+
+    const { container } = render(
+      <TooltipProvider>
+        <InterviewFlowchartCoordinator>
+          <InterviewBuilderForm
+            interviewId="00000000-0000-4000-8000-000000000111"
+            initialDefinition={initial}
+            availableDestinations={[]}
+            sidebarTopSlot={
+              <button type="button" aria-label="Menu aksi wawancara">
+                Menu
+              </button>
+            }
+          />
+        </InterviewFlowchartCoordinator>
+      </TooltipProvider>,
+    );
+
+    const stickySidebar = container.querySelector('[data-slot="builder-sticky-sidebar"]') as HTMLElement;
+    expect(stickySidebar).not.toBeNull();
+    const searchTrigger = within(stickySidebar).getByRole('button', {
+      name: 'Cari pertanyaan atau pengaturan formulir',
+    });
+    expect(searchTrigger).toHaveClass('flex-1', 'min-w-0');
+    expect(within(stickySidebar).getByRole('button', { name: 'Menu aksi wawancara' })).toBeInTheDocument();
+
+    // Opens non-blocking right Search Drawer while starting on Informasi Umum tab
+    await user.click(searchTrigger);
+    expect(await screen.findByRole('heading', { name: 'Pencarian Formulir' })).toBeInTheDocument();
+
+    const searchInput = screen.getByRole('searchbox', {
+      name: 'Cari di seluruh formulir wawancara',
+    });
+    const firstQuestionId = initial.questions[0]!.id;
+    await user.type(searchInput, firstQuestionId);
+
+    const listbox = screen.getByRole('listbox', { name: 'Hasil pencarian terindeks formulir' });
+    const matchOption = within(listbox).getAllByRole('option')[0]!;
+    await user.click(matchOption);
+
+    // Switches to Daftar Pertanyaan tab, auto-scrolls target row, and applies skeleton-shimmer highlight
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Daftar Pertanyaan/i })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      const jumpedRow = container.querySelector(
+        `[data-search-target="builder-question-${firstQuestionId}"]`,
+      );
+      expect(jumpedRow).toHaveAttribute('data-search-highlighted', 'true');
+      expect(jumpedRow).toHaveClass('skeleton-shimmer', 'oq-search-jump-shimmer');
+    });
+    expect(scrollIntoViewMock).toHaveBeenCalled();
+
+    // Search an Advanced setting (Selfie) and jump cross-tab to Pengaturan Lanjutan
+    await user.clear(searchInput);
+    await user.type(searchInput, 'selfie');
+    const selfieOption = within(
+      screen.getByRole('listbox', { name: 'Hasil pencarian terindeks formulir' }),
+    ).getByRole('option', { name: /Kebutuhan Selfie/i });
+    await user.click(selfieOption);
+
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Pengaturan Lanjutan' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      const selfieRow = container.querySelector('[data-search-target="builder-adv-selfie"]');
+      expect(selfieRow).toHaveAttribute('data-search-highlighted', 'true');
+      expect(selfieRow).toHaveClass('skeleton-shimmer', 'oq-search-jump-shimmer');
+    });
+  });
+
+  it('toggles respondent age & opening greeting, expands nested Rincian perubahan accordion, and jumps into QuestionEditorDialog with field shimmer', async () => {
+    const user = userEvent.setup();
+    const scrollIntoViewMock = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoViewMock,
+    });
+
+    const initial = buildStarterJsonTemplate();
+    const firstQ = initial.questions[0]!;
+    const firstQuestionId = firstQ.id;
+    const firstQuestionPrompt = firstQ.type !== 'end' ? firstQ.prompt : '';
+
+    const { container } = render(
+      <InterviewBuilderForm
+        interviewId="00000000-0000-4000-8000-000000000444"
+        initialDefinition={initial}
+        availableDestinations={[]}
+      />,
+    );
+
+    // 1) Toggle Tanyakan umur narasumber on Informasi Umum
+    await user.click(screen.getByRole('switch', { name: 'Tanyakan umur narasumber' }));
+
+    // 2) Switch to Pengaturan Lanjutan & enable Sambutan pembuka
+    await user.click(screen.getByRole('tab', { name: 'Pengaturan Lanjutan' }));
+    await user.click(screen.getByRole('switch', { name: 'Aktifkan sambutan pembuka' }));
+    const openingMsg = await screen.findByLabelText('Naskah / Transkrip Pembuka');
+    await user.type(openingMsg, 'Halo narasumber.');
+
+    // 3) Edit a question field (timeout) in Daftar Pertanyaan
+    await user.click(screen.getByRole('tab', { name: /Daftar Pertanyaan/i }));
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(firstQuestionPrompt.slice(0, 18), 'i') }),
+    );
+    const timeoutInput = await screen.findByRole('spinbutton', { name: 'Batas waktu rekam' });
+    fireEvent.change(timeoutInput, { target: { value: '45' } });
+    fireEvent.blur(timeoutInput);
+    await user.click(screen.getByRole('button', { name: 'Selesai' }));
+
+    // Return to Informasi Umum tab before clicking a question diff item to verify cross-tab jump
+    await user.click(screen.getByRole('tab', { name: 'Informasi Umum' }));
+
+    // 4) Open Level-1 accordion -> Level-2 Question #1 -> click Batas waktu rekam
+    const stickySidebar = container.querySelector('[data-slot="builder-sticky-sidebar"]') as HTMLElement;
+    await user.click(within(stickySidebar).getByRole('button', { name: /Rincian perubahan \(4\)/i }));
+    await user.click(await within(stickySidebar).findByRole('button', { name: /Pertanyaan #1/i }));
+    const timeoutDiffBtn = await within(stickySidebar).findByRole('button', {
+      name: /Batas waktu rekam/i,
+    });
+    await user.click(timeoutDiffBtn);
+
+    // 5) Expect QuestionEditorDialog to open and shimmer the exact field container
+    const reopenedTimeout = await screen.findByRole('spinbutton', { name: 'Batas waktu rekam' });
+    await waitFor(() => {
+      const targetWrapper = reopenedTimeout.closest('[data-modal-field-target="maxAnswerSeconds"]');
+      expect(targetWrapper).toHaveAttribute('data-search-highlighted', 'true');
+      expect(targetWrapper).toHaveClass('skeleton-shimmer', 'oq-search-jump-shimmer');
+    });
+    expect(firstQuestionId).toBe('p1');
+    expect(scrollIntoViewMock).toHaveBeenCalled();
   });
 });
 

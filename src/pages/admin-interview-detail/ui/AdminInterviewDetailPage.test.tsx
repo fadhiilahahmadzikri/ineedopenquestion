@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
@@ -154,5 +154,10 @@ describe('AdminInterviewDetailPage', () => {
     expect(stickySidebar?.className).not.toContain('before:-top-2');
     expect(sidebarColumn).toContainElement(actionsButton);
     expect(sidebarAside).not.toContainElement(actionsButton);
+    const builderSearchTrigger = within(stickySidebar as HTMLElement).getByRole('button', {
+      name: 'Cari pertanyaan atau pengaturan formulir',
+    });
+    expect(builderSearchTrigger).toHaveClass('flex-1', 'min-w-0');
+    expect(sidebarAside).not.toContainElement(builderSearchTrigger);
   });
 });

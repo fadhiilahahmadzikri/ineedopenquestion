@@ -78,6 +78,11 @@ export function computeDraftFingerprint(draft: InterviewBuilderDraft): string {
     title: draft.title,
     startId: draft.startId,
     endId: draft.endId,
+    endTitle: draft.endTitle,
+    endMessage: draft.endMessage,
+    endAudioUrl: draft.endAudioUrl,
+    endAudioSrt: draft.endAudioSrt ?? '',
+    endAudioCacheKey: draft.endAudioCacheKey ?? '',
     flowchartEdgeColors: draft.flowchartEdgeColors ?? null,
     flowchartHighlightWidth: draft.flowchartHighlightWidth ?? null,
     questions: draft.questions.map((q) => ({
@@ -86,10 +91,18 @@ export function computeDraftFingerprint(draft: InterviewBuilderDraft): string {
       prompt: q.prompt,
       helper: q.helper,
       promptAudioUrl: q.promptAudioUrl,
+      promptAudioSrt: q.promptAudioSrt ?? '',
+      promptAudioCacheKey: q.promptAudioCacheKey ?? '',
       disabled: Boolean(q.disabled),
       nodeColor: q.nodeColor ?? null,
+      nodeShape: q.nodeShape ?? null,
       ...(q.type === 'open'
-        ? { next: q.next, optional: q.optional, maxAnswerSeconds: q.maxAnswerSeconds }
+        ? {
+            next: q.next,
+            optional: q.optional,
+            skepticismEnabled: Boolean(q.skepticismEnabled),
+            maxAnswerSeconds: q.maxAnswerSeconds,
+          }
         : {
             positiveLabel: q.positiveLabel,
             positiveNext: q.positiveNext,

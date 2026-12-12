@@ -1,15 +1,15 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { detectCapabilities } from '@/shared/lib/voice';
-import { useZodValidationPipeline } from '@/shared/model';
+import { createZodValidationPipeline, useZodValidationPipeline } from '@/shared/model';
 import { startSessionClient } from '../api/start.client';
-import { consentFormPipeline } from '../model/consent-schema';
+import { createConsentFormSchema, parseOptionalRespondentAge } from '../model/consent-schema';
 import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
 import { ConsentAgreementOverlay } from './ConsentAgreementOverlay';
 import { OnboardingActionDock } from './OnboardingActionDock';
@@ -27,6 +27,7 @@ interface ConsentFormProps {
     body: string;
   };
   collectRespondentName?: boolean;
+  collectRespondentAge?: boolean;
   existingSessionState?: 'none' | 'in_progress' | 'completed';
   isAuthenticated?: boolean;
 }
@@ -39,12 +40,14 @@ export function ConsentForm({
   locale,
   consent,
   collectRespondentName = false,
+  collectRespondentAge = false,
   existingSessionState = 'none',
   isAuthenticated = false,
 }: ConsentFormProps) {
   const t = useT(locale);
   const router = useRouter();
   const [respondentName, setRespondentName] = useState('');
+  const [respondentAge, setRespondentAge] = useState('');
   const [showFreshStart, setShowFreshStart] = useState(existingSessionState === 'none');
   const [consentOpen, setConsentOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -55,16 +58,24 @@ export function ConsentForm({
     return () => window.removeEventListener('pageshow', resetOnRestore);
   }, []);
 
-  const validation = useZodValidationPipeline(consentFormPipeline, { respondentName });
+  const localizedPipeline = useMemo(
+    () => createZodValidationPipeline(createConsentFormSchema(locale)),
+    [locale],
+  );
+  const validation = useZodValidationPipeline(localizedPipeline, {
+    respondentName,
+    respondentAge,
+  });
   const respondentNameError = validation.getError('respondentName');
+  const respondentAgeError = validation.getError('respondentAge');
 
   function handleRequestStart(e?: FormEvent) {
     e?.preventDefault();
     if (submitting) return;
-    if (collectRespondentName) {
-      const res = validation.submit({ respondentName });
+    if (collectRespondentName || collectRespondentAge) {
+      const res = validation.submit({ respondentName, respondentAge });
       if (!res.ok) {
-        toast.error(res.firstError ?? 'Periksa nama panggilan yang diisi.');
+        toast.error(res.firstError ?? 'Periksa data yang diisi sebelum memulai.');
         return;
       }
     }
@@ -77,11 +88,18 @@ export function ConsentForm({
     try {
       const capability = detectCapabilities();
       const trimmedName = respondentName.trim();
+      const parsedAge = collectRespondentAge
+        ? parseOptionalRespondentAge(respondentAge)
+        : undefined;
+      const metadata = {
+        ...(trimmedName ? { respondentName: trimmedName } : {}),
+        ...(parsedAge !== undefined ? { respondentAge: parsedAge } : {}),
+      };
       await startSessionClient({
         slug,
         consent: { version: consent.version },
         capability: capability as unknown as Record<string, unknown>,
-        ...(trimmedName ? { metadata: { respondentName: trimmedName } } : {}),
+        ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
       });
       if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
         void navigator.storage.persist().catch(() => {});
@@ -128,9 +146,14 @@ export function ConsentForm({
           collectRespondentName={collectRespondentName}
           respondentName={respondentName}
           respondentNameError={respondentNameError}
+          collectRespondentAge={collectRespondentAge}
+          respondentAge={respondentAge}
+          respondentAgeError={respondentAgeError}
           submitting={submitting}
           onRespondentNameChange={setRespondentName}
           onRespondentNameBlur={() => validation.touch('respondentName')}
+          onRespondentAgeChange={setRespondentAge}
+          onRespondentAgeBlur={() => validation.touch('respondentAge')}
           onResume={() => router.push(PAGE_ROUTES.INTERVIEW_RUN(slug))}
           onShowFreshStart={() => setShowFreshStart(true)}
         />

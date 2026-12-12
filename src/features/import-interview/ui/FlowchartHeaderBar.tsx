@@ -8,6 +8,7 @@ import {
   PanelLeftIcon,
   PanelRightCloseIcon,
   PanelRightIcon,
+  PauseIcon,
   PlayIcon,
   SearchIcon,
   SquareIcon,
@@ -34,7 +35,9 @@ interface FlowchartHeaderBarProps {
   searchOpen: boolean;
   onToggleSearch: () => void;
   isFlowPlaying: boolean;
+  isFlowPaused?: boolean;
   onToggleFlowIt: () => void;
+  onStopFlowIt: () => void;
   exportingPng: boolean;
   onDownloadPng: () => Promise<void> | void;
   onDownloadSvg: () => void;
@@ -53,12 +56,15 @@ export function FlowchartHeaderBar({
   searchOpen,
   onToggleSearch,
   isFlowPlaying,
+  isFlowPaused = false,
   onToggleFlowIt,
+  onStopFlowIt,
   exportingPng,
   onDownloadPng,
   onDownloadSvg,
   onDownloadPuml,
 }: FlowchartHeaderBarProps) {
+  const isFlowActive = isFlowPlaying || isFlowPaused;
   return (
     <div className="flex flex-col gap-2 border-b border-border/60 px-4 py-2.5 sm:px-5 md:flex-row md:flex-nowrap md:items-center md:justify-between">
       <div className="min-w-0 flex-1">
@@ -73,7 +79,7 @@ export function FlowchartHeaderBar({
           type="button"
           variant={searchOpen ? 'secondary' : 'outline'}
           size="sm"
-          disabled={isFlowPlaying}
+          disabled={isFlowActive}
           aria-pressed={searchOpen}
           onClick={onToggleSearch}
           aria-label="Cari pertanyaan di flowchart"
@@ -85,20 +91,45 @@ export function FlowchartHeaderBar({
         </Button>
         <Button
           type="button"
-          variant={isFlowPlaying ? 'destructive' : 'outline'}
+          variant={isFlowPaused ? 'default' : isFlowPlaying ? 'secondary' : 'outline'}
           size="sm"
           onClick={onToggleFlowIt}
           aria-pressed={isFlowPlaying}
-          aria-label={isFlowPlaying ? 'Hentikan Flow It dari navbar' : 'Putar Flow It dari navbar'}
-          title={isFlowPlaying ? 'Hentikan simulasi alur (Flow It)' : 'Putar simulasi alur (Flow It)'}
+          aria-label={
+            isFlowPlaying
+              ? 'Jeda Flow It dari navbar'
+              : isFlowPaused
+                ? 'Lanjutkan Flow It dari navbar'
+                : 'Putar Flow It dari navbar'
+          }
+          title={
+            isFlowPlaying
+              ? 'Jeda simulasi alur (Flow It)'
+              : isFlowPaused
+                ? 'Lanjutkan simulasi alur dari titik terakhir'
+                : 'Putar simulasi alur (Flow It)'
+          }
         >
           {isFlowPlaying ? (
-            <SquareIcon data-icon="inline-start" className="size-3 fill-current" aria-hidden="true" />
+            <PauseIcon data-icon="inline-start" className="size-3 fill-current" aria-hidden="true" />
           ) : (
             <PlayIcon data-icon="inline-start" className="size-3 fill-current" aria-hidden="true" />
           )}
-          {isFlowPlaying ? 'Hentikan' : 'Putar'}
+          {isFlowPlaying ? 'Jeda' : isFlowPaused ? 'Lanjutkan' : 'Putar'}
         </Button>
+        {isFlowActive ? (
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={onStopFlowIt}
+            aria-label="Hentikan Flow It dari navbar"
+            title="Hentikan dan ulang simulasi alur"
+          >
+            <SquareIcon data-icon="inline-start" className="size-3 fill-current" aria-hidden="true" />
+            Hentikan
+          </Button>
+        ) : null}
 
         <ActionIconButton
           label={toolsOpen ? 'Sembunyikan bilah alat kiri' : 'Tampilkan bilah alat kiri'}

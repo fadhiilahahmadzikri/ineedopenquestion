@@ -4,6 +4,8 @@ import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { TopperSelectField, type TopperSelectOption } from '@/shared/ui/topper-select';
 import { END_NODE_ID, type BuilderBinaryQuestion, type BuilderQuestion } from '../model/builder';
+import type { QuestionModalFieldKey } from '../model/builder-unsaved-diff';
+import { buildModalFieldTargetDomProps } from '../lib/builder-search-dom';
 
 const DECISION_PRESETS = [
   { id: 'ya_tidak', title: 'Ya / Tidak', positive: 'Ya', negative: 'Tidak' },
@@ -36,6 +38,7 @@ interface DecisionBranchEditorProps {
   allQuestions: BuilderQuestion[];
   targetLabel: (targetId: string) => string;
   onPatch: (patch: Partial<BuilderBinaryQuestion>) => void;
+  highlightedFieldKey?: QuestionModalFieldKey | null;
   showTargetSelectors?: boolean;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
@@ -56,6 +59,7 @@ export function DecisionBranchEditor({
   allQuestions,
   targetLabel,
   onPatch,
+  highlightedFieldKey = null,
   showTargetSelectors = true,
   getError,
   onTouchField,
@@ -105,7 +109,10 @@ export function DecisionBranchEditor({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-3 rounded-xl bg-surface-tray p-4 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
-          <Field data-invalid={Boolean(posLabelError)}>
+          <Field
+            data-invalid={Boolean(posLabelError)}
+            {...buildModalFieldTargetDomProps('positiveLabel', highlightedFieldKey)}
+          >
             <FieldLabel htmlFor={`pos-label-${question.id}`}>Tombol Pilihan 1 (Pro / Ya)</FieldLabel>
             <Input
               id={`pos-label-${question.id}`}
@@ -120,7 +127,10 @@ export function DecisionBranchEditor({
             <FieldError errors={posLabelError ? [{ message: posLabelError }] : undefined} />
           </Field>
           {showTargetSelectors ? (
-            <Field data-invalid={Boolean(posNextError)}>
+            <Field
+              data-invalid={Boolean(posNextError)}
+              {...buildModalFieldTargetDomProps('positiveNext', highlightedFieldKey)}
+            >
               <FieldLabel htmlFor={`pos-next-${question.id}`}>Setelah dipilih, lanjut ke</FieldLabel>
               <TopperSelectField
                 id={`pos-next-${question.id}`}
@@ -145,7 +155,10 @@ export function DecisionBranchEditor({
         </div>
 
         <div className="flex flex-col gap-3 rounded-xl bg-surface-tray p-4 ring-1 ring-border/75 shadow-[var(--shadow-clerk-tray)]">
-          <Field data-invalid={Boolean(negLabelError)}>
+          <Field
+            data-invalid={Boolean(negLabelError)}
+            {...buildModalFieldTargetDomProps('negativeLabel', highlightedFieldKey)}
+          >
             <FieldLabel htmlFor={`neg-label-${question.id}`}>Tombol Pilihan 2 (Kontra / Tidak)</FieldLabel>
             <Input
               id={`neg-label-${question.id}`}
@@ -160,7 +173,10 @@ export function DecisionBranchEditor({
             <FieldError errors={negLabelError ? [{ message: negLabelError }] : undefined} />
           </Field>
           {showTargetSelectors ? (
-            <Field data-invalid={Boolean(negNextError)}>
+            <Field
+              data-invalid={Boolean(negNextError)}
+              {...buildModalFieldTargetDomProps('negativeNext', highlightedFieldKey)}
+            >
               <FieldLabel htmlFor={`neg-next-${question.id}`}>Setelah dipilih, lanjut ke</FieldLabel>
               <TopperSelectField
                 id={`neg-next-${question.id}`}

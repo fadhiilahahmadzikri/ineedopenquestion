@@ -65,6 +65,7 @@ interface FlowchartQuestionNodeData extends Record<string, unknown> {
   isFlowVisited?: boolean;
   isFlowLoadingAudio?: boolean;
   isFlowPlayingAudio?: boolean;
+  isSessionEdited?: boolean;
   isBranchDimmed?: boolean;
   isBranchHighlighted?: boolean;
   highlightWidth?: number;
@@ -83,6 +84,7 @@ interface FlowchartBoundaryNodeData extends Record<string, unknown> {
   nodeViewMode?: FlowchartNodeViewMode;
   isConnectTarget?: boolean;
   isFlowPlaying?: boolean;
+  isFlowPaused?: boolean;
   isFlowActive?: boolean;
   isFlowVisited?: boolean;
   isFlowDimmed?: boolean;

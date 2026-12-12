@@ -23,7 +23,9 @@ import { TopperSelectRow, type TopperSelectOption } from '@/shared/ui/topper-sel
 import { SettingToggleRow, TopperAdjustRow } from '@/shared/ui/topper-setting-rows';
 import { cn } from '@/shared/lib/utils';
 import type { InterviewBuilderDraft } from '../model/builder';
-import { QuestionAudioField } from './QuestionAudioField';
+import { buildSearchTargetDomProps } from '../lib/builder-search-dom';
+import { InterviewEndScreenSettingsSection } from './InterviewEndScreenSettingsSection';
+import { InterviewOpeningSettingsSection } from './InterviewOpeningSettingsSection';
 import { SelfieFrameRatioDialog } from './SelfieFrameRatioDialog';
 
 const SKEPTICISM_OPTIONS: readonly TopperSelectOption<SkepticismMode>[] = [
@@ -65,6 +67,7 @@ const SELFIE_MODE_OPTIONS: readonly TopperSelectOption<SelfieMode>[] = [
 interface InterviewAdvancedSettingsCardProps {
   interviewId?: string;
   draft: InterviewBuilderDraft;
+  highlightedAnchorId?: string | null;
   onUpdateDraft: (patch: Partial<InterviewBuilderDraft>) => void;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
@@ -80,6 +83,7 @@ interface InterviewAdvancedSettingsCardProps {
 export function InterviewAdvancedSettingsCard({
   interviewId,
   draft,
+  highlightedAnchorId,
   onUpdateDraft,
   getError,
   onTouchField,
@@ -96,11 +100,6 @@ export function InterviewAdvancedSettingsCard({
   const retentionError = getError?.('retentionDays');
   const consentTitleError = getError?.('consentTitle');
   const consentBodyError = getError?.('consentBody');
-  const endTitleError = getError?.('endTitle');
-  const endMessageError = getError?.('endMessage');
-  const endAudioError = getError?.('endAudioUrl');
-  const endActionLabelError = getError?.('endActionLabel');
-  const endActionUrlError = getError?.('endActionUrl');
 
   const ratioMetrics = computeSelfieAspectMetrics(
     draft.selfieAspectRatio,
@@ -121,6 +120,7 @@ export function InterviewAdvancedSettingsCard({
       >
         <GroupedList>
           <SettingToggleRow
+            itemProps={buildSearchTargetDomProps('builder-adv-confirm', highlightedAnchorId)}
             title="Konfirmasi tiap jawaban sebelum lanjut"
             description="Tampilkan ringkasan transkrip untuk diverifikasi narasumber per pertanyaan."
             checked={draft.perAnswerConfirm}
@@ -129,6 +129,7 @@ export function InterviewAdvancedSettingsCard({
           />
 
           <SettingToggleRow
+            itemProps={buildSearchTargetDomProps('builder-adv-review', highlightedAnchorId)}
             title="Tampilkan halaman ulasan akhir"
             description="Narasumber dapat meninjau ulang seluruh jawaban sebelum pengiriman final."
             checked={draft.finalReview}
@@ -137,6 +138,7 @@ export function InterviewAdvancedSettingsCard({
           />
 
           <TopperSelectRow
+            itemProps={buildSearchTargetDomProps('builder-adv-skepticism', highlightedAnchorId)}
             title="Cek jawaban sebelumnya"
             description={
               draft.skepticismMode === 'per_question'
@@ -158,6 +160,7 @@ export function InterviewAdvancedSettingsCard({
       >
         <GroupedList>
           <TopperAdjustRow
+            itemProps={buildSearchTargetDomProps('builder-adv-max-sec', highlightedAnchorId)}
             title="Batas waktu rekam"
             description="Durasi maksimal perekaman audio bawaan per pertanyaan."
             valueLabel={`${draft.defaultMaxAnswerSeconds} detik`}
@@ -210,6 +213,7 @@ export function InterviewAdvancedSettingsCard({
           </TopperAdjustRow>
 
           <TopperAdjustRow
+            itemProps={buildSearchTargetDomProps('builder-adv-retention', highlightedAnchorId)}
             title="Masa simpan data"
             description="Lama penyimpanan rekaman suara dan transkrip jawaban di server."
             valueLabel={`${draft.retentionDays} hari`}
@@ -269,6 +273,7 @@ export function InterviewAdvancedSettingsCard({
       >
         <GroupedList>
           <TopperSelectRow
+            itemProps={buildSearchTargetDomProps('builder-adv-selfie', highlightedAnchorId)}
             title="Kebutuhan Selfie"
             description="Atur pengambilan foto selfie narasumber sebelum pengiriman akhir."
             drawerTitle="Kebutuhan Selfie"
@@ -312,13 +317,25 @@ export function InterviewAdvancedSettingsCard({
         </GroupedList>
       </GroupedSection>
 
+      <InterviewOpeningSettingsSection
+        interviewId={interviewId}
+        draft={draft}
+        highlightedAnchorId={highlightedAnchorId}
+        onUpdateDraft={onUpdateDraft}
+        getError={getError}
+        onTouchField={onTouchField}
+      />
+
       <GroupedSection
         title="Layar Persetujuan Awal"
         description="Informasi izin perekaman yang dibaca responden sebelum wawancara dimulai."
       >
         <GroupedList>
           <GroupedListItem className="space-y-4">
-            <Field data-invalid={Boolean(consentTitleError)}>
+            <Field
+              data-invalid={Boolean(consentTitleError)}
+              {...buildSearchTargetDomProps('builder-adv-consent-title', highlightedAnchorId, 'rounded-lg')}
+            >
               <FieldLabel htmlFor="iv-consent-title">Judul Layar Pembuka</FieldLabel>
               <Input
                 id="iv-consent-title"
@@ -333,7 +350,10 @@ export function InterviewAdvancedSettingsCard({
               />
             </Field>
 
-            <Field data-invalid={Boolean(consentBodyError)}>
+            <Field
+              data-invalid={Boolean(consentBodyError)}
+              {...buildSearchTargetDomProps('builder-adv-consent-body', highlightedAnchorId, 'rounded-lg')}
+            >
               <FieldLabel htmlFor="iv-consent-body">Teks Persetujuan Perekaman</FieldLabel>
               <Textarea
                 id="iv-consent-body"
@@ -352,110 +372,14 @@ export function InterviewAdvancedSettingsCard({
         </GroupedList>
       </GroupedSection>
 
-      <GroupedSection
-        title="Halaman Terima Kasih & Suara Penutup"
-        description="Tampilan penutup, tombol aksi opsional, dan audio yang dibacakan maskot saat selesai."
-      >
-        <GroupedList>
-          <GroupedListItem className="space-y-4">
-            <Field data-invalid={Boolean(endTitleError)}>
-              <FieldLabel htmlFor="iv-end-title">Header Halaman Terima Kasih</FieldLabel>
-              <Input
-                id="iv-end-title"
-                placeholder="Contoh: Terima kasih atas partisipasi Anda"
-                value={draft.endTitle}
-                aria-invalid={Boolean(endTitleError) || undefined}
-                onChange={(e) => onUpdateDraft({ endTitle: e.target.value })}
-                onBlur={() => onTouchField?.('endTitle')}
-              />
-              <FieldError errors={endTitleError ? [{ message: endTitleError }] : undefined} />
-            </Field>
-
-            <Field data-invalid={Boolean(endMessageError)}>
-              <FieldLabel htmlFor="iv-end-msg">Subtitle / Transkrip Penutup</FieldLabel>
-              <Textarea
-                id="iv-end-msg"
-                rows={3}
-                placeholder="Contoh: Jawaban Anda telah kami terima dengan baik."
-                value={draft.endMessage}
-                aria-invalid={Boolean(endMessageError) || undefined}
-                onChange={(e) => onUpdateDraft({ endMessage: e.target.value })}
-                onBlur={() => onTouchField?.('endMessage')}
-              />
-              <FieldError errors={endMessageError ? [{ message: endMessageError }] : undefined} />
-            </Field>
-          </GroupedListItem>
-
-          <GroupedListItem>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(endActionLabelError)}>
-                <FieldLabel htmlFor="iv-end-action-label">
-                  Label Tombol Aksi Penutup (opsional)
-                </FieldLabel>
-                <Input
-                  id="iv-end-action-label"
-                  placeholder="Contoh: Kembali ke Beranda"
-                  value={draft.endActionLabel}
-                  aria-invalid={Boolean(endActionLabelError) || undefined}
-                  onChange={(e) => onUpdateDraft({ endActionLabel: e.target.value })}
-                  onBlur={() => onTouchField?.('endActionLabel')}
-                />
-                <FieldError
-                  errors={endActionLabelError ? [{ message: endActionLabelError }] : undefined}
-                />
-              </Field>
-
-              <Field data-invalid={Boolean(endActionUrlError)}>
-                <FieldLabel htmlFor="iv-end-action-url">
-                  URL Tombol Aksi Penutup (opsional)
-                </FieldLabel>
-                <Input
-                  id="iv-end-action-url"
-                  type="url"
-                  placeholder="Contoh: https://contoh.id/selesai"
-                  value={draft.endActionUrl}
-                  aria-invalid={Boolean(endActionUrlError) || undefined}
-                  onChange={(e) => onUpdateDraft({ endActionUrl: e.target.value })}
-                  onBlur={() => onTouchField?.('endActionUrl')}
-                />
-                <FieldError
-                  errors={endActionUrlError ? [{ message: endActionUrlError }] : undefined}
-                />
-              </Field>
-            </div>
-          </GroupedListItem>
-
-          <GroupedListItem>
-            <QuestionAudioField
-              interviewId={interviewId}
-              locale={draft.locale}
-              questionId={draft.endId}
-              questionPrompt={draft.endMessage}
-              value={draft.endAudioUrl}
-              srtValue={draft.endAudioSrt ?? ''}
-              cacheKeyValue={draft.endAudioCacheKey ?? ''}
-              label="Suara Maskot Penutup (opsional, Google Drive / URL HTTPS)"
-              error={endAudioError}
-              onChange={(nextUrl) =>
-                onUpdateDraft({
-                  endAudioUrl: nextUrl,
-                  ...(nextUrl.trim() !== draft.endAudioUrl.trim()
-                    ? { endAudioSrt: '', endAudioCacheKey: '' }
-                    : {}),
-                })
-              }
-              onSrtGenerated={(next) =>
-                onUpdateDraft({
-                  endAudioSrt: next.srt,
-                  ...(next.cacheKey ? { endAudioCacheKey: next.cacheKey } : {}),
-                })
-              }
-              onSrtChange={(nextSrt) => onUpdateDraft({ endAudioSrt: nextSrt })}
-              onBlur={() => onTouchField?.('endAudioUrl')}
-            />
-          </GroupedListItem>
-        </GroupedList>
-      </GroupedSection>
+      <InterviewEndScreenSettingsSection
+        interviewId={interviewId}
+        draft={draft}
+        highlightedAnchorId={highlightedAnchorId}
+        onUpdateDraft={onUpdateDraft}
+        getError={getError}
+        onTouchField={onTouchField}
+      />
 
       <SelfieFrameRatioDialog
         open={ratioModalOpen}

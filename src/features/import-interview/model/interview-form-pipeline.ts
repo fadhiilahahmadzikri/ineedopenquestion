@@ -184,6 +184,36 @@ export const interviewBuilderDraftSchema = z
     durationMode: z.enum(['auto', 'manual']),
     manualMinutes: z.number(),
     collectRespondentName: z.boolean(),
+    collectRespondentAge: z.boolean(),
+    openingEnabled: z.boolean(),
+    openingTitle: z
+      .string()
+      .trim()
+      .max(
+        INTERVIEW_FIELD_LIMITS.OPENING_TITLE_MAX,
+        `Judul sambutan maksimal ${INTERVIEW_FIELD_LIMITS.OPENING_TITLE_MAX} karakter.`,
+      ),
+    openingMessage: z
+      .string()
+      .trim()
+      .max(
+        INTERVIEW_FIELD_LIMITS.OPENING_MESSAGE_MAX,
+        `Naskah sambutan maksimal ${INTERVIEW_FIELD_LIMITS.OPENING_MESSAGE_MAX} karakter.`,
+      ),
+    openingAudioUrl: audioUrlFieldSchema,
+    openingAudioSrt: z
+      .string()
+      .trim()
+      .max(
+        INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX,
+        `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
+      )
+      .optional(),
+    openingAudioCacheKey: z
+      .string()
+      .trim()
+      .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
+      .optional(),
     consentVersion: z
       .string()
       .trim()
@@ -294,6 +324,13 @@ export const interviewBuilderDraftSchema = z
       }),
   })
   .superRefine((val, ctx) => {
+    if (val.openingEnabled && !val.openingMessage.trim() && !val.openingAudioUrl.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['openingMessage'],
+        message: 'Isi naskah sambutan atau pasang suara pembuka saat sambutan diaktifkan.',
+      });
+    }
     if (val.durationMode === 'manual') {
       if (!Number.isFinite(val.manualMinutes) || !Number.isInteger(val.manualMinutes)) {
         ctx.addIssue({

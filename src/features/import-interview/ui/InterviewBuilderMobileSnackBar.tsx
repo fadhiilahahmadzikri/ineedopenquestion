@@ -8,6 +8,7 @@ import {
   MoreVerticalIcon,
   PencilIcon,
   SaveIcon,
+  SearchIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
 import type { InterviewVisibility } from '@/shared/config';
@@ -39,6 +40,7 @@ interface InterviewBuilderMobileSnackBarProps {
   unsavedChangesCount: number;
   selectedCount: number;
   onOpenImport?: () => void;
+  onOpenSearch?: () => void;
   onOpenShare?: () => void;
   onOpenPublishDrawer?: () => void;
   interviewId?: string;
@@ -64,6 +66,7 @@ export function InterviewBuilderMobileSnackBar({
   unsavedChangesCount,
   selectedCount,
   onOpenImport,
+  onOpenSearch,
   onOpenShare,
   onOpenPublishDrawer,
   interviewId,
@@ -158,6 +161,17 @@ export function InterviewBuilderMobileSnackBar({
           <span>Terbitkan</span>
         </SnackBarAction>
       )}
+
+      {onOpenSearch ? (
+        <SnackBarAction
+          variant="secondary"
+          onClick={onOpenSearch}
+          aria-label="Cari pertanyaan atau pengaturan formulir"
+          title="Cari formulir"
+        >
+          <SearchIcon className="size-4" aria-hidden="true" />
+        </SnackBarAction>
+      ) : null}
 
       {isEditingExisting && interviewId && editLifecycleMeta ? (
         <InterviewActionsMenu

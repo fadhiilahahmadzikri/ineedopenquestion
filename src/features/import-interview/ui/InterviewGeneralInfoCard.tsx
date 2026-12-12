@@ -13,6 +13,7 @@ import { Textarea } from '@/shared/ui/textarea';
 import { TopperSelectRow, type TopperSelectOption } from '@/shared/ui/topper-select';
 import { SettingToggleRow, TopperToggleAdjustRow } from '@/shared/ui/topper-setting-rows';
 import { sanitizeSlugTyping, slugifyTitle, type InterviewBuilderDraft } from '../model/builder';
+import { buildSearchTargetDomProps } from '../lib/builder-search-dom';
 
 const LOCALE_OPTIONS: readonly TopperSelectOption<'id-ID' | 'en-US'>[] = [
   {
@@ -33,6 +34,7 @@ interface InterviewGeneralInfoCardProps {
   isEditingExisting: boolean;
   originalSlug?: string;
   existingSessionCount: number;
+  highlightedAnchorId?: string | null;
   onTitleChange: (nextTitle: string) => void;
   onSlugChange: (nextSlug: string) => void;
   onSlugBlur: () => void;
@@ -51,6 +53,7 @@ export function InterviewGeneralInfoCard({
   isEditingExisting,
   originalSlug,
   existingSessionCount,
+  highlightedAnchorId,
   onTitleChange,
   onSlugChange,
   onSlugBlur,
@@ -86,7 +89,10 @@ export function InterviewGeneralInfoCard({
     >
       <GroupedList>
         <GroupedListItem className="space-y-4">
-          <Field data-invalid={Boolean(titleError)}>
+          <Field
+            data-invalid={Boolean(titleError)}
+            {...buildSearchTargetDomProps('iv-title', highlightedAnchorId, 'rounded-lg')}
+          >
             <FieldLabel htmlFor="iv-title">Judul Wawancara</FieldLabel>
             <Input
               id="iv-title"
@@ -99,7 +105,10 @@ export function InterviewGeneralInfoCard({
             <FieldError errors={titleError ? [{ message: titleError }] : undefined} />
           </Field>
 
-          <Field data-invalid={Boolean(descriptionError)}>
+          <Field
+            data-invalid={Boolean(descriptionError)}
+            {...buildSearchTargetDomProps('iv-desc', highlightedAnchorId, 'rounded-lg')}
+          >
             <FieldLabel htmlFor="iv-desc">Deskripsi Singkat (opsional)</FieldLabel>
             <Textarea
               id="iv-desc"
@@ -113,7 +122,10 @@ export function InterviewGeneralInfoCard({
             <FieldError errors={descriptionError ? [{ message: descriptionError }] : undefined} />
           </Field>
 
-          <Field data-invalid={Boolean(slugError)}>
+          <Field
+            data-invalid={Boolean(slugError)}
+            {...buildSearchTargetDomProps('iv-slug', highlightedAnchorId, 'rounded-lg')}
+          >
             <FieldLabel htmlFor="iv-slug">Slug Tautan Narasumber</FieldLabel>
             <InputGroup className="h-10">
               <InputGroupAddon className="bg-muted/60 pr-2 text-xs">/i/</InputGroupAddon>
@@ -149,6 +161,7 @@ export function InterviewGeneralInfoCard({
 
       <GroupedList>
         <TopperSelectRow
+          itemProps={buildSearchTargetDomProps('builder-pref-locale', highlightedAnchorId)}
           title="Bahasa Utama"
           description="Layar persetujuan, teks sistem, dan suara."
           drawerTitle="Bahasa Utama"
@@ -159,6 +172,7 @@ export function InterviewGeneralInfoCard({
         />
 
         <TopperToggleAdjustRow
+          itemProps={buildSearchTargetDomProps('builder-pref-duration', highlightedAnchorId)}
           title="Atur perkiraan durasi secara manual"
           description={
             draft.durationMode === 'auto'
@@ -221,11 +235,21 @@ export function InterviewGeneralInfoCard({
         </TopperToggleAdjustRow>
 
         <SettingToggleRow
+          itemProps={buildSearchTargetDomProps('builder-pref-name', highlightedAnchorId)}
           title="Tanyakan nama narasumber"
           description="Minta nama responden di awal untuk identifikasi jawaban."
           checked={draft.collectRespondentName}
           ariaLabel="Tanyakan nama narasumber"
           onCheckedChange={(checked) => onUpdateDraft({ collectRespondentName: checked })}
+        />
+
+        <SettingToggleRow
+          itemProps={buildSearchTargetDomProps('builder-pref-age', highlightedAnchorId)}
+          title="Tanyakan umur narasumber"
+          description="Minta umur responden (dalam tahun) secara opsional di layar pembuka."
+          checked={draft.collectRespondentAge}
+          ariaLabel="Tanyakan umur narasumber"
+          onCheckedChange={(checked) => onUpdateDraft({ collectRespondentAge: checked })}
         />
       </GroupedList>
     </GroupedSection>

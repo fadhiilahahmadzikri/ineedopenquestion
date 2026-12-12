@@ -4,7 +4,14 @@ import type {
   FlowchartNodePositions,
   FlowchartOrientation,
 } from '@/entities/interview';
-import { END_NODE_ID, resolveDraftStartId, type InterviewBuilderDraft } from './builder';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
+import {
+  END_NODE_ID,
+  countInterviewBuilderUnsavedChanges,
+  resolveDraftStartId,
+  type BuilderQuestion,
+  type InterviewBuilderDraft,
+} from './builder';
 import { FLOWCHART_START_NODE_ID } from './flowchart-layout-engine';
 
 export interface FlowchartWorkspaceSnapshot {
@@ -35,8 +42,6 @@ export interface FlowchartDiffResult {
   changeSummary: string[];
 }
 
-const POSITION_DIFF_THRESHOLD_PX = 2;
-
 function getPositionDistance(
   a?: { x: number; y: number },
   b?: { x: number; y: number },
@@ -44,6 +49,75 @@ function getPositionDistance(
   if (!a && !b) return 0;
   if (!a || !b) return Infinity;
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+const WORKSPACE_MANAGED_DRAFT_KEYS = new Set([
+  'flowchartOrientation',
+  'flowchartArrowStyle',
+  'flowchartEdgePattern',
+  'flowchartAnimateEdges',
+  'flowchartHighlightWidth',
+  'flowchartPositions',
+]);
+
+function stripWorkspaceSnapshotManagedFields(draft: InterviewBuilderDraft): InterviewBuilderDraft {
+  const rest = Object.fromEntries(
+    Object.entries(draft).filter(([key]) => !WORKSPACE_MANAGED_DRAFT_KEYS.has(key)),
+  ) as unknown as InterviewBuilderDraft;
+  return {
+    ...rest,
+    questions: draft.questions.map((q) => {
+      if (!('promptAudioCacheKey' in q) || q.promptAudioCacheKey === undefined) return q;
+      return Object.fromEntries(
+        Object.entries(q).filter(([key]) => key !== 'promptAudioCacheKey'),
+      ) as unknown as BuilderQuestion;
+    }),
+  };
+}
+
+/**
+ * Counts agnostic net differences between the baseline and active flowchart snapshots
+ * across question fields, audio/SRT, routing, styling, layout options, and moved positions.
+ */
+export function countFlowchartUnsavedChanges(
+  baseline: FlowchartWorkspaceSnapshot,
+  current: FlowchartWorkspaceSnapshot,
+): number {
+  let changes = countInterviewBuilderUnsavedChanges({
+    baselineDraft: stripWorkspaceSnapshotManagedFields(baseline.draft),
+    currentDraft: stripWorkspaceSnapshotManagedFields(current.draft),
+    baselineDestIds: [],
+    currentDestIds: [],
+  });
+
+  if (baseline.orientation !== current.orientation) changes += 1;
+  if (baseline.arrowStyle !== current.arrowStyle) changes += 1;
+  if (baseline.edgePattern !== current.edgePattern) changes += 1;
+  if (baseline.animateEdges !== current.animateEdges) changes += 1;
+  if (baseline.highlightWidth !== current.highlightWidth) changes += 1;
+
+  const baseQuestionIds = new Set(baseline.draft.questions.map((q) => q.id));
+  const currQuestionIds = new Set(current.draft.questions.map((q) => q.id));
+  const allPosIds = new Set([
+    FLOWCHART_START_NODE_ID,
+    END_NODE_ID,
+    ...Object.keys(baseline.positions),
+    ...Object.keys(current.positions),
+  ]);
+  for (const id of allPosIds) {
+    const isAddedOrRemovedQuestion =
+      (currQuestionIds.has(id) && !baseQuestionIds.has(id)) ||
+      (baseQuestionIds.has(id) && !currQuestionIds.has(id));
+    if (isAddedOrRemovedQuestion) continue;
+    if (
+      getPositionDistance(baseline.positions[id], current.positions[id]) >
+      FLOWCHART_SIMULATION_CONFIG.POSITION_DIFF_THRESHOLD_PX
+    ) {
+      changes += 1;
+    }
+  }
+
+  return changes;
 }
 
 /**
@@ -94,7 +168,10 @@ export function computeFlowchartSnapshotDiff(
     ...Object.keys(current.positions),
   ]);
   for (const id of allNodeIds) {
-    if (getPositionDistance(preview.positions[id], current.positions[id]) > POSITION_DIFF_THRESHOLD_PX) {
+    if (
+      getPositionDistance(preview.positions[id], current.positions[id]) >
+      FLOWCHART_SIMULATION_CONFIG.POSITION_DIFF_THRESHOLD_PX
+    ) {
       movedNodeIds.add(id);
       highlightedNodeIds.add(id);
     }
@@ -127,8 +204,20 @@ export function computeFlowchartSnapshotDiff(
       prevQ.prompt !== currQ.prompt ||
       prevQ.helper !== currQ.helper ||
       prevQ.promptAudioUrl !== currQ.promptAudioUrl ||
+      (prevQ.promptAudioSrt ?? '') !== (currQ.promptAudioSrt ?? '') ||
+      (prevQ.promptAudioCacheKey ?? '') !== (currQ.promptAudioCacheKey ?? '') ||
       Boolean(prevQ.disabled) !== Boolean(currQ.disabled) ||
       prevQ.nodeColor !== currQ.nodeColor ||
+      prevQ.nodeShape !== currQ.nodeShape ||
+      (prevQ.type === 'open' &&
+        currQ.type === 'open' &&
+        (prevQ.optional !== currQ.optional ||
+          Boolean(prevQ.skepticismEnabled) !== Boolean(currQ.skepticismEnabled) ||
+          prevQ.maxAnswerSeconds !== currQ.maxAnswerSeconds)) ||
+      (prevQ.type === 'binary' &&
+        currQ.type === 'binary' &&
+        (prevQ.positiveLabel !== currQ.positiveLabel ||
+          prevQ.negativeLabel !== currQ.negativeLabel)) ||
       entry.idx !== currEntry.idx;
 
     if (qContentChanged) {

@@ -20,6 +20,7 @@ import {
 } from '@/shared/ui/empty';
 import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/grouped-list';
 import { Switch } from '@/shared/ui/switch';
+import { buildSearchTargetDomProps } from '../lib/builder-search-dom';
 
 export interface SelectableWebhookDestination {
   id: string;
@@ -32,12 +33,14 @@ export interface SelectableWebhookDestination {
 interface InterviewDestinationsSectionProps {
   availableDestinations: SelectableWebhookDestination[];
   linkedDestinationIds: string[];
+  highlightedAnchorId?: string | null;
   onToggleDestination: (destinationId: string, checked: boolean) => void;
 }
 
 export function InterviewDestinationsSection({
   availableDestinations,
   linkedDestinationIds,
+  highlightedAnchorId,
   onToggleDestination,
 }: InterviewDestinationsSectionProps) {
   return (
@@ -47,7 +50,10 @@ export function InterviewDestinationsSection({
     >
       {availableDestinations.length === 0 ? (
         <GroupedList>
-          <GroupedListItem flush>
+          <GroupedListItem
+            flush
+            {...buildSearchTargetDomProps('builder-dest-section', highlightedAnchorId)}
+          >
             <Empty className="py-8 sm:py-10">
               <EmptyHeader>
                 <EmptyMedia variant="emblem" emblemSize="sm" />
@@ -75,11 +81,16 @@ export function InterviewDestinationsSection({
         <GroupedList>
           {availableDestinations.map((dest) => {
             const isLinked = linkedDestinationIds.includes(dest.id);
+            const targetDom = buildSearchTargetDomProps(
+              `builder-dest-${dest.id}`,
+              highlightedAnchorId,
+              'flex items-center justify-between gap-4',
+            );
             return (
               <GroupedListItem
                 key={dest.id}
                 interactive
-                className="flex items-center justify-between gap-4"
+                {...targetDom}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <ArchivePlatformLogo

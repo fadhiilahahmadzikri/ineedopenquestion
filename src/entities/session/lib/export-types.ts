@@ -74,6 +74,7 @@ export interface ExportSessionRecord {
   interviewTitle: string;
   interviewSlug: string;
   respondentName: string | null;
+  respondentAge?: number | null;
   status: string;
   startedAt: string;
   completedAt: string | null;

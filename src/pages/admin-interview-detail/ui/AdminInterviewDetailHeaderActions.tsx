@@ -91,7 +91,7 @@ export function AdminInterviewDetailHeaderActions({
 
   return (
     <>
-      <div className={cn('flex items-center gap-2', isEditMode && 'w-full justify-end')}>
+      <div className={cn('flex shrink-0 items-center gap-2', isEditMode && 'justify-end')}>
         <InterviewActionsMenu
           interviewId={interviewId}
           slug={slug}

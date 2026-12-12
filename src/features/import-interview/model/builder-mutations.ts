@@ -3,8 +3,10 @@ import {
   type FlowchartEdgeColorsConfig,
   type FlowchartNodePositions,
 } from '@/entities/interview';
+import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { countRecordFieldChanges } from '@/shared/model';
 import type { BuilderQuestion, InterviewBuilderDraft } from './builder';
+import { buildBuilderUnsavedChangesReport } from './builder-unsaved-diff';
 
 export function normalizeFlowchartEdgeColors(
   raw?: FlowchartEdgeColorsConfig,
@@ -164,50 +166,51 @@ export function countInterviewBuilderUnsavedChanges(params: {
   baselineDestIds: readonly string[];
   currentDestIds: readonly string[];
 }): number {
-  const { baselineDraft, currentDraft, baselineDestIds, currentDestIds } = params;
-  const scalarKeys = (Object.keys(currentDraft) as Array<keyof InterviewBuilderDraft>).filter(
-    (k) => k !== 'questions',
-  );
-  let changes = countRecordFieldChanges(
-    baselineDraft as unknown as Record<string, unknown>,
-    currentDraft as unknown as Record<string, unknown>,
-    scalarKeys as string[],
-  );
+  return buildBuilderUnsavedChangesReport(params).totalCount;
+}
 
-  const baselineById = new Map(baselineDraft.questions.map((q, idx) => [q.id, { q, idx }] as const));
-  const currentIds = new Set(currentDraft.questions.map((q) => q.id));
+/**
+ * Returns question IDs modified, newly added, or repositioned relative to the active
+ * browser session baseline, ignoring array-index shifts caused by neighbors.
+ */
+export function collectSessionEditedQuestionIds(params: {
+  baselineQuestions: readonly BuilderQuestion[];
+  currentQuestions: readonly BuilderQuestion[];
+  baselinePositions?: FlowchartNodePositions;
+  currentPositions?: FlowchartNodePositions;
+}): Set<string> {
+  const { baselineQuestions, currentQuestions, baselinePositions, currentPositions } = params;
+  const baselineById = new Map(baselineQuestions.map((q) => [q.id, q] as const));
+  const edited = new Set<string>();
 
-  for (let i = 0; i < currentDraft.questions.length; i++) {
-    const q = currentDraft.questions[i]!;
+  for (const q of currentQuestions) {
     const prev = baselineById.get(q.id);
     if (!prev) {
-      changes += 1;
+      edited.add(q.id);
       continue;
     }
-    const qChanges = countRecordFieldChanges(
-      prev.q as unknown as Record<string, unknown>,
-      q as unknown as Record<string, unknown>,
-    );
-    changes += qChanges;
-    if (qChanges === 0 && prev.idx !== i) {
-      changes += 1;
+    if (
+      countRecordFieldChanges(
+        prev as unknown as Record<string, unknown>,
+        q as unknown as Record<string, unknown>,
+      ) > 0
+    ) {
+      edited.add(q.id);
+      continue;
+    }
+    if (baselinePositions && currentPositions) {
+      const prevPt = baselinePositions[q.id];
+      const currPt = currentPositions[q.id];
+      if (
+        prevPt &&
+        currPt &&
+        Math.hypot(prevPt.x - currPt.x, prevPt.y - currPt.y) >
+          FLOWCHART_SIMULATION_CONFIG.POSITION_DIFF_THRESHOLD_PX
+      ) {
+        edited.add(q.id);
+      }
     }
   }
 
-  for (const prevQ of baselineDraft.questions) {
-    if (!currentIds.has(prevQ.id)) {
-      changes += 1;
-    }
-  }
-
-  const baseDests = new Set(baselineDestIds);
-  const currDests = new Set(currentDestIds);
-  for (const id of currDests) {
-    if (!baseDests.has(id)) changes += 1;
-  }
-  for (const id of baseDests) {
-    if (!currDests.has(id)) changes += 1;
-  }
-
-  return changes;
+  return edited;
 }

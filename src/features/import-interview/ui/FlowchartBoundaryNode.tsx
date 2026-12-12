@@ -2,7 +2,7 @@
 
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { CheckCircle2Icon, PlayIcon, SquareIcon } from 'lucide-react';
+import { CheckCircle2Icon, PauseIcon, PlayIcon } from 'lucide-react';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
@@ -20,6 +20,7 @@ export const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard
   const isVertical = data.orientation === 'vertical';
   const isConnectTarget = Boolean(data.isConnectTarget);
   const isFlowPlaying = Boolean(data.isFlowPlaying);
+  const isFlowPaused = Boolean(data.isFlowPaused);
   const isFlowActive = Boolean(data.isFlowActive);
   const isFlowVisited = Boolean(data.isFlowVisited);
   const isFlowDimmed = Boolean(data.isFlowDimmed);
@@ -92,19 +93,27 @@ export const FlowchartBoundaryNodeCard = memo(function FlowchartBoundaryNodeCard
               }}
               aria-label={
                 isFlowPlaying
-                  ? 'Hentikan simulasi alur (Flow It)'
-                  : 'Putar simulasi alur (Flow It)'
+                  ? 'Jeda simulasi alur (Flow It)'
+                  : isFlowPaused
+                    ? 'Lanjutkan simulasi alur (Flow It)'
+                    : 'Putar simulasi alur (Flow It)'
               }
-              title={isFlowPlaying ? 'Stop Flow It' : 'Flow It'}
+              title={
+                isFlowPlaying
+                  ? 'Jeda Flow It'
+                  : isFlowPaused
+                    ? 'Lanjutkan Flow It'
+                    : 'Flow It'
+              }
               className={cn(
                 'nodrag nopan inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400',
-                isFlowPlaying
-                  ? 'bg-rose-500/22 text-rose-700 hover:bg-rose-500/32 dark:text-rose-300'
+                isFlowPlaying || isFlowPaused
+                  ? 'bg-amber-500/22 text-amber-800 hover:bg-amber-500/32 dark:text-amber-300'
                   : 'bg-sky-500/20 text-sky-700 hover:bg-sky-500/32 dark:text-sky-300',
               )}
             >
               {isFlowPlaying ? (
-                <SquareIcon className="size-2.5 fill-current" aria-hidden="true" />
+                <PauseIcon className="size-3 fill-current" aria-hidden="true" />
               ) : (
                 <PlayIcon className="size-3 fill-current" aria-hidden="true" />
               )}

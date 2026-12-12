@@ -11,43 +11,26 @@ import { useZodValidationPipeline } from '@/shared/model';
 import { cn } from '@/shared/lib/utils';
 import { Tabs, TabsContent } from '@/shared/ui/tabs';
 import { publishInterviewClient } from '../api/interview.client';
+import { isTypingFieldElement, scrollBuilderContainerToTop, summarizeBuilderQuestionMetrics } from '../lib/builder-dom';
 import {
-  isTypingFieldElement,
-  scrollBuilderContainerToTop,
-  summarizeBuilderQuestionMetrics,
-} from '../lib/builder-dom';
-import {
-  builderDraftToDefinition,
-  countInterviewBuilderUnsavedChanges,
-  createEmptyBuilderDraft,
-  definitionToBuilderDraft,
-  previewEstimatedMinutes,
-  sanitizeSlugTyping,
-  slugifyTitle,
-  withQuestionActiveState,
-  type InterviewBuilderDraft,
+  builderDraftToDefinition, createEmptyBuilderDraft, definitionToBuilderDraft,
+  previewEstimatedMinutes, sanitizeSlugTyping, slugifyTitle, withQuestionActiveState, type InterviewBuilderDraft,
 } from '../model/builder';
+import { useBuilderDiffNavigation } from '../model/use-builder-diff-navigation';
+import { useBuilderSearch } from '../model/use-builder-search';
+import { useSessionEditedQuestions } from '../model/use-session-edited-questions';
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { useBulkQuestionSrt } from '../model/use-bulk-question-srt';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
 import { InterviewBuilderDialogs } from './InterviewBuilderDialogs';
 import { InterviewBuilderMobileDrawer } from './InterviewBuilderMobileDrawer';
-import {
-  InterviewBuilderMobileSnackBar,
-  InterviewDesktopSectionFooter,
-} from './InterviewBuilderMobileSnackBar';
+import { InterviewBuilderMobileSnackBar, InterviewDesktopSectionFooter } from './InterviewBuilderMobileSnackBar';
+import { InterviewBuilderSearchDrawer, InterviewBuilderSearchTrigger } from './InterviewBuilderSearchDrawer';
 import { InterviewBuilderSidebarAside } from './InterviewBuilderSidebarAside';
-import {
-  InterviewDestinationsSection,
-  type SelectableWebhookDestination,
-} from './InterviewDestinationsSection';
+import { InterviewDestinationsSection, type SelectableWebhookDestination } from './InterviewDestinationsSection';
 import { useOptionalFlowchartCoordinator } from './InterviewFlowchartCoordinator';
 import { InterviewGeneralInfoCard } from './InterviewGeneralInfoCard';
-import {
-  InterviewStepperTabs,
-  resolveTabForErrorPath,
-  type BuilderSectionTab,
-} from './InterviewStepperTabs';
+import { InterviewStepperTabs, resolveTabForErrorPath, type BuilderSectionTab } from './InterviewStepperTabs';
 import { QuestionListEditor } from './QuestionListEditor';
 
 interface InterviewEditLifecycleMeta {
@@ -81,14 +64,13 @@ export function InterviewBuilderForm({
   stepperStickyTopClassName,
 }: InterviewBuilderFormProps) {
   const router = useRouter();
-  const [savedBaseline, setSavedBaseline] = useState<{
-    draft: InterviewBuilderDraft;
-    destIds: string[];
-  }>(() => ({
+  const [savedBaseline, setSavedBaseline] = useState(() => ({
     draft: initialDefinition ? definitionToBuilderDraft(initialDefinition) : createEmptyBuilderDraft(),
     destIds: initialLinkedDestinationIds,
   }));
   const [draft, setDraft] = useState<InterviewBuilderDraft>(() => savedBaseline.draft);
+  const { sessionBaselineQuestions, sessionBaselinePositions, sessionEditedIds } =
+    useSessionEditedQuestions(draft);
   const [slugTouched, setSlugTouched] = useState(Boolean(initialDefinition));
   const [linkedDestIds, setLinkedDestIds] = useState<string[]>(() => savedBaseline.destIds);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
@@ -101,6 +83,7 @@ export function InterviewBuilderForm({
   const [submitting, setSubmitting] = useState(false);
   const [pendingDefinition, setPendingDefinition] = useState<InterviewDefinition | null>(null);
   const pendingDrawerRevealRef = useRef(false);
+  const revealQuestionHandlerRef = useRef<((questionId: string) => void) | null>(null);
 
   const isCompactBuilder = useIsCompactBuilder();
   const flowchartCoordinator = useOptionalFlowchartCoordinator();
@@ -118,20 +101,36 @@ export function InterviewBuilderForm({
   const validation = useZodValidationPipeline(interviewBuilderPipeline, draft);
   const autoMinutes = previewEstimatedMinutes(draft);
   const isEditingExisting = Boolean(interviewId);
-  const unsavedChangesCount = countInterviewBuilderUnsavedChanges({
+  const builderSearch = useBuilderSearch({
+    draft,
+    availableDestinations,
+    linkedDestIds,
+    autoMinutes,
+    isCompactBuilder,
+    onSwitchTab: setActiveSection,
+    onRevealQuestion: (questionId) => revealQuestionHandlerRef.current?.(questionId),
+  });
+  const {
+    unsavedChangesReport,
+    unsavedChangesCount,
+    modalJumpTarget,
+    clearModalJumpTarget,
+    jumpToDiffTarget,
+  } = useBuilderDiffNavigation({
     baselineDraft: savedBaseline.draft,
     currentDraft: draft,
     baselineDestIds: savedBaseline.destIds,
     currentDestIds: linkedDestIds,
+    availableDestinations,
+    isCompactBuilder,
+    onSwitchTab: setActiveSection,
+    onCloseMobileDrawer: () => setMobileDrawerOpen(false),
+    onOpenFlowchart: () => setFlowchartOpen(true),
+    onJumpToAnchor: builderSearch.jumpToAnchor,
   });
   const {
-    selectedSet,
-    selectedQuestions,
-    selectedActiveCount,
-    selectedInactiveCount,
-    activeQuestionCount,
-    questionsWithAudioCount,
-    questionsWithSrtCount,
+    selectedSet, selectedQuestions, selectedActiveCount, selectedInactiveCount,
+    activeQuestionCount, questionsWithAudioCount, questionsWithSrtCount,
   } = summarizeBuilderQuestionMetrics(draft.questions, selectedQuestionIds);
   const bulkSrt = useBulkQuestionSrt({
     interviewId,
@@ -142,7 +141,7 @@ export function InterviewBuilderForm({
   const showPublishCard =
     !isEditingExisting || unsavedChangesCount > 0 || selectedQuestions.length > 0;
 
-  function notifyCompactDrawerOnChange(immediate = false) {
+  const notifyCompactDrawerOnChange = (immediate = false) => {
     if (!isCompactBuilder) return;
     if (immediate || (typeof document !== 'undefined' && !isTypingFieldElement(document.activeElement))) {
       pendingDrawerRevealRef.current = false;
@@ -150,76 +149,55 @@ export function InterviewBuilderForm({
       return;
     }
     pendingDrawerRevealRef.current = true;
-  }
-
-  function handleFormBlurCapture(e: FocusEvent<HTMLFormElement>) {
-    if (!isCompactBuilder || !pendingDrawerRevealRef.current) return;
-    if (isTypingFieldElement(e.relatedTarget)) return;
+  };
+  const handleFormBlurCapture = (e: FocusEvent<HTMLFormElement>) => {
+    if (!isCompactBuilder || !pendingDrawerRevealRef.current || isTypingFieldElement(e.relatedTarget)) {
+      return;
+    }
     pendingDrawerRevealRef.current = false;
     setMobileDrawerOpen(true);
-  }
-
-  function handleSelectedIdsChange(nextIds: string[]) {
-    const addedSelection = nextIds.length > 0 && selectedQuestionIds.length === 0;
-    setSelectedQuestionIds(nextIds);
-    if (addedSelection) {
-      notifyCompactDrawerOnChange(true);
-    }
-  }
-
-  function updateDraft(patch: Partial<InterviewBuilderDraft>) {
+  };
+  const updateDraft = (patch: Partial<InterviewBuilderDraft>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
     notifyCompactDrawerOnChange(false);
-  }
-
-  function handleBulkSetDisabled(disabled: boolean) {
+  };
+  const handleBulkSetDisabled = (disabled: boolean) => {
     if (selectedSet.size === 0) return;
     setDraft((prev) => ({
       ...prev,
-      questions: prev.questions.map((q) =>
-        selectedSet.has(q.id) ? withQuestionActiveState(q, !disabled) : q,
-      ),
+      questions: prev.questions.map((q) => (selectedSet.has(q.id) ? withQuestionActiveState(q, !disabled) : q)),
     }));
     setSelectedQuestionIds([]);
     notifyCompactDrawerOnChange(true);
-  }
+  };
 
-  function handleTitleChange(nextTitle: string) {
+  const handleTitleChange = (nextTitle: string) => {
     setDraft((prev) => ({
       ...prev,
       title: nextTitle,
       slug: !slugTouched ? slugifyTitle(nextTitle) : prev.slug,
     }));
     notifyCompactDrawerOnChange(false);
-  }
-
-  function handleSlugChange(nextSlug: string) {
+  };
+  const handleSlugChange = (nextSlug: string) => {
     setSlugTouched(true);
     setDraft((prev) => ({ ...prev, slug: nextSlug }));
     notifyCompactDrawerOnChange(false);
-  }
-
-  function handleSlugBlur() {
+  };
+  const handleSlugBlur = () => {
     setDraft((prev) => {
       const trimmed = sanitizeSlugTyping(prev.slug).replace(/-+$/g, '');
-      return {
-        ...prev,
-        slug: trimmed || slugifyTitle(prev.title),
-      };
+      return { ...prev, slug: trimmed || slugifyTitle(prev.title) };
     });
-  }
-
-  function switchSection(next: BuilderSectionTab) {
+  };
+  const switchSection = (next: BuilderSectionTab) => {
     setActiveSection(next);
     scrollBuilderContainerToTop();
-  }
-
-  function toggleLinkedDestination(id: string, checked: boolean) {
-    setLinkedDestIds((prev) =>
-      checked ? [...new Set([...prev, id])] : prev.filter((item) => item !== id),
-    );
+  };
+  const toggleLinkedDestination = (id: string, checked: boolean) => {
+    setLinkedDestIds((prev) => (checked ? [...new Set([...prev, id])] : prev.filter((item) => item !== id)));
     notifyCompactDrawerOnChange(true);
-  }
+  };
 
   async function publishDefinition(def: InterviewDefinition) {
     setSubmitting(true);
@@ -289,20 +267,13 @@ export function InterviewBuilderForm({
   }
 
   const publishControlsProps = {
-    showPublishCard,
-    isEditingExisting,
-    submitting,
-    unsavedChangesCount,
-    questionCount: draft.questions.length,
-    activeQuestionCount,
-    questionsWithAudioCount,
-    questionsWithSrtCount,
+    showPublishCard, isEditingExisting, submitting, unsavedChangesCount, unsavedChangesReport, actionsSlot,
+    questionCount: draft.questions.length, activeQuestionCount,
+    questionsWithAudioCount, questionsWithSrtCount,
     linkedDestinationsCount: linkedDestIds.length,
-    selectedCount: selectedQuestions.length,
-    selectedActiveCount,
-    selectedInactiveCount,
-    actionsSlot,
+    selectedCount: selectedQuestions.length, selectedActiveCount, selectedInactiveCount,
     onDiscardChanges: () => setDiscardDialogOpen(true),
+    onJumpToDiffTarget: jumpToDiffTarget,
     onBulkSetDisabled: handleBulkSetDisabled,
     onClearSelection: () => setSelectedQuestionIds([]),
   };
@@ -343,6 +314,7 @@ export function InterviewBuilderForm({
                 isEditingExisting={isEditingExisting}
                 originalSlug={initialDefinition?.slug}
                 existingSessionCount={existingSessionCount}
+                highlightedAnchorId={builderSearch.highlightedAnchorId}
                 onTitleChange={handleTitleChange}
                 onSlugChange={handleSlugChange}
                 onSlugBlur={handleSlugBlur}
@@ -364,9 +336,18 @@ export function InterviewBuilderForm({
                 questions={draft.questions}
                 defaultMaxAnswerSeconds={draft.defaultMaxAnswerSeconds}
                 selectedIds={selectedQuestionIds}
+                sessionEditedIds={sessionEditedIds}
+                highlightedAnchorId={builderSearch.highlightedAnchorId}
+                revealQuestionHandlerRef={revealQuestionHandlerRef}
+                modalJumpTarget={modalJumpTarget}
+                onClearModalJumpTarget={clearModalJumpTarget}
                 bulkRunning={bulkSrt.bulkRunning}
                 bulkStatusById={bulkSrt.bulkStatusById}
-                onSelectedIdsChange={handleSelectedIdsChange}
+                onSelectedIdsChange={(nextIds) => {
+                  const added = nextIds.length > 0 && selectedQuestionIds.length === 0;
+                  setSelectedQuestionIds(nextIds);
+                  if (added) notifyCompactDrawerOnChange(true);
+                }}
                 onBulkSetDisabled={handleBulkSetDisabled}
                 onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
                 getError={validation.getError}
@@ -383,6 +364,7 @@ export function InterviewBuilderForm({
               <InterviewAdvancedSettingsCard
                 interviewId={interviewId}
                 draft={draft}
+                highlightedAnchorId={builderSearch.highlightedAnchorId}
                 onUpdateDraft={updateDraft}
                 getError={validation.getError}
                 onTouchField={validation.touch}
@@ -397,6 +379,7 @@ export function InterviewBuilderForm({
               <InterviewDestinationsSection
                 availableDestinations={availableDestinations}
                 linkedDestinationIds={linkedDestIds}
+                highlightedAnchorId={builderSearch.highlightedAnchorId}
                 onToggleDestination={toggleLinkedDestination}
               />
               <InterviewDesktopSectionFooter
@@ -422,13 +405,13 @@ export function InterviewBuilderForm({
               stepperStickyTopClassName ?? 'top-14',
             )}
           >
-            {sidebarTopSlot ? (
-              <div className="mb-2 flex h-14 w-full items-center gap-2 bg-background">
-                {sidebarTopSlot}
-              </div>
-            ) : (
-              <div className="hidden lg:block lg:pt-2" />
-            )}
+            <div className="mb-2 flex h-14 w-full items-center gap-2 bg-background">
+              <InterviewBuilderSearchTrigger
+                open={builderSearch.open}
+                onOpen={builderSearch.toggleSearch}
+              />
+              {sidebarTopSlot}
+            </div>
             <InterviewBuilderSidebarAside
               onOpenJsonModal={() => setJsonModalOpen(true)}
               onOpenFlowchart={() => setFlowchartOpen(true)}
@@ -460,6 +443,7 @@ export function InterviewBuilderForm({
               unsavedChangesCount={unsavedChangesCount}
               selectedCount={selectedQuestions.length}
               onOpenImport={() => setJsonModalOpen(true)}
+              onOpenSearch={builderSearch.toggleSearch}
               onOpenShare={flowchartCoordinator ? flowchartCoordinator.openShare : undefined}
               onOpenPublishDrawer={
                 showPublishCard ? () => setMobileDrawerOpen(true) : undefined
@@ -476,6 +460,8 @@ export function InterviewBuilderForm({
       <InterviewBuilderDialogs
         interviewId={interviewId}
         draft={draft}
+        sessionBaselineQuestions={sessionBaselineQuestions}
+        sessionBaselinePositions={sessionBaselinePositions}
         isEditingExisting={isEditingExisting}
         submitting={submitting}
         unsavedChangesCount={unsavedChangesCount}
@@ -489,21 +475,20 @@ export function InterviewBuilderForm({
         onFlowchartOpenChange={setFlowchartOpen}
         onLoadJsonToVisual={handleLoadJsonToVisual}
         onApplyPartialPatch={(nextDraft) => {
-          setDraft(nextDraft);
-          validation.reset();
-          setJsonModalOpen(false);
-          notifyCompactDrawerOnChange(true);
+          setDraft(nextDraft); validation.reset(); setJsonModalOpen(false); notifyCompactDrawerOnChange(true);
         }}
         onPublishDefinition={publishDefinition}
         onConfirmDiscardChanges={handleDiscardAllChanges}
         onApplyFlowchartDraft={(nextDraft) => {
-          setDraft(nextDraft);
-          validation.clearPathPrefix('questions');
-          validation.clearPathPrefix('startId');
-          notifyCompactDrawerOnChange(true);
+          setDraft(nextDraft); validation.clearPathPrefix('questions'); validation.clearPathPrefix('startId'); notifyCompactDrawerOnChange(true);
         }}
         getError={validation.getError}
         onTouchField={validation.touch}
+      />
+
+      <InterviewBuilderSearchDrawer
+        search={builderSearch}
+        hotkeyEnabled={!flowchartOpen && !jsonModalOpen && !discardDialogOpen && !pendingDefinition}
       />
     </>
   );

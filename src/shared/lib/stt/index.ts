@@ -2,6 +2,7 @@ export {
   buildCuesFromIr,
   buildSrtFromWhisperVerbose,
   deriveCueWordsWithTimings,
+  extractPlainTextFromSrt,
   findActiveSrtCue,
   formatPlainTextFromIr,
   formatSrtCues,

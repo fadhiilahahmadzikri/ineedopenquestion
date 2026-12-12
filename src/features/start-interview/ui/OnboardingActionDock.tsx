@@ -20,9 +20,14 @@ interface OnboardingActionDockProps {
   collectRespondentName: boolean;
   respondentName: string;
   respondentNameError?: string;
+  collectRespondentAge: boolean;
+  respondentAge: string;
+  respondentAgeError?: string;
   submitting: boolean;
   onRespondentNameChange: (value: string) => void;
   onRespondentNameBlur: () => void;
+  onRespondentAgeChange: (value: string) => void;
+  onRespondentAgeBlur: () => void;
   onResume: () => void;
   onShowFreshStart: () => void;
 }
@@ -36,9 +41,14 @@ export function OnboardingActionDock({
   collectRespondentName,
   respondentName,
   respondentNameError,
+  collectRespondentAge,
+  respondentAge,
+  respondentAgeError,
   submitting,
   onRespondentNameChange,
   onRespondentNameBlur,
+  onRespondentAgeChange,
+  onRespondentAgeBlur,
   onResume,
   onShowFreshStart,
 }: OnboardingActionDockProps) {
@@ -78,6 +88,29 @@ export function OnboardingActionDock({
           />
           <FieldError
             errors={respondentNameError ? [{ message: respondentNameError }] : undefined}
+          />
+        </Field>
+      ) : null}
+
+      {showFreshStart && collectRespondentAge ? (
+        <Field data-invalid={Boolean(respondentAgeError)}>
+          <FloatingLabelInput
+            id="respondent-age"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={3}
+            autoComplete="off"
+            label={t.respondentAgeLabel}
+            suffix={t.respondentAgeSuffix}
+            value={respondentAge}
+            aria-invalid={Boolean(respondentAgeError) || undefined}
+            className="border-border/80 bg-card/75 backdrop-blur-md dark:bg-card/75"
+            onChange={(e) => onRespondentAgeChange(e.target.value.replace(/\D+/g, '').slice(0, 3))}
+            onBlur={onRespondentAgeBlur}
+          />
+          <FieldError
+            errors={respondentAgeError ? [{ message: respondentAgeError }] : undefined}
           />
         </Field>
       ) : null}

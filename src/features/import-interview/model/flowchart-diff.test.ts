@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyBuilderDraft, END_NODE_ID } from './builder';
+import { collectSessionEditedQuestionIds } from './builder-mutations';
 import {
   computeBranchPathIsolation,
   computeFlowchartSnapshotDiff,
+  countFlowchartUnsavedChanges,
   type FlowchartWorkspaceSnapshot,
 } from './flowchart-diff';
 
@@ -127,5 +129,86 @@ describe('flowchart-diff', () => {
     expect(isolation.activeEdgeIds.has('edge:q_yes:next')).toBe(true);
     expect(isolation.activeEdgeIds.has('edge:q1:negativeNext')).toBe(false);
     expect(isolation.activeEdgeIds.has('edge:q_no:next')).toBe(false);
+  });
+
+  it('counts agnostic unsaved changes across structural, SRT, color, and position edits with zero false positives', () => {
+    const baseDraft = buildBranchingDraft();
+    const baseSnap: FlowchartWorkspaceSnapshot = {
+      draft: baseDraft,
+      positions: { q1: { x: 0, y: 0 }, q_yes: { x: 200, y: 0 } },
+      orientation: 'horizontal',
+      arrowStyle: 'orthogonal',
+      edgePattern: 'solid',
+      animateEdges: false,
+      highlightWidth: 2,
+    };
+
+    expect(countFlowchartUnsavedChanges(baseSnap, baseSnap)).toBe(0);
+
+    const editedDraft = {
+      ...baseDraft,
+      title: 'Survei Revisi',
+      questions: baseDraft.questions.map((q) =>
+        q.id === 'q1' ? { ...q, promptAudioSrt: '1\n00:00:00,000 --> 00:00:01,000\nHalo' } : q,
+      ),
+    };
+    const editedSnap: FlowchartWorkspaceSnapshot = {
+      ...baseSnap,
+      draft: editedDraft,
+      arrowStyle: 'curved',
+      positions: { q1: { x: 40, y: 0 }, q_yes: { x: 200, y: 0 } },
+    };
+
+    // 1 metadata change (title) + 1 content change (q1 SRT) + 1 arrowStyle + 1 moved node (q1)
+    expect(countFlowchartUnsavedChanges(baseSnap, editedSnap)).toBe(4);
+  });
+
+  it('tracks session-edited question IDs stably across neighbor reordering without marking untouched rows', () => {
+    const baseDraft = buildBranchingDraft();
+    const insertedQuestion = {
+      id: 'q_inserted',
+      type: 'open' as const,
+      prompt: 'Pertanyaan sisipan baru',
+      helper: '',
+      promptAudioUrl: '',
+      optional: false,
+      maxAnswerSeconds: 45,
+      next: 'q_yes',
+    };
+
+    // Insert at index 1 (before q_yes, q_no, q_final) and modify only q_no
+    const currentQuestions = [
+      baseDraft.questions[0]!,
+      insertedQuestion,
+      baseDraft.questions[1]!,
+      { ...baseDraft.questions[2]!, prompt: 'Diubah: pengalaman rawat jalan' },
+      baseDraft.questions[3]!,
+    ];
+
+    const editedIds = collectSessionEditedQuestionIds({
+      baselineQuestions: baseDraft.questions,
+      currentQuestions,
+      baselinePositions: {
+        q1: { x: 0, y: 0 },
+        q_yes: { x: 200, y: 0 },
+        q_no: { x: 200, y: 120 },
+        q_final: { x: 400, y: 60 },
+      },
+      currentPositions: {
+        q1: { x: 0, y: 0 },
+        q_inserted: { x: 120, y: 0 },
+        // Shifted < 2px jitter should not mark q_yes as edited
+        q_yes: { x: 201, y: 0 },
+        q_no: { x: 200, y: 120 },
+        // Explicitly dragged q_final (> 2px) should mark q_final
+        q_final: { x: 460, y: 80 },
+      },
+    });
+
+    expect(editedIds.has('q1')).toBe(false);
+    expect(editedIds.has('q_yes')).toBe(false);
+    expect(editedIds.has('q_inserted')).toBe(true);
+    expect(editedIds.has('q_no')).toBe(true);
+    expect(editedIds.has('q_final')).toBe(true);
   });
 });

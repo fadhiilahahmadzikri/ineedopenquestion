@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { INTERVIEW_SLUG_REGEX } from '@/entities/interview';
+import { RESPONDENT_AGE_LIMITS } from '@/shared/config';
 import { respondentNameSchema } from '../model/consent-schema';
+
+const respondentAgeSchema = z
+  .number()
+  .int()
+  .min(RESPONDENT_AGE_LIMITS.MIN)
+  .max(RESPONDENT_AGE_LIMITS.MAX);
 
 export const startSessionRequestSchema = z.strictObject({
   slug: z.string().regex(INTERVIEW_SLUG_REGEX),
@@ -11,6 +18,7 @@ export const startSessionRequestSchema = z.strictObject({
   metadata: z
     .object({
       respondentName: respondentNameSchema.optional(),
+      respondentAge: respondentAgeSchema.optional(),
     })
     .catchall(z.unknown())
     .optional(),

@@ -3,7 +3,7 @@ import { resolveSelfieConfig } from '@/entities/interview';
 import { requireAdminServer } from '@/features/admin-auth/server';
 import { listSessionAnswersWithAudioUseCase } from '@/features/export-responses/server';
 import { resolveClerkUserProfileBestEffort } from '@/shared/auth/server';
-import { API_ROUTES, PAGE_ROUTES } from '@/shared/config';
+import { API_ROUTES, PAGE_ROUTES, RESPONDENT_AGE_LIMITS } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 import { KpiRadialTile } from '@/shared/ui/kpi-radial-tile';
 import { ExpandableTopperTitle } from '@/shared/ui/topper';
@@ -43,6 +43,21 @@ export async function AdminSessionDetailPage({
       ? session.metadata.respondentName.trim()
       : null;
   const respondentName = metadataRespondentName ?? clerkProfile?.fullName ?? null;
+  const rawRespondentAge = session.metadata?.respondentAge;
+  let respondentAge: number | null = null;
+  if (
+    typeof rawRespondentAge === 'number' &&
+    Number.isInteger(rawRespondentAge) &&
+    rawRespondentAge >= RESPONDENT_AGE_LIMITS.MIN &&
+    rawRespondentAge <= RESPONDENT_AGE_LIMITS.MAX
+  ) {
+    respondentAge = rawRespondentAge;
+  } else if (typeof rawRespondentAge === 'string' && /^\d{1,3}$/.test(rawRespondentAge.trim())) {
+    const parsedAge = Number.parseInt(rawRespondentAge.trim(), 10);
+    if (parsedAge >= RESPONDENT_AGE_LIMITS.MIN && parsedAge <= RESPONDENT_AGE_LIMITS.MAX) {
+      respondentAge = parsedAge;
+    }
+  }
 
   const targetAnswerCount =
     branchSummary.isBranchCompleted &&
@@ -112,6 +127,8 @@ export async function AdminSessionDetailPage({
           >
             <SessionRespondentKernelCard
               respondentName={respondentName}
+              respondentAge={respondentAge}
+              locale={session.definition.locale}
               respondentAvatarUrl={clerkProfile?.imageUrl ?? null}
               status={session.status}
               presenceKey={session.presenceKey}

@@ -2,7 +2,18 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
+import type { FlowchartNodePositions } from '@/entities/interview';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
+import { Button } from '@/shared/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -11,14 +22,19 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { TooltipProvider } from '@/shared/ui/tooltip';
-import type { InterviewBuilderDraft } from '../model/builder';
-import { FlowchartCanvasWorkspace } from './FlowchartCanvasWorkspace';
+import type { BuilderQuestion, InterviewBuilderDraft } from '../model/builder';
+import {
+  FlowchartCanvasWorkspace,
+  type FlowchartWorkspaceActionsHandle,
+} from './FlowchartCanvasWorkspace';
 
 interface InterviewFlowchartDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   interviewId?: string;
   draft: InterviewBuilderDraft;
+  sessionBaselineQuestions?: readonly BuilderQuestion[];
+  sessionBaselinePositions?: FlowchartNodePositions;
   onApplyDraft: (nextDraft: InterviewBuilderDraft) => void;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
@@ -26,22 +42,32 @@ interface InterviewFlowchartDialogProps {
 
 /**
  * Full-canvas interactive flowchart modal with buffered O(1) Undo/Redo history,
- * explicit Save confirmation, sequential Flow It simulation, and node styling overlays.
+ * agnostic save-on-close confirmation, sequential Flow It pause/resume simulation,
+ * and session-edited node recognition overlays.
  */
 export function InterviewFlowchartDialog({
   open,
   onOpenChange,
   interviewId,
   draft,
+  sessionBaselineQuestions,
+  sessionBaselinePositions,
   onApplyDraft,
   getError,
   onTouchField,
 }: InterviewFlowchartDialogProps) {
   const dirtyRef = useRef(false);
-  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const unsavedCountRef = useRef(0);
+  const workspaceActionsRef = useRef<FlowchartWorkspaceActionsHandle | null>(null);
+  const [closeConfirmCount, setCloseConfirmCount] = useState<number | null>(null);
 
   const handleDirtyChange = useCallback((dirty: boolean) => {
     dirtyRef.current = dirty;
+  }, []);
+
+  const handleUnsavedCountChange = useCallback((count: number) => {
+    unsavedCountRef.current = count;
+    dirtyRef.current = count > 0;
   }, []);
 
   const handleDialogOpenChange = useCallback(
@@ -50,15 +76,32 @@ export function InterviewFlowchartDialog({
         onOpenChange(true);
         return;
       }
-      if (dirtyRef.current) {
-        setDiscardConfirmOpen(true);
+      if (unsavedCountRef.current > 0 || dirtyRef.current) {
+        setCloseConfirmCount(Math.max(1, unsavedCountRef.current));
         return;
       }
       dirtyRef.current = false;
+      unsavedCountRef.current = 0;
       onOpenChange(false);
     },
     [onOpenChange],
   );
+
+  const handleSaveAndClose = () => {
+    workspaceActionsRef.current?.saveToForm();
+    dirtyRef.current = false;
+    unsavedCountRef.current = 0;
+    setCloseConfirmCount(null);
+    onOpenChange(false);
+  };
+
+  const handleDiscardAndClose = () => {
+    workspaceActionsRef.current?.discardChanges();
+    dirtyRef.current = false;
+    unsavedCountRef.current = 0;
+    setCloseConfirmCount(null);
+    onOpenChange(false);
+  };
 
   return (
     <>
@@ -83,8 +126,12 @@ export function InterviewFlowchartDialog({
                 <FlowchartCanvasWorkspace
                   interviewId={interviewId}
                   initialDraft={draft}
+                  sessionBaselineQuestions={sessionBaselineQuestions}
+                  sessionBaselinePositions={sessionBaselinePositions}
                   onCommitDraftToForm={onApplyDraft}
                   onDirtyChange={handleDirtyChange}
+                  onUnsavedChangeCountChange={handleUnsavedCountChange}
+                  actionsRef={workspaceActionsRef}
                   getError={getError}
                   onTouchField={onTouchField}
                 />
@@ -94,20 +141,33 @@ export function InterviewFlowchartDialog({
         </DialogContent>
       </Dialog>
 
-      <ConfirmActionDialog
-        open={discardConfirmOpen}
-        onOpenChange={setDiscardConfirmOpen}
-        title="Buang perubahan yang belum disimpan?"
-        description="Anda mengubah alur atau warna pertanyaan di Mode Flowchart. Jika ditutup sekarang, perubahan belum akan masuk ke formulir."
-        confirmLabel="Buang & Tutup"
-        cancelLabel="Tetap di Editor"
-        variant="destructive"
-        onConfirm={() => {
-          dirtyRef.current = false;
-          setDiscardConfirmOpen(false);
-          onOpenChange(false);
+      <AlertDialog
+        open={closeConfirmCount !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setCloseConfirmCount(null);
         }}
-      />
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Simpan perubahan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`Terdapat ${closeConfirmCount ?? 1} perubahan yang belum disimpan.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleDiscardAndClose}
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              Buang
+            </Button>
+            <AlertDialogAction onClick={handleSaveAndClose}>Simpan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

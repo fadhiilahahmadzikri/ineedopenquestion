@@ -2,9 +2,11 @@
 
 import {
   InfoIcon,
+  PlayIcon,
   Redo2Icon,
   RotateCcwIcon,
   SaveIcon,
+  SquareIcon,
   Undo2Icon,
 } from 'lucide-react';
 import type { FlowchartEdgeColorKey, FlowchartEdgeColorsConfig } from '@/entities/interview';
@@ -50,6 +52,8 @@ interface FlowchartOverlaysProps {
   flowItState: FlowItState;
   flowItNodeLabel: string;
   activeFlowQuestion: BuilderQuestion | null;
+  onPauseFlowIt: () => void;
+  onResumeFlowIt: () => void;
   onStopFlowIt: () => void;
   colorQuestion: BuilderQuestion | null;
   colorOrderNumber: number;
@@ -91,6 +95,8 @@ export function FlowchartOverlays({
   flowItState,
   flowItNodeLabel,
   activeFlowQuestion,
+  onPauseFlowIt,
+  onResumeFlowIt,
   onStopFlowIt,
   colorQuestion,
   colorOrderNumber,
@@ -105,8 +111,14 @@ export function FlowchartOverlays({
   cleanViewActive = false,
 }: FlowchartOverlaysProps) {
   const { openCheatSheet } = useHotkeyCheatSheetControl();
-  const isPlaying = flowItState.phase !== 'idle';
+  const isFlowSessionActive = flowItState.phase !== 'idle';
+  const isPaused = flowItState.phase === 'paused';
+  const isPausedAudio =
+    isPaused &&
+    (flowItState.pausedFromPhase === 'loading_audio' ||
+      flowItState.pausedFromPhase === 'playing_audio');
   const isAwaitingBranch = flowItState.phase === 'awaiting_branch';
+  const showPausedNonAudioBanner = isPaused && !isPausedAudio;
   const pickerHex =
     colorQuestion?.nodeColor ?? FLOWCHART_SIMULATION_CONFIG.DEFAULT_NODE_COLOR;
   const resolvedEdgeColors = resolveFlowchartEdgeColors(edgeColors);
@@ -117,7 +129,7 @@ export function FlowchartOverlays({
   return (
     <>
       <FlowchartSearchTopper
-        open={search.open && !isPlaying}
+        open={search.open && !isFlowSessionActive}
         query={search.query}
         totalCount={search.totalCount}
         results={search.results}
@@ -128,20 +140,44 @@ export function FlowchartOverlays({
       />
 
       <FloatingDrawer
-        open={(guideOpen && !isPlaying && !search.open) || isAwaitingBranch}
-        onClose={isAwaitingBranch ? undefined : onCloseGuide}
+        open={(guideOpen && !isFlowSessionActive && !search.open) || isAwaitingBranch || showPausedNonAudioBanner}
+        onClose={isAwaitingBranch || showPausedNonAudioBanner ? undefined : onCloseGuide}
         direction="top"
         anchor="top-center"
         edgeStyle="flush"
         contained
         showHandle
-        showCloseButton={!isAwaitingBranch}
-        title={isAwaitingBranch ? 'Pilih salah satu.' : 'Pintasan Editor Flowchart'}
+        showCloseButton={!isAwaitingBranch && !showPausedNonAudioBanner}
+        title={
+          showPausedNonAudioBanner
+            ? 'Simulasi dijeda'
+            : isAwaitingBranch
+              ? 'Pilih salah satu.'
+              : 'Pintasan Editor Flowchart'
+        }
         className={cn(
-          isAwaitingBranch ? 'w-56 text-center' : 'w-[min(28rem,calc(100%-1.5rem))]',
+          isAwaitingBranch || showPausedNonAudioBanner
+            ? 'w-64 text-center'
+            : 'w-[min(28rem,calc(100%-1.5rem))]',
         )}
       >
-        {isAwaitingBranch ? (
+        {showPausedNonAudioBanner ? (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Berhenti sementara di {flowItNodeLabel}.
+            </p>
+            <div className="flex items-center justify-center gap-1.5">
+              <Button type="button" size="xs" onClick={onResumeFlowIt}>
+                <PlayIcon data-icon="inline-start" className="size-3 fill-current" aria-hidden="true" />
+                Lanjutkan
+              </Button>
+              <Button type="button" variant="destructive" size="xs" onClick={onStopFlowIt}>
+                <SquareIcon data-icon="inline-start" className="size-3 fill-current" aria-hidden="true" />
+                Hentikan
+              </Button>
+            </div>
+          </div>
+        ) : isAwaitingBranch ? (
           <p className="text-xs font-medium text-foreground">
             Klik label cabang di kanvas untuk melanjutkan simulasi.
           </p>
@@ -191,11 +227,13 @@ export function FlowchartOverlays({
         flowItState={flowItState}
         flowItNodeLabel={flowItNodeLabel}
         activeFlowQuestion={activeFlowQuestion}
+        onPauseFlowIt={onPauseFlowIt}
+        onResumeFlowIt={onResumeFlowIt}
         onStopFlowIt={onStopFlowIt}
       />
 
       <FloatingDrawer
-        open={colorQuestion !== null && !isPlaying}
+        open={colorQuestion !== null && !isFlowSessionActive}
         onClose={onCloseColorPicker}
         direction="bottom"
         anchor="bottom-right"
@@ -238,7 +276,7 @@ export function FlowchartOverlays({
       </FloatingDrawer>
 
       <FloatingDrawer
-        open={edgeColorsOpen && !isPlaying}
+        open={edgeColorsOpen && !isFlowSessionActive}
         onClose={onCloseEdgeColors}
         direction="top"
         anchor="top-right"
@@ -310,7 +348,7 @@ export function FlowchartOverlays({
         </div>
       </FloatingDrawer>
 
-      {!cleanViewActive || isPlaying ? (
+      {!cleanViewActive || isFlowSessionActive ? (
         <>
           <FlowchartHistoryDock
             entries={historyEntries}
@@ -319,7 +357,7 @@ export function FlowchartOverlays({
             unsavedActionCount={unsavedActionCount}
             previewDiff={previewDiff}
             expanded={historySidebarOpen}
-            disabled={isPlaying}
+            disabled={isFlowSessionActive}
             onExpandedChange={onHistorySidebarOpenChange}
             onPreviewHistory={onPreviewHistory}
             onCommitHistoryJump={onCommitHistoryJump}
@@ -334,7 +372,7 @@ export function FlowchartOverlays({
               type="button"
               variant="ghost"
               size="icon-xs"
-              disabled={!canUndo || isPlaying}
+              disabled={!canUndo || isFlowSessionActive}
               onClick={onUndo}
               aria-label="Urungkan"
               title="Urungkan"
@@ -352,7 +390,7 @@ export function FlowchartOverlays({
               type="button"
               variant="ghost"
               size="icon-xs"
-              disabled={!canRedo || isPlaying}
+              disabled={!canRedo || isFlowSessionActive}
               onClick={onRedo}
               aria-label="Ulangi"
               title="Ulangi"
@@ -371,7 +409,7 @@ export function FlowchartOverlays({
               variant={guideOpen ? 'secondary' : 'ghost'}
               size="icon-xs"
               aria-pressed={guideOpen}
-              disabled={isPlaying}
+              disabled={isFlowSessionActive}
               onClick={onToggleGuide}
               aria-label="Pintasan Editor dan Riwayat"
               title="Pintasan Editor (?)"
@@ -386,7 +424,7 @@ export function FlowchartOverlays({
               type="button"
               variant={isDirty ? 'default' : 'secondary'}
               size="sm"
-              disabled={!isDirty || isPlaying}
+              disabled={!isDirty || isFlowSessionActive}
               onClick={onSave}
               className={cn('w-full justify-center gap-1.5 md:w-auto', isDirty && 'shadow-sm')}
             >

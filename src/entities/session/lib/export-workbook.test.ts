@@ -13,6 +13,7 @@ const SAMPLE_SESSIONS: ExportSessionRecord[] = [
     interviewTitle: 'Wawancara Pengalaman Pasien',
     interviewSlug: 'apa-aja',
     respondentName: 'Fadilah Ahmad Zikri',
+    respondentAge: 28,
     status: 'in_progress',
     startedAt: '2026-12-07T09:44:48.438Z',
     completedAt: null,
@@ -59,6 +60,7 @@ describe('shared export serializers', () => {
     expect(parsed.totalSessions).toBe(1);
     expect(parsed.totalAnswers).toBe(1);
     expect(parsed.sessions[0]?.statusLabel).toBe('Belum selesai');
+    expect(parsed.sessions[0]).toMatchObject({ respondentAge: 28 });
     expect(parsed.sessions[0]?.answers[0]).toMatchObject({
       questionNumber: 1,
       questionPrompt: 'Boleh saya tahu nama Bapak atau Ibu?',
@@ -85,6 +87,8 @@ describe('shared export serializers', () => {
     expect(workbookXml).toContain('Detail Jawaban');
     expect(workbookXml).toContain('Ringkasan Sesi');
     expect(combinedText).toContain('Boleh saya tahu nama Bapak atau Ibu?');
+    expect(combinedText).toContain('Umur (Tahun)');
+    expect(sheet1Xml).toContain('<v>28</v>');
     expect(combinedText).toContain('Nama saya Fadilah Ahmad Zikri');
     expect(combinedText).toContain('audio/apa-aja/8d4fbd76/01-p1__b87aac7a.webm');
     expect(combinedText).toContain('Belum selesai');

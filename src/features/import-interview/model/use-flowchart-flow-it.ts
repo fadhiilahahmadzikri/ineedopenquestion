@@ -10,43 +10,27 @@ import {
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
-import { makeFlowEdgeKey, resolveNextFlowItTarget } from './flow-it-traversal';
-import { FLOWCHART_START_NODE_ID } from './interview-flowchart';
 import {
-  computeMeanAudioLevel,
-  type FlowItMediaFrame,
-} from './flow-it-spectrum-context';
+  attachFlowItAudioPlayback,
+  detachFlowItAudioHandlers,
+  disposeFlowItAudioElement,
+  stopFlowItClockLoop,
+} from './flow-it-audio';
+import {
+  INITIAL_FLOW_IT_STATE,
+  makeFlowEdgeKey,
+  resolveExpectedQuestionAudioSrc,
+  resolveNextFlowItTarget,
+  scheduleFlowItBranchFlicker,
+  withVisitedFlowItEntries,
+  type FlowItActivePhase,
+  type FlowItState,
+} from './flow-it-traversal';
+import { FLOWCHART_START_NODE_ID } from './interview-flowchart';
+import { computeMeanAudioLevel, type FlowItMediaFrame } from './flow-it-spectrum-context';
 
 export { makeFlowEdgeKey };
-
-export type FlowItPhase =
-  | 'idle'
-  | 'loading_audio'
-  | 'playing_audio'
-  | 'holding'
-  | 'awaiting_branch'
-  | 'completed';
-export type BranchFlickerPolarity = 'positive' | 'negative' | null;
-
-export interface FlowItState {
-  phase: FlowItPhase;
-  currentNodeId: string | null;
-  visitedNodeIds: ReadonlySet<string>;
-  visitedEdgeKeys: ReadonlySet<string>;
-  pendingBinaryNodeId: string | null;
-  branchFlickerPolarity: BranchFlickerPolarity;
-  audioError: string | null;
-}
-
-const INITIAL_FLOW_IT_STATE: FlowItState = {
-  phase: 'idle',
-  currentNodeId: null,
-  visitedNodeIds: new Set<string>(),
-  visitedEdgeKeys: new Set<string>(),
-  pendingBinaryNodeId: null,
-  branchFlickerPolarity: null,
-  audioError: null,
-};
+export type { FlowItState };
 
 export interface UseFlowchartFlowItOptions {
   draft: InterviewBuilderDraft;
@@ -57,8 +41,12 @@ export interface FlowchartFlowItController {
   state: FlowItState;
   spectrumBars: number[];
   mediaFrame: FlowItMediaFrame;
+  isActive: boolean;
   isPlaying: boolean;
+  isPaused: boolean;
   startFlowIt: () => void;
+  pauseFlowIt: () => void;
+  resumeFlowIt: () => void;
   stopFlowIt: () => void;
   chooseBranch: (questionId: string, polarity: 'positive' | 'negative') => void;
 }
@@ -85,9 +73,12 @@ export function useFlowchartFlowIt({
 
   const runTokenRef = useRef(0);
   const timerRef = useRef<number | null>(null);
+  const holdDeadlineRef = useRef<number | null>(null);
+  const holdRemainingMsRef = useRef<number | null>(null);
   const clockRafRef = useRef<number | null>(null);
   const flickerTimersRef = useRef<number[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioSrcRef = useRef<string | null>(null);
   const spectrumRef = useRef<AudioElementSpectrum | null>(null);
 
   const clearBranchFlickerTimers = useCallback(() => {
@@ -97,34 +88,30 @@ export function useFlowchartFlowIt({
     flickerTimersRef.current = [];
   }, []);
 
-  const cleanupMedia = useCallback(() => {
-    clearBranchFlickerTimers();
-    if (clockRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(clockRafRef.current);
-      clockRafRef.current = null;
-    }
+  const clearHoldTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    holdDeadlineRef.current = null;
+  }, []);
+
+  const cleanupMedia = useCallback(() => {
+    clearBranchFlickerTimers();
+    clearHoldTimer();
+    holdRemainingMsRef.current = null;
+    stopFlowItClockLoop(clockRafRef);
     if (spectrumRef.current) {
       spectrumRef.current.stop();
       spectrumRef.current = null;
     }
-    const audio = audioRef.current;
-    if (audio) {
-      audio.onplaying = null;
-      audio.oncanplay = null;
-      audio.ontimeupdate = null;
-      audio.onended = null;
-      audio.onerror = null;
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
+    if (audioRef.current) {
+      disposeFlowItAudioElement(audioRef.current);
       audioRef.current = null;
     }
+    audioSrcRef.current = null;
     setAudioCurrentTimeSec(0);
-  }, [clearBranchFlickerTimers]);
+  }, [clearBranchFlickerTimers, clearHoldTimer]);
 
   const stopFlowIt = useCallback(() => {
     runTokenRef.current += 1;
@@ -134,6 +121,29 @@ export function useFlowchartFlowIt({
   }, [cleanupMedia]);
 
   useEffect(() => cleanupMedia, [cleanupMedia]);
+
+  const scheduleBranchFlicker = useCallback(
+    (token: number) => {
+      clearBranchFlickerTimers();
+      scheduleFlowItBranchFlicker({ token, runTokenRef, flickerTimersRef, setState });
+    },
+    [clearBranchFlickerTimers],
+  );
+
+  const scheduleTimedHold = useCallback(
+    (durationMs: number, fn: () => void, token: number) => {
+      clearHoldTimer();
+      holdDeadlineRef.current = Date.now() + durationMs;
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        holdDeadlineRef.current = null;
+        holdRemainingMsRef.current = null;
+        if (runTokenRef.current !== token) return;
+        fn();
+      }, durationMs);
+    },
+    [clearHoldTimer],
+  );
 
   const enterNodeRef = useRef<(targetId: string, token: number) => void>(() => {});
 
@@ -156,61 +166,57 @@ export function useFlowchartFlowIt({
         return;
       }
 
-      clearBranchFlickerTimers();
-      const totalAlternations = FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_CYCLES * 2;
-
       setSpectrumBars([]);
       setState((prev) => ({
         ...prev,
         phase: 'awaiting_branch',
+        pausedFromPhase: null,
         pendingBinaryNodeId: question.id,
         branchFlickerPolarity: 'positive',
         audioError: null,
       }));
+      scheduleBranchFlicker(token);
+    },
+    [scheduleBranchFlicker],
+  );
 
-      if (typeof window !== 'undefined') {
-        for (let step = 1; step < totalAlternations; step += 1) {
-          const polarity: BranchFlickerPolarity = step % 2 === 0 ? 'positive' : 'negative';
-          const tid = window.setTimeout(() => {
-            if (runTokenRef.current !== token) return;
-            setState((prev) =>
-              prev.phase === 'awaiting_branch'
-                ? { ...prev, branchFlickerPolarity: polarity }
-                : prev,
-            );
-          }, step * FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
-          flickerTimersRef.current.push(tid);
-        }
-        const settleTid = window.setTimeout(() => {
-          if (runTokenRef.current !== token) return;
+  const startSilentStepHold = useCallback(
+    (question: BuilderQuestion, token: number, errorMessage: string | null, durationMs?: number) => {
+      setSpectrumBars([]);
+      setState((prev) => ({
+        ...prev,
+        phase: 'holding',
+        pausedFromPhase: null,
+        audioError: errorMessage,
+      }));
+      scheduleTimedHold(
+        durationMs ?? FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS,
+        () => completeQuestionStep(question, token),
+        token,
+      );
+    },
+    [completeQuestionStep, scheduleTimedHold],
+  );
+
+  const wireQuestionAudio = useCallback(
+    (audio: HTMLAudioElement, spectrum: AudioElementSpectrum, question: BuilderQuestion, token: number) => {
+      attachFlowItAudioPlayback({
+        audio,
+        spectrum,
+        refs: { audioRef, audioSrcRef, spectrumRef, clockRafRef },
+        isCurrentRun: () => runTokenRef.current === token,
+        onTimeSec: setAudioCurrentTimeSec,
+        onBars: setSpectrumBars,
+        onAudioPlaying: () => {
           setState((prev) =>
-            prev.phase === 'awaiting_branch' ? { ...prev, branchFlickerPolarity: null } : prev,
+            prev.phase === 'loading_audio' ? { ...prev, phase: 'playing_audio' } : prev,
           );
-        }, totalAlternations * FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
-        flickerTimersRef.current.push(settleTid);
-      }
+        },
+        onAudioEnded: () => completeQuestionStep(question, token),
+        onAudioError: (message) => startSilentStepHold(question, token, message),
+      });
     },
-    [clearBranchFlickerTimers],
-  );
-
-  const scheduleTimedHold = useCallback(
-    (durationMs: number, fn: () => void, token: number) => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        if (runTokenRef.current !== token) return;
-        fn();
-      }, durationMs);
-    },
-    [],
-  );
-
-  const resolveNextActiveTarget = useCallback(
-    (rawTargetId: string, currentDraft: InterviewBuilderDraft) =>
-      resolveNextFlowItTarget(rawTargetId, currentDraft),
-    [],
+    [completeQuestionStep, startSilentStepHold],
   );
 
   const enterNode = useCallback(
@@ -220,37 +226,23 @@ export function useFlowchartFlowIt({
 
       const currentDraft = draftRef.current;
       const resolvedEndId = currentDraft.endId || END_NODE_ID;
-      const { resolvedId, skippedEdgeKeys, skippedNodeIds } = resolveNextActiveTarget(
-        rawTargetId,
-        currentDraft,
-      );
+      const { resolvedId, skippedEdgeKeys, skippedNodeIds } = resolveNextFlowItTarget(rawTargetId, currentDraft);
 
       if (resolvedId === resolvedEndId || resolvedId === END_NODE_ID || !resolvedId) {
         setSpectrumBars([]);
-        setState((prev) => {
-          const nextNodes = new Set(prev.visitedNodeIds);
-          skippedNodeIds.forEach((id) => nextNodes.add(id));
-          nextNodes.add(resolvedEndId);
-          const nextEdges = new Set(prev.visitedEdgeKeys);
-          skippedEdgeKeys.forEach((key) => nextEdges.add(key));
-          return {
-            ...prev,
+        setState((prev) =>
+          withVisitedFlowItEntries(prev, [...skippedNodeIds, resolvedEndId], skippedEdgeKeys, {
             phase: 'completed',
+            pausedFromPhase: null,
             currentNodeId: resolvedEndId,
-            visitedNodeIds: nextNodes,
-            visitedEdgeKeys: nextEdges,
             pendingBinaryNodeId: null,
             audioError: null,
-          };
-        });
+          }),
+        );
         focusRef.current?.(resolvedEndId);
         scheduleTimedHold(
           FLOWCHART_SIMULATION_CONFIG.END_SCREEN_HOLD_MS,
-          () => {
-            if (runTokenRef.current === token) {
-              stopFlowIt();
-            }
-          },
+          () => { if (runTokenRef.current === token) stopFlowIt(); },
           token,
         );
         return;
@@ -262,52 +254,24 @@ export function useFlowchartFlowIt({
         return;
       }
 
-      setState((prev) => {
-        const nextNodes = new Set(prev.visitedNodeIds);
-        skippedNodeIds.forEach((id) => nextNodes.add(id));
-        nextNodes.add(question.id);
-        const nextEdges = new Set(prev.visitedEdgeKeys);
-        skippedEdgeKeys.forEach((key) => nextEdges.add(key));
-        return {
-          ...prev,
+      setState((prev) =>
+        withVisitedFlowItEntries(prev, [...skippedNodeIds, question.id], skippedEdgeKeys, {
           currentNodeId: question.id,
-          visitedNodeIds: nextNodes,
-          visitedEdgeKeys: nextEdges,
           pendingBinaryNodeId: null,
           audioError: null,
-        };
-      });
+        }),
+      );
       focusRef.current?.(question.id);
 
       const audioTrimmed = question.promptAudioUrl.trim();
       if (!audioTrimmed) {
-        setSpectrumBars([]);
-        setState((prev) => ({
-          ...prev,
-          phase: 'holding',
-          audioError: null,
-        }));
-        scheduleTimedHold(
-          FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS,
-          () => completeQuestionStep(question, token),
-          token,
-        );
+        startSilentStepHold(question, token, null);
         return;
       }
 
       const validUrlRes = validateQuestionAudioUrl(audioTrimmed);
       if (!validUrlRes.ok) {
-        setSpectrumBars([]);
-        setState((prev) => ({
-          ...prev,
-          phase: 'holding',
-          audioError: validUrlRes.error.message,
-        }));
-        scheduleTimedHold(
-          FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS,
-          () => completeQuestionStep(question, token),
-          token,
-        );
+        startSilentStepHold(question, token, validUrlRes.error.message);
         return;
       }
 
@@ -315,6 +279,7 @@ export function useFlowchartFlowIt({
       const audio = new Audio(audioSrc);
       audio.crossOrigin = 'anonymous';
       audioRef.current = audio;
+      audioSrcRef.current = audioSrc;
 
       const spectrum = new AudioElementSpectrum();
       spectrumRef.current = spectrum;
@@ -323,92 +288,12 @@ export function useFlowchartFlowIt({
       setState((prev) => ({
         ...prev,
         phase: 'loading_audio',
+        pausedFromPhase: null,
         audioError: null,
       }));
-
-      const syncAudioClock = () => {
-        if (runTokenRef.current !== token) return;
-        const t = Number(audio.currentTime);
-        if (Number.isFinite(t)) setAudioCurrentTimeSec(t);
-      };
-      const tickClock = () => {
-        if (runTokenRef.current !== token || audioRef.current !== audio || audio.paused) {
-          clockRafRef.current = null;
-          return;
-        }
-        syncAudioClock();
-        clockRafRef.current =
-          typeof requestAnimationFrame === 'function' ? requestAnimationFrame(tickClock) : null;
-      };
-      const markAudioPlaying = () => {
-        if (runTokenRef.current !== token) return;
-        syncAudioClock();
-        if (clockRafRef.current === null && typeof requestAnimationFrame === 'function') {
-          clockRafRef.current = requestAnimationFrame(tickClock);
-        }
-        setState((prev) =>
-          prev.phase === 'loading_audio' ? { ...prev, phase: 'playing_audio' } : prev,
-        );
-      };
-
-      audio.onplaying = markAudioPlaying;
-      audio.oncanplay = markAudioPlaying;
-      audio.ontimeupdate = syncAudioClock;
-
-      audio.onended = () => {
-        if (runTokenRef.current !== token) return;
-        spectrum.stop();
-        setSpectrumBars([]);
-        completeQuestionStep(question, token);
-      };
-
-      audio.onerror = () => {
-        if (runTokenRef.current !== token) return;
-        spectrum.stop();
-        setSpectrumBars([]);
-        setState((prev) => ({
-          ...prev,
-          phase: 'holding',
-          audioError: 'Audio tidak dapat diputar, melanjutkan alur.',
-        }));
-        scheduleTimedHold(
-          FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS,
-          () => completeQuestionStep(question, token),
-          token,
-        );
-      };
-
-      spectrum.start(audio, ({ bars }) => {
-        if (runTokenRef.current !== token) return;
-        setSpectrumBars(bars);
-      });
-
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {
-          if (runTokenRef.current !== token) return;
-          spectrum.stop();
-          setSpectrumBars([]);
-          setState((prev) => ({
-            ...prev,
-            phase: 'holding',
-            audioError: 'Pemutaran audio ditahan browser, melanjutkan alur.',
-          }));
-          scheduleTimedHold(
-            FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS,
-            () => completeQuestionStep(question, token),
-            token,
-          );
-        });
-      }
+      wireQuestionAudio(audio, spectrum, question, token);
     },
-    [
-      cleanupMedia,
-      completeQuestionStep,
-      resolveNextActiveTarget,
-      scheduleTimedHold,
-      stopFlowIt,
-    ],
+    [cleanupMedia, scheduleTimedHold, startSilentStepHold, stopFlowIt, wireQuestionAudio],
   );
 
   useEffect(() => {
@@ -427,17 +312,136 @@ export function useFlowchartFlowIt({
     const startEdgeKey = makeFlowEdgeKey(FLOWCHART_START_NODE_ID, 'start', startId);
     setSpectrumBars([]);
     setState({
+      ...INITIAL_FLOW_IT_STATE,
       phase: 'holding',
       currentNodeId: FLOWCHART_START_NODE_ID,
       visitedNodeIds: new Set<string>([FLOWCHART_START_NODE_ID]),
       visitedEdgeKeys: new Set<string>([startEdgeKey]),
-      pendingBinaryNodeId: null,
-      branchFlickerPolarity: null,
-      audioError: null,
     });
 
     enterNode(startId, token);
   }, [cleanupMedia, enterNode]);
+
+  const pauseFlowIt = useCallback(() => {
+    const live = stateRef.current;
+    if (live.phase === 'idle' || live.phase === 'paused') return;
+
+    runTokenRef.current += 1;
+    clearBranchFlickerTimers();
+    stopFlowItClockLoop(clockRafRef);
+    spectrumRef.current?.stop();
+    setSpectrumBars([]);
+
+    if (timerRef.current !== null) {
+      const remaining = (holdDeadlineRef.current ?? Date.now()) - Date.now();
+      holdRemainingMsRef.current = Math.max(
+        FLOWCHART_SIMULATION_CONFIG.MIN_RESUME_HOLD_MS,
+        remaining,
+      );
+      clearHoldTimer();
+    }
+
+    if (live.phase === 'playing_audio' && audioRef.current) {
+      detachFlowItAudioHandlers(audioRef.current);
+      audioRef.current.pause();
+    } else if (live.phase === 'loading_audio' && audioRef.current) {
+      disposeFlowItAudioElement(audioRef.current);
+      audioRef.current = null;
+      audioSrcRef.current = null;
+      setAudioCurrentTimeSec(0);
+    }
+
+    const pausedFrom = live.phase as FlowItActivePhase;
+    setState((prev) => ({
+      ...prev,
+      phase: 'paused',
+      pausedFromPhase: pausedFrom,
+      branchFlickerPolarity: null,
+    }));
+  }, [clearBranchFlickerTimers, clearHoldTimer]);
+
+  const resumeFlowIt = useCallback(() => {
+    const live = stateRef.current;
+    if (live.phase !== 'paused' || !live.pausedFromPhase) return;
+
+    const resumedFrom = live.pausedFromPhase;
+    const nodeId = live.currentNodeId;
+    if (!nodeId) {
+      stopFlowIt();
+      return;
+    }
+
+    const token = runTokenRef.current + 1;
+    runTokenRef.current = token;
+    const currentDraft = draftRef.current;
+
+    if (resumedFrom === 'completed') {
+      const ms = holdRemainingMsRef.current ?? FLOWCHART_SIMULATION_CONFIG.END_SCREEN_HOLD_MS;
+      holdRemainingMsRef.current = null;
+      focusRef.current?.(nodeId);
+      setState((prev) => ({ ...prev, phase: 'completed', pausedFromPhase: null }));
+      scheduleTimedHold(
+        ms,
+        () => {
+          if (runTokenRef.current === token) stopFlowIt();
+        },
+        token,
+      );
+      return;
+    }
+
+    const question = currentDraft.questions.find((item) => item.id === nodeId);
+    if (!question) {
+      stopFlowIt();
+      return;
+    }
+
+    focusRef.current?.(question.id);
+
+    if (resumedFrom === 'awaiting_branch') {
+      if (question.type !== 'binary') {
+        completeQuestionStep(question, token);
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        phase: 'awaiting_branch',
+        pausedFromPhase: null,
+        pendingBinaryNodeId: question.id,
+        branchFlickerPolarity: 'positive',
+      }));
+      scheduleBranchFlicker(token);
+      return;
+    }
+
+    if (resumedFrom === 'holding') {
+      if (question.promptAudioUrl.trim() && !live.audioError) {
+        enterNode(question.id, token);
+        return;
+      }
+      const ms = holdRemainingMsRef.current ?? FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS;
+      holdRemainingMsRef.current = null;
+      startSilentStepHold(question, token, live.audioError, ms);
+      return;
+    }
+
+    if (resumedFrom === 'loading_audio') {
+      enterNode(question.id, token);
+      return;
+    }
+
+    const expectedSrc = resolveExpectedQuestionAudioSrc(question);
+
+    if (expectedSrc && audioRef.current && audioSrcRef.current === expectedSrc) {
+      const spectrum = spectrumRef.current ?? new AudioElementSpectrum();
+      spectrumRef.current = spectrum;
+      setState((prev) => ({ ...prev, phase: 'playing_audio', pausedFromPhase: null, audioError: null }));
+      wireQuestionAudio(audioRef.current, spectrum, question, token);
+      return;
+    }
+
+    enterNode(question.id, token);
+  }, [completeQuestionStep, enterNode, scheduleBranchFlicker, scheduleTimedHold, startSilentStepHold, stopFlowIt, wireQuestionAudio]);
 
   const chooseBranch = useCallback(
     (questionId: string, polarity: 'positive' | 'negative') => {
@@ -469,21 +473,16 @@ export function useFlowchartFlowIt({
   );
 
   const mediaFrame = useMemo<FlowItMediaFrame>(
-    () => ({
-      bars: spectrumBars,
-      currentTimeSec: audioCurrentTimeSec,
-      voiceLevel: computeMeanAudioLevel(spectrumBars),
-    }),
+    () => ({ bars: spectrumBars, currentTimeSec: audioCurrentTimeSec, voiceLevel: computeMeanAudioLevel(spectrumBars) }),
     [audioCurrentTimeSec, spectrumBars],
   );
 
+  const isActive = state.phase !== 'idle';
+  const isPaused = state.phase === 'paused';
+  const isPlaying = isActive && !isPaused;
+
   return {
-    state,
-    spectrumBars,
-    mediaFrame,
-    isPlaying: state.phase !== 'idle',
-    startFlowIt,
-    stopFlowIt,
-    chooseBranch,
+    state, spectrumBars, mediaFrame, isActive, isPlaying, isPaused,
+    startFlowIt, pauseFlowIt, resumeFlowIt, stopFlowIt, chooseBranch,
   };
 }

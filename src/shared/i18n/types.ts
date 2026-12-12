@@ -11,6 +11,10 @@ export interface TranslationDictionary {
   viewCompletionSummary: string;
   startFreshSession: string;
   respondentNameLabel: string;
+  respondentAgeLabel: string;
+  respondentAgeSuffix: string;
+  respondentAgeInvalidHint: (min: number, max: number) => string;
+  respondentAgeDisplay: (age: number) => string;
   consentRequiredHint: string;
   consentDialogHint: string;
   consentCheckboxLabel: string;
@@ -155,6 +159,13 @@ export interface TranslationDictionary {
   branchChangeTitle: string;
   branchChangeBody: (count: number) => string;
   branchChangeConfirm: string;
+  openingDefaultTitle: string;
+  openingListeningAudio: string;
+  openingPlayAudio: string;
+  openingReplayAudio: string;
+  openingStopAudio: string;
+  openingContinueLabel: string;
+  openingAutoplayBlockedHint: string;
   doneDefaultTitle: string;
   doneDefaultMessage: string;
   doneLeavePageHint: string;

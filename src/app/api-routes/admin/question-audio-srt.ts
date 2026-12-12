@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { INTERVIEW_FIELD_LIMITS, INTERVIEW_QID_REGEX } from '@/entities/interview';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import { generateQuestionAudioSrtUseCase } from '@/features/play-question-audio/server';
-import { HTTP_HEADERS } from '@/shared/config';
+import { HTTP_HEADERS, OPENING_GREETING_ID } from '@/shared/config';
 import {
   getRequestId,
   parseJsonBody,
@@ -19,9 +19,9 @@ const generateSrtRequestSchema = z.object({
     .min(1, 'URL audio pertanyaan wajib diisi.')
     .max(INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX),
   locale: z.enum(['id-ID', 'en-US']).default('id-ID'),
-  promptHint: z.string().trim().max(INTERVIEW_FIELD_LIMITS.PROMPT_MAX).optional(),
+  promptHint: z.string().trim().max(INTERVIEW_FIELD_LIMITS.OPENING_MESSAGE_MAX).optional(),
   interviewId: z.uuid().optional(),
-  questionId: z.string().regex(INTERVIEW_QID_REGEX).optional(),
+  questionId: z.union([z.literal(OPENING_GREETING_ID), z.string().regex(INTERVIEW_QID_REGEX)]).optional(),
 });
 
 export async function postAdminQuestionAudioSrtHandler(request: NextRequest) {

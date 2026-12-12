@@ -32,6 +32,7 @@ import { SortableDragHandle } from '@/shared/ui/sortable-list';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { BuilderQuestion } from '../model/builder';
+import { buildSearchTargetDomProps } from '../lib/builder-search-dom';
 
 export type QuestionBulkSrtStatus = 'idle' | 'processing' | 'done' | 'error';
 
@@ -44,6 +45,8 @@ interface QuestionRowEditorProps {
   dragDisabled: boolean;
   selectionMode?: boolean;
   isSelected?: boolean;
+  isSessionEdited?: boolean;
+  isJumpHighlighted?: boolean;
   bulkStatus?: QuestionBulkSrtStatus;
   onOpenEditor: () => void;
   onRequestDelete: () => void;
@@ -62,6 +65,8 @@ export function QuestionRowEditor({
   dragDisabled,
   selectionMode = false,
   isSelected = false,
+  isSessionEdited = false,
+  isJumpHighlighted = false,
   bulkStatus = 'idle',
   onOpenEditor,
   onRequestDelete,
@@ -124,6 +129,12 @@ export function QuestionRowEditor({
       <span>{idx + 1}</span>
     );
 
+  const targetDomProps = buildSearchTargetDomProps(
+    `builder-question-${q.id}`,
+    isJumpHighlighted ? `builder-question-${q.id}` : null,
+    'hold-distortion-target relative overflow-hidden',
+  );
+
   return (
     <div
       ref={setNodeRef}
@@ -137,7 +148,21 @@ export function QuestionRowEditor({
         isDragging && 'z-20 rounded-xl bg-card/95 shadow-lg ring-1 ring-primary/40',
       )}
     >
-      <div ref={rowRef} className="hold-distortion-target relative overflow-hidden">
+      <div
+        ref={rowRef}
+        data-session-edited={isSessionEdited ? 'true' : undefined}
+        {...targetDomProps}
+      >
+        {isSessionEdited ? (
+          <>
+            <span
+              aria-hidden="true"
+              data-slot="session-edited-shader"
+              className="oq-session-edited-shader z-[1]"
+            />
+            <span className="sr-only">Diubah pada sesi ini</span>
+          </>
+        ) : null}
         <HoldDistortionOverlay subscribe={longPress.subscribeDistortion} />
         <MilestoneTreeItem
           isFirst={isFirst}

@@ -11,6 +11,7 @@ export function resolveTabForErrorPath(path: string): BuilderSectionTab {
   if (
     path.startsWith('defaultMaxAnswerSeconds') ||
     path.startsWith('retentionDays') ||
+    path.startsWith('opening') ||
     path.startsWith('consent') ||
     path.startsWith('end')
   ) {

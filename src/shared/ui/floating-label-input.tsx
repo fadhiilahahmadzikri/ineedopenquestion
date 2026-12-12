@@ -6,6 +6,7 @@ import { Input } from '@/shared/ui/input';
 
 interface FloatingLabelInputProps extends Omit<React.ComponentProps<typeof Input>, 'placeholder'> {
   label: string;
+  suffix?: string;
   containerClassName?: string;
 }
 
@@ -16,6 +17,7 @@ interface FloatingLabelInputProps extends Omit<React.ComponentProps<typeof Input
 function FloatingLabelInput({
   id,
   label,
+  suffix,
   className,
   containerClassName,
   ...props
@@ -30,6 +32,7 @@ function FloatingLabelInput({
         placeholder=" "
         className={cn(
           'peer h-14 rounded-xl px-4 pt-5 pb-1.5 text-base leading-snug md:text-sm',
+          suffix ? 'pr-16' : undefined,
           className,
         )}
         {...props}
@@ -37,7 +40,8 @@ function FloatingLabelInput({
       <label
         htmlFor={inputId}
         className={cn(
-          'pointer-events-none absolute left-4 max-w-[calc(100%-2rem)] origin-left truncate select-none',
+          'pointer-events-none absolute left-4 origin-left truncate select-none',
+          suffix ? 'max-w-[calc(100%-5.5rem)]' : 'max-w-[calc(100%-2rem)]',
           'transition-all duration-150 ease-out',
           'top-2 translate-y-0 text-[11px] leading-tight font-medium text-muted-foreground',
           'peer-[:placeholder-shown:not(:focus)]:top-1/2 peer-[:placeholder-shown:not(:focus)]:-translate-y-1/2 peer-[:placeholder-shown:not(:focus)]:text-sm peer-[:placeholder-shown:not(:focus)]:font-normal',
@@ -47,6 +51,14 @@ function FloatingLabelInput({
       >
         {label}
       </label>
+      {suffix ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-4 flex items-center pt-5 pb-1.5 text-base leading-snug font-medium text-muted-foreground select-none md:text-sm"
+        >
+          {suffix}
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -71,6 +71,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     isFlowVisited,
     isFlowLoadingAudio,
     isFlowPlayingAudio,
+    isSessionEdited,
     isBranchDimmed,
     isBranchHighlighted,
     highlightWidth: rawHighlightWidth,
@@ -152,6 +153,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
               data-testid={`flowchart-node-${question.id}`}
               data-shape={nodeShape}
               data-view-mode={isSimpleView ? 'simple' : 'standard'}
+              data-session-edited={isSessionEdited ? 'true' : undefined}
               data-highlight-width={highlightTone ? highlightWidth : undefined}
               style={highlightStyle}
               className={cn(
@@ -174,15 +176,25 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
           <div
             style={cardStyle}
             className={cn(
-              'flex rounded-[9px] border border-border/75 bg-card shadow-[var(--shadow-clerk-card)] transition-colors',
+              'relative flex overflow-hidden rounded-[9px] border border-border/75 bg-card shadow-[var(--shadow-clerk-card)] transition-colors',
               isSimpleView
                 ? 'min-h-[54px] items-center px-3 py-2.5'
                 : 'min-h-[68px] items-center gap-2.5 px-2.5 py-2',
               isFlowLoadingAudio && 'skeleton-shimmer',
             )}
           >
+            {isSessionEdited ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  data-slot="session-edited-shader"
+                  className="oq-session-edited-shader"
+                />
+                <span className="sr-only">Diubah pada sesi ini</span>
+              </>
+            ) : null}
             {isSimpleView ? (
-              <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="relative z-[1] min-w-0 flex-1 space-y-1.5">
                 <p className="whitespace-pre-wrap break-words text-[11.5px] leading-relaxed font-medium text-foreground">
                   {fullPromptText}
                 </p>
@@ -194,11 +206,11 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
               </div>
             ) : (
               <>
-                <SkeuomorphicShelter size="sm" tone={shelterTone} style={shelterStyle}>
+                <SkeuomorphicShelter size="sm" tone={shelterTone} style={shelterStyle} className="relative z-[1]">
                   {orderNumber}
                 </SkeuomorphicShelter>
 
-                <div className="min-w-0 flex-1">
+                <div className="relative z-[1] min-w-0 flex-1">
                   <p className="line-clamp-2 text-[11px] leading-snug font-medium text-foreground">
                     {promptPreview}
                   </p>

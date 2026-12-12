@@ -6,10 +6,12 @@ import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { downloadFlowchartPng, downloadFlowchartSvg } from '../lib/export-flowchart-image';
 import { downloadFlowchartPuml } from '../lib/export-flowchart-puml';
 import type { InterviewBuilderDraft } from './builder';
-import type { FlowchartWorkspaceSnapshot } from './flowchart-diff';
+import {
+  countFlowchartUnsavedChanges,
+  type FlowchartWorkspaceSnapshot,
+} from './flowchart-diff';
 import { computeArrangedFlowchartLayout } from './flowchart-layout-engine';
 import {
-  computeDraftFingerprint,
   hydrateInitialFlowchartWorkspace,
   markFlowchartStorageSynced,
   normalizeFlowchartHighlightWidth,
@@ -54,14 +56,7 @@ export function resolveInitialWorkspaceSeeds(params: {
   };
 
   const restoredDirtyOnInit =
-    computeDraftFingerprint(hydrated.draft) !== hydrated.baselineFingerprint ||
-    JSON.stringify(initialSeedSnapshot.positions) !==
-      JSON.stringify(initialBaselineSnapshot.positions) ||
-    initialSeedSnapshot.orientation !== initialBaselineSnapshot.orientation ||
-    initialSeedSnapshot.arrowStyle !== initialBaselineSnapshot.arrowStyle ||
-    initialSeedSnapshot.edgePattern !== initialBaselineSnapshot.edgePattern ||
-    initialSeedSnapshot.animateEdges !== initialBaselineSnapshot.animateEdges ||
-    initialSeedSnapshot.highlightWidth !== initialBaselineSnapshot.highlightWidth;
+    countFlowchartUnsavedChanges(initialBaselineSnapshot, initialSeedSnapshot) > 0;
 
   return {
     hydrated,
@@ -78,6 +73,7 @@ export function resolveInitialWorkspaceSeeds(params: {
 export function useFlowchartWorkspaceIo(params: {
   interviewId?: string;
   baselineFingerprint: string;
+  baselineSnapshot: FlowchartWorkspaceSnapshot;
   activeSnapshot: FlowchartWorkspaceSnapshot;
   nodes: FlowchartNode[];
   edges: FlowchartEdge[];
@@ -93,6 +89,7 @@ export function useFlowchartWorkspaceIo(params: {
   const {
     interviewId,
     baselineFingerprint,
+    baselineSnapshot,
     activeSnapshot,
     nodes,
     edges,
@@ -143,6 +140,20 @@ export function useFlowchartWorkspaceIo(params: {
     );
   }, [activeSnapshot, interviewId, markHistorySaved, onCommitDraftToForm, onDirtyChange]);
 
+  const handleDiscardChanges = useCallback(() => {
+    const syncedBaselineDraft: InterviewBuilderDraft = {
+      ...baselineSnapshot.draft,
+      flowchartOrientation: baselineSnapshot.orientation,
+      flowchartArrowStyle: baselineSnapshot.arrowStyle,
+      flowchartEdgePattern: baselineSnapshot.edgePattern,
+      flowchartAnimateEdges: baselineSnapshot.animateEdges,
+      flowchartHighlightWidth: normalizeFlowchartHighlightWidth(baselineSnapshot.highlightWidth),
+      flowchartPositions: baselineSnapshot.positions,
+    };
+    markFlowchartStorageSynced(interviewId, syncedBaselineDraft);
+    onDirtyChange(false);
+  }, [baselineSnapshot, interviewId, onDirtyChange]);
+
   const handleDownloadSvg = useCallback(() => {
     const { draft } = activeSnapshot;
     downloadFlowchartSvg(
@@ -185,6 +196,7 @@ export function useFlowchartWorkspaceIo(params: {
   return {
     exportingPng,
     handleSaveToForm,
+    handleDiscardChanges,
     handleDownloadSvg,
     handleDownloadPng,
     handleDownloadPuml,

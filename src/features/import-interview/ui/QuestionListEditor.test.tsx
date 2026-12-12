@@ -155,4 +155,28 @@ describe('QuestionListEditor', () => {
 
     vi.useRealTimers();
   });
+
+  it('renders ambient warm amber-gold corner shader and accessible cue only on session-edited question rows', () => {
+    const { container } = render(
+      <TooltipProvider>
+        <QuestionListEditor
+          questions={SAMPLE_QUESTIONS}
+          defaultMaxAnswerSeconds={90}
+          sessionEditedIds={new Set(['p2'])}
+          onChange={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    const rows = Array.from(container.querySelectorAll('[data-search-target^="builder-question-"]'));
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).not.toHaveAttribute('data-session-edited', 'true');
+    expect(rows[1]).toHaveAttribute('data-session-edited', 'true');
+    expect(rows[2]).not.toHaveAttribute('data-session-edited', 'true');
+
+    const shaders = container.querySelectorAll('[data-slot="session-edited-shader"]');
+    expect(shaders).toHaveLength(1);
+    expect(rows[1]?.querySelector('[data-slot="session-edited-shader"]')).not.toBeNull();
+    expect(screen.getAllByText('Diubah pada sesi ini')).toHaveLength(1);
+  });
 });

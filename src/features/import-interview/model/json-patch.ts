@@ -53,6 +53,11 @@ const patchInterviewFieldsSchema = z.strictObject({
   description: z.string().optional(),
   locale: z.enum(['id-ID', 'en-US']).optional(),
   collectRespondentName: z.boolean().optional(),
+  collectRespondentAge: z.boolean().optional(),
+  openingEnabled: z.boolean().optional(),
+  openingTitle: z.string().optional(),
+  openingMessage: z.string().optional(),
+  openingAudioUrl: z.string().optional(),
   endTitle: z.string().optional(),
   endMessage: z.string().optional(),
   endAudioUrl: z.string().optional(),
@@ -183,6 +188,12 @@ export function applyPartialJsonPatchToDraft(
 
   if (normalized.interview) {
     const iv = normalized.interview;
+    if (iv.openingAudioUrl?.trim()) {
+      const checkOpening = validateQuestionAudioUrl(iv.openingAudioUrl);
+      if (!checkOpening.ok) {
+        return err(`Audio sambutan pembuka tidak valid: ${checkOpening.error.message}`);
+      }
+    }
     if (iv.endAudioUrl?.trim()) {
       const check = validateQuestionAudioUrl(iv.endAudioUrl);
       if (!check.ok) {
@@ -200,6 +211,9 @@ export function applyPartialJsonPatchToDraft(
         updatedGeneralFields.push(key);
       }
     }
+    const openingAudioChanged =
+      iv.openingAudioUrl !== undefined &&
+      iv.openingAudioUrl.trim() !== draft.openingAudioUrl.trim();
     const audioChanged =
       iv.endAudioUrl !== undefined && iv.endAudioUrl.trim() !== draft.endAudioUrl.trim();
     nextDraft = {
@@ -210,6 +224,18 @@ export function applyPartialJsonPatchToDraft(
       ...(iv.locale !== undefined ? { locale: iv.locale } : {}),
       ...(iv.collectRespondentName !== undefined
         ? { collectRespondentName: iv.collectRespondentName }
+        : {}),
+      ...(iv.collectRespondentAge !== undefined
+        ? { collectRespondentAge: iv.collectRespondentAge }
+        : {}),
+      ...(iv.openingEnabled !== undefined ? { openingEnabled: iv.openingEnabled } : {}),
+      ...(iv.openingTitle !== undefined ? { openingTitle: iv.openingTitle } : {}),
+      ...(iv.openingMessage !== undefined ? { openingMessage: iv.openingMessage } : {}),
+      ...(iv.openingAudioUrl !== undefined
+        ? {
+            openingAudioUrl: iv.openingAudioUrl.trim(),
+            ...(openingAudioChanged ? { openingAudioSrt: '', openingAudioCacheKey: '' } : {}),
+          }
         : {}),
       ...(iv.endTitle !== undefined ? { endTitle: iv.endTitle } : {}),
       ...(iv.endMessage !== undefined ? { endMessage: iv.endMessage } : {}),

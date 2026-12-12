@@ -224,4 +224,45 @@ describe('ConsentForm', () => {
     expect(screen.queryByRole('button', { name: 'Buat wawancara mu sendiri' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mulai' })).toBeInTheDocument();
   });
+
+  it('renders optional numeric age field with tahun suffix, validates 1..120 bounds, and sends integer respondentAge', async () => {
+    setViewportWidth(1280);
+    const user = userEvent.setup();
+    startSessionMock.mockClear();
+    pushMock.mockClear();
+
+    render(
+      <ConsentForm
+        {...baseProps}
+        collectRespondentName={true}
+        collectRespondentAge={true}
+      />,
+    );
+
+    expect(screen.getByText('tahun')).toBeInTheDocument();
+    const ageInput = screen.getByLabelText('Umur (opsional)');
+    expect(ageInput).toHaveAttribute('inputmode', 'numeric');
+
+    await user.type(ageInput, '0');
+    fireEvent.blur(ageInput);
+    expect(await screen.findByText('Umur harus antara 1 hingga 120 tahun.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mulai' }));
+    expect(screen.queryByText('Persetujuan Perekaman')).not.toBeInTheDocument();
+
+    await user.clear(ageInput);
+    await user.type(ageInput, '23a');
+    expect(ageInput).toHaveValue('23');
+
+    await user.type(screen.getByLabelText('Nama panggilan (opsional)'), 'Dina');
+    await user.click(screen.getByRole('button', { name: 'Mulai' }));
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Setuju & Mulai' }));
+
+    expect(startSessionMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: { respondentName: 'Dina', respondentAge: 23 },
+      }),
+    );
+  });
 });

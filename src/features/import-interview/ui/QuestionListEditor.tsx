@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, type MutableRefObject } from 'react';
 import { GitBranchIcon, PlusIcon } from 'lucide-react';
 import type { SkepticismMode } from '@/entities/interview';
 import { triggerJsonDownload } from '@/shared/lib/utils';
@@ -22,6 +22,7 @@ import {
   type BuilderQuestion,
 } from '../model/builder';
 import type { QuestionBulkSrtStatus } from '../model/use-bulk-question-srt';
+import type { QuestionModalJumpTarget } from '../model/use-builder-diff-navigation';
 import { QuestionEditorDialog } from './QuestionEditorDialog';
 import { QuestionListToolbar, type QuestionFilterKind } from './QuestionListToolbar';
 import { QuestionRowEditor } from './QuestionRowEditor';
@@ -33,6 +34,11 @@ interface QuestionListEditorProps {
   questions: BuilderQuestion[];
   defaultMaxAnswerSeconds: number;
   selectedIds?: readonly string[];
+  sessionEditedIds?: ReadonlySet<string>;
+  highlightedAnchorId?: string | null;
+  revealQuestionHandlerRef?: MutableRefObject<((questionId: string) => void) | null>;
+  modalJumpTarget?: QuestionModalJumpTarget | null;
+  onClearModalJumpTarget?: () => void;
   bulkRunning?: boolean;
   bulkStatusById?: Record<string, QuestionBulkSrtStatus>;
   onSelectedIdsChange?: (nextIds: string[]) => void;
@@ -50,6 +56,11 @@ export function QuestionListEditor({
   questions,
   defaultMaxAnswerSeconds,
   selectedIds: controlledSelectedIds,
+  sessionEditedIds,
+  highlightedAnchorId,
+  revealQuestionHandlerRef,
+  modalJumpTarget = null,
+  onClearModalJumpTarget,
   bulkRunning = false,
   bulkStatusById = {},
   onSelectedIdsChange,
@@ -198,10 +209,25 @@ export function QuestionListEditor({
   const selectedActiveCount = selectedQuestions.filter((q) => !q.disabled).length;
   const selectedInactiveCount = selectedQuestions.filter((q) => Boolean(q.disabled)).length;
 
-  const editingIndex = editingQuestionId
-    ? questions.findIndex((q) => q.id === editingQuestionId)
+  const activeEditingQuestionId = modalJumpTarget?.questionId ?? editingQuestionId;
+  const editingIndex = activeEditingQuestionId
+    ? questions.findIndex((q) => q.id === activeEditingQuestionId)
     : -1;
   const editingQuestion = editingIndex >= 0 ? (questions[editingIndex] ?? null) : null;
+
+  useEffect(() => {
+    if (!revealQuestionHandlerRef) return;
+    const visibleSet = new Set(visibleQuestions.map(({ question }) => question.id));
+    revealQuestionHandlerRef.current = (targetId: string) => {
+      if (!visibleSet.has(targetId)) {
+        setSearchQuery('');
+        setTypeFilter('all');
+      }
+    };
+    return () => {
+      revealQuestionHandlerRef.current = null;
+    };
+  }, [revealQuestionHandlerRef, visibleQuestions]);
 
   return (
     <GroupedSection
@@ -279,8 +305,13 @@ export function QuestionListEditor({
                 dragDisabled={isFiltered || bulkRunning || selectionMode}
                 selectionMode={selectionMode}
                 isSelected={selectedSet.has(q.id)}
+                isSessionEdited={Boolean(sessionEditedIds?.has(q.id))}
+                isJumpHighlighted={highlightedAnchorId === `builder-question-${q.id}`}
                 bulkStatus={bulkStatusById[q.id] ?? 'idle'}
-                onOpenEditor={() => setEditingQuestionId(q.id)}
+                onOpenEditor={() => {
+                  onClearModalJumpTarget?.();
+                  setEditingQuestionId(q.id);
+                }}
                 onRequestDelete={() => setDeleteTargetIndex(idx)}
                 onToggleActive={(active) =>
                   onChange(
@@ -321,7 +352,10 @@ export function QuestionListEditor({
         key={editingQuestion?.id ?? 'closed'}
         open={editingQuestion !== null}
         onOpenChange={(open) => {
-          if (!open) setEditingQuestionId(null);
+          if (!open) {
+            setEditingQuestionId(null);
+            onClearModalJumpTarget?.();
+          }
         }}
         interviewId={interviewId}
         locale={locale}
@@ -330,6 +364,11 @@ export function QuestionListEditor({
         index={editingIndex}
         questions={questions}
         targetLabel={targetLabel}
+        highlightedField={
+          modalJumpTarget && editingQuestion?.id === modalJumpTarget.questionId
+            ? { key: modalJumpTarget.fieldKey, nonce: modalJumpTarget.nonce }
+            : null
+        }
         onPatch={(patch) => {
           if (editingIndex >= 0) updateAt(editingIndex, patch);
         }}

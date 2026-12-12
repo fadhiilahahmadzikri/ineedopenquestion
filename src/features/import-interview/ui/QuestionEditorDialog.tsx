@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { INTERVIEW_FIELD_LIMITS, type SkepticismMode } from '@/entities/interview';
+import { BUILDER_SEARCH_CONFIG } from '@/shared/config';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -21,6 +23,8 @@ import { Textarea } from '@/shared/ui/textarea';
 import { TopperSelectField, type TopperSelectOption } from '@/shared/ui/topper-select';
 import { SettingToggleRow } from '@/shared/ui/topper-setting-rows';
 import { END_NODE_ID, type BuilderQuestion } from '../model/builder';
+import type { QuestionModalFieldKey } from '../model/builder-unsaved-diff';
+import { buildModalFieldTargetDomProps } from '../lib/builder-search-dom';
 import { DecisionBranchEditor } from './DecisionBranchEditor';
 import { QuestionAudioField } from './QuestionAudioField';
 
@@ -34,6 +38,7 @@ interface QuestionEditorDialogProps {
   index: number;
   questions: BuilderQuestion[];
   targetLabel: (targetId: string) => string;
+  highlightedField?: { key: QuestionModalFieldKey; nonce: number } | null;
   onPatch: (patch: Partial<BuilderQuestion>) => void;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
@@ -49,10 +54,68 @@ export function QuestionEditorDialog({
   index: idx,
   questions,
   targetLabel,
+  highlightedField = null,
   onPatch,
   getError,
   onTouchField,
 }: QuestionEditorDialogProps) {
+  const [highlightPulse, setHighlightPulse] = useState<{
+    key: QuestionModalFieldKey;
+    nonce: number;
+  } | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const activeHighlightKey =
+    open && highlightedField && highlightPulse?.nonce === highlightedField.nonce
+      ? highlightPulse.key
+      : null;
+
+  useEffect(() => {
+    if (!open || !highlightedField || !q) {
+      return;
+    }
+
+    let cancelled = false;
+    let rafId = 0;
+    let attempt = 0;
+    const { key: targetKey, nonce } = highlightedField;
+
+    const tryFocusField = () => {
+      if (cancelled) return;
+      const el = document.querySelector<HTMLElement>(`[data-modal-field-target="${targetKey}"]`);
+      if (el) {
+        if (typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        setHighlightPulse({ key: targetKey, nonce });
+        if (highlightTimerRef.current !== null) {
+          window.clearTimeout(highlightTimerRef.current);
+        }
+        highlightTimerRef.current = window.setTimeout(() => {
+          highlightTimerRef.current = null;
+          setHighlightPulse((curr) => (curr?.nonce === nonce ? null : curr));
+        }, BUILDER_SEARCH_CONFIG.JUMP_HIGHLIGHT_DURATION_MS);
+        return;
+      }
+
+      attempt += 1;
+      if (attempt < BUILDER_SEARCH_CONFIG.MAX_SCROLL_ATTEMPTS) {
+        rafId = requestAnimationFrame(tryFocusField);
+      }
+    };
+
+    rafId = requestAnimationFrame(tryFocusField);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+    };
+  }, [highlightedField, open, q]);
+
   if (!q) return null;
 
   const promptError = getError?.(`questions.${idx}.prompt`);
@@ -107,7 +170,10 @@ export function QuestionEditorDialog({
           >
             <GroupedList>
               <GroupedListItem className="space-y-4">
-                <Field data-invalid={Boolean(promptError)}>
+                <Field
+                  data-invalid={Boolean(promptError)}
+                  {...buildModalFieldTargetDomProps('prompt', activeHighlightKey)}
+                >
                   <FieldLabel htmlFor={`q-prompt-${q.id}`}>Teks Pertanyaan</FieldLabel>
                   <Textarea
                     id={`q-prompt-${q.id}`}
@@ -121,32 +187,38 @@ export function QuestionEditorDialog({
                   <FieldError errors={promptError ? [{ message: promptError }] : undefined} />
                 </Field>
 
-                <QuestionAudioField
-                  interviewId={interviewId}
-                  locale={locale}
-                  questionId={q.id}
-                  questionPrompt={q.prompt}
-                  value={q.promptAudioUrl}
-                  srtValue={q.promptAudioSrt ?? ''}
-                  cacheKeyValue={q.promptAudioCacheKey ?? ''}
-                  error={audioError}
-                  onChange={(nextUrl) =>
-                    onPatch({
-                      promptAudioUrl: nextUrl,
-                      ...(nextUrl.trim() !== q.promptAudioUrl.trim()
-                        ? { promptAudioSrt: '', promptAudioCacheKey: '' }
-                        : {}),
-                    })
-                  }
-                  onSrtGenerated={(next) =>
-                    onPatch({
-                      promptAudioSrt: next.srt,
-                      ...(next.cacheKey ? { promptAudioCacheKey: next.cacheKey } : {}),
-                    })
-                  }
-                  onSrtChange={(nextSrt) => onPatch({ promptAudioSrt: nextSrt })}
-                  onBlur={() => onTouchField?.(`questions.${idx}.promptAudioUrl`)}
-                />
+                <div {...buildModalFieldTargetDomProps('promptAudioUrl', activeHighlightKey)}>
+                  <QuestionAudioField
+                    interviewId={interviewId}
+                    locale={locale}
+                    questionId={q.id}
+                    questionPrompt={q.prompt}
+                    value={q.promptAudioUrl}
+                    srtValue={q.promptAudioSrt ?? ''}
+                    cacheKeyValue={q.promptAudioCacheKey ?? ''}
+                    error={audioError}
+                    onChange={(nextUrl) =>
+                      onPatch({
+                        promptAudioUrl: nextUrl,
+                        ...(nextUrl.trim() !== q.promptAudioUrl.trim()
+                          ? { promptAudioSrt: '', promptAudioCacheKey: '' }
+                          : {}),
+                      })
+                    }
+                    onSrtGenerated={(next) =>
+                      onPatch({
+                        promptAudioSrt: next.srt,
+                        ...(next.cacheKey ? { promptAudioCacheKey: next.cacheKey } : {}),
+                      })
+                    }
+                    onSrtChange={(nextSrt) => onPatch({ promptAudioSrt: nextSrt })}
+                    onSyncQuestionPrompt={(nextPrompt) => {
+                      onPatch({ prompt: nextPrompt });
+                      onTouchField?.(`questions.${idx}.prompt`);
+                    }}
+                    onBlur={() => onTouchField?.(`questions.${idx}.promptAudioUrl`)}
+                  />
+                </div>
               </GroupedListItem>
             </GroupedList>
           </GroupedSection>
@@ -155,7 +227,10 @@ export function QuestionEditorDialog({
             <GroupedList>
               <GroupedListItem>
                 {q.type === 'open' ? (
-                  <Field data-invalid={Boolean(nextError)} className="w-full">
+                  <Field
+                    data-invalid={Boolean(nextError)}
+                    {...buildModalFieldTargetDomProps('next', activeHighlightKey, 'w-full')}
+                  >
                     <FieldLabel htmlFor={`q-next-${q.id}`}>Setelah terjawab, lanjut ke</FieldLabel>
                     <TopperSelectField
                       id={`q-next-${q.id}`}
@@ -180,6 +255,7 @@ export function QuestionEditorDialog({
                     questionIndex={idx}
                     allQuestions={questions}
                     targetLabel={targetLabel}
+                    highlightedFieldKey={activeHighlightKey}
                     onPatch={onPatch}
                     getError={getError}
                     onTouchField={onTouchField}
@@ -192,6 +268,7 @@ export function QuestionEditorDialog({
           <GroupedSection title="Pengaturan Tambahan">
             <GroupedList>
               <SettingToggleRow
+                itemProps={buildModalFieldTargetDomProps('disabled', activeHighlightKey)}
                 title="Status pertanyaan"
                 description={
                   q.disabled
@@ -204,7 +281,10 @@ export function QuestionEditorDialog({
               />
 
               <GroupedListItem className="space-y-3">
-                <Field data-invalid={Boolean(helperError)}>
+                <Field
+                  data-invalid={Boolean(helperError)}
+                  {...buildModalFieldTargetDomProps('helper', activeHighlightKey)}
+                >
                   <FieldLabel htmlFor={`q-helper-${q.id}`}>Petunjuk singkat (opsional)</FieldLabel>
                   <Input
                     id={`q-helper-${q.id}`}
@@ -218,7 +298,13 @@ export function QuestionEditorDialog({
                 </Field>
 
                 {q.type === 'open' ? (
-                  <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-sm text-foreground">
+                  <label
+                    {...buildModalFieldTargetDomProps(
+                      'optional',
+                      activeHighlightKey,
+                      'flex cursor-pointer items-center gap-2 px-1 py-1 text-sm text-foreground',
+                    )}
+                  >
                     <Checkbox
                       checked={q.optional}
                       onCheckedChange={(c) => onPatch({ optional: c === true })}
@@ -230,6 +316,7 @@ export function QuestionEditorDialog({
 
               {q.type === 'open' && skepticismMode === 'per_question' ? (
                 <SettingToggleRow
+                  itemProps={buildModalFieldTargetDomProps('skepticismEnabled', activeHighlightKey)}
                   title="Cek apakah sudah dijawab sebelumnya"
                   description="Tampilkan konfirmasi cepat setelah audio pertanyaan ini selesai diputar."
                   checked={Boolean(q.skepticismEnabled)}
@@ -242,7 +329,10 @@ export function QuestionEditorDialog({
 
               {q.type === 'open' ? (
                 <GroupedListItem>
-                  <Field data-invalid={Boolean(maxSecondsError)}>
+                  <Field
+                    data-invalid={Boolean(maxSecondsError)}
+                    {...buildModalFieldTargetDomProps('maxAnswerSeconds', activeHighlightKey)}
+                  >
                     <ScrubField
                       id={`q-max-sec-${q.id}`}
                       label="Batas waktu rekam"

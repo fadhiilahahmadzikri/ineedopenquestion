@@ -6,8 +6,6 @@ import {
 import {
   estimateInterviewMinutes,
   resolveSkepticismMode,
-  validateInterview,
-  validateQuestionAudioUrl,
   type FlowchartArrowStyle,
   type FlowchartEdgeColorsConfig,
   type FlowchartEdgePattern,
@@ -20,8 +18,10 @@ import {
   type SelfieMode,
   type SkepticismMode,
 } from '@/entities/interview';
+import { previewEstimatedMinutes, validateBuilderDraftHuman } from './builder-validation';
 import {
   END_NODE_ID,
+  collectSessionEditedQuestionIds,
   countInterviewBuilderUnsavedChanges,
   formatQuestionTargetLabel,
   nextAvailableQuestionId,
@@ -35,6 +35,7 @@ import {
 
 export {
   END_NODE_ID,
+  collectSessionEditedQuestionIds,
   countInterviewBuilderUnsavedChanges,
   formatQuestionTargetLabel,
   nextAvailableQuestionId,
@@ -88,6 +89,13 @@ export interface InterviewBuilderDraft {
   durationMode: 'auto' | 'manual';
   manualMinutes: number;
   collectRespondentName: boolean;
+  collectRespondentAge: boolean;
+  openingEnabled: boolean;
+  openingTitle: string;
+  openingMessage: string;
+  openingAudioUrl: string;
+  openingAudioSrt?: string;
+  openingAudioCacheKey?: string;
   consentVersion: string;
   consentTitle: string;
   consentBody: string;
@@ -144,6 +152,11 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
     durationMode: 'auto',
     manualMinutes: 3,
     collectRespondentName: false,
+    collectRespondentAge: false,
+    openingEnabled: false,
+    openingTitle: '',
+    openingMessage: '',
+    openingAudioUrl: '',
     consentVersion: DEFAULT_CONSENT_VERSION,
     consentTitle: 'Sebelum kita mulai',
     consentBody:
@@ -246,6 +259,13 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     durationMode: def.estimatedMinutes ? 'manual' : 'auto',
     manualMinutes: def.estimatedMinutes ?? estimateInterviewMinutes(def),
     collectRespondentName: Boolean(def.settings.collectRespondentName),
+    collectRespondentAge: Boolean(def.settings.collectRespondentAge),
+    openingEnabled: Boolean(def.settings.opening?.enabled),
+    openingTitle: def.settings.opening?.title ?? '',
+    openingMessage: def.settings.opening?.message ?? '',
+    openingAudioUrl: def.settings.opening?.promptAudioUrl ?? '',
+    openingAudioSrt: def.settings.opening?.promptAudioSrt,
+    openingAudioCacheKey: def.settings.opening?.promptAudioCacheKey,
     consentVersion: def.settings.consent.version,
     consentTitle: def.settings.consent.title,
     consentBody: def.settings.consent.body,
@@ -386,6 +406,15 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
   };
   const hasFlowchartSettings = Object.keys(flowchartSettings).length > 0;
 
+  const openingTitleTrimmed = draft.openingTitle.trim();
+  const openingMessageTrimmed = draft.openingMessage.trim();
+  const openingAudioTrimmed = draft.openingAudioUrl.trim();
+  const openingSrtTrimmed = draft.openingAudioSrt?.trim() ?? '';
+  const openingCacheKeyTrimmed = draft.openingAudioCacheKey?.trim() ?? '';
+  const hasOpeningData =
+    draft.openingEnabled ||
+    Boolean(openingTitleTrimmed || openingMessageTrimmed || openingAudioTrimmed);
+
   return {
     schemaVersion: 1,
     slug,
@@ -400,6 +429,23 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         skepticismMode: draft.skepticismMode,
       },
       ...(draft.collectRespondentName ? { collectRespondentName: true } : {}),
+      ...(draft.collectRespondentAge ? { collectRespondentAge: true } : {}),
+      ...(hasOpeningData
+        ? {
+            opening: {
+              enabled: draft.openingEnabled,
+              ...(openingTitleTrimmed ? { title: openingTitleTrimmed } : {}),
+              ...(openingMessageTrimmed ? { message: openingMessageTrimmed } : {}),
+              ...(openingAudioTrimmed ? { promptAudioUrl: openingAudioTrimmed } : {}),
+              ...(openingAudioTrimmed && openingSrtTrimmed
+                ? { promptAudioSrt: openingSrtTrimmed }
+                : {}),
+              ...(openingAudioTrimmed && openingCacheKeyTrimmed
+                ? { promptAudioCacheKey: openingCacheKeyTrimmed }
+                : {}),
+            },
+          }
+        : {}),
       ...(draft.selfieMode !== 'disabled'
         ? {
             selfie: {
@@ -434,50 +480,4 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
   };
 }
 
-export function previewEstimatedMinutes(draft: InterviewBuilderDraft): number {
-  const def = builderDraftToDefinition({ ...draft, durationMode: 'auto' });
-  return estimateInterviewMinutes(def);
-}
-
-export function validateBuilderDraftHuman(draft: InterviewBuilderDraft): string | null {
-  if (!draft.title.trim()) {
-    return 'Judul wawancara wajib diisi.';
-  }
-  const cleanSlug = draft.slug.trim();
-  if (cleanSlug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(cleanSlug)) {
-    return 'Ujung tautan (slug) hanya boleh huruf kecil, angka, dan tanda hubung di tengah.';
-  }
-  if (draft.questions.length === 0) {
-    return 'Tambahkan minimal 1 pertanyaan.';
-  }
-  if (!resolveDraftStartId(draft)) {
-    return 'Titik Mulai belum dihubungkan ke pertanyaan mana pun.';
-  }
-  for (let i = 0; i < draft.questions.length; i += 1) {
-    const q = draft.questions[i];
-    if (!q?.prompt.trim()) {
-      return `Teks pertanyaan ke-${i + 1} belum diisi.`;
-    }
-    if (q.type === 'open' && !q.next.trim()) {
-      return `Jalur keluar pertanyaan ke-${i + 1} belum terhubung.`;
-    }
-    if (q.type === 'binary' && (!q.positiveNext.trim() || !q.negativeNext.trim())) {
-      return `Cabang jawaban pertanyaan ke-${i + 1} belum seluruhnya terhubung.`;
-    }
-    if (q.promptAudioUrl.trim()) {
-      const audioRes = validateQuestionAudioUrl(q.promptAudioUrl);
-      if (!audioRes.ok) {
-        return `Link audio pertanyaan ke-${i + 1} tidak valid (${audioRes.error.message}).`;
-      }
-    }
-  }
-  const def = builderDraftToDefinition(draft);
-  const res = validateInterview(def);
-  if (!res.ok) {
-    const first = res.error[0];
-    return first
-      ? `Alur pertanyaan perlu diperbaiki (${first.message}).`
-      : 'Alur pertanyaan tidak valid.';
-  }
-  return null;
-}
+export { previewEstimatedMinutes, validateBuilderDraftHuman };

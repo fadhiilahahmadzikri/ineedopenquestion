@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type MutableRefObject } from 'react';
 import {
   Controls,
   Panel,
@@ -9,6 +9,7 @@ import {
   SelectionMode,
 } from '@xyflow/react';
 import { ArrowLeftRightIcon, HandIcon, MousePointer2Icon, Trash2Icon, XIcon } from 'lucide-react';
+import type { FlowchartNodePositions } from '@/entities/interview';
 import { cn } from '@/shared/lib/utils';
 import { BentoWorkspaceCanvas, BentoWorkspaceShell } from '@/shared/ui/bento-workspace-shell';
 import { Button } from '@/shared/ui/button';
@@ -18,7 +19,7 @@ import {
 } from '../lib/node-shape';
 
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
-import type { InterviewBuilderDraft } from '../model/builder';
+import type { BuilderQuestion, InterviewBuilderDraft } from '../model/builder';
 import { FlowItSpectrumProvider } from '../model/flow-it-spectrum-context';
 import { useFlowchartWorkspaceState } from '../model/use-flowchart-workspace-state';
 import { FlowchartCanvasContextMenu } from './FlowchartCanvasContextMenu';
@@ -31,11 +32,20 @@ import { FLOWCHART_NODE_TYPES } from './FlowchartQuestionNode';
 import { FlowchartSubdialogs } from './FlowchartSubdialogs';
 import { FlowchartToolSidebar } from './FlowchartToolSidebar';
 
+export interface FlowchartWorkspaceActionsHandle {
+  saveToForm: () => void;
+  discardChanges: () => void;
+}
+
 export interface FlowchartCanvasWorkspaceProps {
   interviewId?: string;
   initialDraft: InterviewBuilderDraft;
+  sessionBaselineQuestions?: readonly BuilderQuestion[];
+  sessionBaselinePositions?: FlowchartNodePositions;
   onCommitDraftToForm: (nextDraft: InterviewBuilderDraft) => void;
   onDirtyChange: (isDirty: boolean) => void;
+  onUnsavedChangeCountChange?: (count: number) => void;
+  actionsRef?: MutableRefObject<FlowchartWorkspaceActionsHandle | null>;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
 }
@@ -48,8 +58,12 @@ export interface FlowchartCanvasWorkspaceProps {
 export function FlowchartCanvasWorkspace({
   interviewId,
   initialDraft,
+  sessionBaselineQuestions,
+  sessionBaselinePositions,
   onCommitDraftToForm,
   onDirtyChange,
+  onUnsavedChangeCountChange,
+  actionsRef,
   getError,
   onTouchField,
 }: FlowchartCanvasWorkspaceProps) {
@@ -62,17 +76,31 @@ export function FlowchartCanvasWorkspace({
   const ws = useFlowchartWorkspaceState({
     interviewId,
     initialDraft,
+    sessionBaselineQuestions,
+    sessionBaselinePositions,
     canvasWrapperRef,
     onCommitDraftToForm,
     onDirtyChange,
+    onUnsavedChangeCountChange,
   });
+
+  useEffect(() => {
+    if (!actionsRef) return;
+    actionsRef.current = {
+      saveToForm: ws.handleSaveToForm,
+      discardChanges: ws.handleDiscardChanges,
+    };
+    return () => {
+      actionsRef.current = null;
+    };
+  }, [actionsRef, ws.handleDiscardChanges, ws.handleSaveToForm]);
 
   const dismissMenus = () => {
     ws.clearSwapMenu();
     ws.clearContextMenu();
   };
 
-  const interactionsLocked = ws.flowIt.isPlaying || Boolean(ws.history.previewEntry);
+  const interactionsLocked = ws.flowIt.isActive || Boolean(ws.history.previewEntry);
   const isCleanView = ws.viewModes.canvasChromeMode === 'clean';
   const selectModeActive = ws.interactionMode === 'select';
   const multiSelectedCount = ws.selectedQuestionIds.length;
@@ -110,7 +138,9 @@ export function FlowchartCanvasWorkspace({
           searchOpen={ws.search.open}
           onToggleSearch={ws.search.toggleSearch}
           isFlowPlaying={ws.flowIt.isPlaying}
+          isFlowPaused={ws.flowIt.isPaused}
           onToggleFlowIt={ws.handleToggleFlowIt}
+          onStopFlowIt={ws.flowIt.stopFlowIt}
           exportingPng={ws.exportingPng}
           onDownloadPng={() => ws.handleDownloadPng()}
           onDownloadSvg={ws.handleDownloadSvg}
@@ -141,7 +171,7 @@ export function FlowchartCanvasWorkspace({
             onToggleCleanView={ws.viewModes.toggleCleanView}
             minimapOpen={ws.viewModes.minimapOpen}
             onToggleMinimap={ws.viewModes.toggleMinimap}
-            isFlowPlaying={ws.flowIt.isPlaying}
+            isFlowPlaying={ws.flowIt.isActive}
             onOpenNewWorkspace={ws.requestNewWorkspace}
             onPaletteAction={(kind) => ws.handlePaletteAction(kind)}
             onAutoLayout={ws.handleAutoLayout}
@@ -343,7 +373,7 @@ export function FlowchartCanvasWorkspace({
           <FlowchartOverlays
             canUndo={ws.history.canUndo}
             canRedo={ws.history.canRedo}
-            isDirty={ws.history.isDirty}
+            isDirty={ws.unsavedChangeCount > 0}
             unsavedActionCount={ws.history.unsavedActionCount}
             historyEntries={ws.history.timelineEntries}
             activeTimelineIndex={ws.history.activeTimelineIndex}
@@ -362,6 +392,8 @@ export function FlowchartCanvasWorkspace({
             flowItState={ws.flowIt.state}
             flowItNodeLabel={ws.flowItNodeLabel}
             activeFlowQuestion={ws.activeFlowQuestion}
+            onPauseFlowIt={ws.flowIt.pauseFlowIt}
+            onResumeFlowIt={ws.flowIt.resumeFlowIt}
             onStopFlowIt={ws.flowIt.stopFlowIt}
             colorQuestion={ws.colorQuestion}
             colorOrderNumber={ws.colorIndex + 1}
@@ -380,6 +412,7 @@ export function FlowchartCanvasWorkspace({
             swapMenu={ws.swapMenu}
             contextMenu={ws.contextMenu}
             isFlowPlaying={ws.flowIt.isPlaying}
+            isFlowPaused={ws.flowIt.isPaused}
             nodeViewMode={ws.viewModes.nodeViewMode}
             canvasChromeMode={ws.viewModes.canvasChromeMode}
             minimapOpen={ws.viewModes.minimapOpen}
@@ -395,6 +428,7 @@ export function FlowchartCanvasWorkspace({
             onSwapSelectedNodes={ws.swapQuestionNodesById}
             onDeleteSelectedNodes={ws.handleDeleteSelectedNodes}
             onToggleFlowIt={ws.handleToggleFlowIt}
+            onStopFlowIt={ws.flowIt.stopFlowIt}
             onSpawnNodeAtPoint={ws.spawnAndOpenNodeDrawer}
             onToggleSimpleView={ws.viewModes.toggleSimpleView}
             onToggleCleanView={ws.viewModes.toggleCleanView}
@@ -411,7 +445,7 @@ export function FlowchartCanvasWorkspace({
             activeIndex={ws.history.activeTimelineIndex}
             previewIndex={ws.history.previewIndex}
             previewDiff={ws.previewDiff}
-            disabled={ws.flowIt.isPlaying}
+            disabled={ws.flowIt.isActive}
             onPreviewHistory={ws.handlePreviewHistory}
             onCommitHistoryJump={ws.handleCommitHistoryJump}
             onCollapseToPopper={() => setHistorySidebarOpen(false)}

@@ -1,11 +1,5 @@
 import { GROQ_PIPELINE_CONFIG, QUESTION_SRT_CONFIG } from '@/shared/config';
-import type {
-  CanonicalTranscriptIr,
-  Ms,
-  RenderCueMs,
-  SrtRenderPreset,
-  TimedSrtWord,
-} from './groq-types';
+import type { CanonicalTranscriptIr, Ms, RenderCueMs, SrtRenderPreset, TimedSrtWord } from './groq-types';
 
 export interface SrtCue {
   index: number;
@@ -43,13 +37,8 @@ export interface SrtBuildLimits {
   maxCueWords?: number;
 }
 
-function pad2(n: number): string {
-  return String(Math.floor(n)).padStart(2, '0');
-}
-
-function pad3(n: number): string {
-  return String(Math.floor(n)).padStart(3, '0');
-}
+const pad2 = (n: number): string => String(Math.floor(n)).padStart(2, '0');
+const pad3 = (n: number): string => String(Math.floor(n)).padStart(3, '0');
 
 export function formatSrtTimestampFromMs(ms: Ms, separator: ',' | '.' = ','): string {
   const safeMs = Math.max(0, Math.round(Number.isFinite(ms) ? ms : 0));
@@ -120,6 +109,19 @@ export function parseSrtCues(srt: string): SrtCue[] {
   }
 
   return cues;
+}
+
+/**
+ * Collapses parsed SRT subtitle cues into normalized single-paragraph plain text
+ * suitable for comparing against or replacing a question prompt.
+ */
+export function extractPlainTextFromSrt(srt: string): string {
+  return parseSrtCues(srt)
+    .map((cue) => cue.text.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function findActiveSrtCue(cues: readonly SrtCue[], currentTimeSec: number): SrtCue | null {

@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import {
   CaptionsIcon,
   EyeIcon,
@@ -9,11 +8,6 @@ import {
   SquareIcon,
   Volume2Icon,
 } from 'lucide-react';
-import { validateQuestionAudioUrl } from '@/entities/interview';
-import { ApiHttpError } from '@/shared/api';
-import { API_ROUTES } from '@/shared/config';
-import { parseSrtCues } from '@/shared/lib/stt';
-import { AudioElementSpectrum } from '@/shared/lib/voice';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
@@ -21,7 +15,7 @@ import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
-import { generateQuestionAudioSrtClient } from '../api/interview.client';
+import { useQuestionAudioField } from '../model/use-question-audio-field';
 import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
 import { QuestionSrtDialog } from './QuestionSrtDialog';
 
@@ -37,6 +31,7 @@ interface QuestionAudioFieldProps {
   onChange: (nextValue: string) => void;
   onSrtGenerated?: (next: { srt: string; cacheKey?: string }) => void;
   onSrtChange?: (nextSrt: string) => void;
+  onSyncQuestionPrompt?: (nextPrompt: string) => void;
   error?: string;
   onBlur?: () => void;
 }
@@ -53,247 +48,29 @@ export function QuestionAudioField({
   onChange,
   onSrtGenerated,
   onSrtChange,
+  onSyncQuestionPrompt,
   error,
   onBlur,
 }: QuestionAudioFieldProps) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const spectrumRef = useRef<AudioElementSpectrum | null>(null);
-  const [testingState, setTestingState] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
-  const [generatingSrt, setGeneratingSrt] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [statusIsError, setStatusIsError] = useState(false);
-  const [levels, setLevels] = useState<number[]>([]);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [srtDialogOpen, setSrtDialogOpen] = useState(false);
-  const [srtPromptOpen, setSrtPromptOpen] = useState(false);
-  const [showUrlValidationError, setShowUrlValidationError] = useState(false);
-  const [driveTipOpen, setDriveTipOpen] = useState(false);
-  const driveTipTimerRef = useRef<number | null>(null);
-  const promptTimerRef = useRef<number | null>(null);
-  const userEditedRef = useRef(false);
-  const pasteValidatedUrlRef = useRef<string | null>(null);
-  const lastPromptedUrlRef = useRef<string>(value.trim());
-  const srtGeneratedLocallyRef = useRef(false);
-
-  const trimmed = value.trim();
-  const urlValidation = useMemo(
-    () => (trimmed ? validateQuestionAudioUrl(trimmed) : null),
-    [trimmed],
-  );
-  const hasValidUrl = Boolean(urlValidation?.ok);
-  const srtCues = useMemo(() => (srtValue ? parseSrtCues(srtValue) : []), [srtValue]);
-
-  function clearPromptTimer() {
-    if (promptTimerRef.current !== null) {
-      window.clearTimeout(promptTimerRef.current);
-      promptTimerRef.current = null;
-    }
-  }
-
-  function tryOpenSrtPrompt(candidateUrl: string) {
-    if (!candidateUrl || !onSrtGenerated || generatingSrt) return;
-    if (srtValue.trim() || srtGeneratedLocallyRef.current) return;
-    if (!validateQuestionAudioUrl(candidateUrl).ok) return;
-    if (lastPromptedUrlRef.current === candidateUrl) return;
-    lastPromptedUrlRef.current = candidateUrl;
-    pasteValidatedUrlRef.current = null;
-    userEditedRef.current = false;
-    setSrtPromptOpen(true);
-  }
-
-  useEffect(() => {
-    return () => {
-      if (driveTipTimerRef.current !== null) {
-        window.clearTimeout(driveTipTimerRef.current);
-      }
-      if (promptTimerRef.current !== null) {
-        window.clearTimeout(promptTimerRef.current);
-      }
-      spectrumRef.current?.stop();
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-    };
-  }, []);
-
-  function triggerDriveTip() {
-    setDriveTipOpen(true);
-    if (driveTipTimerRef.current !== null) {
-      window.clearTimeout(driveTipTimerRef.current);
-    }
-    driveTipTimerRef.current = window.setTimeout(() => {
-      setDriveTipOpen(false);
-      driveTipTimerRef.current = null;
-    }, 5500);
-  }
-
-  function handleUrlPaste(e: ClipboardEvent<HTMLInputElement>) {
-    const pasted = (e.clipboardData?.getData('text') ?? '').trim();
-    if (!pasted) return;
-    triggerDriveTip();
-    const check = validateQuestionAudioUrl(pasted);
-    if (!check.ok) {
-      setShowUrlValidationError(true);
-      return;
-    }
-    setShowUrlValidationError(false);
-    if (pasted !== lastPromptedUrlRef.current) {
-      userEditedRef.current = true;
-      pasteValidatedUrlRef.current = pasted;
-    }
-  }
-
-  function stopPreview() {
-    spectrumRef.current?.stop();
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    setLevels([]);
-    setTestingState('idle');
-  }
-
-  async function handleTestAudio() {
-    if (testingState === 'playing') {
-      stopPreview();
-      return;
-    }
-
-    const trimmed = value.trim();
-    const validRes = validateQuestionAudioUrl(trimmed);
-    if (!validRes.ok) {
-      setTestingState('error');
-      setStatusIsError(true);
-      setStatusMessage(validRes.error.message);
-      return;
-    }
-
-    setTestingState('loading');
-    setStatusIsError(false);
-    setStatusMessage(null);
-    const previewUrl = API_ROUTES.ADMIN_QUESTION_AUDIO_PREVIEW(validRes.value);
-
-    try {
-      const checkRes = await fetch(previewUrl, {
-        headers: { Range: 'bytes=0-1' },
-      });
-      if (!checkRes.ok && checkRes.status !== 206) {
-        let serverMsg = 'Audio tidak dapat diakses dari tautan tersebut.';
-        try {
-          const payload = (await checkRes.json()) as { error?: { message?: string } };
-          if (payload.error?.message) {
-            serverMsg = payload.error.message;
-          }
-        } catch {
-          // Ignore non-JSON body on upstream errors.
-        }
-        setTestingState('error');
-        setStatusIsError(true);
-        setStatusMessage(serverMsg);
-        return;
-      }
-
-      const audio = new Audio(previewUrl);
-      audioRef.current = audio;
-
-      const spectrum = spectrumRef.current ?? new AudioElementSpectrum();
-      spectrumRef.current = spectrum;
-
-      audio.onended = () => {
-        spectrum.stop();
-        setLevels([]);
-        setTestingState('idle');
-        setStatusIsError(false);
-        setStatusMessage('Audio dapat diputar dengan lancar.');
-      };
-      audio.onerror = () => {
-        spectrum.stop();
-        setLevels([]);
-        setTestingState('error');
-        setStatusIsError(true);
-        setStatusMessage('Browser gagal memutar format audio ini.');
-      };
-
-      spectrum.start(audio, ({ bars }) => setLevels(bars));
-      await audio.play();
-      setTestingState('playing');
-      setStatusIsError(false);
-      setStatusMessage(null);
-    } catch {
-      spectrumRef.current?.stop();
-      setLevels([]);
-      setTestingState('error');
-      setStatusIsError(true);
-      setStatusMessage('Gagal memuat audio. Pastikan izin Google Drive disetel publik.');
-    }
-  }
-
-  async function handleGenerateSrt() {
-    const trimmedUrl = value.trim();
-    const validRes = validateQuestionAudioUrl(trimmedUrl);
-    if (!validRes.ok) {
-      setStatusIsError(true);
-      setStatusMessage(validRes.error.message);
-      return;
-    }
-
-    setGeneratingSrt(true);
-    setStatusIsError(false);
-    setStatusMessage(null);
-
-    try {
-      const res = await generateQuestionAudioSrtClient({
-        promptAudioUrl: validRes.value,
-        locale,
-        promptHint: questionPrompt.trim() || undefined,
-        interviewId,
-        questionId,
-      });
-      srtGeneratedLocallyRef.current = true;
-      onSrtGenerated?.({ srt: res.srt, cacheKey: res.cacheKey });
-      setStatusIsError(false);
-      const sourceNote = res.cacheHit ? ' dari cache IR (0 kuota)' : res.model ? ` via ${res.model}` : '';
-      const seamNote =
-        res.seamWarnings && res.seamWarnings.length > 0
-          ? ` Peringatan sambungan: ${res.seamWarnings.join(', ')}.`
-          : '';
-      setStatusMessage(
-        res.savedToDb
-          ? `SRT AI siap${sourceNote} dan tersimpan.${seamNote}`
-          : `SRT AI siap${sourceNote}. Simpan perubahan wawancara untuk menetapkannya.${seamNote}`,
-      );
-    } catch (err) {
-      setStatusIsError(true);
-      setStatusMessage(
-        err instanceof ApiHttpError
-          ? err.message
-          : 'Gagal membuat teks SRT dari audio menggunakan AI.',
-      );
-    } finally {
-      setGeneratingSrt(false);
-    }
-  }
-
-  const clientValidationError =
-    showUrlValidationError && urlValidation && !urlValidation.ok
-      ? urlValidation.error.message
-      : undefined;
-  const displayedError = error ?? clientValidationError;
-  const plainTranscript = useMemo(
-    () =>
-      srtCues
-        .map((cue) => cue.text.trim())
-        .filter(Boolean)
-        .join('\n'),
-    [srtCues],
-  );
+  const audio = useQuestionAudioField({
+    interviewId,
+    locale,
+    questionId,
+    questionPrompt,
+    value,
+    srtValue,
+    onChange,
+    onSrtGenerated,
+    onSyncQuestionPrompt,
+    error,
+    onBlur,
+  });
 
   return (
-    <Field data-invalid={Boolean(displayedError)}>
+    <Field data-invalid={Boolean(audio.displayedError)}>
       <div className="flex items-center gap-1.5">
         <FieldLabel htmlFor={`q-audio-${questionId}`}>{label}</FieldLabel>
-        <Tooltip open={driveTipOpen} onOpenChange={setDriveTipOpen}>
+        <Tooltip open={audio.driveTipOpen} onOpenChange={audio.setDriveTipOpen}>
           <TooltipTrigger
             render={
               <button
@@ -317,65 +94,30 @@ export function QuestionAudioField({
           type="url"
           placeholder="Contoh: https://drive.google.com/file/d/.../view"
           value={value}
-          aria-invalid={Boolean(displayedError) || undefined}
-          onPaste={handleUrlPaste}
-          onChange={(e) => {
-            if (testingState !== 'idle') stopPreview();
-            clearPromptTimer();
-            setStatusIsError(false);
-            setStatusMessage(null);
-            setShowUrlValidationError(false);
-            const nextRaw = e.target.value;
-            const nextTrimmed = nextRaw.trim();
-            if (!nextTrimmed) {
-              lastPromptedUrlRef.current = '';
-              pasteValidatedUrlRef.current = null;
-              userEditedRef.current = false;
-            } else {
-              userEditedRef.current = true;
-              if (pasteValidatedUrlRef.current === nextTrimmed) {
-                tryOpenSrtPrompt(nextTrimmed);
-              } else if (validateQuestionAudioUrl(nextTrimmed).ok) {
-                promptTimerRef.current = window.setTimeout(() => {
-                  promptTimerRef.current = null;
-                  if (userEditedRef.current) {
-                    tryOpenSrtPrompt(nextTrimmed);
-                  }
-                }, 450);
-              }
-            }
-            srtGeneratedLocallyRef.current = false;
-            onChange(nextRaw);
-          }}
-          onBlur={() => {
-            clearPromptTimer();
-            if (trimmed && !hasValidUrl) {
-              setShowUrlValidationError(true);
-            } else if (userEditedRef.current) {
-              tryOpenSrtPrompt(trimmed);
-            }
-            onBlur?.();
-          }}
+          aria-invalid={Boolean(audio.displayedError) || undefined}
+          onPaste={audio.handleUrlPaste}
+          onChange={(e) => audio.handleUrlChange(e.target.value)}
+          onBlur={audio.handleUrlBlur}
         />
-        {hasValidUrl ? (
+        {audio.isAudioVerified ? (
           <>
             <ActionIconButton
               label={
-                testingState === 'playing'
+                audio.testingState === 'playing'
                   ? 'Hentikan uji audio'
-                  : testingState === 'loading'
+                  : audio.testingState === 'loading'
                     ? 'Memuat audio…'
                     : 'Uji putar audio'
               }
               variant="outline"
               size="icon"
-              disabled={testingState === 'loading'}
-              onClick={() => void handleTestAudio()}
+              disabled={audio.testingState === 'loading'}
+              onClick={() => void audio.handleTestAudio()}
               className="shrink-0"
               icon={
-                testingState === 'loading' ? (
+                audio.testingState === 'loading' ? (
                   <Spinner />
-                ) : testingState === 'playing' ? (
+                ) : audio.testingState === 'playing' ? (
                   <SquareIcon className="size-4" aria-hidden="true" />
                 ) : (
                   <Volume2Icon className="size-4" aria-hidden="true" />
@@ -383,21 +125,25 @@ export function QuestionAudioField({
               }
             />
             <ActionIconButton
-              label={generatingSrt ? 'Membuat SRT AI…' : 'Buat teks SRT AI dari audio'}
+              label={audio.generatingSrt ? 'Membuat SRT AI…' : 'Buat teks SRT AI dari audio'}
               variant="outline"
               size="icon"
-              disabled={generatingSrt}
-              onClick={() => void handleGenerateSrt()}
+              disabled={audio.generatingSrt}
+              onClick={() => void audio.handleGenerateSrt()}
               className="shrink-0"
               icon={
-                generatingSrt ? <Spinner /> : <SparklesIcon className="size-4" aria-hidden="true" />
+                audio.generatingSrt ? (
+                  <Spinner />
+                ) : (
+                  <SparklesIcon className="size-4" aria-hidden="true" />
+                )
               }
             />
             <ActionIconButton
               label="Buka teks SRT"
               variant="outline"
               size="icon"
-              onClick={() => setSrtDialogOpen(true)}
+              onClick={() => audio.setSrtDialogOpen(true)}
               className="shrink-0"
               icon={<CaptionsIcon className="size-4" aria-hidden="true" />}
             />
@@ -405,67 +151,96 @@ export function QuestionAudioField({
               label="Pratinjau maskot dan bubble chat"
               variant="outline"
               size="icon"
-              onClick={() => {
-                if (testingState !== 'idle') stopPreview();
-                setPreviewOpen(true);
-              }}
+              onClick={audio.openMascotPreview}
               className="shrink-0"
               icon={<EyeIcon className="size-4" aria-hidden="true" />}
             />
           </>
         ) : null}
       </div>
-      {testingState === 'playing' ? (
+      {audio.testingState === 'playing' ? (
         <div className="mt-1 rounded-lg border border-border/80 bg-[oklch(0.145_0.015_260)] px-3 py-2">
-          <AudioWaveform levels={levels} className="h-9" />
+          <AudioWaveform levels={audio.levels} className="h-9" />
         </div>
       ) : null}
-      <FieldError errors={displayedError ? [{ message: displayedError }] : undefined} />
-      {statusMessage ? (
-        <p className={statusIsError ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'}>
-          {statusMessage}
+      <FieldError errors={audio.displayedError ? [{ message: audio.displayedError }] : undefined} />
+      {audio.isAudioVerifying ? (
+        <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Spinner className="size-3" />
+          Memverifikasi kesiapan putar audio…
+        </p>
+      ) : audio.activeStatus ? (
+        <p
+          className={
+            audio.activeStatus.isError
+              ? 'text-xs font-medium text-destructive'
+              : 'text-xs text-muted-foreground'
+          }
+        >
+          {audio.activeStatus.message}
         </p>
       ) : null}
 
-      {hasValidUrl ? (
+      {audio.isAudioVerified ? (
         <QuestionMascotPreviewModal
-          open={previewOpen}
-          onOpenChange={setPreviewOpen}
-          audioUrl={trimmed}
+          open={audio.previewOpen}
+          onOpenChange={audio.setPreviewOpen}
+          audioUrl={audio.trimmed}
           srt={srtValue}
           fallbackPrompt={questionPrompt}
         />
       ) : null}
 
-      {hasValidUrl ? (
+      {audio.isAudioVerified ? (
         <QuestionSrtDialog
-          open={srtDialogOpen}
-          onOpenChange={setSrtDialogOpen}
+          open={audio.srtDialogOpen}
+          onOpenChange={audio.setSrtDialogOpen}
           questionId={questionId}
           srtValue={srtValue}
-          plainTranscript={plainTranscript}
+          plainTranscript={audio.plainTranscript}
           cacheKeyValue={cacheKeyValue}
-          hasCues={srtCues.length > 0}
-          generatingSrt={generatingSrt}
-          onGenerateSrt={() => void handleGenerateSrt()}
+          hasCues={audio.srtCuesCount > 0}
+          generatingSrt={audio.generatingSrt}
+          onGenerateSrt={() => void audio.handleGenerateSrt()}
           onSrtChange={onSrtChange}
         />
       ) : null}
 
       <ConfirmActionDialog
-        open={srtPromptOpen}
-        onOpenChange={setSrtPromptOpen}
+        open={audio.srtPromptOpen}
+        onOpenChange={audio.setSrtPromptOpen}
         title="Buat subtitle (SRT) sekarang?"
         description="Jika dibuat, subtitle mengikuti isi audio asli. Jika tidak, tampilan memakai teks pertanyaan."
         cancelLabel="Tidak"
         confirmLabel="Ya, Buat"
         pendingLabel="Membuat..."
-        pending={generatingSrt}
+        pending={audio.generatingSrt}
         onConfirm={() => {
-          setSrtPromptOpen(false);
-          void handleGenerateSrt();
+          audio.setSrtPromptOpen(false);
+          void audio.handleGenerateSrt();
         }}
       />
+
+      <ConfirmActionDialog
+        open={Boolean(audio.pendingTranscriptSync)}
+        onOpenChange={(open) => {
+          if (!open) audio.dismissTranscriptSync();
+        }}
+        title="Ganti teks pertanyaan dengan transkrip audio?"
+        description="Transkrip hasil SRT berbeda dengan teks pertanyaan saat ini. Apakah Anda ingin menyamakannya?"
+        cancelLabel="Tidak"
+        confirmLabel="Ya, Ganti"
+        onConfirm={audio.confirmTranscriptSync}
+      >
+        {audio.pendingTranscriptSync ? (
+          <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/40 p-3 text-xs">
+            <p className="font-medium text-foreground">Teks hasil transkrip audio:</p>
+            <p className="max-h-36 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
+              {audio.pendingTranscriptSync}
+            </p>
+          </div>
+        ) : null}
+      </ConfirmActionDialog>
     </Field>
   );
 }

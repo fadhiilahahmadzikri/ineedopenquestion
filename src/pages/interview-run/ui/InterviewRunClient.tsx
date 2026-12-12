@@ -1,35 +1,31 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import {
   computeProgress,
   deriveFlow,
-  formatSelfieAspectLabel,
   resolveSelfieConfig,
   type ActiveAnswer,
   type InterviewDefinition,
 } from '@/entities/interview';
 import { useInterviewPresence } from '@/entities/session';
-import { SelfieCaptureStep, useSelfieOutboxStatus } from '@/features/capture-selfie';
+import { useSelfieOutboxStatus } from '@/features/capture-selfie';
 import { completeSessionClient } from '@/features/complete-interview';
 import { usePromptAudio } from '@/features/play-question-audio';
 import {
   fetchSessionSnapshotAnswersClient,
   useOutboxStatus,
-  waitForAnswerOutboxSettled,
 } from '@/features/submit-answer';
-import { API_ROUTES, PAGE_ROUTES, REVIEW_POLL_INTERVAL_MS } from '@/shared/config';
+import { OPENING_GREETING_ID, PAGE_ROUTES, REVIEW_POLL_INTERVAL_MS } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import type { TimedSrtWord } from '@/shared/lib/stt';
 import { staggeredToast } from '@/shared/lib/toast';
-import { Spinner } from '@/shared/ui/spinner';
-import { AnswerReview } from '@/widgets/answer-review';
 import { InterviewHeader, type VisitedQuestionNavItem } from '@/widgets/interview-header';
 import { InterviewStage, type InterviewStageHandle } from '@/widgets/interview-stage';
-import { FinalConfirmationStep } from './FinalConfirmationStep';
+import { InterviewPostReviewStage, type PostReviewStage } from './InterviewPostReviewStage';
+import { OpeningGreetingStep } from './OpeningGreetingStep';
 
 interface InterviewRunClientProps {
   tenantId: string;
@@ -44,7 +40,8 @@ interface InterviewRunClientProps {
   initialHasSelfie?: boolean;
 }
 
-type PostReviewStage = 'review' | 'selfie' | 'final_confirm';
+const OPENING_DISMISSED_KEY_PREFIX = 'oq:opening_dismissed:';
+const OPENING_DISMISSED_EVENT = 'oq:opening_dismissed_change';
 
 export function InterviewRunClient({
   tenantId,
@@ -94,6 +91,47 @@ export function InterviewRunClient({
     [activeForFlow, definition],
   );
 
+  const subscribeOpeningDismissed = useCallback((onStoreChange: () => void) => {
+    if (typeof window === 'undefined') return () => {};
+    window.addEventListener(OPENING_DISMISSED_EVENT, onStoreChange);
+    window.addEventListener('storage', onStoreChange);
+    return () => {
+      window.removeEventListener(OPENING_DISMISSED_EVENT, onStoreChange);
+      window.removeEventListener('storage', onStoreChange);
+    };
+  }, []);
+
+  const storedIntroDismissed = useSyncExternalStore(
+    subscribeOpeningDismissed,
+    () => {
+      try {
+        return window.sessionStorage.getItem(`${OPENING_DISMISSED_KEY_PREFIX}${sessionId}`) === '1';
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
+
+  const openingConfig = definition.settings.opening;
+  const openingAudioSrc = questionAudioMap[OPENING_GREETING_ID] ?? null;
+  const hasOpeningGreeting = Boolean(
+    openingConfig?.enabled &&
+      (openingConfig.message?.trim() || openingConfig.title?.trim() || openingAudioSrc),
+  );
+  const introDismissed = answers.length > 0 || storedIntroDismissed;
+  const isOnIntro = hasOpeningGreeting && !introDismissed;
+
+  const handleDismissOpening = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.sessionStorage.setItem(`${OPENING_DISMISSED_KEY_PREFIX}${sessionId}`, '1');
+      window.dispatchEvent(new Event(OPENING_DISMISSED_EVENT));
+    } catch {
+      // Ignore storage access restrictions.
+    }
+  }, [sessionId]);
+
   const isOnReview = flow.complete && editingQuestionId === null;
   const targetQuestion = isOnReview
     ? undefined
@@ -106,7 +144,7 @@ export function InterviewRunClient({
     : null;
 
   const activeAudioSrc =
-    targetQuestion && targetQuestion.type !== 'end'
+    !isOnIntro && targetQuestion && targetQuestion.type !== 'end'
       ? (questionAudioMap[targetQuestion.id] ?? null)
       : null;
 
@@ -124,7 +162,7 @@ export function InterviewRunClient({
 
   useEffect(() => {
     staggeredToast.dismissScope('question-context');
-    if (!isOnReview && helperText) {
+    if (!isOnIntro && !isOnReview && helperText) {
       staggeredToast.enqueue({
         id: `helper:${activeQuestionId}`,
         scope: 'question-context',
@@ -135,10 +173,10 @@ export function InterviewRunClient({
     return () => {
       staggeredToast.dismissScope('question-context');
     };
-  }, [activeQuestionId, helperText, isOnReview]);
+  }, [activeQuestionId, helperText, isOnIntro, isOnReview]);
 
   useEffect(() => {
-    if (!isOnReview && promptAudio.playbackBlocked) {
+    if (!isOnIntro && !isOnReview && promptAudio.playbackBlocked) {
       staggeredToast.enqueue({
         id: `audio-blocked:${activeQuestionId}`,
         scope: 'question-context',
@@ -146,7 +184,13 @@ export function InterviewRunClient({
         durationMs: 5500,
       });
     }
-  }, [activeQuestionId, isOnReview, promptAudio.playbackBlocked, t.audioAutoplayBlockedHint]);
+  }, [
+    activeQuestionId,
+    isOnIntro,
+    isOnReview,
+    promptAudio.playbackBlocked,
+    t.audioAutoplayBlockedHint,
+  ]);
 
   const hasPendingTranscript =
     !isOnReview &&
@@ -271,145 +315,65 @@ export function InterviewRunClient({
   );
 
   if (isOnReview) {
-    if (selfieConfig.mode === 'disabled') {
-      if (!definition.settings.review.finalReview) {
-        return (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-            <Spinner className="size-6" />
-            <p className="text-sm text-muted-foreground">{t.saving(outbox.pendingCount)}</p>
-          </div>
-        );
-      }
-
-      return (
-        <div className="flex flex-1 flex-col gap-4">
-          <InterviewHeader
-            slug={slug}
-            locale={definition.locale}
-            percent={100}
-            previousQuestionId={previousQuestionId}
-            currentQuestionId={activeQuestionId}
-            visitedQuestions={visitedQuestions}
-            isEditing={false}
-            onGoBack={handleGoBack}
-            onSelectQuestion={handleSelectQuestion}
-          />
-          <AnswerReview
-            sessionId={sessionId}
-            slug={slug}
-            definition={definition}
-            activeAnswers={answers}
-            pendingCount={outbox.pendingCount}
-            failedCount={outbox.failedCount}
-            firstFailedCode={outbox.firstFailedCode}
-            onRetrySync={outbox.retry}
-            onEditQuestion={(qid) => setEditingQuestionId(qid)}
-          />
-        </div>
-      );
-    }
-
-    const aspectRatioLabel = formatSelfieAspectLabel(definition);
-
     return (
-      <div className="flex flex-1 flex-col gap-4">
+      <InterviewPostReviewStage
+        tenantId={tenantId}
+        sessionId={sessionId}
+        slug={slug}
+        definition={definition}
+        selfieConfig={selfieConfig}
+        answers={answers}
+        activeQuestionId={activeQuestionId}
+        previousQuestionId={previousQuestionId}
+        visitedQuestions={visitedQuestions}
+        postReviewStage={postReviewStage}
+        effectiveHasSelfie={effectiveHasSelfie}
+        skippedSelfie={skippedSelfie}
+        selfieVersion={selfieVersion}
+        outbox={outbox}
+        selfieOutbox={selfieOutbox}
+        onGoBack={handleGoBack}
+        onSelectQuestion={handleSelectQuestion}
+        onEditQuestion={(qid) => setEditingQuestionId(qid)}
+        onSetPostReviewStage={setPostReviewStage}
+        onCapturedSelfie={() => {
+          setHasSelfie(true);
+          setSkippedSelfie(false);
+          setSelfieVersion((v) => v + 1);
+          setPostReviewStage('final_confirm');
+        }}
+        onSkipSelfie={() => {
+          setSkippedSelfie(true);
+          setPostReviewStage('final_confirm');
+        }}
+      />
+    );
+  }
+
+  if (isOnIntro) {
+    return (
+      <div className="flex flex-1 flex-col justify-between gap-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <InterviewHeader
           slug={slug}
           locale={definition.locale}
-          percent={100}
-          previousQuestionId={previousQuestionId}
-          currentQuestionId={activeQuestionId}
+          percent={0}
+          previousQuestionId={null}
+          currentQuestionId={OPENING_GREETING_ID}
           visitedQuestions={visitedQuestions}
           isEditing={false}
-          onGoBack={handleGoBack}
-          onSelectQuestion={handleSelectQuestion}
+          onGoBack={() => {}}
+          onSelectQuestion={() => {}}
         />
 
-        {postReviewStage === 'review' && definition.settings.review.finalReview ? (
-          <AnswerReview
-            sessionId={sessionId}
-            slug={slug}
-            definition={definition}
-            activeAnswers={answers}
-            pendingCount={outbox.pendingCount}
-            failedCount={outbox.failedCount}
-            firstFailedCode={outbox.firstFailedCode}
-            onRetrySync={outbox.retry}
-            onEditQuestion={(qid) => setEditingQuestionId(qid)}
-            onProceed={() =>
-              setPostReviewStage(effectiveHasSelfie || skippedSelfie ? 'final_confirm' : 'selfie')
-            }
-            proceedLabel={t.continueToSelfie}
-          />
-        ) : postReviewStage === 'selfie' ? (
-          <SelfieCaptureStep
-            sessionId={sessionId}
-            locale={definition.locale}
-            mode={selfieConfig.mode}
-            aspectRatioLabel={aspectRatioLabel}
-            ratioValue={selfieConfig.ratioValue}
-            canGoBackToReview={definition.settings.review.finalReview}
-            onCapturedSuccess={() => {
-              setHasSelfie(true);
-              setSkippedSelfie(false);
-              setSelfieVersion((v) => v + 1);
-              setPostReviewStage('final_confirm');
-            }}
-            onSkip={
-              selfieConfig.mode === 'optional'
-                ? () => {
-                    setSkippedSelfie(true);
-                    setPostReviewStage('final_confirm');
-                  }
-                : undefined
-            }
-            onBackToReview={() => setPostReviewStage('review')}
-          />
-        ) : (
-          <FinalConfirmationStep
-            sessionId={sessionId}
-            slug={slug}
-            locale={definition.locale}
-            answerCount={answers.length}
-            selfieMode={selfieConfig.mode}
-            aspectRatioLabel={aspectRatioLabel}
-            hasSelfie={effectiveHasSelfie}
-            selfieSrc={
-              effectiveHasSelfie
-                ? (selfieOutbox.localPreviewUrl ??
-                  `${API_ROUTES.SESSION_SELFIE(sessionId)}?v=${selfieVersion}`)
-                : null
-            }
-            ratioValue={selfieConfig.ratioValue}
-            pendingCount={outbox.pendingCount}
-            failedCount={outbox.failedCount}
-            firstFailedCode={outbox.firstFailedCode}
-            selfieSyncPending={selfieOutbox.hasPending}
-            selfieSyncFailed={selfieOutbox.hasFailed}
-            selfieSyncErrorCode={selfieOutbox.errorCode}
-            onRetrySync={outbox.retry}
-            onRetrySelfieSync={selfieOutbox.retry}
-            onBeforeComplete={async () => {
-              const answersOk = await waitForAnswerOutboxSettled(sessionId);
-              if (!answersOk) {
-                toast.error(t.syncFailedHint);
-                return false;
-              }
-              const selfieRes = await selfieOutbox.waitUntilSettled();
-              if (!selfieRes.ok) {
-                toast.error(t.errors[selfieRes.errorCode] ?? t.selfieSyncFailed);
-                return false;
-              }
-              return true;
-            }}
-            onChangeSelfie={() => setPostReviewStage('selfie')}
-            onBackToReview={
-              definition.settings.review.finalReview
-                ? () => setPostReviewStage('review')
-                : undefined
-            }
-          />
-        )}
+        <OpeningGreetingStep
+          locale={definition.locale}
+          title={openingConfig?.title}
+          message={openingConfig?.message}
+          openingAudioSrc={openingAudioSrc}
+          openingAudioSrt={openingConfig?.promptAudioSrt}
+          openingAudioWords={questionAudioWordsMap[OPENING_GREETING_ID]}
+          onContinue={handleDismissOpening}
+        />
       </div>
     );
   }

@@ -4,6 +4,7 @@ import { interviewSchema, type InterviewDefinition } from '@/entities/interview/
 import {
   ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
   ADMIN_SESSIONS_MAX_PAGE_SIZE,
+  RESPONDENT_AGE_LIMITS,
   type InterviewVisibility,
 } from '@/shared/config';
 import { computeSessionPresenceKey } from '@/shared/lib/crypto';
@@ -59,6 +60,7 @@ export interface AdminSessionListItem {
   status: SessionStatus;
   locale: string;
   respondentName: string | null;
+  respondentAge?: number | null;
   firstAnswerPreview: string | null;
   startedAt: Date;
   lastSeenAt: Date;
@@ -197,6 +199,7 @@ export interface ExportableSessionRow {
   interviewTitle: string;
   interviewSlug: string;
   respondentName: string | null;
+  respondentAge?: number | null;
   status: SessionStatus;
   startedAt: Date;
   completedAt: Date | null;
@@ -212,6 +215,15 @@ export interface ExportableSessionPageResult {
   page: number;
   pageSize: number;
   totalPages: number;
+}
+
+function respondentAgeSqlExpr() {
+  return sql<number | null>`case
+    when (${interviewSessions.metadata}->>'respondentAge') ~ '^[0-9]{1,3}$'
+      and (${interviewSessions.metadata}->>'respondentAge')::int between ${RESPONDENT_AGE_LIMITS.MIN} and ${RESPONDENT_AGE_LIMITS.MAX}
+    then (${interviewSessions.metadata}->>'respondentAge')::int
+    else null
+  end`;
 }
 
 function buildAdminSessionWhereClause(filters: {
@@ -309,6 +321,7 @@ export async function listSessionsForAdmin(filters: {
       status: interviewSessions.status,
       locale: interviewSessions.locale,
       respondentName: sql<string | null>`nullif(trim(coalesce(${interviewSessions.metadata}->>'respondentName', '')), '')`,
+      respondentAge: respondentAgeSqlExpr(),
       firstAnswerPreview: sql<string | null>`(
         select nullif(trim(a_first.transcript), '')
         from ${answers} a_first
@@ -431,6 +444,7 @@ export async function listExportableSessionsPage(filters: {
       interviewTitle: interviews.title,
       interviewSlug: interviews.slug,
       respondentName: sql<string | null>`nullif(trim(coalesce(${interviewSessions.metadata}->>'respondentName', '')), '')`,
+      respondentAge: respondentAgeSqlExpr(),
       status: interviewSessions.status,
       startedAt: interviewSessions.startedAt,
       completedAt: interviewSessions.completedAt,
@@ -475,6 +489,7 @@ export async function listExportableSessionsByIds(
       interviewTitle: interviews.title,
       interviewSlug: interviews.slug,
       respondentName: sql<string | null>`nullif(trim(coalesce(${interviewSessions.metadata}->>'respondentName', '')), '')`,
+      respondentAge: respondentAgeSqlExpr(),
       status: interviewSessions.status,
       startedAt: interviewSessions.startedAt,
       completedAt: interviewSessions.completedAt,

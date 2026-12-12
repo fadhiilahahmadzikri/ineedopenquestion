@@ -1,9 +1,17 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import type { BuilderQuestion } from '../model/builder';
 import { QuestionEditorDialog } from './QuestionEditorDialog';
+
+const { generateSrtSpy } = vi.hoisted(() => ({
+  generateSrtSpy: vi.fn(),
+}));
+
+vi.mock('../api/interview.client', () => ({
+  generateQuestionAudioSrtClient: (...args: unknown[]) => generateSrtSpy(...args),
+}));
 
 const SAMPLE_QUESTION: BuilderQuestion = {
   id: 'p1',
@@ -29,6 +37,11 @@ const SAMPLE_BINARY_QUESTION: BuilderQuestion = {
 };
 
 describe('QuestionEditorDialog minimalist sections and Topper selectors', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    generateSrtSpy.mockReset();
+  });
   it('renders concise subtitle, wrapped sections, Topper routing selector, and side-by-side record timeout row', async () => {
     const user = userEvent.setup();
     const onPatch = vi.fn();
@@ -121,6 +134,63 @@ describe('QuestionEditorDialog minimalist sections and Topper selectors', () => 
     expect(onPatch).toHaveBeenCalledWith({
       positiveLabel: 'Setuju',
       negativeLabel: 'Tidak Setuju',
+    });
+  });
+
+  it('syncs question prompt via onPatch when user accepts transcript replacement after SRT generation', async () => {
+    const user = userEvent.setup();
+    const onPatch = vi.fn();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 206, json: async () => ({}) })),
+    );
+    class MockReadyAudio {
+      preload = 'auto';
+      readyState = 1;
+      addEventListener() {}
+      removeEventListener() {}
+      pause() {}
+      removeAttribute() {}
+    }
+    vi.stubGlobal('Audio', MockReadyAudio);
+
+    generateSrtSpy.mockResolvedValue({
+      srt: '1\n00:00:00,000 --> 00:00:02,000\nCeritakan kendala utama saat mendaftar online?',
+      cueCount: 1,
+      durationSec: 2,
+      savedToDb: false,
+      cacheKey: 'abcd1234abcd1234abcd1234abcd1234',
+      cacheHit: false,
+      model: 'whisper-large-v3',
+    });
+
+    render(
+      <TooltipProvider>
+        <QuestionEditorDialog
+          open
+          onOpenChange={vi.fn()}
+          question={{
+            ...SAMPLE_QUESTION,
+            prompt: 'Pertanyaan awal',
+            promptAudioUrl: 'https://cdn.example.com/audio/q1.mp3',
+          }}
+          index={0}
+          questions={[SAMPLE_QUESTION]}
+          targetLabel={() => 'Selesai (Halaman Terima Kasih)'}
+          onPatch={onPatch}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Buat teks SRT AI dari audio' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Ganti teks pertanyaan dengan transkrip audio?' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ya, Ganti' }));
+    expect(onPatch).toHaveBeenCalledWith({
+      prompt: 'Ceritakan kendala utama saat mendaftar online?',
     });
   });
 });

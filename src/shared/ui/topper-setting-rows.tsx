@@ -26,6 +26,7 @@ export interface SettingToggleRowProps {
   ariaLabel?: string;
   disabled?: boolean;
   className?: string;
+  itemProps?: React.ComponentProps<'div'>;
 }
 
 /**
@@ -39,13 +40,19 @@ export function SettingToggleRow({
   ariaLabel,
   disabled = false,
   className,
+  itemProps,
 }: SettingToggleRowProps) {
   const switchId = useId();
 
   return (
     <GroupedListItem
       interactive
-      className={cn('flex min-h-[4.25rem] items-center justify-between gap-4', className)}
+      {...itemProps}
+      className={cn(
+        'flex min-h-[4.25rem] items-center justify-between gap-4',
+        className,
+        itemProps?.className,
+      )}
     >
       <label
         htmlFor={switchId}
@@ -159,6 +166,7 @@ export interface TopperAdjustRowProps {
   onCancel?: () => void;
   children: ReactNode;
   className?: string;
+  itemProps?: React.ComponentProps<'div'>;
 }
 
 /**
@@ -183,6 +191,7 @@ export function TopperAdjustRow({
   onCancel,
   children,
   className,
+  itemProps,
 }: TopperAdjustRowProps) {
   const [open, setOpen] = useState(false);
 
@@ -205,7 +214,12 @@ export function TopperAdjustRow({
   }
 
   return (
-    <GroupedListItem flush interactive className={className}>
+    <GroupedListItem
+      flush
+      interactive
+      {...itemProps}
+      className={cn(className, itemProps?.className)}
+    >
       <button
         id={id}
         type="button"
@@ -281,6 +295,7 @@ export interface TopperToggleAdjustRowProps {
   onCancel?: () => void;
   children: ReactNode;
   className?: string;
+  itemProps?: React.ComponentProps<'div'>;
 }
 
 /**
@@ -310,6 +325,7 @@ export function TopperToggleAdjustRow({
   onCancel,
   children,
   className,
+  itemProps,
 }: TopperToggleAdjustRowProps) {
   const [open, setOpen] = useState(false);
 
@@ -341,7 +357,12 @@ export function TopperToggleAdjustRow({
   }
 
   return (
-    <GroupedListItem flush interactive className={className}>
+    <GroupedListItem
+      flush
+      interactive
+      {...itemProps}
+      className={cn(className, itemProps?.className)}
+    >
       <div className="flex min-h-[4.25rem] items-center gap-3 pr-(--section-card-px,1rem)">
         <button
           id={id}

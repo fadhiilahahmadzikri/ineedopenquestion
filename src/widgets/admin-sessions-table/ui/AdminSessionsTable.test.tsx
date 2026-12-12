@@ -14,6 +14,7 @@ describe('AdminSessionsTable', () => {
               interviewTitle: 'Survei Klinik',
               status: 'completed',
               respondentName: 'Budi Santoso',
+              respondentAge: 29,
               firstAnswerPreview: 'Pelayanannya ramah dan cepat',
               activeAnswerCount: 4,
               startedAt: '2026-12-07T09:00:00.000Z',
@@ -33,6 +34,7 @@ describe('AdminSessionsTable', () => {
       '/admin/sessions/11111111-1111-4111-8111-111111111111',
     );
     expect(screen.getByText('Selesai')).toBeInTheDocument();
+    expect(screen.getByText('29 thn')).toBeInTheDocument();
     expect(screen.getByText('Survei Klinik')).toBeInTheDocument();
     expect(screen.getByText('4 pertanyaan')).toBeInTheDocument();
     expect(screen.getByText('Tanggal')).toBeInTheDocument();

@@ -50,6 +50,15 @@ const APP_HOTKEY_DEFINITIONS = {
       group: 'Navigasi',
     },
   },
+  'builder.search': {
+    hotkey: 'Mod+K',
+    scope: 'builder-workspace',
+    meta: {
+      name: 'Cari Bagian & Pertanyaan Formulir',
+      description: 'Buka panel pencarian terindeks pada editor non-flowchart',
+      group: 'Navigasi',
+    },
+  },
   'flowchart.save': {
     hotkey: 'Mod+S',
     scope: 'flowchart-workspace',

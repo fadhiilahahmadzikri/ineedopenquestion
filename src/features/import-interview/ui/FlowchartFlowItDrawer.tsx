@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef } from 'react';
-import { SquareIcon } from 'lucide-react';
+import { PauseIcon, PlayIcon, SquareIcon } from 'lucide-react';
 import { parseSrtCues } from '@/shared/lib/stt';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
 import { Button } from '@/shared/ui/button';
@@ -16,6 +16,8 @@ interface FlowchartFlowItDrawerProps {
   flowItState: FlowItState;
   flowItNodeLabel: string;
   activeFlowQuestion: BuilderQuestion | null;
+  onPauseFlowIt: () => void;
+  onResumeFlowIt: () => void;
   onStopFlowIt: () => void;
 }
 
@@ -95,16 +97,25 @@ export function FlowchartFlowItDrawer({
   flowItState,
   flowItNodeLabel,
   activeFlowQuestion,
+  onPauseFlowIt,
+  onResumeFlowIt,
   onStopFlowIt,
 }: FlowchartFlowItDrawerProps) {
+  const isPaused = flowItState.phase === 'paused';
+  const isPausedAudio =
+    isPaused &&
+    (flowItState.pausedFromPhase === 'loading_audio' ||
+      flowItState.pausedFromPhase === 'playing_audio');
   const isAudioOpen =
-    flowItState.phase === 'loading_audio' || flowItState.phase === 'playing_audio';
+    flowItState.phase === 'loading_audio' ||
+    flowItState.phase === 'playing_audio' ||
+    isPausedAudio;
   const isLoadingAudio = flowItState.phase === 'loading_audio';
 
   return (
     <FloatingDrawer
       open={isAudioOpen}
-      onClose={onStopFlowIt}
+      onClose={isPaused ? onStopFlowIt : onPauseFlowIt}
       direction="top"
       anchor="top-right"
       edgeStyle="flush"
@@ -114,17 +125,34 @@ export function FlowchartFlowItDrawer({
       title={flowItNodeLabel}
       description={undefined}
       headerExtra={
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={onStopFlowIt}
-          aria-label="Hentikan simulasi alur"
-          title="Hentikan simulasi"
-          className="text-rose-700 hover:bg-rose-500/15 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300"
-        >
-          <SquareIcon className="size-3 fill-current" aria-hidden="true" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={isPaused ? onResumeFlowIt : onPauseFlowIt}
+            aria-label={isPaused ? 'Lanjutkan simulasi alur' : 'Jeda simulasi alur'}
+            title={isPaused ? 'Lanjutkan simulasi' : 'Jeda simulasi'}
+            className="text-sky-700 hover:bg-sky-500/15 hover:text-sky-800 dark:text-sky-300 dark:hover:text-sky-200"
+          >
+            {isPaused ? (
+              <PlayIcon className="size-3 fill-current" aria-hidden="true" />
+            ) : (
+              <PauseIcon className="size-3 fill-current" aria-hidden="true" />
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={onStopFlowIt}
+            aria-label="Hentikan simulasi alur"
+            title="Hentikan simulasi"
+            className="text-rose-700 hover:bg-rose-500/15 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300"
+          >
+            <SquareIcon className="size-3 fill-current" aria-hidden="true" />
+          </Button>
+        </div>
       }
       className="w-72 sm:w-80"
       contentClassName="bg-[#060911] p-3 text-slate-100 ring-white/10"
@@ -138,7 +166,11 @@ export function FlowchartFlowItDrawer({
         data-slot="flow-it-audio-stage-slot"
         className="mt-1 flex min-h-9 w-full items-center justify-center overflow-hidden"
       >
-        {isLoadingAudio ? (
+        {isPaused ? (
+          <div className="flex h-9 w-full items-center justify-center">
+            <span className="text-xs font-medium text-slate-300">Simulasi dijeda</span>
+          </div>
+        ) : isLoadingAudio ? (
           <div className="flex h-9 w-full items-center justify-center animate-in fade-in-0 duration-200">
             <GranularProcessingIndicator
               variant="orbital-breath"
