@@ -12,13 +12,31 @@ describe('retro-ghost palette utilities', () => {
     const base = hexToRgb('#F6F9FF');
     const fog = hexToRgb('#060911');
 
-    const clear = buildRetroGhostPalette(base, fog, 0);
-    const foggy = buildRetroGhostPalette(base, fog, 1);
+    const clear = buildRetroGhostPalette({ baseRgb: base, fogRgb: fog, fogFactor: 0 });
+    const foggy = buildRetroGhostPalette({ baseRgb: base, fogRgb: fog, fogFactor: 1 });
 
     expect(clear.ramp).toHaveLength(5);
     expect(clear.ramp[4]![0]).toBeGreaterThanOrEqual(clear.ramp[3]![0]);
     expect(foggy.ramp[3]).toEqual(fog);
-    expect(foggy.eyeDark).toEqual(fog);
+    expect(foggy.darkVoid).toEqual(fog);
+    expect(foggy.mouthOutline).toEqual(fog);
+  });
+
+  it('applies custom angry body tint and aura highlight colors when angryBlend is active', () => {
+    const base = hexToRgb('#F6F9FF');
+    const crimson = hexToRgb('#EF4444');
+    const hellfire = hexToRgb('#F43F5E');
+
+    const palette = buildRetroGhostPalette({
+      baseRgb: base,
+      angryBlend: 1,
+      angryBodyRgb: crimson,
+      angryTintStrength: 1,
+      auraRgb: hellfire,
+    });
+
+    expect(palette.ramp[3]).toEqual(crimson);
+    expect(palette.angryMark).toEqual(hellfire);
   });
 
   it('clamps out-of-range scalars cleanly', () => {

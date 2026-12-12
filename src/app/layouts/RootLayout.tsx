@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 import type { ReactNode } from 'react';
+import { getResolvedMascotConfigServer } from '@/entities/studio-appearance/server';
 import {
   APP_PUBLIC_INFO,
   buildPublicMetadata,
@@ -52,7 +53,9 @@ export const viewport: Viewport = {
   themeColor: '#09090b',
 };
 
-export function RootLayout({ children }: { children: ReactNode }) {
+export async function RootLayout({ children }: { children: ReactNode }) {
+  const initialMascotConfig = await getResolvedMascotConfigServer();
+
   return (
     <ClerkProvider
       appearance={CLERK_DARK_APPEARANCE}
@@ -68,7 +71,7 @@ export function RootLayout({ children }: { children: ReactNode }) {
         suppressHydrationWarning
       >
         <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
-          <Providers>{children}</Providers>
+          <Providers initialMascotConfig={initialMascotConfig}>{children}</Providers>
         </body>
       </html>
     </ClerkProvider>

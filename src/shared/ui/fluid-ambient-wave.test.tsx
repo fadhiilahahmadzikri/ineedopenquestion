@@ -121,4 +121,71 @@ describe('FluidAmbientWave', () => {
     expect(mockGl.spies.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(mockGl.spies.deleteTexture).toHaveBeenCalledTimes(1);
   });
+
+  it('recovers automatically on webglcontextrestored and remounts canvas on foreground visibility if still lost', () => {
+    let contextLostFlag = false;
+    const mockGl = createMockWebglContext();
+    (
+      mockGl.gl as WebGLRenderingContext & { isContextLost?: () => boolean }
+    ).isContextLost = () => contextLostFlag;
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((contextId: string) =>
+      contextId === 'webgl' ? mockGl.gl : null,
+    );
+
+    const { container } = render(<FluidAmbientWave mode="fixed" />);
+    const initialCanvas = container.querySelector('canvas');
+    const fallback = container.querySelector('[data-slot="fluid-ambient-fallback"]');
+
+    expect(initialCanvas).not.toHaveClass('hidden');
+    expect(fallback).toHaveClass('hidden');
+    const drawCountBeforeLoss = mockGl.spies.drawArrays.mock.calls.length;
+
+    act(() => {
+      contextLostFlag = true;
+      initialCanvas?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    });
+    expect(initialCanvas).toHaveClass('hidden');
+    expect(fallback).not.toHaveClass('hidden');
+
+    act(() => {
+      contextLostFlag = false;
+      initialCanvas?.dispatchEvent(new Event('webglcontextrestored'));
+    });
+    expect(initialCanvas).not.toHaveClass('hidden');
+    expect(fallback).toHaveClass('hidden');
+    expect(mockGl.spies.drawArrays.mock.calls.length).toBeGreaterThan(drawCountBeforeLoss);
+
+    // Simulate Chromium evicting context permanently until a fresh canvas DOM node is allocated
+    act(() => {
+      contextLostFlag = true;
+      initialCanvas?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    });
+    expect(initialCanvas).toHaveClass('hidden');
+
+    act(() => {
+      contextLostFlag = false;
+      // Keep getContext returning a lost context once for initialCanvas if probed directly
+      const origIsLost = (
+        mockGl.gl as WebGLRenderingContext & { isContextLost?: () => boolean }
+      ).isContextLost;
+      let calls = 0;
+      (
+        mockGl.gl as WebGLRenderingContext & { isContextLost?: () => boolean }
+      ).isContextLost = () => {
+        calls += 1;
+        return calls === 1 ? true : false;
+      };
+      document.dispatchEvent(new Event('visibilitychange'));
+      (
+        mockGl.gl as WebGLRenderingContext & { isContextLost?: () => boolean }
+      ).isContextLost = origIsLost;
+    });
+
+    const remountedCanvas = container.querySelector('canvas');
+    expect(remountedCanvas).not.toBeNull();
+    expect(remountedCanvas).not.toBe(initialCanvas);
+    expect(remountedCanvas).not.toHaveClass('hidden');
+    expect(fallback).toHaveClass('hidden');
+  });
 });

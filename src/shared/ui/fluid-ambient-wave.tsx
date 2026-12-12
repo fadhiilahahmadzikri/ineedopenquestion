@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { cn } from '@/shared/lib/utils';
+import { useEffect, useRef, useState } from 'react';
+import { bindWebglContextLifecycle, cn } from '@/shared/lib/utils';
 import {
   FLUID_SOFT_SMOKE_CONFIG,
   FluidWaveSimulation,
@@ -10,6 +10,8 @@ import {
   type FluidCurveMode,
   type FluidPointerState,
 } from '@/shared/lib/voice';
+
+const MAX_WEBGL_RECOVERY_ATTEMPTS = 3;
 
 interface FluidAmbientWaveProps {
   mode?: 'fixed' | 'contained';
@@ -21,7 +23,8 @@ interface FluidAmbientWaveProps {
 /**
  * Volumetric WebGL blue-vapor fluid background rendered in soft-smoke (`Asap Lembut`)
  * mode with premultiplied alpha melting seamlessly into `#060911`. Falls back to a
- * subtle radial mist layer when WebGL is unavailable without drawing stroke lines.
+ * subtle radial mist layer when WebGL is unavailable and automatically recovers on
+ * `webglcontextrestored` or foreground restoration after Chromium context eviction.
  */
 export function FluidAmbientWave({
   mode = 'fixed',
@@ -34,6 +37,8 @@ export function FluidAmbientWave({
   const fallbackRef = useRef<HTMLDivElement | null>(null);
   const curveModeRef = useRef<FluidCurveMode>(curveMode);
   const smokeIntensityRef = useRef<number>(smokeIntensity);
+  const recoveryAttemptRef = useRef(0);
+  const [canvasGeneration, setCanvasGeneration] = useState(0);
 
   useEffect(() => {
     curveModeRef.current = curveMode;
@@ -54,14 +59,19 @@ export function FluidAmbientWave({
       if (fallbackEl) fallbackEl.classList.remove('hidden');
     };
 
-    const renderer = new FluidWebglRenderer(canvas);
-    if (!renderer.init()) {
-      showFallback();
-      return;
-    }
+    const hideFallback = () => {
+      canvas.classList.remove('hidden');
+      if (fallbackEl) fallbackEl.classList.add('hidden');
+    };
 
-    canvas.classList.remove('hidden');
-    if (fallbackEl) fallbackEl.classList.add('hidden');
+    const renderer = new FluidWebglRenderer(canvas);
+    const initialized = renderer.init();
+    if (!initialized) {
+      showFallback();
+    } else {
+      recoveryAttemptRef.current = 0;
+      hideFallback();
+    }
 
     const simulation = new FluidWaveSimulation(curveModeRef.current);
     const pointerState: FluidPointerState = { x: 0.5, active: false };
@@ -70,7 +80,7 @@ export function FluidAmbientWave({
     let elapsed = 0;
     let isInViewport = true;
     let isPageVisible = typeof document === 'undefined' || !document.hidden;
-    let contextLost = false;
+    let contextLost = !initialized;
 
     const drawFrame = (now: number) => {
       if (contextLost) return;
@@ -119,7 +129,26 @@ export function FluidAmbientWave({
       animationId = requestAnimationFrame(tick);
     };
 
-    handleResize();
+    const attemptRecovery = (allowCanvasRemount: boolean) => {
+      if (!contextLost) return;
+      if (!renderer.isContextLost() && renderer.init()) {
+        contextLost = false;
+        recoveryAttemptRef.current = 0;
+        hideFallback();
+        handleResize();
+        startLoop();
+        return;
+      }
+      if (allowCanvasRemount && recoveryAttemptRef.current < MAX_WEBGL_RECOVERY_ATTEMPTS) {
+        recoveryAttemptRef.current += 1;
+        setCanvasGeneration((gen) => gen + 1);
+      }
+    };
+
+    if (!contextLost) {
+      handleResize();
+      startLoop();
+    }
 
     const resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
@@ -145,21 +174,37 @@ export function FluidAmbientWave({
 
     const handleVisibilityChange = () => {
       isPageVisible = !document.hidden;
-      if (isInViewport && isPageVisible) {
-        startLoop();
-      } else {
+      if (!isPageVisible) {
         stopLoop();
+        return;
+      }
+      if (contextLost) {
+        attemptRecovery(true);
+        return;
+      }
+      if (isInViewport) {
+        startLoop();
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    const handleContextLost = (event: Event) => {
-      event.preventDefault();
-      contextLost = true;
-      stopLoop();
-      showFallback();
+    const handlePageShow = () => {
+      if (contextLost) {
+        attemptRecovery(true);
+      }
     };
-    canvas.addEventListener('webglcontextlost', handleContextLost, false);
+    window.addEventListener('pageshow', handlePageShow);
+
+    const unbindWebgl = bindWebglContextLifecycle(canvas, {
+      onLost: () => {
+        contextLost = true;
+        stopLoop();
+        showFallback();
+      },
+      onRestored: () => {
+        attemptRecovery(false);
+      },
+    });
 
     const hoverHost = wrapper.parentElement;
     const handleMouseMove = (event: MouseEvent) => {
@@ -174,19 +219,18 @@ export function FluidAmbientWave({
     hoverHost?.addEventListener('mousemove', handleMouseMove, { passive: true });
     hoverHost?.addEventListener('mouseleave', handleMouseLeave, { passive: true });
 
-    startLoop();
-
     return () => {
       stopLoop();
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      window.removeEventListener('pageshow', handlePageShow);
+      unbindWebgl();
       hoverHost?.removeEventListener('mousemove', handleMouseMove);
       hoverHost?.removeEventListener('mouseleave', handleMouseLeave);
       renderer.dispose();
     };
-  }, [mode]);
+  }, [mode, canvasGeneration]);
 
   return (
     <div
@@ -199,7 +243,7 @@ export function FluidAmbientWave({
         className,
       )}
     >
-      <canvas ref={canvasRef} className="block h-full w-full" />
+      <canvas key={canvasGeneration} ref={canvasRef} className="block h-full w-full" />
       <div
         ref={fallbackRef}
         data-slot="fluid-ambient-fallback"

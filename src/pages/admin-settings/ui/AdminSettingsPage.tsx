@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { requireAdminServer } from '@/features/admin-auth/server';
-import { AdminSettingsConsole } from '@/features/customize-background';
 import { PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
+import { AdminSettingsAppearanceCard } from './AdminSettingsAppearanceCard';
 
 export async function AdminSettingsPage() {
   const authRes = await requireAdminServer();
@@ -14,5 +14,5 @@ export async function AdminSettingsPage() {
     );
   }
 
-  return <AdminSettingsConsole />;
+  return <AdminSettingsAppearanceCard />;
 }

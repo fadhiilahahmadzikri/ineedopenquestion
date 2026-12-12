@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, type MouseEvent, type TouchEvent } from 'react';
-import { cn } from '@/shared/lib/utils';
+import { bindWebglContextLifecycle, cn } from '@/shared/lib/utils';
 import { renderApertureBladesCenter } from './aperture-blades-renderer';
 import {
   APERTURE_SHOWCASE_TOTAL_SEC,
@@ -336,17 +336,24 @@ export function ForgedEmblem({
     };
     motionMq?.addEventListener?.('change', handleMotionChange);
 
-    const handleContextLost = (event: Event) => {
-      event.preventDefault();
-      webglContextLost = true;
-      syncActiveLayers();
-      drawSnapshot(
-        internalTimeRef.current,
-        pointerTiltRef.current.curX,
-        pointerTiltRef.current.curY,
-      );
-    };
-    orbWebglCanvas.addEventListener('webglcontextlost', handleContextLost);
+    const unbindOrbWebgl = bindWebglContextLifecycle(orbWebglCanvas, {
+      onLost: () => {
+        webglContextLost = true;
+        syncActiveLayers();
+        drawSnapshot(
+          internalTimeRef.current,
+          pointerTiltRef.current.curX,
+          pointerTiltRef.current.curY,
+        );
+      },
+      onRestored: () => {
+        if (propsRef.current.object !== 'orb') return;
+        orbWebgl = initOrbWebgl(orbWebglCanvas);
+        webglContextLost = orbWebgl === null;
+        syncActiveLayers();
+        startOrRenderOnce();
+      },
+    });
 
     return () => {
       redrawRef.current = null;
@@ -355,7 +362,7 @@ export function ForgedEmblem({
       io?.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       motionMq?.removeEventListener?.('change', handleMotionChange);
-      orbWebglCanvas.removeEventListener('webglcontextlost', handleContextLost);
+      unbindOrbWebgl();
       if (orbWebgl) {
         disposeOrbWebgl(orbWebgl);
         orbWebgl = null;

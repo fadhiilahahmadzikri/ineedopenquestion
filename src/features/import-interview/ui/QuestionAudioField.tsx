@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CaptionsIcon,
   EyeIcon,
@@ -12,10 +12,9 @@ import {
   UploadIcon,
   Volume2Icon,
 } from 'lucide-react';
-import { ALLOWED_AUDIO_BASE_MIMES, QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { ActionIconButton } from '@/shared/ui/action-icon-button';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
-import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
@@ -25,14 +24,12 @@ import { useQuestionAudioField } from '../model/use-question-audio-field';
 import { useQuestionAudioRecorder } from '../model/use-question-audio-recorder';
 import type { SelectableWebhookDestination } from './InterviewDestinationsSection';
 import { QuestionAudioDriveStatusStrip } from './QuestionAudioDriveStatusStrip';
-import { QuestionAudioPreprocessWorkbench } from './QuestionAudioPreprocessWorkbench';
-import { QuestionAudioRecorderDock } from './QuestionAudioRecorderDock';
+import { QuestionAudioFieldDialogs } from './QuestionAudioFieldDialogs';
 import { QuestionAudioTtsPanel } from './QuestionAudioTtsPanel';
-import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
-import { QuestionSrtDialog } from './QuestionSrtDialog';
+import { QuestionAudioStudioTopper } from './sound-studio/QuestionAudioStudioTopper';
 
 const AUDIO_FILE_ACCEPT = [
-  ...ALLOWED_AUDIO_BASE_MIMES,
+  ...QUESTION_AUDIO_CONFIG.GDRIVE_ALLOWED_MIMES,
   ...QUESTION_AUDIO_CONFIG.GDRIVE_ALLOWED_EXTENSIONS,
 ].join(',');
 
@@ -74,12 +71,13 @@ export function QuestionAudioField({
   onBlur,
 }: QuestionAudioFieldProps) {
   const [ttsOpenForId, setTtsOpenForId] = useState<string | null>(null);
-  const [recorderOpenForId, setRecorderOpenForId] = useState<string | null>(null);
+  const [studioOpenForId, setStudioOpenForId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const localTrimInputRef = useRef<HTMLInputElement | null>(null);
+  const closeStudioAfterUploadRef = useRef<() => void>(() => {});
   const ttsPanelId = `q-tts-panel-${questionId}`;
   const ttsOpen = enableTtsGenerator && ttsOpenForId === questionId;
-  const standaloneRecorderOpen = !ttsOpen && recorderOpenForId === questionId;
+  const studioOpen = studioOpenForId === questionId;
 
   const audio = useQuestionAudioField({
     interviewId,
@@ -98,8 +96,12 @@ export function QuestionAudioField({
   const driveUpload = useQuestionAudioDriveUpload({
     questionId,
     interviewId,
+    currentAudioUrl: value,
     explicitDestinations: googleDriveDestinations,
-    onUploadedShareUrl: audio.applyVerifiedShareUrl,
+    onUploadedShareUrl: (shareUrl) => {
+      audio.applyVerifiedShareUrl(shareUrl);
+      closeStudioAfterUploadRef.current();
+    },
   });
 
   const recorder = useQuestionAudioRecorder({
@@ -108,22 +110,29 @@ export function QuestionAudioField({
     onSendFileToDrive: (file) => driveUpload.uploadFile(file),
   });
 
-  const recorderDockProps = {
-    sourceMode: recorder.sourceMode,
-    stage: recorder.stage,
-    elapsedMs: recorder.elapsedMs,
-    levels: recorder.levels,
-    isSessionArmed: recorder.isSessionArmed,
-    isSourceSupported: recorder.isSourceSupported,
-    errorMessage: recorder.errorMessage,
-    onSelectSourceMode: recorder.setSourceMode,
-    onArmSource: () => void recorder.armCurrentSource(),
-    onStartRecording: () => void recorder.startRecording(),
-    onStopRecording: () => void recorder.stopRecordingAndProcess(),
-    onCancelRecording: recorder.cancelRecording,
-    onReleaseSessionPermission: recorder.releaseSessionPermission,
-    onPickLocalFileForTrim: () => localTrimInputRef.current?.click(),
-  };
+  useEffect(() => {
+    closeStudioAfterUploadRef.current = () => {
+      setStudioOpenForId(null);
+      recorder.dismissWorkbench();
+    };
+  }, [recorder]);
+
+  function handleConfirmDriveReplace() {
+    driveUpload.confirmReplaceWithDriveUpload();
+    closeStudioAfterUploadRef.current();
+  }
+
+  function handleKeepExistingAndLeaveInDrive() {
+    driveUpload.keepExistingAudioAndLeaveInDrive();
+    closeStudioAfterUploadRef.current();
+  }
+
+  const studioShowingOutside =
+    studioOpen ||
+    recorder.stage === 'arming' ||
+    recorder.stage === 'recording' ||
+    recorder.stage === 'analyzing' ||
+    Boolean(recorder.snapshot);
 
   return (
     <Field data-invalid={Boolean(audio.displayedError)}>
@@ -185,17 +194,17 @@ export function QuestionAudioField({
         />
         <ActionIconButton
           label={
-            standaloneRecorderOpen
-              ? 'Tutup perekam audio sesi'
+            studioOpen
+              ? 'Tutup Studio Audio'
               : recorder.isSessionArmed
-                ? 'Rekam suara (izin sesi siap)'
-                : 'Rekam suara atau audio tab'
+                ? 'Buka Studio Perekam (izin sesi siap)'
+                : 'Rekam atau Buka Studio Audio'
           }
-          variant={standaloneRecorderOpen || recorder.stage === 'recording' ? 'secondary' : 'outline'}
+          variant={studioOpen || recorder.stage === 'recording' ? 'secondary' : 'outline'}
           size="icon"
-          aria-expanded={standaloneRecorderOpen}
+          aria-expanded={studioOpen}
           onClick={() =>
-            setRecorderOpenForId((prev) => (prev === questionId ? null : questionId))
+            setStudioOpenForId((prev) => (prev === questionId ? null : questionId))
           }
           className="shrink-0"
           icon={<MicIcon className="size-4" aria-hidden="true" />}
@@ -293,7 +302,7 @@ export function QuestionAudioField({
         ) : null}
       </div>
       {audio.testingState === 'playing' ? (
-        <div className="mt-1 rounded-lg border border-border/80 bg-[oklch(0.145_0.015_260)] px-3 py-2">
+        <div className="mt-1 rounded-lg bg-[oklch(0.145_0.015_260)] px-3 py-2">
           <AudioWaveform levels={audio.levels} className="h-9" />
         </div>
       ) : null}
@@ -317,46 +326,109 @@ export function QuestionAudioField({
 
       {driveUpload.uploadedSummary && !driveUpload.isUploading && audio.activeStatus === null ? (
         <p className="text-xs text-emerald-600 dark:text-emerald-400">
-          Tersimpan ke folder Google Drive &ldquo;{driveUpload.uploadedSummary.folderName}&rdquo;.
+          {driveUpload.uploadedSummary.keptExistingUrl
+            ? `File baru disimpan ke folder Google Drive "${driveUpload.uploadedSummary.folderName}" (tautan lama dipertahankan).`
+            : `Tersimpan ke folder Google Drive "${driveUpload.uploadedSummary.folderName}".`}
         </p>
       ) : null}
 
-      {standaloneRecorderOpen ? <QuestionAudioRecorderDock {...recorderDockProps} /> : null}
-
-      {recorder.snapshot ? (
-        <QuestionAudioPreprocessWorkbench
-          snapshot={recorder.snapshot}
-          stage={recorder.stage}
-          vadEngine={recorder.vadEngine}
-          exportFormat={recorder.exportFormat}
-          normalizeLoudness={recorder.normalizeLoudness}
-          previewPlaying={recorder.previewPlaying}
-          previewProgressSec={recorder.previewProgressSec}
-          hasHealthyDrive={driveUpload.hasHealthyDrive}
-          onSelectExportFormat={recorder.setExportFormat}
-          onToggleNormalizeLoudness={recorder.setNormalizeLoudness}
-          onSetTrimBounds={recorder.setTrimBounds}
-          onRerunAutoCut={(engine) => void recorder.rerunAutoCut(engine)}
-          onCutMiddleRange={recorder.cutMiddleRange}
-          onResetOriginal={recorder.resetToOriginalTrack}
-          onTogglePreview={recorder.togglePreviewPlayback}
-          onDownload={(fmt) => void recorder.exportForDownload(fmt)}
-          onSendToDrive={() => void recorder.sendPreparedToDrive()}
-          onDismiss={recorder.dismissWorkbench}
+      {!studioShowingOutside ? (
+        <QuestionAudioDriveStatusStrip
+          isUploading={driveUpload.isUploading}
+          isConsentRequired={driveUpload.isConsentRequired}
+          hasError={driveUpload.hasError}
+          isReconnect={Boolean(driveUpload.reconnectCandidate)}
+          statusMessage={driveUpload.statusMessage}
+          pendingFilename={driveUpload.pendingFilename}
+          fallbackConsentUrl={driveUpload.fallbackConsentUrl}
+          onOpenConsent={driveUpload.openGoogleDriveConsent}
+          onCancelUpload={driveUpload.cancelUpload}
+          onDismiss={driveUpload.dismissStatus}
         />
       ) : null}
 
-      <QuestionAudioDriveStatusStrip
-        isUploading={driveUpload.isUploading}
-        isConsentRequired={driveUpload.isConsentRequired}
-        hasError={driveUpload.hasError}
-        isReconnect={Boolean(driveUpload.reconnectCandidate)}
-        statusMessage={driveUpload.statusMessage}
-        pendingFilename={driveUpload.pendingFilename}
-        fallbackConsentUrl={driveUpload.fallbackConsentUrl}
-        onOpenConsent={driveUpload.openGoogleDriveConsent}
-        onCancelUpload={driveUpload.cancelUpload}
-        onDismiss={driveUpload.dismissStatus}
+      <QuestionAudioStudioTopper
+        open={studioOpen}
+        onOpenChange={(nextOpen) => {
+          setStudioOpenForId(nextOpen ? questionId : null);
+          if (!nextOpen && recorder.stage !== 'arming' && recorder.stage !== 'recording') {
+            recorder.dismissWorkbench();
+          }
+        }}
+        sourceMode={recorder.sourceMode}
+        stage={recorder.stage}
+        isPaused={recorder.isPaused}
+        elapsedMs={recorder.elapsedMs}
+        levels={recorder.levels}
+        isSessionArmed={recorder.isSessionArmed}
+        isSourceSupported={recorder.isSourceSupported}
+        errorMessage={recorder.errorMessage}
+        snapshot={recorder.snapshot}
+        viewport={recorder.viewport}
+        cursorSec={recorder.cursorSec}
+        keptDurationSec={recorder.keptDurationSec}
+        estimatedBytes={recorder.estimatedBytes}
+        vadEngine={recorder.vadEngine}
+        vadMode={recorder.vadMode}
+        exportFormat={recorder.exportFormat}
+        bitrateKbps={recorder.bitrateKbps}
+        channelCount={recorder.channelCount}
+        gainScale={recorder.gainScale}
+        normalizeLoudness={recorder.normalizeLoudness}
+        soundCuesEnabled={recorder.soundCuesEnabled}
+        previewPlaying={recorder.previewPlaying}
+        previewProgressSec={recorder.previewProgressSec}
+        historyItems={recorder.historyItems}
+        driveControls={{
+          isUploading: driveUpload.isUploading,
+          isConsentRequired: driveUpload.isConsentRequired,
+          hasError: driveUpload.hasError,
+          isReconnect: Boolean(driveUpload.reconnectCandidate),
+          hasHealthyDrive: driveUpload.hasHealthyDrive,
+          statusMessage: driveUpload.statusMessage,
+          pendingFilename: driveUpload.pendingFilename,
+          fallbackConsentUrl: driveUpload.fallbackConsentUrl,
+          onOpenConsent: driveUpload.openGoogleDriveConsent,
+          onCancelUpload: driveUpload.cancelUpload,
+          onDismissStatus: driveUpload.dismissStatus,
+        }}
+        onSelectSourceMode={recorder.setSourceMode}
+        onArmSource={() => void recorder.armCurrentSource()}
+        onStartRecording={() => void recorder.startRecording()}
+        onPauseRecording={recorder.pauseRecording}
+        onResumeRecording={recorder.resumeRecording}
+        onStopRecording={() => void recorder.stopRecordingAndProcess()}
+        onCancelRecording={recorder.cancelRecording}
+        onReleaseSessionPermission={recorder.releaseSessionPermission}
+        onPickLocalFileForTrim={() => localTrimInputRef.current?.click()}
+        onSelectRegion={recorder.selectRegion}
+        onUpdateRegionEdge={recorder.updateRegionEdge}
+        onSeekAndPlay={recorder.seekAndPlay}
+        onSetTrimBounds={recorder.setTrimBounds}
+        onRerunAutoCut={(engine, mode) => void recorder.rerunAutoCut(engine, mode)}
+        onSplitAtCursor={recorder.splitAtCursor}
+        onRemoveActiveRegion={recorder.removeActiveRegion}
+        onCutMiddleRange={recorder.cutMiddleRange}
+        onResetOriginal={recorder.resetToOriginalTrack}
+        onZoomAtRatio={recorder.zoomAtRatio}
+        onPanToRatio={recorder.panToRatio}
+        onResetZoom={recorder.resetZoom}
+        onSelectExportFormat={recorder.setExportFormat}
+        onChangeBitrateKbps={recorder.setBitrateKbps}
+        onChangeChannelCount={recorder.setChannelCount}
+        onChangeGainScale={recorder.setGainScale}
+        onToggleNormalizeLoudness={recorder.setNormalizeLoudness}
+        onToggleSoundCues={recorder.setSoundCuesEnabled}
+        onLoadHistoryTake={(id) => void recorder.loadHistoryTake(id)}
+        onTogglePinHistoryTake={(id) => void recorder.togglePinHistoryTake(id)}
+        onDeleteHistoryTake={(id) => void recorder.deleteHistoryTake(id)}
+        onTogglePreview={recorder.togglePreviewPlayback}
+        onDownload={(fmt) => void recorder.exportForDownload(fmt)}
+        onSendToDrive={() => void recorder.sendPreparedToDrive()}
+        onDismissStudio={() => {
+          setStudioOpenForId(null);
+          recorder.dismissWorkbench();
+        }}
       />
 
       {ttsOpen ? (
@@ -364,7 +436,9 @@ export function QuestionAudioField({
           panelId={ttsPanelId}
           questionId={questionId}
           questionPrompt={questionPrompt}
-          recorderDockProps={recorderDockProps}
+          isRecordingActive={recorder.stage === 'recording' || recorder.stage === 'arming'}
+          studioOpen={studioOpen}
+          onOpenStudioTopper={() => setStudioOpenForId(questionId)}
           driveControls={{
             hasHealthyDrive: driveUpload.hasHealthyDrive,
             isUploading: driveUpload.isUploading,
@@ -380,66 +454,31 @@ export function QuestionAudioField({
         />
       ) : null}
 
-      {audio.isAudioVerified ? (
-        <QuestionMascotPreviewModal
-          open={audio.previewOpen}
-          onOpenChange={audio.setPreviewOpen}
-          audioUrl={audio.trimmed}
-          srt={srtValue}
-          fallbackPrompt={questionPrompt}
-        />
-      ) : null}
-
-      {audio.isAudioVerified ? (
-        <QuestionSrtDialog
-          open={audio.srtDialogOpen}
-          onOpenChange={audio.setSrtDialogOpen}
-          questionId={questionId}
-          srtValue={srtValue}
-          plainTranscript={audio.plainTranscript}
-          cacheKeyValue={cacheKeyValue}
-          hasCues={audio.srtCuesCount > 0}
-          generatingSrt={audio.generatingSrt}
-          onGenerateSrt={() => void audio.handleGenerateSrt()}
-          onSrtChange={onSrtChange}
-        />
-      ) : null}
-
-      <ConfirmActionDialog
-        open={audio.srtPromptOpen}
-        onOpenChange={audio.setSrtPromptOpen}
-        title="Buat subtitle (SRT) sekarang?"
-        description="Jika dibuat, subtitle mengikuti isi audio asli. Jika tidak, tampilan memakai teks pertanyaan."
-        cancelLabel="Tidak"
-        confirmLabel="Ya, Buat"
-        pendingLabel="Membuat..."
-        pending={audio.generatingSrt}
-        onConfirm={() => {
-          audio.setSrtPromptOpen(false);
-          void audio.handleGenerateSrt();
-        }}
+      <QuestionAudioFieldDialogs
+        questionId={questionId}
+        questionPrompt={questionPrompt}
+        trimmedUrl={audio.trimmed}
+        srtValue={srtValue}
+        cacheKeyValue={cacheKeyValue}
+        isAudioVerified={audio.isAudioVerified}
+        previewOpen={audio.previewOpen}
+        setPreviewOpen={audio.setPreviewOpen}
+        srtDialogOpen={audio.srtDialogOpen}
+        setSrtDialogOpen={audio.setSrtDialogOpen}
+        plainTranscript={audio.plainTranscript}
+        srtCuesCount={audio.srtCuesCount}
+        generatingSrt={audio.generatingSrt}
+        onGenerateSrt={() => void audio.handleGenerateSrt()}
+        onSrtChange={onSrtChange}
+        pendingReplaceDecision={driveUpload.pendingReplaceDecision}
+        onConfirmDriveReplace={handleConfirmDriveReplace}
+        onKeepExistingAndLeaveInDrive={handleKeepExistingAndLeaveInDrive}
+        srtPromptOpen={audio.srtPromptOpen}
+        setSrtPromptOpen={audio.setSrtPromptOpen}
+        pendingTranscriptSync={audio.pendingTranscriptSync}
+        onConfirmTranscriptSync={audio.confirmTranscriptSync}
+        onDismissTranscriptSync={audio.dismissTranscriptSync}
       />
-
-      <ConfirmActionDialog
-        open={Boolean(audio.pendingTranscriptSync)}
-        onOpenChange={(open) => {
-          if (!open) audio.dismissTranscriptSync();
-        }}
-        title="Ganti teks pertanyaan dengan transkrip audio?"
-        description="Transkrip hasil SRT berbeda dengan teks pertanyaan saat ini. Apakah Anda ingin menyamakannya?"
-        cancelLabel="Tidak"
-        confirmLabel="Ya, Ganti"
-        onConfirm={audio.confirmTranscriptSync}
-      >
-        {audio.pendingTranscriptSync ? (
-          <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/40 p-3 text-xs">
-            <p className="font-medium text-foreground">Teks hasil transkrip audio:</p>
-            <p className="max-h-36 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
-              {audio.pendingTranscriptSync}
-            </p>
-          </div>
-        ) : null}
-      </ConfirmActionDialog>
     </Field>
   );
 }

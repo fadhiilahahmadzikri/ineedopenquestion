@@ -6,6 +6,7 @@ import {
   ChevronUpIcon,
   CopyIcon,
   ExternalLinkIcon,
+  MicIcon,
   UploadIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,11 +14,8 @@ import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Button } from '@/shared/ui/button';
+import { TopperSelectField, type TopperSelectOption } from '@/shared/ui/topper-select';
 import type { SelectableWebhookDestination } from './InterviewDestinationsSection';
-import {
-  QuestionAudioRecorderDock,
-  type QuestionAudioRecorderDockProps,
-} from './QuestionAudioRecorderDock';
 
 export interface QuestionAudioTtsDriveControls {
   hasHealthyDrive: boolean;
@@ -35,20 +33,24 @@ interface QuestionAudioTtsPanelProps {
   panelId: string;
   questionId: string;
   questionPrompt: string;
-  recorderDockProps?: QuestionAudioRecorderDockProps;
+  isRecordingActive?: boolean;
+  studioOpen?: boolean;
+  onOpenStudioTopper?: () => void;
   driveControls?: QuestionAudioTtsDriveControls;
   onClose: () => void;
 }
 
 /**
- * Inline expandable Google Cloud Text-to-Speech demo iframe panel embedded cleanly within
- * QuestionAudioField with copy-text helper and direct Google Drive auto-upload dropzone.
+ * Clean inline Google Cloud Text-to-Speech iframe panel with a single Topper Studio trigger
+ * and subtle Drive dropzone footer (hiding noisy capture toggles and colorful chrome).
  */
 export function QuestionAudioTtsPanel({
   panelId,
   questionId,
   questionPrompt,
-  recorderDockProps,
+  isRecordingActive = false,
+  studioOpen = false,
+  onOpenStudioTopper,
   driveControls,
   onClose,
 }: QuestionAudioTtsPanelProps) {
@@ -99,52 +101,69 @@ export function QuestionAudioTtsPanel({
     }
   }
 
+  const driveOptions: readonly TopperSelectOption[] = driveControls
+    ? driveControls.healthyDriveDestinations.map((dest) => ({
+        value: dest.id,
+        label: dest.meta?.accountEmail || dest.name,
+      }))
+    : [];
+
   return (
     <div
       id={panelId}
       data-slot="question-tts-panel"
-      className="mt-2.5 overflow-hidden rounded-xl border border-border/80 bg-surface-tray p-1.5 shadow-[var(--shadow-clerk-tray)]"
+      className="mt-2.5 overflow-hidden rounded-xl bg-surface-tray p-1.5 ring-1 ring-border/60 shadow-[var(--shadow-clerk-tray)]"
     >
-      <div className="flex flex-col gap-1.5 px-1.5 pb-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-foreground">Google Cloud TTS</span>
-          <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pb-1.5">
+        <span className="text-xs font-medium text-foreground">Google Cloud TTS</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onOpenStudioTopper ? (
             <Button
               type="button"
-              variant="outline"
+              variant={isRecordingActive || studioOpen ? 'secondary' : 'outline'}
               size="xs"
-              disabled={!trimmedPrompt}
-              onClick={() => void handleCopyPrompt()}
-              className="max-md:h-11 max-md:px-3"
+              onClick={onOpenStudioTopper}
+              className="border-border/55 max-md:h-11 max-md:px-3"
             >
-              {copiedPrompt ? (
-                <CheckIcon data-icon="inline-start" aria-hidden="true" />
-              ) : (
-                <CopyIcon data-icon="inline-start" aria-hidden="true" />
-              )}
-              <span>{copiedPrompt ? 'Tersalin' : 'Salin Teks'}</span>
+              <MicIcon data-icon="inline-start" aria-hidden="true" />
+              <span>{isRecordingActive ? 'Merekam...' : 'Rekam / Studio'}</span>
             </Button>
-            <ActionIconLink
-              href={QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_URL}
-              external
-              variant="ghost"
-              size="icon-sm"
-              label="Buka di tab baru"
-              icon={<ExternalLinkIcon className="size-3.5" aria-hidden="true" />}
-            />
-            <ActionIconButton
-              variant="ghost"
-              size="icon-sm"
-              label="Tutup panel Google TTS"
-              onClick={onClose}
-              icon={<ChevronUpIcon className="size-4" aria-hidden="true" />}
-            />
-          </div>
+          ) : null}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={!trimmedPrompt}
+            onClick={() => void handleCopyPrompt()}
+            className="border-border/55 max-md:h-11 max-md:px-3"
+          >
+            {copiedPrompt ? (
+              <CheckIcon data-icon="inline-start" aria-hidden="true" />
+            ) : (
+              <CopyIcon data-icon="inline-start" aria-hidden="true" />
+            )}
+            <span>{copiedPrompt ? 'Tersalin' : 'Salin Teks'}</span>
+          </Button>
+          <ActionIconLink
+            href={QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_URL}
+            external
+            variant="ghost"
+            size="icon-sm"
+            label="Buka di tab baru"
+            icon={<ExternalLinkIcon className="size-3.5" aria-hidden="true" />}
+          />
+          <ActionIconButton
+            variant="ghost"
+            size="icon-sm"
+            label="Tutup panel Google TTS"
+            onClick={onClose}
+            icon={<ChevronUpIcon className="size-4" aria-hidden="true" />}
+          />
         </div>
-        {recorderDockProps ? <QuestionAudioRecorderDock {...recorderDockProps} embedded /> : null}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border/75 bg-white">
+      <div className="overflow-hidden rounded-lg bg-white">
         <iframe
           src={QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_URL}
           title={`${QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_TITLE} (${questionId})`}
@@ -160,33 +179,38 @@ export function QuestionAudioTtsPanel({
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           className={cn(
-            'mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition-colors',
-            dragOver
-              ? 'border-emerald-500/60 bg-emerald-500/10'
-              : 'border-border/60 bg-background/50',
+            'mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors',
+            dragOver ? 'bg-muted/60' : 'bg-background/45',
           )}
+          style={
+            dragOver
+              ? {
+                  backgroundImage:
+                    'radial-gradient(64% 130% at 100% 50%, rgba(16, 185, 129, 0.14) 0%, transparent 78%)',
+                }
+              : undefined
+          }
         >
           <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-muted-foreground">
             {driveControls.hasHealthyDrive
-              ? `Unduh audio dari panel atas, lalu pilih atau seret file ke sini (maks 4 MB) untuk otomatis diunggah ke folder "${QUESTION_AUDIO_CONFIG.GDRIVE_AUDIO_FOLDER}" & diisi tautannya.`
-              : 'Hubungkan Google Drive agar audio hasil unduhan bisa langsung diunggah & diisi tautan publiknya.'}
+              ? `Unduh hasil audio lalu pilih atau seret ke sini (maks 4 MB) untuk otomatis masuk folder "${QUESTION_AUDIO_CONFIG.GDRIVE_AUDIO_FOLDER}".`
+              : 'Hubungkan Google Drive agar hasil unduhan langsung tersimpan & terpasang otomatis.'}
           </p>
 
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-            {driveControls.healthyDriveDestinations.length > 1 ? (
-              <select
-                aria-label="Pilih akun Google Drive tujuan"
-                value={driveControls.resolvedDriveId}
-                disabled={driveControls.isUploading}
-                onChange={(e) => driveControls.onSelectDriveId(e.target.value)}
-                className="h-8 max-w-44 truncate rounded-md border border-border/80 bg-input-surface px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-11"
-              >
-                {driveControls.healthyDriveDestinations.map((dest) => (
-                  <option key={dest.id} value={dest.id}>
-                    {dest.meta?.accountEmail || dest.name}
-                  </option>
-                ))}
-              </select>
+            {driveOptions.length > 1 ? (
+              <div className="w-44">
+                <TopperSelectField
+                  ariaLabel="Pilih akun Google Drive tujuan"
+                  drawerTitle="Akun Google Drive"
+                  value={driveControls.resolvedDriveId}
+                  options={driveOptions}
+                  disabled={driveControls.isUploading}
+                  stacked
+                  onValueChange={driveControls.onSelectDriveId}
+                  className="h-8 min-h-8 text-xs md:min-h-8"
+                />
+              </div>
             ) : null}
 
             {driveControls.hasHealthyDrive ? (
@@ -196,7 +220,7 @@ export function QuestionAudioTtsPanel({
                 size="xs"
                 disabled={driveControls.isUploading}
                 onClick={driveControls.onTriggerFilePicker}
-                className="max-md:h-11 max-md:px-3"
+                className="border-border/55 max-md:h-11 max-md:px-3"
               >
                 <UploadIcon data-icon="inline-start" aria-hidden="true" />
                 <span>Unggah Audio ke Drive</span>
@@ -207,7 +231,7 @@ export function QuestionAudioTtsPanel({
                 variant="outline"
                 size="xs"
                 onClick={driveControls.onOpenConsent}
-                className="max-md:h-11 max-md:px-3"
+                className="border-border/55 max-md:h-11 max-md:px-3"
               >
                 <span>
                   {driveControls.isReconnect ? 'Hubungkan Ulang Google' : 'Hubungkan Google Drive'}
@@ -218,11 +242,10 @@ export function QuestionAudioTtsPanel({
         </div>
       ) : (
         <p className="px-1.5 pt-1.5 pb-0.5 text-[11px] leading-relaxed text-muted-foreground">
-          Tempel teks di panel atas, unduh audio hasilnya, unggah ke Google Drive, lalu tempel URL
-          HTTPS ke kolom audio di atas.
+          Tempel teks di panel atas, lalu rekam langsung lewat Studio atau unduh & tempel URL ke
+          kolom audio.
         </p>
       )}
     </div>
   );
 }
-

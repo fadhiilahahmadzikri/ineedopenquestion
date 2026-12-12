@@ -1,8 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { AdminLivePresenceProvider } from '@/entities/session';
 import { WebhookBackupProvider } from '@/features/archive-audio';
-import { DashboardDitherLayer } from '@/features/customize-background';
+import {
+  DashboardDitherConfigProvider,
+  DashboardDitherLayer,
+} from '@/features/customize-background';
 import { ExportJobsProvider, ExportJobsTray } from '@/features/export-responses';
+import type { DashboardDitherConfig } from '@/shared/config';
 import type { HotkeyPlatform } from '@/shared/hotkeys/platform';
 import { Separator } from '@/shared/ui/separator';
 import { SidebarInset, SidebarProvider } from '@/shared/ui/sidebar';
@@ -22,6 +26,7 @@ export function AdminShell({
   isPlatformAdmin,
   defaultSidebarOpen = true,
   platform,
+  initialDitherConfig,
   children,
 }: {
   adminEmail: string | null;
@@ -30,10 +35,12 @@ export function AdminShell({
   isPlatformAdmin: boolean;
   defaultSidebarOpen?: boolean;
   platform?: HotkeyPlatform;
+  initialDitherConfig?: DashboardDitherConfig;
   children: ReactNode;
 }) {
   return (
-    <TooltipProvider>
+    <DashboardDitherConfigProvider initialConfig={initialDitherConfig}>
+      <TooltipProvider>
       <AdminHotkeysLayer platform={platform}>
         <AdminLivePresenceProvider tenantId={tenantId} tenantIds={tenantIds}>
           <ExportJobsProvider>
@@ -80,5 +87,6 @@ export function AdminShell({
         </AdminLivePresenceProvider>
       </AdminHotkeysLayer>
     </TooltipProvider>
+    </DashboardDitherConfigProvider>
   );
 }

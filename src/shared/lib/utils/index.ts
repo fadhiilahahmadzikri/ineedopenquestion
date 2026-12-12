@@ -98,3 +98,14 @@ export {
   triggerJsonDownload,
   triggerUrlDownload,
 } from './download';
+export {
+  acquireWebglContext,
+  bindWebglContextLifecycle,
+  createQuadWebglProgram,
+  disposeQuadWebglProgram,
+  isWebglContextLost,
+  type CreateQuadWebglProgramOptions,
+  type WebglContextId,
+  type WebglContextLifecycleHandlers,
+  type WebglQuadResources,
+} from './webgl';

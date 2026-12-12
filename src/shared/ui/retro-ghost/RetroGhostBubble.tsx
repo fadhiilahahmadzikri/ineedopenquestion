@@ -20,11 +20,12 @@ import {
 import {
   buildUnifiedBubbleMask,
   renderUnifiedBubblePixelFrame,
+  resolveBubbleTextColorHex,
   resolveBubbleTipRatioX,
   resolveUnifiedBubbleGridMetrics,
 } from './bubble-mask';
 import type { RetroBubbleMeta, RetroGhostPositioning } from './constants';
-import { charToVisemeKey, type GhostEmotion, type VisemeKey } from './viseme';
+import { charToMouthViseme, type GhostEmotion, type MouthVisemeKey } from './viseme';
 
 interface RetroGhostBubbleProps {
   bubble: RetroBubbleMeta | null;
@@ -34,7 +35,7 @@ interface RetroGhostBubbleProps {
   emotion?: GhostEmotion;
   onBubbleOpen?: () => void;
   onTypeChar?: (ch: string, charIndex: number, emotion: GhostEmotion) => void;
-  onTypingViseme?: (viseme: VisemeKey, energy: number, isTyping: boolean) => void;
+  onTypingViseme?: (viseme: MouthVisemeKey, energy: number, isTyping: boolean) => void;
 }
 
 function resolveSubtitleTimedWords(bubble: RetroBubbleMeta): readonly TimedSrtWord[] {
@@ -50,9 +51,11 @@ function resolveSubtitleTimedWords(bubble: RetroBubbleMeta): readonly TimedSrtWo
 function SubtitleBubbleText({
   bubble,
   timedWords,
+  textColorHex,
 }: {
   bubble: RetroBubbleMeta;
   timedWords: readonly TimedSrtWord[];
+  textColorHex: string;
 }) {
   const pages = useMemo(
     () => splitTimedWordsIntoBubblePages(timedWords, QUESTION_SRT_CONFIG.BUBBLE_PAGE_CHARS),
@@ -92,7 +95,10 @@ function SubtitleBubbleText({
   if (visibleWords.length === 0) return null;
 
   return (
-    <p className="relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight text-[#1a2038] sm:text-[14px]">
+    <p
+      className="relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight sm:text-[14px]"
+      style={{ color: textColorHex }}
+    >
       {visibleWords.map((w, idx) => (
         <Fragment key={`${bubble.id}:${activePageIdx}:${idx}:${w.text}`}>
           {idx > 0 ? ' ' : ''}
@@ -108,13 +114,15 @@ function SubtitleBubbleText({
 function IdleOrSpoofBubbleText({
   bubble,
   emotion,
+  textColorHex,
   onTypeChar,
   onTypingViseme,
 }: {
   bubble: RetroBubbleMeta;
   emotion: GhostEmotion;
+  textColorHex: string;
   onTypeChar?: (ch: string, charIndex: number, emotion: GhostEmotion) => void;
-  onTypingViseme?: (viseme: VisemeKey, energy: number, isTyping: boolean) => void;
+  onTypingViseme?: (viseme: MouthVisemeKey, energy: number, isTyping: boolean) => void;
 }) {
   const isSpoof = bubble.variant === 'spoof';
   const pages = useMemo(
@@ -158,7 +166,7 @@ function IdleOrSpoofBubbleText({
       index += 1;
       setVisibleCount(index);
       const ch = currentPage[index - 1];
-      const viseme = charToVisemeKey(ch);
+      const viseme = charToMouthViseme(ch);
       const activeEmo = emotionRef.current;
 
       if (ch && ch !== ' ') {
@@ -167,7 +175,7 @@ function IdleOrSpoofBubbleText({
           ch === '!' || ch === '?' ? 1.0 : 'aiueoAIUEO'.includes(ch) ? 0.92 : 0.55;
         onTypingVisemeRef.current?.(viseme, energy, true);
       } else {
-        onTypingVisemeRef.current?.('REST', 0.12, true);
+        onTypingVisemeRef.current?.('CLOSED', 0.12, true);
       }
 
       if (index < currentPage.length) {
@@ -177,7 +185,7 @@ function IdleOrSpoofBubbleText({
         timerId = window.setTimeout(tick, delay);
       } else {
         closeMouthTimer = window.setTimeout(() => {
-          onTypingVisemeRef.current?.('REST', 0, false);
+          onTypingVisemeRef.current?.('CLOSED', 0, false);
         }, 160);
       }
     };
@@ -186,7 +194,7 @@ function IdleOrSpoofBubbleText({
     return () => {
       if (timerId !== null) window.clearTimeout(timerId);
       if (closeMouthTimer !== null) window.clearTimeout(closeMouthTimer);
-      onTypingVisemeRef.current?.('REST', 0, false);
+      onTypingVisemeRef.current?.('CLOSED', 0, false);
     };
   }, [currentPage, isSpoof]);
 
@@ -198,9 +206,10 @@ function IdleOrSpoofBubbleText({
     <p
       className={
         isSpoof
-          ? 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-semibold leading-[1.35] tracking-tight text-[#121629] sm:text-[14px]'
-          : 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight text-[#1a2038] sm:text-[14px]'
+          ? 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-semibold leading-[1.35] tracking-tight sm:text-[14px]'
+          : 'relative z-10 px-4 py-2.5 text-center font-sans text-[13px] font-medium leading-[1.35] tracking-tight sm:text-[14px]'
       }
+      style={{ color: textColorHex }}
     >
       {wordTokens.map((word, wordIdx) => (
         <Fragment key={`${bubble.id}:${pageIndex}:w:${wordIdx}`}>
@@ -210,7 +219,8 @@ function IdleOrSpoofBubbleText({
       ))}
       {isTyping ? (
         <span
-          className="ml-0.5 inline-block h-[12px] w-[2px] animate-pulse bg-[#1a2038] align-middle"
+          className="ml-0.5 inline-block h-[12px] w-[2px] animate-pulse align-middle"
+          style={{ backgroundColor: textColorHex }}
           aria-hidden="true"
         />
       ) : null}
@@ -237,7 +247,7 @@ function ActiveRetroGhostBubble({
   emotion: GhostEmotion;
   onBubbleOpen?: () => void;
   onTypeChar?: (ch: string, charIndex: number, emotion: GhostEmotion) => void;
-  onTypingViseme?: (viseme: VisemeKey, energy: number, isTyping: boolean) => void;
+  onTypingViseme?: (viseme: MouthVisemeKey, energy: number, isTyping: boolean) => void;
 }) {
   const bubbleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const measureRef = useRef<HTMLDivElement | null>(null);
@@ -274,6 +284,28 @@ function ActiveRetroGhostBubble({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  const resolvedEmotion = bubble.emotion ?? emotion;
+  const bubbleTheme = useMemo(
+    () => ({
+      emotion: resolvedEmotion,
+      auraColor: bubble.auraColor,
+      angryBubbleColor: bubble.angryBubbleColor,
+      angryBubbleTextColor: bubble.angryBubbleTextColor,
+      darkVoidColor: bubble.darkVoidColor,
+    }),
+    [
+      bubble.angryBubbleColor,
+      bubble.angryBubbleTextColor,
+      bubble.auraColor,
+      bubble.darkVoidColor,
+      resolvedEmotion,
+    ],
+  );
+  const textColorHex = useMemo(
+    () => resolveBubbleTextColorHex(bubble.variant, bubbleTheme),
+    [bubble.variant, bubbleTheme],
+  );
 
   useEffect(() => {
     const canvas = bubbleCanvasRef.current;
@@ -319,6 +351,7 @@ function ActiveRetroGhostBubble({
         cachedMask,
         (nowMs - startMs) / 1000,
         bubble.variant,
+        bubbleTheme,
       );
       ctx.putImageData(imageData, 0, 0);
     };
@@ -330,7 +363,7 @@ function ActiveRetroGhostBubble({
     }, 75);
 
     return () => window.clearInterval(intervalId);
-  }, [boxSize.height, boxSize.width, bubble.tailSide, bubble.variant, tipOffsetRef]);
+  }, [boxSize.height, boxSize.width, bubble.tailSide, bubble.variant, bubbleTheme, tipOffsetRef]);
 
   const initialMetrics = useMemo(
     () =>
@@ -373,12 +406,14 @@ function ActiveRetroGhostBubble({
                 key={`${bubble.id}:${bubble.text}`}
                 bubble={bubble}
                 timedWords={subtitleWords ?? resolveSubtitleTimedWords(bubble)}
+                textColorHex={textColorHex}
               />
             ) : (
               <IdleOrSpoofBubbleText
                 key={`${bubble.id}:${bubble.text}`}
                 bubble={bubble}
-                emotion={emotion}
+                emotion={resolvedEmotion}
+                textColorHex={textColorHex}
                 onTypeChar={onTypeChar}
                 onTypingViseme={onTypingViseme}
               />

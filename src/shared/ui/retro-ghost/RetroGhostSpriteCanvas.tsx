@@ -1,35 +1,28 @@
-'use client';
-
 import type { CSSProperties, RefObject } from 'react';
-import { cn } from 'cn';
-import {
-  DEFAULT_GHOST_SIZE,
-  GRID_SIZE,
-  type RetroGhostPositioning,
-  type RetroGhostSize,
-} from './constants';
+import { cn } from '@/shared/lib/utils';
+import { DEFAULT_GHOST_SIZE, type RetroGhostPositioning, type RetroGhostSize } from './constants';
 
 interface RetroGhostSpriteCanvasProps {
   wrapperRef: RefObject<HTMLDivElement | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   fxCanvasRef: RefObject<HTMLCanvasElement | null>;
   blurCanvasRef: RefObject<HTMLCanvasElement | null>;
+  eyeGlowCanvasRef: RefObject<HTMLCanvasElement | null>;
   size?: RetroGhostSize;
   positioning?: RetroGhostPositioning;
+  elevatedOverlay?: boolean;
   ariaLabel: string;
 }
 
-/**
- * Renders the cel-shaded smoke FX overlay, sub-frame interpolated motion-blur canvas,
- * and primary 128x128 animated sprite canvas.
- */
 export function RetroGhostSpriteCanvas({
   wrapperRef,
   canvasRef,
   fxCanvasRef,
   blurCanvasRef,
+  eyeGlowCanvasRef,
   size,
   positioning = 'viewport',
+  elevatedOverlay = false,
   ariaLabel,
 }: RetroGhostSpriteCanvasProps) {
   const posClass = positioning === 'container' ? 'absolute' : 'fixed';
@@ -70,12 +63,23 @@ export function RetroGhostSpriteCanvas({
       >
         <canvas
           ref={canvasRef}
-          width={GRID_SIZE}
-          height={GRID_SIZE}
+          width={128}
+          height={128}
           className="h-full w-full"
           style={{ imageRendering: 'pixelated' }}
         />
       </div>
+
+      <canvas
+        ref={eyeGlowCanvasRef}
+        data-slot="retro-ghost-eye-fx"
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none inset-0 h-full w-full',
+          posClass,
+          elevatedOverlay ? 'z-[56]' : 'z-[26]',
+        )}
+      />
     </>
   );
 }

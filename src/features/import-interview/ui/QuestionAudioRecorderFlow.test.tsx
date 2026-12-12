@@ -8,12 +8,23 @@ import { QuestionAudioField } from './QuestionAudioField';
 
 const preprocessClientMock = vi.fn();
 const uploadClientMock = vi.fn();
+const memoryStore = new Map<string, unknown>();
 
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
   },
+}));
+
+vi.mock('idb-keyval', () => ({
+  get: vi.fn(async (key: string) => memoryStore.get(key)),
+  set: vi.fn(async (key: string, val: unknown) => {
+    memoryStore.set(key, val);
+  }),
+  del: vi.fn(async (key: string) => {
+    memoryStore.delete(key);
+  }),
 }));
 
 vi.mock('../api/interview.client', async () => {
@@ -51,9 +62,10 @@ function createDecodedAudioBufferMock(): AudioBuffer {
   } as unknown as AudioBuffer;
 }
 
-describe('QuestionAudioField in-app recorder dock & Silero/spectral workbench flow', () => {
+describe('QuestionAudioField clean Google TTS panel & Topper Sound Studio flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    memoryStore.clear();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -76,7 +88,7 @@ describe('QuestionAudioField in-app recorder dock & Silero/spectral workbench fl
     vi.unstubAllGlobals();
   });
 
-  it('mounts recorder dock inside TTS panel with Tab/Mic switch, loads local file into auto-cut workbench, and sends MP3 to Drive', async () => {
+  it('keeps TTS panel minimal, opens Selection Topper for capture choices, and opens Ambient Studio + Stacked Advanced Topper', async () => {
     const onChangeMock = vi.fn();
 
     preprocessClientMock.mockResolvedValue({
@@ -109,10 +121,17 @@ describe('QuestionAudioField in-app recorder dock & Silero/spectral workbench fl
       </TooltipProvider>,
     );
 
+    // Opening Google TTS hides inline Audio Tab / Siapkan Izin / Potong File Lokal clutter
     fireEvent.click(screen.getByRole('button', { name: 'Buat audio lewat Google TTS' }));
+    expect(screen.queryByRole('button', { name: 'Siapkan Izin' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Potong File Lokal' })).toBeNull();
 
-    expect(screen.getByRole('button', { name: 'Audio Tab' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Mikrofon' })).toBeTruthy();
+    // Opening Studio Topper reveals selection actions cleanly inside Topper
+    fireEvent.click(screen.getByRole('button', { name: 'Rekam / Studio' }));
+    expect(await screen.findByText('Sumber & Perekam Audio')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Siapkan Izin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rekam Audio Tab' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Potong File Lokal' })).toBeInTheDocument();
 
     const localInput = screen.getByLabelText('Pilih file audio lokal untuk dipotong pada p1');
     const wavFile = new File([new Uint8Array([0x52, 0x49, 0x46, 0x46])], 'sample.wav', {
@@ -123,11 +142,19 @@ describe('QuestionAudioField in-app recorder dock & Silero/spectral workbench fl
       fireEvent.change(localInput, { target: { files: [wavFile] } });
     });
 
-    await waitFor(() => {
-      expect(screen.getByText('Pra-Pemrosesan Audio')).toBeTruthy();
-    });
+    // Transitions cleanly into minimalist Ambient Studio Topper once analysis finishes
+    expect(await screen.findByRole('button', { name: /Putar/i })).toBeInTheDocument();
+    expect(screen.getByText('Studio Audio')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pengaturan Lanjutan/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Unduh MP3/i })).toBeInTheDocument();
 
-    expect(screen.getByRole('button', { name: /Unduh MP3/i })).toBeTruthy();
+    // Opening Stacked Pengaturan Lanjutan Topper exposes VAD modes, split, FLAC/codecs, & history
+    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    expect(await screen.findByText('Pengaturan Lanjutan Audio')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Split di Kursor/i })).toBeInTheDocument();
+    expect(screen.getByText(/Normalisasi Volume/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup pengaturan lanjutan' }));
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Google Drive' }));

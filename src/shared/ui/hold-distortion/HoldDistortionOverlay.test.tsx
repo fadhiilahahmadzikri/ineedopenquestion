@@ -282,5 +282,9 @@ describe('HoldDistortionOverlay & useLongPress distortion engine', () => {
     expect(fallbackCanvas).not.toHaveClass('hidden');
     expect(webglGetContextCalls.some((c) => c.canvas === webglCanvas && c.kind === '2d')).toBe(false);
     expect(webglGetContextCalls.some((c) => c.canvas === fallbackCanvas && c.kind === '2d')).toBe(true);
+
+    fireEvent(webglCanvas, new Event('webglcontextrestored'));
+    expect(webglCanvas).not.toHaveClass('hidden');
+    expect(fallbackCanvas).toHaveClass('hidden');
   });
 });

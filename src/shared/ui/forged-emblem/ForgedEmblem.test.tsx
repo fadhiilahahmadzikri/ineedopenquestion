@@ -136,6 +136,14 @@ describe('ForgedEmblem master component', () => {
     expect(orbWebgl).toHaveClass('hidden');
     expect(object2d).toHaveClass('block');
 
+    const drawsBeforeRestore = mockGl.spies.drawArrays.mock.calls.length;
+    act(() => {
+      orbWebgl.dispatchEvent(new Event('webglcontextrestored'));
+    });
+    expect(orbWebgl).toHaveClass('block');
+    expect(object2d).toHaveClass('hidden');
+    expect(mockGl.spies.drawArrays.mock.calls.length).toBeGreaterThan(drawsBeforeRestore);
+
     unmount();
     expect(mockGl.spies.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(mockGl.spies.deleteProgram).toHaveBeenCalledTimes(1);

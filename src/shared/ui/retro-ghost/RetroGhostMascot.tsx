@@ -1,47 +1,45 @@
 'use client';
 
 import { useRef } from 'react';
-import { cn } from 'cn';
+import { cn } from '@/shared/lib/utils';
 import {
   DEFAULT_DECOY_IDLE_TIMEOUT_MS,
   DEFAULT_FOG_COLOR,
-  DEFAULT_GHOST_COLOR,
-  DEFAULT_IDLE_MESSAGES,
-  DEFAULT_SPOOF_MESSAGES,
+  type RetroBubbleMeta,
   type RetroGhostMascotProps,
 } from './constants';
 import { RetroGhostBubble } from './RetroGhostBubble';
 import { RetroGhostSpriteCanvas } from './RetroGhostSpriteCanvas';
 import { useRetroGhostEngine } from './use-retro-ghost-engine';
 
-/**
- * Reusable interactive 2.5D retro pixel ghost mascot with cartoon SecondOrderDynamics
- * physics, live vocal lip-sync, facial expressions, and Bayer 2x2 dithered bubbles.
- */
 export function RetroGhostMascot({
-  color = DEFAULT_GHOST_COLOR,
+  color,
   fogColorHex = DEFAULT_FOG_COLOR,
-  decoyEnabled = true,
-  wanderEnabled = true,
-  soundEnabled = false,
+  decoyEnabled,
+  wanderEnabled,
+  soundEnabled,
   enableBubble = true,
   size,
   decoyIdleTimeoutMs = DEFAULT_DECOY_IDLE_TIMEOUT_MS,
-  idleMessages = DEFAULT_IDLE_MESSAGES,
-  spoofMessages = DEFAULT_SPOOF_MESSAGES,
   confinement = 'viewport',
   voiceReactive = false,
   voiceLevel = 0,
   positioning = 'viewport',
   elevatedOverlay = false,
   externalBubble,
-  emotion = 'auto',
+  eyeStyle,
+  idleMessages,
   waitingSleep = false,
-  allowLegacyAndMouthlessVariations = true,
+  configOverride,
+  audioAnalyserRef,
+  externalCommandRef,
+  manualVowel = null,
+  onLiveViseme,
+  onConfigPatch,
   anchorRef,
   className,
   ariaLabel = 'Maskot hantu retro',
-}: RetroGhostMascotProps) {
+}: RetroGhostMascotProps & { className?: string }) {
   const localAnchorRef = useRef<HTMLDivElement | null>(null);
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const resolvedAnchorRef = anchorRef ?? localAnchorRef;
@@ -55,29 +53,44 @@ export function RetroGhostMascot({
     enableBubble,
     size,
     decoyIdleTimeoutMs,
-    idleMessages,
-    spoofMessages,
     confinement,
     voiceReactive,
     voiceLevel,
     positioning,
     elevatedOverlay,
     externalBubble,
-    emotion,
+    eyeStyle,
+    idleMessages,
     waitingSleep,
-    allowLegacyAndMouthlessVariations,
+    configOverride,
+    audioAnalyserRef,
+    externalCommandRef,
+    manualVowel,
+    onLiveViseme,
+    onConfigPatch,
     anchorRef: resolvedAnchorRef,
     containerRef: stageContainerRef,
   });
 
-  const displayedBubble =
+  const studio = engine.resolvedStudioConfig;
+  const resolvedBubbleAuraColor =
+    engine.activeEmotion === 'angry' && studio.angryAuraColor !== 'auto'
+      ? studio.angryAuraColor
+      : studio.auraColor;
+
+  const displayedBubble: RetroBubbleMeta | null =
     externalBubble !== undefined
       ? externalBubble
         ? {
             id: externalBubble.id,
             text: externalBubble.text,
-            variant: 'subtitle' as const,
-            tailSide: 'center' as const,
+            variant: 'subtitle',
+            emotion: engine.activeEmotion,
+            auraColor: resolvedBubbleAuraColor,
+            angryBubbleColor: studio.angryBubbleColor,
+            angryBubbleTextColor: studio.angryBubbleTextColor,
+            darkVoidColor: studio.darkVoidColor,
+            tailSide: 'center',
             cueStartSec: externalBubble.cueStartSec,
             cueEndSec: externalBubble.cueEndSec,
             words: externalBubble.words,
@@ -93,8 +106,10 @@ export function RetroGhostMascot({
         canvasRef={engine.canvasRef}
         fxCanvasRef={engine.fxCanvasRef}
         blurCanvasRef={engine.blurCanvasRef}
+        eyeGlowCanvasRef={engine.eyeGlowCanvasRef}
         size={size}
         positioning={positioning}
+        elevatedOverlay={elevatedOverlay}
         ariaLabel={ariaLabel}
       />
 

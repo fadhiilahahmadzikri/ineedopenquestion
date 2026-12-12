@@ -1,14 +1,17 @@
-'use client';
-
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  MASCOT_PHRASES,
+  type MascotStudioConfig,
+  type MascotVowel,
+} from '@/shared/config';
 import {
   DEFAULT_DECOY_IDLE_TIMEOUT_MS,
   DEFAULT_FOG_COLOR,
-  DEFAULT_GHOST_COLOR,
-  DEFAULT_IDLE_MESSAGES,
-  DEFAULT_SPOOF_MESSAGES,
+  DEFAULT_GHOST_SIZE,
   type ExternalGhostBubble,
   type RetroBubbleMeta,
+  type RetroGhostCommand,
   type RetroGhostConfinement,
   type RetroGhostPositioning,
   type RetroGhostSize,
@@ -18,9 +21,10 @@ import {
   type GhostEngineLiveConfig,
   type GhostLipSyncBridge,
 } from './ghost-runtime';
+import { useStudioMascotConfig } from './mascot-studio-context';
 import { hexToRgb } from './palette';
 import { createRetroSoundEngine, type RetroSoundEngine } from './sound-engine';
-import type { GhostEmotion, GhostEmotionMode, VisemeKey } from './viseme';
+import type { GhostEmotion, GhostEyeStyle, MouthVisemeKey } from './viseme';
 
 export interface UseRetroGhostEngineOptions {
   color?: string;
@@ -31,128 +35,204 @@ export interface UseRetroGhostEngineOptions {
   enableBubble?: boolean;
   size?: RetroGhostSize;
   decoyIdleTimeoutMs?: number;
-  idleMessages?: readonly string[];
-  spoofMessages?: readonly string[];
   confinement?: RetroGhostConfinement;
   voiceReactive?: boolean;
   voiceLevel?: number;
   positioning?: RetroGhostPositioning;
   elevatedOverlay?: boolean;
   externalBubble?: ExternalGhostBubble | null;
-  emotion?: GhostEmotionMode;
+  eyeStyle?: GhostEyeStyle;
+  idleMessages?: readonly string[];
   waitingSleep?: boolean;
-  allowLegacyAndMouthlessVariations?: boolean;
-  anchorRef: RefObject<HTMLElement | null>;
-  containerRef?: RefObject<HTMLElement | null>;
+  configOverride?: Partial<MascotStudioConfig>;
+  audioAnalyserRef?: React.RefObject<AnalyserNode | null>;
+  externalCommandRef?: React.MutableRefObject<((cmd: RetroGhostCommand) => void) | null>;
+  manualVowel?: MascotVowel | null;
+  onLiveViseme?: (viseme: MouthVisemeKey) => void;
+  onConfigPatch?: (patch: Partial<MascotStudioConfig>) => void;
+  anchorRef: React.RefObject<HTMLElement | null>;
+  containerRef?: React.RefObject<HTMLElement | null>;
 }
 
-/**
- * React bridge binding refs, props, and sound triggers to the imperative 2.5D ghost runtime.
- */
 export function useRetroGhostEngine({
-  color = DEFAULT_GHOST_COLOR,
+  color,
   fogColorHex = DEFAULT_FOG_COLOR,
-  decoyEnabled = true,
-  wanderEnabled = true,
-  soundEnabled = false,
+  decoyEnabled,
+  wanderEnabled,
+  soundEnabled,
   enableBubble = true,
-  size,
+  size = DEFAULT_GHOST_SIZE,
   decoyIdleTimeoutMs = DEFAULT_DECOY_IDLE_TIMEOUT_MS,
-  idleMessages = DEFAULT_IDLE_MESSAGES,
-  spoofMessages = DEFAULT_SPOOF_MESSAGES,
   confinement = 'viewport',
   voiceReactive = false,
   voiceLevel = 0,
   positioning = 'viewport',
   elevatedOverlay = false,
   externalBubble,
-  emotion = 'auto',
+  eyeStyle,
+  idleMessages,
   waitingSleep = false,
-  allowLegacyAndMouthlessVariations = true,
+  configOverride,
+  audioAnalyserRef,
+  externalCommandRef,
+  manualVowel = null,
+  onLiveViseme,
+  onConfigPatch,
   anchorRef,
   containerRef,
 }: UseRetroGhostEngineOptions) {
+  const studioContextConfig = useStudioMascotConfig();
+
+  const resolvedStudioConfig = useMemo<MascotStudioConfig>(() => {
+    const merged: MascotStudioConfig = {
+      ...studioContextConfig,
+      ...configOverride,
+      palette: configOverride?.palette ?? studioContextConfig.palette,
+    };
+    if (color !== undefined) merged.color = color;
+    if (eyeStyle !== undefined) merged.eyeStyle = eyeStyle;
+    if (confinement === 'strip') {
+      merged.decoyEnabled = false;
+      merged.autoRoam = false;
+    } else if (decoyEnabled !== undefined) {
+      merged.decoyEnabled = decoyEnabled;
+    }
+    return merged;
+  }, [color, configOverride, confinement, decoyEnabled, eyeStyle, studioContextConfig]);
+
+  const effectiveDecoyEnabled =
+    confinement === 'strip'
+      ? false
+      : decoyEnabled !== undefined
+        ? decoyEnabled && resolvedStudioConfig.decoyEnabled
+        : resolvedStudioConfig.decoyEnabled;
+  const effectiveWanderEnabled =
+    wanderEnabled !== undefined
+      ? wanderEnabled && resolvedStudioConfig.autoRoam
+      : resolvedStudioConfig.autoRoam;
+  const effectiveSoundEnabled =
+    soundEnabled === undefined
+      ? resolvedStudioConfig.soundEnabled
+      : soundEnabled && resolvedStudioConfig.soundEnabled;
+
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const blurCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const eyeGlowCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const bubbleWrapRef = useRef<HTMLDivElement | null>(null);
   const tipOffsetRef = useRef<number | null>(null);
 
+  const [activeBubble, setActiveBubble] = useState<RetroBubbleMeta | null>(null);
+  const [activeEmotion, setActiveEmotion] = useState<GhostEmotion>('happy');
+
   const cfgRef = useRef<GhostEngineLiveConfig>({
-    targetRgb: hexToRgb(color),
+    studioConfig: resolvedStudioConfig,
+    targetRgb: hexToRgb(resolvedStudioConfig.color),
     fogRgb: hexToRgb(fogColorHex),
-    wanderEnabled,
     size,
     decoyIdleTimeoutMs,
-    idleMessages,
-    spoofMessages,
+    wanderEnabled: effectiveWanderEnabled,
+    idleMessages: idleMessages ?? MASCOT_PHRASES.idleByEmotion.happy,
+    spoofMessages: MASCOT_PHRASES.spoofMessages,
     voiceReactive,
     voiceLevel,
     positioning,
     elevatedOverlay,
     externalBubble,
-    emotion,
     waitingSleep,
-    allowLegacyAndMouthlessVariations,
+    manualVowel,
   });
-  const decoyEnabledRef = useRef(decoyEnabled);
-  const soundEnabledRef = useRef(soundEnabled);
+
+  const decoyEnabledRef = useRef(effectiveDecoyEnabled);
+  const soundEnabledRef = useRef(effectiveSoundEnabled);
   const enableBubbleRef = useRef(enableBubble);
+  const mistDensityRef = useRef(resolvedStudioConfig.mistDensity);
   const confinementRef = useRef(confinement);
   const lipSyncRef = useRef<GhostLipSyncBridge>({
-    typingViseme: 'REST',
+    typingViseme: 'CLOSED',
     typingEnergy: 0,
     isTyping: false,
+    lastTypedChar: '',
+    lastTypedTimeMs: 0,
   });
 
   const soundEngineRef = useRef<RetroSoundEngine | null>(null);
   const activeBubbleMetaRef = useRef<RetroBubbleMeta | null>(null);
   const activeEmotionRef = useRef<GhostEmotion>('happy');
-  const [activeBubble, setActiveBubble] = useState<RetroBubbleMeta | null>(null);
-  const [activeEmotion, setActiveEmotion] = useState<GhostEmotion>('happy');
+  const idleMessagesRef = useRef(idleMessages);
+
+  const onLiveVisemeRef = useRef(onLiveViseme);
+  const onConfigPatchRef = useRef(onConfigPatch);
+  useEffect(() => {
+    idleMessagesRef.current = idleMessages;
+  }, [idleMessages]);
+  useEffect(() => {
+    onLiveVisemeRef.current = onLiveViseme;
+  }, [onLiveViseme]);
+  useEffect(() => {
+    onConfigPatchRef.current = onConfigPatch;
+  }, [onConfigPatch]);
 
   useEffect(() => {
+    const emotionPool =
+      idleMessages ??
+      MASCOT_PHRASES.idleByEmotion[activeEmotionRef.current] ??
+      MASCOT_PHRASES.idleByEmotion.happy;
     cfgRef.current = {
-      targetRgb: hexToRgb(color),
+      studioConfig: resolvedStudioConfig,
+      targetRgb: hexToRgb(resolvedStudioConfig.color),
       fogRgb: hexToRgb(fogColorHex),
-      wanderEnabled,
       size,
       decoyIdleTimeoutMs,
-      idleMessages,
-      spoofMessages,
+      wanderEnabled: effectiveWanderEnabled,
+      idleMessages: emotionPool,
+      spoofMessages: MASCOT_PHRASES.spoofMessages,
       voiceReactive,
       voiceLevel,
       positioning,
       elevatedOverlay,
       externalBubble,
-      emotion,
       waitingSleep,
-      allowLegacyAndMouthlessVariations,
+      manualVowel,
     };
-    decoyEnabledRef.current = decoyEnabled;
-    soundEnabledRef.current = soundEnabled;
-    confinementRef.current = confinement;
-  });
-
-  useEffect(() => {
+    decoyEnabledRef.current = effectiveDecoyEnabled;
+    soundEnabledRef.current = effectiveSoundEnabled;
     enableBubbleRef.current = enableBubble;
-    if (!enableBubble && activeBubbleMetaRef.current) {
-      activeBubbleMetaRef.current = null;
-      queueMicrotask(() => setActiveBubble(null));
-    }
-  }, [enableBubble]);
+    mistDensityRef.current = resolvedStudioConfig.mistDensity;
+    confinementRef.current = confinement;
+  }, [
+    confinement,
+    decoyIdleTimeoutMs,
+    effectiveDecoyEnabled,
+    effectiveSoundEnabled,
+    effectiveWanderEnabled,
+    elevatedOverlay,
+    enableBubble,
+    externalBubble,
+    fogColorHex,
+    idleMessages,
+    manualVowel,
+    positioning,
+    resolvedStudioConfig,
+    size,
+    voiceLevel,
+    voiceReactive,
+    waitingSleep,
+  ]);
 
   const handleBubbleOpen = useCallback(() => {
     soundEngineRef.current?.playBubblePop(soundEnabledRef.current);
   }, []);
 
   const handleTypeChar = useCallback((ch: string, charIndex: number, emo: GhostEmotion) => {
-    soundEngineRef.current?.playTypeBlip(soundEnabledRef.current, ch, charIndex, emo);
+    lipSyncRef.current.lastTypedChar = ch;
+    lipSyncRef.current.lastTypedTimeMs = performance.now();
+    soundEngineRef.current?.playTypographicKey(soundEnabledRef.current, ch, charIndex, emo);
   }, []);
 
   const handleTypingViseme = useCallback(
-    (viseme: VisemeKey, energy: number, isTyping: boolean) => {
+    (viseme: MouthVisemeKey, energy: number, isTyping: boolean) => {
       lipSyncRef.current.typingViseme = viseme;
       lipSyncRef.current.typingEnergy = energy;
       lipSyncRef.current.isTyping = isTyping;
@@ -163,16 +243,17 @@ export function useRetroGhostEngine({
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrapper = wrapperRef.current;
-    if (!canvas || !wrapper) return;
+    if (!canvas || !wrapper) return undefined;
 
     const soundEngine = createRetroSoundEngine();
     soundEngineRef.current = soundEngine;
 
-    const unmountRuntime = mountGhostCanvasRuntime({
+    const cleanup = mountGhostCanvasRuntime({
       canvas,
       wrapper,
       fxCanvas: fxCanvasRef.current,
       blurCanvas: blurCanvasRef.current,
+      eyeGlowCanvas: eyeGlowCanvasRef.current,
       bubbleWrapRef,
       tipOffsetRef,
       anchorRef,
@@ -181,31 +262,43 @@ export function useRetroGhostEngine({
       decoyEnabledRef,
       soundEnabledRef,
       enableBubbleRef,
+      mistDensityRef,
       confinementRef,
       lipSyncRef,
+      audioAnalyserRef,
+      externalCommandRef,
       soundEngine,
       activeBubbleMetaRef,
       activeEmotionRef,
       onBubbleChange: setActiveBubble,
-      onEmotionChange: setActiveEmotion,
+      onEmotionChange: (next) => {
+        cfgRef.current.idleMessages =
+          idleMessagesRef.current ??
+          MASCOT_PHRASES.idleByEmotion[next] ??
+          MASCOT_PHRASES.idleByEmotion.happy;
+        setActiveEmotion(next);
+      },
+      onLiveViseme: (viseme) => onLiveVisemeRef.current?.(viseme),
+      onConfigPatch: (patch) => onConfigPatchRef.current?.(patch),
     });
 
     return () => {
-      unmountRuntime();
-      soundEngine.dispose();
       soundEngineRef.current = null;
+      cleanup();
     };
-  }, [anchorRef, containerRef]);
+  }, [anchorRef, audioAnalyserRef, containerRef, externalCommandRef]);
 
   return {
     wrapperRef,
     canvasRef,
     fxCanvasRef,
     blurCanvasRef,
+    eyeGlowCanvasRef,
     bubbleWrapRef,
     tipOffsetRef,
     activeBubble,
     activeEmotion,
+    resolvedStudioConfig,
     handleBubbleOpen,
     handleTypeChar,
     handleTypingViseme,

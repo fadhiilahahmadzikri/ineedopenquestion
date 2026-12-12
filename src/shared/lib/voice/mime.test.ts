@@ -7,8 +7,10 @@ describe('canonicalizeAudioMime & extensionForMime', () => {
     expect(canonicalizeAudioMime('audio/x-wav')).toBe('audio/wav');
     expect(canonicalizeAudioMime('audio/m4a')).toBe('audio/mp4');
     expect(canonicalizeAudioMime('application/ogg')).toBe('audio/ogg');
+    expect(canonicalizeAudioMime('audio/x-flac')).toBe('audio/flac');
     expect(extensionForMime('audio/m4a')).toBe('m4a');
     expect(extensionForMime('audio/x-wav')).toBe('wav');
+    expect(extensionForMime('audio/flac')).toBe('flac');
   });
 });
 
@@ -33,10 +35,12 @@ describe('detectAudioMimeFromBytes', () => {
     const m4a = new Uint8Array([
       0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20,
     ]);
+    const flac = new Uint8Array([0x66, 0x4c, 0x61, 0x43, 0x00, 0x00]);
 
     expect(detectAudioMimeFromBytes(ogg)).toBe('audio/ogg');
     expect(detectAudioMimeFromBytes(webm)).toBe('audio/webm');
     expect(detectAudioMimeFromBytes(m4a)).toBe('audio/mp4');
+    expect(detectAudioMimeFromBytes(flac)).toBe('audio/flac');
   });
 
   it('rejects empty buffers and non-audio payloads such as HTML or PNG', () => {

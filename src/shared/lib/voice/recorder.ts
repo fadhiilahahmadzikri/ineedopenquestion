@@ -63,6 +63,32 @@ export class AudioRecorderAdapter {
     });
   }
 
+  pause(): boolean {
+    const rec = this.recorder;
+    if (!rec || rec.state !== 'recording') return false;
+    try {
+      rec.pause();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  resume(): boolean {
+    const rec = this.recorder;
+    if (!rec || rec.state !== 'paused') return false;
+    try {
+      rec.resume();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  isPaused(): boolean {
+    return this.recorder?.state === 'paused';
+  }
+
   cancel(): void {
     const rec = this.recorder;
     this.recorder = null;

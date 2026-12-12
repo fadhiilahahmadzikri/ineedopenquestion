@@ -1,5 +1,12 @@
 import type { HoldDistortionSnapshot } from '@/shared/lib/hooks';
 import {
+  acquireWebglContext,
+  bindWebglContextLifecycle,
+  createQuadWebglProgram,
+  disposeQuadWebglProgram,
+  isWebglContextLost,
+} from '@/shared/lib/utils';
+import {
   HOLD_DISTORTION_FRAGMENT_SHADER_SRC,
   HOLD_DISTORTION_VERTEX_SHADER_SRC,
 } from './distortion-shader';
@@ -18,97 +25,37 @@ interface WebglPipeline {
   };
 }
 
-function compileShader(
-  gl: WebGLRenderingContext,
-  type: number,
-  source: string,
-): WebGLShader | null {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
 function initWebglPipeline(canvas: HTMLCanvasElement): WebglPipeline | null {
-  let gl: WebGLRenderingContext | null = null;
-  try {
-    const attrs: WebGLContextAttributes = {
-      alpha: true,
-      antialias: true,
-      premultipliedAlpha: true,
-      depth: false,
-      stencil: false,
-      preserveDrawingBuffer: false,
-    };
-    gl = (canvas.getContext('webgl2', attrs) ||
-      canvas.getContext('webgl', attrs) ||
-      canvas.getContext('experimental-webgl', attrs)) as WebGLRenderingContext | null;
-  } catch {
-    gl = null;
-  }
-
+  const attrs: WebGLContextAttributes = {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+    depth: false,
+    stencil: false,
+    preserveDrawingBuffer: false,
+  };
+  const gl = acquireWebglContext(canvas, ['webgl2', 'webgl', 'experimental-webgl'], attrs);
   if (!gl) return null;
 
-  const vs = compileShader(gl, gl.VERTEX_SHADER, HOLD_DISTORTION_VERTEX_SHADER_SRC);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, HOLD_DISTORTION_FRAGMENT_SHADER_SRC);
-  if (!vs || !fs) {
-    if (vs) gl.deleteShader(vs);
-    if (fs) gl.deleteShader(fs);
-    return null;
-  }
-
-  const program = gl.createProgram();
-  if (!program) {
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    return null;
-  }
-
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    gl.deleteProgram(program);
-    return null;
-  }
-
-  const buffer = gl.createBuffer();
-  if (!buffer) {
-    gl.deleteProgram(program);
-    return null;
-  }
-
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-    gl.STATIC_DRAW,
-  );
-
-  const posLoc = gl.getAttribLocation(program, 'a_pos');
-  gl.useProgram(program);
-  gl.enableVertexAttribArray(posLoc);
-  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+  const quad = createQuadWebglProgram(gl, {
+    vertexSource: HOLD_DISTORTION_VERTEX_SHADER_SRC,
+    fragmentSource: HOLD_DISTORTION_FRAGMENT_SHADER_SRC,
+    positionAttribute: 'a_pos',
+    deleteShadersAfterLink: true,
+  });
+  if (!quad) return null;
 
   return {
     gl,
-    program,
-    buffer,
+    program: quad.program,
+    buffer: quad.buffer,
     uniforms: {
-      resolution: gl.getUniformLocation(program, 'u_resolution'),
-      origin: gl.getUniformLocation(program, 'u_origin'),
-      progress: gl.getUniformLocation(program, 'u_progress'),
-      wave: gl.getUniformLocation(program, 'u_wave'),
-      state: gl.getUniformLocation(program, 'u_state'),
-      isDark: gl.getUniformLocation(program, 'u_is_dark'),
+      resolution: gl.getUniformLocation(quad.program, 'u_resolution'),
+      origin: gl.getUniformLocation(quad.program, 'u_origin'),
+      progress: gl.getUniformLocation(quad.program, 'u_progress'),
+      wave: gl.getUniformLocation(quad.program, 'u_wave'),
+      state: gl.getUniformLocation(quad.program, 'u_state'),
+      isDark: gl.getUniformLocation(quad.program, 'u_is_dark'),
     },
   };
 }
@@ -197,29 +144,33 @@ export interface HoldDistortionRendererOptions {
 /**
  * Dual-tier distortion surface engine: lazily allocates WebGL chromatic shader ONLY on first
  * non-idle hold and keeps a dedicated separate Canvas 2D surface for fallback or context loss.
- * Never reuses a WebGL-bound <canvas> for 2D rendering and hides lost WebGL surfaces immediately
- * so Chromium never displays a sad-canvas placeholder.
+ * Recovers cleanly onto the WebGL surface when `webglcontextrestored` fires.
  */
 export class HoldDistortionRenderer {
   private readonly webglCanvas: HTMLCanvasElement;
   private readonly fallbackCanvas: HTMLCanvasElement | null;
+  private readonly unbindLifecycle: () => void;
   private initialized = false;
   private webgl: WebglPipeline | null = null;
   private ctx2d: CanvasRenderingContext2D | null = null;
   private contextLost = false;
 
-  private readonly onContextLost = (e: Event) => {
-    e.preventDefault();
-    this.contextLost = true;
-    this.webgl = null;
-    this.webglCanvas.classList.add('hidden');
-    this.activate2dFallback();
-  };
-
   constructor({ webglCanvas, fallbackCanvas = null }: HoldDistortionRendererOptions) {
     this.webglCanvas = webglCanvas;
     this.fallbackCanvas = fallbackCanvas;
-    this.webglCanvas.addEventListener('webglcontextlost', this.onContextLost);
+    this.unbindLifecycle = bindWebglContextLifecycle(this.webglCanvas, {
+      onLost: () => {
+        this.contextLost = true;
+        this.webgl = null;
+        this.webglCanvas.classList.add('hidden');
+        this.activate2dFallback();
+      },
+      onRestored: () => {
+        this.contextLost = false;
+        this.initialized = false;
+        this.ensureInitialized();
+      },
+    });
   }
 
   private activate2dFallback(): void {
@@ -255,7 +206,7 @@ export class HoldDistortionRenderer {
     const pixelW = Math.max(1, Math.round(logicalW * dpr));
     const pixelH = Math.max(1, Math.round(logicalH * dpr));
 
-    if (this.webgl && !this.contextLost) {
+    if (this.webgl && !this.contextLost && !isWebglContextLost(this.webgl.gl)) {
       if (this.webglCanvas.width !== pixelW || this.webglCanvas.height !== pixelH) {
         this.webglCanvas.width = pixelW;
         this.webglCanvas.height = pixelH;
@@ -292,11 +243,15 @@ export class HoldDistortionRenderer {
   }
 
   destroy(): void {
-    this.webglCanvas.removeEventListener('webglcontextlost', this.onContextLost);
+    this.unbindLifecycle();
     if (this.webgl) {
-      const { gl, buffer, program } = this.webgl;
-      gl.deleteBuffer(buffer);
-      gl.deleteProgram(program);
+      disposeQuadWebglProgram({
+        gl: this.webgl.gl,
+        program: this.webgl.program,
+        buffer: this.webgl.buffer,
+        vertexShader: null,
+        fragmentShader: null,
+      });
       this.webgl = null;
     }
     this.ctx2d = null;

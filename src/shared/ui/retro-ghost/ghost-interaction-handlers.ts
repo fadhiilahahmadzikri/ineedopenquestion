@@ -1,31 +1,33 @@
 import type { RefObject } from 'react';
 import type { BubbleVariant, RetroGhostConfinement } from './constants';
-import {
-  startSmoothGlide,
-  triggerSpoofSequence,
-  type GhostKinematicState,
+import type { EtherealFxState } from './ethereal-fx-renderer';
+import { spawnEtherealWake } from './ethereal-fx-renderer';
+import type {
+  GhostKinematicState,
+  StepBehaviorEffects,
+  StripBoundsBox,
 } from './ghost-behavior-state';
+import { startSmoothGlide, triggerSpoofSequence } from './ghost-behavior-state';
 import {
   isInteractiveGhostUiTarget,
   isOverlayDialogOpen,
   pickWanderTarget,
-  type GhostStripBounds,
 } from './motion-helpers';
 import { clamp } from './palette';
-import { spawnAnimeSmokeBurst, type SmokeFxState } from './smoke-fx';
 import type { RetroSoundEngine } from './sound-engine';
 
 interface GhostWindowListenersParams {
   state: GhostKinematicState;
-  fxState: SmokeFxState;
+  fxState: EtherealFxState;
   soundEngine: RetroSoundEngine;
   decoyEnabledRef: RefObject<boolean>;
   soundEnabledRef: RefObject<boolean>;
+  mistDensityRef: RefObject<number>;
   confinementRef: RefObject<RetroGhostConfinement>;
-  getStripBounds: () => GhostStripBounds | null;
+  getStripBounds: () => StripBoundsBox | null;
   updateHomeAnchor: () => void;
   resizeFxCanvas: () => void;
-  clearBubble: () => void;
+  effects: StepBehaviorEffects;
   spawnBubble: (variant: BubbleVariant) => void;
 }
 
@@ -35,11 +37,12 @@ export function attachGhostWindowListeners({
   soundEngine,
   decoyEnabledRef,
   soundEnabledRef,
+  mistDensityRef,
   confinementRef,
   getStripBounds,
   updateHomeAnchor,
   resizeFxCanvas,
-  clearBubble,
+  effects,
   spawnBubble,
 }: GhostWindowListenersParams): () => void {
   let lastMouseClient: { x: number; y: number } | null = null;
@@ -75,17 +78,25 @@ export function attachGhostWindowListeners({
   };
 
   const handleTouchStart = (e: TouchEvent) => {
-    soundEngine.unlock();
+    soundEngine.markUserGesture();
     if (!decoyEnabledRef.current || isOverlayDialogOpen()) return;
     if (isInteractiveGhostUiTarget(e.target)) return;
 
     const touch = e.touches[0];
     if (!touch) return;
     state.pointerTouchDown = true;
-    state.rightBounceProgress = 0.0;
     state.dynSquash.impulse(0.9);
-    soundEngine.playBounce(soundEnabledRef.current, 1.0);
-    spawnAnimeSmokeBurst(fxState, state.posX, state.posY + 12, 0, -1, 0.9, 'brake');
+    soundEngine.playJellyBounce(soundEnabledRef.current, 1.0);
+    spawnEtherealWake({
+      fxState,
+      originX: state.posX,
+      originY: state.posY + 12,
+      dirX: 0,
+      dirY: -1,
+      depthScale: 0.9,
+      mode: 'trail',
+      mistDensity: mistDensityRef.current,
+    });
     activateDecoyPointer(touch.clientX, touch.clientY, true);
   };
 
@@ -107,23 +118,24 @@ export function attachGhostWindowListeners({
   };
 
   const handlePointerUnlock = () => {
-    soundEngine.unlock();
+    soundEngine.markUserGesture();
   };
 
   const handleMouseDown = (e: MouseEvent) => {
-    soundEngine.unlock();
+    soundEngine.markUserGesture();
     if (isOverlayDialogOpen() || isInteractiveGhostUiTarget(e.target)) return;
 
     state.clickReactionCount += 1;
+    const isSpoofActive =
+      state.mode === 'spoof-prep' || state.mode === 'spoof-close' || state.mode === 'spoof-hold';
     const shouldSpoof =
       confinementRef.current !== 'strip' &&
-      state.mode !== 'spoof-lunge' &&
-      state.mode !== 'spoof-prep' &&
+      !isSpoofActive &&
       (!decoyEnabledRef.current || state.clickReactionCount % 2 === 0);
 
     if (shouldSpoof) {
       state.pointerActive = false;
-      triggerSpoofSequence(state, window.innerWidth, window.innerHeight, clearBubble);
+      triggerSpoofSequence(state, window.innerWidth, window.innerHeight, effects);
       return;
     }
 
@@ -134,18 +146,26 @@ export function attachGhostWindowListeners({
         target.x,
         target.y,
         target.z,
+        performance.now() / 1000,
         window.innerWidth,
         window.innerHeight,
-        true,
-        getStripBounds(),
+        effects,
       );
       return;
     }
 
-    state.rightBounceProgress = 0.0;
     state.dynSquash.impulse(1.0);
-    soundEngine.playBounce(soundEnabledRef.current, 1.0);
-    spawnAnimeSmokeBurst(fxState, state.posX, state.posY + 12, 0, -1, 1.0, 'dash');
+    soundEngine.playJellyBounce(soundEnabledRef.current, 1.0);
+    spawnEtherealWake({
+      fxState,
+      originX: state.posX,
+      originY: state.posY + 12,
+      dirX: 0,
+      dirY: -1,
+      depthScale: 1.0,
+      mode: 'trail',
+      mistDensity: mistDensityRef.current,
+    });
     if (state.bubbleTimer <= 0) {
       spawnBubble('idle');
     }

@@ -33,6 +33,7 @@ export interface ConfirmActionDialogProps {
   pendingLabel?: string;
   cancelLabel?: string;
   variant?: 'default' | 'destructive';
+  stacked?: boolean;
   pending?: boolean;
   confirmDisabled?: boolean;
   backupAction?: ConfirmBackupAction;
@@ -54,6 +55,7 @@ export function ConfirmActionDialog({
   pendingLabel,
   cancelLabel = 'Batal',
   variant = 'default',
+  stacked = false,
   pending = false,
   confirmDisabled = false,
   backupAction,
@@ -70,7 +72,7 @@ export function ConfirmActionDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <AlertDialogContent size={children || backupAction ? 'default' : 'sm'}>
+      <AlertDialogContent size={children || backupAction ? 'default' : 'sm'} stacked={stacked}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? (

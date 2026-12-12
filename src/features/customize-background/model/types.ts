@@ -1,28 +1,24 @@
-export interface OklchColor {
-  l: number;
-  c: number;
-  h: number;
-}
+import type {
+  DashboardDitherConfig,
+  DitherColorSource,
+  DitherGlyphShape,
+  DitherHeightAnchor,
+  DitherPalettePresetId,
+  DitherPixelShape,
+  DitherThemeMode,
+  OklchColor,
+} from '@/shared/config';
 
-export type DitherThemeMode = 'dark' | 'light';
-
-export type DitherColorSource = 'codebase' | 'preset' | 'custom';
-
-export type DitherPalettePresetId =
-  | 'neutral'
-  | 'blue'
-  | 'teal'
-  | 'purple'
-  | 'amber'
-  | 'green'
-  | 'pink'
-  | 'red';
-
-export type DitherHeightAnchor = 'bottom' | 'top' | 'center' | 'edges';
-
-export type DitherPixelShape = 'auto' | 'square' | 'dot' | 'diamond' | 'cross' | 'bar';
-
-export type DitherGlyphShape = Exclude<DitherPixelShape, 'auto'>;
+export type {
+  DashboardDitherConfig,
+  DitherColorSource,
+  DitherGlyphShape,
+  DitherHeightAnchor,
+  DitherPalettePresetId,
+  DitherPixelShape,
+  DitherThemeMode,
+  OklchColor,
+};
 
 export type DitherTextureCategory =
   | 'Gradient & Fade'
@@ -47,25 +43,6 @@ export interface DitherPalettePreset {
   badge: string;
   dark: DitherThemeTokens;
   light: DitherThemeTokens;
-}
-
-export interface DashboardDitherConfig {
-  enabled: boolean;
-  textureId: string;
-  colorSource: DitherColorSource;
-  paletteId: DitherPalettePresetId;
-  customColor: OklchColor;
-  ditherHeight: number;
-  heightAnchor: DitherHeightAnchor;
-  pixelSize: number;
-  gap: number;
-  density: number;
-  contrast: number;
-  opacity: number;
-  seed: number;
-  invert: boolean;
-  shapeOverride: DitherPixelShape;
-  animated: boolean;
 }
 
 export interface DitherTextureStrategy {

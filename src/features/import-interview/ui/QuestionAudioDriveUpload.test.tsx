@@ -225,4 +225,72 @@ describe('QuestionAudioField Google Drive upload & OAuth consent flow', () => {
       );
     });
   });
+
+  it('prompts before replacing an existing audio URL and supports keeping it in Google Drive only', async () => {
+    const onChangeMock = vi.fn();
+    uploadClientMock.mockResolvedValue({
+      fileId: 'driveFileNew55',
+      shareUrl: 'https://drive.google.com/file/d/driveFileNew55/view',
+      fileName: 'p1-baru.mp3',
+      folderName: 'wawancara',
+      destinationId: HEALTHY_DRIVE.id,
+      destinationName: HEALTHY_DRIVE.name,
+    });
+
+    const { rerender } = render(
+      <TooltipProvider>
+        <BuilderDestinationsProvider destinations={[HEALTHY_DRIVE]}>
+          <QuestionAudioField
+            questionId="p1"
+            interviewId="11111111-1111-4111-8111-111111111111"
+            questionPrompt="Bagaimana keluhan Anda?"
+            value="https://drive.google.com/file/d/existingOld1/view"
+            onChange={onChangeMock}
+          />
+        </BuilderDestinationsProvider>
+      </TooltipProvider>,
+    );
+
+    const fileInput = screen.getByLabelText('Pilih file audio Google Drive untuk p1');
+    const sampleFile = new File([new Uint8Array([0x49, 0x44, 0x33, 0x03])], 'baru.mp3', {
+      type: 'audio/mpeg',
+    });
+
+    fireEvent.change(fileInput, { target: { files: [sampleFile] } });
+
+    expect(await screen.findByText('Ganti audio pertanyaan yang sekarang?')).toBeInTheDocument();
+    expect(onChangeMock).not.toHaveBeenCalled();
+
+    // Decline replace -> keeps old question audio and leaves uploaded file safely in Google Drive
+    fireEvent.click(screen.getByRole('button', { name: 'Biarkan di Drive Saja' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Ganti audio pertanyaan yang sekarang?')).not.toBeInTheDocument();
+    });
+    expect(onChangeMock).not.toHaveBeenCalled();
+
+    // Upload again and confirm replace -> replaces question field URL cleanly
+    rerender(
+      <TooltipProvider>
+        <BuilderDestinationsProvider destinations={[HEALTHY_DRIVE]}>
+          <QuestionAudioField
+            questionId="p1"
+            interviewId="11111111-1111-4111-8111-111111111111"
+            questionPrompt="Bagaimana keluhan Anda?"
+            value="https://drive.google.com/file/d/existingOld1/view"
+            onChange={onChangeMock}
+          />
+        </BuilderDestinationsProvider>
+      </TooltipProvider>,
+    );
+
+    fireEvent.change(fileInput, { target: { files: [sampleFile] } });
+    expect(await screen.findByText('Ganti audio pertanyaan yang sekarang?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ya, Ganti Audio' }));
+
+    await waitFor(() => {
+      expect(onChangeMock).toHaveBeenCalledWith(
+        'https://drive.google.com/file/d/driveFileNew55/view',
+      );
+    });
+  });
 });

@@ -24,9 +24,12 @@ const preprocessMetaSchema = z.object({
     .max(64)
     .regex(/^[a-zA-Z0-9_-]+$/, 'Format ID pertanyaan tidak valid.'),
   interviewId: z.uuid('Format ID wawancara tidak valid.').optional(),
-  format: z.enum(['mp3', 'wav', 'webm', 'm4a', 'ogg']).default('mp3'),
+  format: z.enum(['mp3', 'wav', 'webm', 'm4a', 'ogg', 'flac']).default('mp3'),
   disposition: z.enum(['attachment', 'inline']).default('inline'),
   normalizeLoudness: z.boolean().default(true),
+  bitrateKbps: z.number().int().min(64).max(320).optional(),
+  channelCount: z.union([z.literal(1), z.literal(2)]).optional(),
+  gainLinear: z.number().min(0.25).max(1.5).optional(),
   trimStartMs: z.number().min(0).max(600_000).optional(),
   trimEndMs: z.number().min(0).max(600_000).optional(),
 });
@@ -90,6 +93,9 @@ export async function postAdminQuestionAudioPreprocessHandler(request: NextReque
     format: readOptionalText(formData.get('format')) ?? 'mp3',
     disposition: readOptionalText(formData.get('disposition')) ?? 'inline',
     normalizeLoudness: normalizeEntry !== 'false',
+    bitrateKbps: readOptionalNumber(formData.get('bitrateKbps')),
+    channelCount: readOptionalNumber(formData.get('channelCount')),
+    gainLinear: readOptionalNumber(formData.get('gainLinear')),
     trimStartMs: readOptionalNumber(formData.get('trimStartMs')),
     trimEndMs: readOptionalNumber(formData.get('trimEndMs')),
   });
@@ -116,6 +122,9 @@ export async function postAdminQuestionAudioPreprocessHandler(request: NextReque
     trimStartMs: parsedMeta.data.trimStartMs,
     trimEndMs: parsedMeta.data.trimEndMs,
     normalizeLoudness: parsedMeta.data.normalizeLoudness,
+    bitrateKbps: parsedMeta.data.bitrateKbps,
+    channelCount: parsedMeta.data.channelCount,
+    gainLinear: parsedMeta.data.gainLinear,
     signal: request.signal,
   });
 

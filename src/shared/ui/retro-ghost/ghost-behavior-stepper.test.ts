@@ -1,43 +1,53 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_MASCOT_CONFIG } from '@/shared/config';
 import { detectVocalFormantFromBins } from '@/shared/lib/voice';
-import { createInitialGhostState, stepGhostBehavior } from './ghost-behavior-stepper';
+import { buildClothArmSpec, resolveHandPoseTargets } from './arm-sdf';
+import {
+  createInitialGhostState,
+  stepGhostBehavior,
+  triggerVanishWarp,
+  type StepBehaviorEffects,
+} from './ghost-behavior-stepper';
 import { SecondOrderDynamics } from './physics';
-import { INTERVIEW_EMOTION_POOL, charToVisemeKey } from './viseme';
+import {
+  EXTREME_INTERVIEW_EMOTION_POOL,
+  INTERVIEW_EMOTION_POOL,
+  charToMouthViseme,
+} from './viseme';
 
-function createNoopEffects() {
+function createNoopEffects(): StepBehaviorEffects {
   return {
     onSpawnBubble: vi.fn(),
     onClearBubble: vi.fn(),
     onPlayZip: vi.fn(),
     onPlayBounce: vi.fn(),
     onPlaySpoofLunge: vi.fn(),
+    onPlayPhase: vi.fn(),
     onSpawnSmoke: vi.fn(),
   };
 }
 
-describe('stepGhostBehavior state machine', () => {
+describe('stepGhostBehavior and POC core kinematics', () => {
   it('chases active decoy pointer and returns to home anchor after idle timeout expires', () => {
-    const state = createInitialGhostState(200, 320);
-    state.pointerX = 500;
-    state.pointerY = 120;
-    state.pointerActive = true;
-    state.lastPointerMoveTimeMs = 1000;
-    state.mode = 'decoy-chase';
-
+    const state = createInitialGhostState(200, 300);
     const effects = createNoopEffects();
 
-    // Pointer actively moving within timeout: stays in decoy-chase and moves away from origin
-    for (let i = 1; i <= 10; i++) {
+    state.pointerActive = true;
+    state.pointerX = 560;
+    state.pointerY = 180;
+    state.lastPointerMoveTimeMs = 1000;
+
+    for (let i = 0; i < 40; i++) {
       stepGhostBehavior({
         state,
-        nowMs: 1200 + i * 16,
+        nowMs: 1100,
         dt: 0.016,
-        elapsed: i * 0.016,
-        vw: 900,
-        vh: 700,
+        elapsed: 0.5 + i * 0.016,
+        vw: 1000,
+        vh: 800,
         decoyEnabled: true,
         wanderEnabled: true,
-        idleTimeoutMs: 1600,
+        idleTimeoutMs: 1500,
         overlayOpen: false,
         effects,
       });
@@ -46,114 +56,101 @@ describe('stepGhostBehavior state machine', () => {
     expect(state.mode).toBe('decoy-chase');
     expect(state.posX).toBeGreaterThan(220);
     expect(state.posY).toBeLessThan(305);
-    expect(effects.onSpawnSmoke).toHaveBeenCalledWith(
-      expect.any(Number),
-      expect.any(Number),
-      expect.any(Number),
-      expect.any(Number),
-      1,
-      'dash',
-    );
+    expect(effects.onSpawnSmoke).toHaveBeenCalled();
 
-    // Once pointer stays idle past 1600ms, transitions to returning back to home anchor
     stepGhostBehavior({
       state,
-      nowMs: 3000,
+      nowMs: 3200,
       dt: 0.016,
-      elapsed: 1.0,
-      vw: 900,
-      vh: 700,
+      elapsed: 1.4,
+      vw: 1000,
+      vh: 800,
       decoyEnabled: true,
       wanderEnabled: true,
-      idleTimeoutMs: 1600,
+      idleTimeoutMs: 1500,
       overlayOpen: false,
       effects,
     });
+
     expect(state.mode).toBe('returning');
 
-    // Wait frames until SecondOrderDynamics spring settles cleanly at home anchor
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 120; i++) {
       stepGhostBehavior({
         state,
-        nowMs: 3016 + i * 16,
+        nowMs: 3300 + i * 16,
         dt: 0.016,
-        elapsed: 1.0 + i * 0.016,
-        vw: 900,
-        vh: 700,
+        elapsed: 1.5 + i * 0.016,
+        vw: 1000,
+        vh: 800,
         decoyEnabled: true,
         wanderEnabled: true,
-        idleTimeoutMs: 1600,
+        idleTimeoutMs: 1500,
         overlayOpen: false,
         effects,
       });
-      const currentMode: string = state.mode;
-      if (currentMode === 'home-idle') break;
     }
 
     expect(state.mode).toBe('home-idle');
     expect(Math.hypot(state.posX - state.anchorX, state.posY - state.anchorY)).toBeLessThan(18);
   });
 
-  it('performs subtle micro-motion at home-idle and can wander across the screen when idle timer expires', () => {
-    const state = createInitialGhostState(200, 320);
-    state.modeTimer = 0.05;
+  it('performs subtle micro-motion at home-idle and starts wander-zip or spoof-prep on timer expiry', () => {
+    const state = createInitialGhostState(200, 300);
     const effects = createNoopEffects();
 
     stepGhostBehavior({
       state,
-      nowMs: 5000,
-      dt: 0.02,
-      elapsed: 0.5,
-      vw: 900,
-      vh: 700,
-      decoyEnabled: true,
-      wanderEnabled: false,
-      idleTimeoutMs: 1600,
+      nowMs: 1000,
+      dt: 0.016,
+      elapsed: 1.0,
+      vw: 1000,
+      vh: 800,
+      decoyEnabled: false,
+      wanderEnabled: true,
+      idleTimeoutMs: 1500,
       overlayOpen: false,
       effects,
     });
 
-    // Subtle micro-motion shifts position slightly around anchor without leaving for wander
     expect(state.mode).toBe('home-idle');
     expect(state.posX).not.toBe(200);
     expect(Math.abs(state.posZ)).toBeGreaterThan(0);
 
-    // Enabling wander transitions out of home-idle when timer reaches zero
-    state.modeTimer = 0.01;
+    state.modeTimer = 0.001;
     stepGhostBehavior({
       state,
-      nowMs: 5050,
-      dt: 0.05,
-      elapsed: 1.2,
-      vw: 900,
-      vh: 700,
-      decoyEnabled: true,
+      nowMs: 1100,
+      dt: 0.02,
+      elapsed: 2.0,
+      vw: 1000,
+      vh: 800,
+      decoyEnabled: false,
       wanderEnabled: true,
-      idleTimeoutMs: 1600,
+      idleTimeoutMs: 1500,
       overlayOpen: false,
       effects,
     });
 
-    expect(['move-prep', 'glide', 'spoof-prep']).toContain(state.mode);
+    expect(['wander-zip', 'spoof-prep']).toContain(state.mode);
   });
 
-  it('spawns greeting bubbles in home-idle and tracks hop vertical velocity', () => {
-    const state = createInitialGhostState(200, 320);
-    state.idleBubbleCooldown = 0.02;
-    state.rightBounceProgress = 0.1;
+  it('spawns greeting bubbles in home-idle and tracks voice hop vertical velocity', () => {
+    const state = createInitialGhostState(240, 260);
     const effects = createNoopEffects();
+    state.idleBubbleCooldown = 0.005;
 
     const stepResult = stepGhostBehavior({
       state,
       nowMs: 1000,
-      dt: 0.05,
-      elapsed: 0.9,
-      vw: 900,
-      vh: 700,
-      decoyEnabled: true,
-      wanderEnabled: true,
+      dt: 0.016,
+      elapsed: 0.8,
+      vw: 1000,
+      vh: 800,
+      decoyEnabled: false,
+      wanderEnabled: false,
       idleTimeoutMs: 1500,
       overlayOpen: false,
+      voiceEnergy: 0.85,
       effects,
     });
 
@@ -161,53 +158,55 @@ describe('stepGhostBehavior state machine', () => {
     expect(Math.abs(stepResult.hopVelY)).toBeGreaterThan(0);
   });
 
-  it('constrains roaming and decoy chase inside stripBounds and reacts to voiceEnergy', () => {
-    const state = createInitialGhostState(300, 140);
-    state.pointerX = 880;
-    state.pointerY = 660;
-    state.pointerActive = true;
-    state.lastPointerMoveTimeMs = 1000;
-    state.mode = 'decoy-chase';
-
-    const stripBounds = {
-      left: 180,
-      right: 420,
-      centerY: 140,
-      minY: 134,
-      maxY: 146,
-    };
+  it('constrains motion inside stripBounds, computes SDF arm springs, and transitions vanish warp cleanly', () => {
+    const state = createInitialGhostState(300, 120);
     const effects = createNoopEffects();
+    const stripBounds = {
+      left: 220,
+      right: 380,
+      centerX: 300,
+      centerY: 120,
+      minY: 70,
+      maxY: 170,
+    };
+
+    state.pointerActive = true;
+    state.pointerX = 900;
+    state.pointerY = 700;
+    state.lastPointerMoveTimeMs = 1000;
 
     let latestResult = stepGhostBehavior({
       state,
-      nowMs: 1100,
-      dt: 0.02,
+      nowMs: 1050,
+      dt: 0.016,
       elapsed: 0.5,
-      vw: 900,
-      vh: 700,
+      vw: 1000,
+      vh: 800,
       decoyEnabled: true,
       wanderEnabled: true,
       idleTimeoutMs: 1500,
       overlayOpen: false,
       stripBounds,
-      voiceEnergy: 0.85,
+      voiceEnergy: 0.8,
+      studioConfig: { ...DEFAULT_MASCOT_CONFIG, pose: 'cheer' },
       effects,
     });
 
-    for (let i = 1; i <= 25; i++) {
+    for (let i = 0; i < 30; i++) {
       latestResult = stepGhostBehavior({
         state,
-        nowMs: 1100 + i * 20,
-        dt: 0.02,
-        elapsed: 0.5 + i * 0.02,
-        vw: 900,
-        vh: 700,
+        nowMs: 1100 + i * 16,
+        dt: 0.016,
+        elapsed: 0.6 + i * 0.016,
+        vw: 1000,
+        vh: 800,
         decoyEnabled: true,
         wanderEnabled: true,
         idleTimeoutMs: 1500,
         overlayOpen: false,
         stripBounds,
-        voiceEnergy: 0.85,
+        voiceEnergy: 0.8,
+        studioConfig: { ...DEFAULT_MASCOT_CONFIG, pose: 'cheer' },
         effects,
       });
     }
@@ -216,37 +215,27 @@ describe('stepGhostBehavior state machine', () => {
     expect(state.posX).toBeLessThanOrEqual(stripBounds.right);
     expect(state.posY).toBeGreaterThanOrEqual(stripBounds.minY);
     expect(state.posY).toBeLessThanOrEqual(stripBounds.maxY);
-    expect(latestResult.eyeWideFactor).toBeGreaterThan(1.1);
+    expect(latestResult.armReachL).toBeGreaterThan(0.2);
+    expect(latestResult.armReachR).toBeGreaterThan(0.2);
 
-    // Bidirectional jelly bounce shifts lean left when gaze points left
-    state.pointerX = 40;
-    state.rightBounceProgress = 0.96;
-    latestResult = stepGhostBehavior({
-      state,
-      nowMs: 1700,
-      dt: 0.02,
-      elapsed: 1.5,
-      vw: 900,
-      vh: 700,
-      decoyEnabled: true,
-      wanderEnabled: true,
-      idleTimeoutMs: 1500,
-      overlayOpen: false,
-      stripBounds,
-      voiceEnergy: 0.5,
-      effects,
-    });
-    expect(state.bounceDirection).toBe(-1);
-    expect(Math.abs(latestResult.rightStretch)).toBeGreaterThan(0);
+    triggerVanishWarp(state, 1000, 800, effects, stripBounds);
+    expect(state.vanishPhase).toBe('out');
+    expect(effects.onPlayPhase).toHaveBeenCalledWith(false);
   });
 
-  it('uses SecondOrderDynamics overshoot, waitingSleep mood, zero angry emotions, and A/I/U/E/O formants', () => {
-    expect(INTERVIEW_EMOTION_POOL as readonly string[]).not.toContain('angry');
+  it('excludes legacy sad/surprised emotions, honors waitingSleep, and resolves anime mouth visemes + formants', () => {
+    expect(INTERVIEW_EMOTION_POOL as readonly string[]).not.toContain('sad');
+    expect(INTERVIEW_EMOTION_POOL as readonly string[]).not.toContain('surprised');
+    expect(EXTREME_INTERVIEW_EMOTION_POOL as readonly string[]).toContain('angry');
+    expect(EXTREME_INTERVIEW_EMOTION_POOL as readonly string[]).toContain('dark');
+    expect(EXTREME_INTERVIEW_EMOTION_POOL as readonly string[]).not.toContain('sad');
+    expect(EXTREME_INTERVIEW_EMOTION_POOL as readonly string[]).not.toContain('surprised');
 
-    const spring = new SecondOrderDynamics(2.0, 0.62, 0.0, 0);
+    const spring = new SecondOrderDynamics(2.0, 0.5, 0, 0);
     let maxVal = 0;
-    for (let i = 0; i < 60; i++) {
-      maxVal = Math.max(maxVal, spring.update(0.016, 100));
+    for (let i = 0; i < 120; i++) {
+      const val = spring.update(0.016, 100);
+      if (val > maxVal) maxVal = val;
     }
     expect(maxVal).toBeGreaterThan(100);
     expect(spring.y).toBeGreaterThan(95);
@@ -269,15 +258,36 @@ describe('stepGhostBehavior state machine', () => {
     });
     expect(sleepingStep.effectiveEmotion).toBe('sleepy');
 
-    expect(charToVisemeKey('A')).toBe('A');
-    expect(charToVisemeKey('i')).toBe('I');
-    expect(charToVisemeKey('u')).toBe('U');
-    expect(charToVisemeKey('e')).toBe('E');
-    expect(charToVisemeKey('o')).toBe('O');
-    expect(charToVisemeKey('b')).toBe('REST');
+    const armSpec = buildClothArmSpec({
+      side: 1,
+      reachRaw: 0.96,
+      liftVal: 0.78,
+      hipRaw: 0,
+      armSpineX: 64,
+      armAnchorY: 60.5,
+      headCenterY: 40,
+      headR: 18,
+      gazeYaw: 0,
+      clothMidX: 0,
+      clothPhase: 0,
+    });
+    expect(armSpec).not.toBeNull();
+    expect(resolveHandPoseTargets({
+      pose: 'right-up-left-hip',
+      emotion: 'happy',
+      roamMode: 'home-idle',
+      isSpoofClose: false,
+      elapsed: 0,
+    }).hipL).toBe(1);
+
+    expect(charToMouthViseme('A')).toBe('A');
+    expect(charToMouthViseme('i')).toBe('I');
+    expect(charToMouthViseme('u')).toBe('U');
+    expect(charToMouthViseme('e')).toBe('E');
+    expect(charToMouthViseme('o')).toBe('O');
+    expect(charToMouthViseme('b')).toBe('CLOSED');
 
     const fft = new Uint8Array(128).fill(0);
-    // Boost high vocal band around ~2.2kHz -> bin ~13 at 44.1kHz/256
     fft[11] = 220;
     fft[12] = 240;
     fft[13] = 220;

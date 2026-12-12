@@ -1,3 +1,9 @@
+import {
+  acquireWebglContext,
+  createQuadWebglProgram,
+  disposeQuadWebglProgram,
+  isWebglContextLost,
+} from '@/shared/lib/utils';
 import type { FluidFrameUniforms } from './fluid-wave-physics';
 import {
   FLUID_SOFT_SMOKE_CONFIG,
@@ -25,33 +31,6 @@ const CONTEXT_OPTIONS: WebGLContextAttributes = {
   preserveDrawingBuffer: false,
 };
 
-function acquireWebglContext(canvas: HTMLCanvasElement): WebGLRenderingContext | null {
-  try {
-    const primary = canvas.getContext('webgl', CONTEXT_OPTIONS);
-    if (primary) return primary;
-    const legacy = canvas.getContext('experimental-webgl', CONTEXT_OPTIONS);
-    return legacy ? (legacy as WebGLRenderingContext) : null;
-  } catch {
-    return null;
-  }
-}
-
-function compileShader(
-  gl: WebGLRenderingContext,
-  type: number,
-  source: string,
-): WebGLShader | null {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
 /**
  * Encapsulates WebGL 1.0/ES 1.00 shader program, fullscreen quad buffer,
  * and 64x1 RGBA linear spectrum texture for volumetric soft-smoke rendering.
@@ -73,51 +52,33 @@ export class FluidWebglRenderer {
     this.canvas = canvas;
   }
 
+  private clearHandles(): void {
+    this.program = null;
+    this.vertexShader = null;
+    this.fragmentShader = null;
+    this.positionBuffer = null;
+    this.waveTexture = null;
+    this.uniforms = null;
+  }
+
+  isContextLost(): boolean {
+    return isWebglContextLost(this.gl);
+  }
+
   init(): boolean {
     if (this.disposed) return false;
-    const gl = acquireWebglContext(this.canvas);
+    this.clearHandles();
+
+    const gl = acquireWebglContext(this.canvas, ['webgl', 'experimental-webgl'], CONTEXT_OPTIONS);
     if (!gl) return false;
 
-    const vertexShader = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_SOURCE);
-    const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, SOFT_SMOKE_FRAGMENT_SHADER_SOURCE);
-    if (!vertexShader || !fragmentShader) {
-      if (vertexShader) gl.deleteShader(vertexShader);
-      if (fragmentShader) gl.deleteShader(fragmentShader);
-      return false;
-    }
-
-    const program = gl.createProgram();
-    if (!program) {
-      gl.deleteShader(vertexShader);
-      gl.deleteShader(fragmentShader);
-      return false;
-    }
-
-    gl.attachShader(program, vertexShader);
-    gl.attachShader(program, fragmentShader);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program);
-      gl.deleteShader(vertexShader);
-      gl.deleteShader(fragmentShader);
-      return false;
-    }
-
-    gl.useProgram(program);
-
-    const positionBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW,
-    );
-
-    const positionLoc = gl.getAttribLocation(program, 'a_position');
-    if (positionLoc >= 0) {
-      gl.enableVertexAttribArray(positionLoc);
-      gl.vertexAttribPointer(positionLoc, 2, gl.FLOAT, false, 0, 0);
-    }
+    const quad = createQuadWebglProgram(gl, {
+      vertexSource: VERTEX_SHADER_SOURCE,
+      fragmentSource: SOFT_SMOKE_FRAGMENT_SHADER_SOURCE,
+      positionAttribute: 'a_position',
+      deleteShadersAfterLink: false,
+    });
+    if (!quad) return false;
 
     const waveTexture = gl.createTexture();
     const initialTex = new Uint8Array(FLUID_SOFT_SMOKE_CONFIG.TEX_WIDTH * 4);
@@ -141,13 +102,13 @@ export class FluidWebglRenderer {
     );
 
     const uniforms: WebglUniformLocations = {
-      resolution: gl.getUniformLocation(program, 'u_resolution'),
-      flowOffset: gl.getUniformLocation(program, 'u_flowOffset'),
-      wispOffset: gl.getUniformLocation(program, 'u_wispOffset'),
-      energy: gl.getUniformLocation(program, 'u_energy'),
-      smokeIntensity: gl.getUniformLocation(program, 'u_smokeIntensity'),
-      curveMode: gl.getUniformLocation(program, 'u_curveMode'),
-      waveTex: gl.getUniformLocation(program, 'u_waveTex'),
+      resolution: gl.getUniformLocation(quad.program, 'u_resolution'),
+      flowOffset: gl.getUniformLocation(quad.program, 'u_flowOffset'),
+      wispOffset: gl.getUniformLocation(quad.program, 'u_wispOffset'),
+      energy: gl.getUniformLocation(quad.program, 'u_energy'),
+      smokeIntensity: gl.getUniformLocation(quad.program, 'u_smokeIntensity'),
+      curveMode: gl.getUniformLocation(quad.program, 'u_curveMode'),
+      waveTex: gl.getUniformLocation(quad.program, 'u_waveTex'),
     };
     gl.uniform1i(uniforms.waveTex, 0);
 
@@ -156,17 +117,17 @@ export class FluidWebglRenderer {
     gl.clearColor(0, 0, 0, 0);
 
     this.gl = gl;
-    this.program = program;
-    this.vertexShader = vertexShader;
-    this.fragmentShader = fragmentShader;
-    this.positionBuffer = positionBuffer;
+    this.program = quad.program;
+    this.vertexShader = quad.vertexShader;
+    this.fragmentShader = quad.fragmentShader;
+    this.positionBuffer = quad.buffer;
     this.waveTexture = waveTexture;
     this.uniforms = uniforms;
     return true;
   }
 
   resize(logicalWidth: number, logicalHeight: number, devicePixelRatio = 1): void {
-    if (!this.gl || this.disposed) return;
+    if (!this.gl || this.disposed || isWebglContextLost(this.gl)) return;
     if (logicalWidth <= 0 || logicalHeight <= 0) return;
 
     const dpr = Math.min(Math.max(1, devicePixelRatio), FLUID_SOFT_SMOKE_CONFIG.MAX_DPR);
@@ -185,7 +146,7 @@ export class FluidWebglRenderer {
   render(frameUniforms: FluidFrameUniforms): void {
     const gl = this.gl;
     const uniforms = this.uniforms;
-    if (!gl || !uniforms || this.disposed) return;
+    if (!gl || !uniforms || this.disposed || isWebglContextLost(gl)) return;
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.waveTexture);
@@ -217,16 +178,21 @@ export class FluidWebglRenderer {
     const gl = this.gl;
     if (!gl) return;
     if (this.waveTexture) gl.deleteTexture(this.waveTexture);
-    if (this.positionBuffer) gl.deleteBuffer(this.positionBuffer);
-    if (this.program) gl.deleteProgram(this.program);
-    if (this.vertexShader) gl.deleteShader(this.vertexShader);
-    if (this.fragmentShader) gl.deleteShader(this.fragmentShader);
-    this.waveTexture = null;
-    this.positionBuffer = null;
-    this.program = null;
-    this.vertexShader = null;
-    this.fragmentShader = null;
-    this.uniforms = null;
+    if (this.program && this.positionBuffer) {
+      disposeQuadWebglProgram({
+        gl,
+        program: this.program,
+        buffer: this.positionBuffer,
+        vertexShader: this.vertexShader,
+        fragmentShader: this.fragmentShader,
+      });
+    } else {
+      if (this.positionBuffer) gl.deleteBuffer(this.positionBuffer);
+      if (this.program) gl.deleteProgram(this.program);
+      if (this.vertexShader) gl.deleteShader(this.vertexShader);
+      if (this.fragmentShader) gl.deleteShader(this.fragmentShader);
+    }
+    this.clearHandles();
     this.gl = null;
   }
 }

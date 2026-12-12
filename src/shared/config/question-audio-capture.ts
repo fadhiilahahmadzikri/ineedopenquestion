@@ -1,6 +1,8 @@
-export type QuestionAudioExportFormat = 'mp3' | 'wav' | 'webm' | 'm4a' | 'ogg';
+export type QuestionAudioExportFormat = 'mp3' | 'wav' | 'webm' | 'm4a' | 'ogg' | 'flac';
 
 export type QuestionAudioVadEngineId = 'auto' | 'silero-vad-v5' | 'spectral-goertzel';
+
+export type QuestionAudioVadMode = 'span' | 'multi';
 
 export type QuestionAudioCaptureSourceMode = 'tab' | 'mic';
 
@@ -83,6 +85,12 @@ export const QUESTION_AUDIO_EXPORT_FORMATS: Record<
     mimeType: 'audio/ogg',
     bitrate: '96k',
   },
+  flac: {
+    id: 'flac',
+    label: 'FLAC',
+    extension: 'flac',
+    mimeType: 'audio/flac',
+  },
 } as const;
 
 export const QUESTION_AUDIO_EXPORT_FORMAT_LIST: readonly QuestionAudioExportFormatSpec[] = [
@@ -91,4 +99,25 @@ export const QUESTION_AUDIO_EXPORT_FORMAT_LIST: readonly QuestionAudioExportForm
   QUESTION_AUDIO_EXPORT_FORMATS.webm,
   QUESTION_AUDIO_EXPORT_FORMATS.m4a,
   QUESTION_AUDIO_EXPORT_FORMATS.ogg,
+  QUESTION_AUDIO_EXPORT_FORMATS.flac,
 ];
+
+export const SOUND_STUDIO_LIMITS = {
+  MIN_CLIP_SEC: 0.12,
+  MERGE_GAP_THRESHOLD_SEC: 0.04,
+  MIN_VISIBLE_WINDOW_SEC: 0.4,
+  MAX_ZOOM_FACTOR: 32,
+  ZOOM_STEP_MULTIPLIER: 1.35,
+  ARROW_SEEK_STEP_SEC: 0.25,
+  ARROW_SEEK_COARSE_SEC: 1.5,
+  HEADROOM_CEILING_LINEAR: 0.95,
+  DEFAULT_GAIN_SCALE: 1,
+  MIN_GAIN_SCALE: 0.25,
+  MAX_GAIN_SCALE: 1.5,
+  DEFAULT_MP3_BITRATE_KBPS: 128,
+  DEFAULT_CHANNEL_COUNT: 1 as 1 | 2,
+  MP3_BITRATES: [96, 128, 160, 192, 256, 320] as const,
+  CANVAS_WAVEFORM_BUCKETS: 160,
+  MAX_HISTORY_ITEMS: 25,
+  HISTORY_DB_KEY: 'oq_sound_studio_history_v1',
+} as const;

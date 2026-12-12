@@ -221,6 +221,9 @@ export async function preprocessQuestionAudioClient(input: {
   format: QuestionAudioExportFormat;
   disposition?: 'attachment' | 'inline';
   normalizeLoudness?: boolean;
+  bitrateKbps?: number;
+  channelCount?: 1 | 2;
+  gainLinear?: number;
   trimStartMs?: number;
   trimEndMs?: number;
   signal?: AbortSignal;
@@ -232,6 +235,9 @@ export async function preprocessQuestionAudioClient(input: {
   formData.append('disposition', input.disposition ?? 'inline');
   formData.append('normalizeLoudness', String(input.normalizeLoudness ?? true));
   if (input.interviewId) formData.append('interviewId', input.interviewId);
+  if (input.bitrateKbps !== undefined) formData.append('bitrateKbps', String(input.bitrateKbps));
+  if (input.channelCount !== undefined) formData.append('channelCount', String(input.channelCount));
+  if (input.gainLinear !== undefined) formData.append('gainLinear', String(input.gainLinear));
   if (input.trimStartMs !== undefined) {
     formData.append('trimStartMs', String(Math.round(input.trimStartMs)));
   }

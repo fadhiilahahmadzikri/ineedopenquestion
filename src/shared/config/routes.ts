@@ -55,6 +55,8 @@ export const API_ROUTES = {
   ADMIN_SESSION_SELFIE: (sessionId: string, download?: boolean) =>
     `/api/admin/sessions/${encodeURIComponent(sessionId)}/selfie${download ? '?download=1' : ''}`,
   ADMIN_STORAGE_CONFIG: '/api/admin/storage/config',
+  ADMIN_SETTINGS_MASCOT: '/api/admin/settings/mascot',
+  ADMIN_SETTINGS_DITHER: '/api/admin/settings/dither',
   ADMIN_STORAGE_OBJECTS: (provider: string) =>
     `/api/admin/storage/objects?provider=${encodeURIComponent(provider)}`,
   ADMIN_STORAGE_OBJECT_CONTENT: (

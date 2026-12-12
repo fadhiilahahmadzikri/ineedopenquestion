@@ -39,6 +39,8 @@ export {
 } from './model/strategies';
 
 export { AdminSettingsConsole } from './ui/AdminSettingsConsole';
+export { DashboardDitherConfigProvider } from './ui/DashboardDitherConfigProvider';
 export { DashboardDitherLayer } from './ui/DashboardDitherLayer';
+export { DitherSettingsRow } from './ui/DitherSettingsRow';
 export { DitherStudioDialog } from './ui/DitherStudioDialog';
 export { DitherStudioWorkspace } from './ui/DitherStudioWorkspace';

@@ -1,3 +1,8 @@
+import {
+  acquireWebglContext,
+  createQuadWebglProgram,
+  disposeQuadWebglProgram,
+} from '@/shared/lib/utils';
 import { ORB_FRAGMENT_SHADER_SRC, ORB_VERTEX_SHADER_SRC } from './orb-shader';
 
 export interface OrbWebglResources {
@@ -12,94 +17,35 @@ export interface OrbWebglResources {
   };
 }
 
-function compileShader(
-  gl: WebGLRenderingContext,
-  type: number,
-  source: string,
-): WebGLShader | null {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
 export function initOrbWebgl(canvas: HTMLCanvasElement): OrbWebglResources | null {
-  let gl: WebGLRenderingContext | null = null;
-  try {
-    const attrs: WebGLContextAttributes = {
-      antialias: true,
-      alpha: true,
-      premultipliedAlpha: true,
-      depth: false,
-      stencil: false,
-      preserveDrawingBuffer: false,
-    };
-    gl = (canvas.getContext('webgl', attrs) ||
-      canvas.getContext('experimental-webgl', attrs)) as WebGLRenderingContext | null;
-  } catch {
-    gl = null;
-  }
-
+  const attrs: WebGLContextAttributes = {
+    antialias: true,
+    alpha: true,
+    premultipliedAlpha: true,
+    depth: false,
+    stencil: false,
+    preserveDrawingBuffer: false,
+  };
+  const gl = acquireWebglContext(canvas, ['webgl', 'experimental-webgl'], attrs);
   if (!gl) return null;
 
-  const vs = compileShader(gl, gl.VERTEX_SHADER, ORB_VERTEX_SHADER_SRC);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, ORB_FRAGMENT_SHADER_SRC);
-  if (!vs || !fs) {
-    if (vs) gl.deleteShader(vs);
-    if (fs) gl.deleteShader(fs);
-    return null;
-  }
-
-  const program = gl.createProgram();
-  if (!program) {
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    return null;
-  }
-
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    gl.deleteProgram(program);
-    return null;
-  }
-
-  const posBuffer = gl.createBuffer();
-  if (!posBuffer) {
-    gl.deleteProgram(program);
-    return null;
-  }
-
-  gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-    gl.STATIC_DRAW,
-  );
-
-  const posLoc = gl.getAttribLocation(program, 'a_pos');
-  gl.useProgram(program);
-  gl.enableVertexAttribArray(posLoc);
-  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+  const quad = createQuadWebglProgram(gl, {
+    vertexSource: ORB_VERTEX_SHADER_SRC,
+    fragmentSource: ORB_FRAGMENT_SHADER_SRC,
+    positionAttribute: 'a_pos',
+    deleteShadersAfterLink: true,
+  });
+  if (!quad) return null;
 
   return {
     gl,
-    program,
-    posBuffer,
+    program: quad.program,
+    posBuffer: quad.buffer,
     uniforms: {
-      time: gl.getUniformLocation(program, 'u_time'),
-      resolution: gl.getUniformLocation(program, 'u_resolution'),
-      tilt: gl.getUniformLocation(program, 'u_tilt'),
-      mode: gl.getUniformLocation(program, 'u_mode'),
+      time: gl.getUniformLocation(quad.program, 'u_time'),
+      resolution: gl.getUniformLocation(quad.program, 'u_resolution'),
+      tilt: gl.getUniformLocation(quad.program, 'u_tilt'),
+      mode: gl.getUniformLocation(quad.program, 'u_mode'),
     },
   };
 }
@@ -125,7 +71,11 @@ export function drawOrbWebglFrame(
 }
 
 export function disposeOrbWebgl(res: OrbWebglResources): void {
-  const { gl, posBuffer, program } = res;
-  gl.deleteBuffer(posBuffer);
-  gl.deleteProgram(program);
+  disposeQuadWebglProgram({
+    gl: res.gl,
+    program: res.program,
+    buffer: res.posBuffer,
+    vertexShader: null,
+    fragmentShader: null,
+  });
 }

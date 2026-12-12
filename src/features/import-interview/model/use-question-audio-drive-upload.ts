@@ -21,8 +21,16 @@ export type QuestionDriveUploadPhase =
 interface UseQuestionAudioDriveUploadOptions {
   questionId: string;
   interviewId?: string;
+  currentAudioUrl?: string;
   explicitDestinations?: readonly SelectableWebhookDestination[];
   onUploadedShareUrl: (shareUrl: string) => void;
+}
+
+export interface PendingDriveAudioReplaceDecision {
+  fileName: string;
+  folderName: string;
+  shareUrl: string;
+  previousUrl: string;
 }
 
 interface GoogleDriveOAuthPopupResult {
@@ -50,6 +58,7 @@ function buildGoogleDriveAuthUrl(reconnectDestinationId?: string): string {
 export function useQuestionAudioDriveUpload({
   questionId,
   interviewId,
+  currentAudioUrl = '',
   explicitDestinations,
   onUploadedShareUrl,
 }: UseQuestionAudioDriveUploadOptions) {
@@ -62,13 +71,20 @@ export function useQuestionAudioDriveUpload({
   const [selectedDriveId, setSelectedDriveId] = useState<string>('');
   const [fallbackConsentUrl, setFallbackConsentUrl] = useState<string | null>(null);
   const [pendingFilename, setPendingFilename] = useState<string | null>(null);
+  const [pendingReplaceDecision, setPendingReplaceDecision] =
+    useState<PendingDriveAudioReplaceDecision | null>(null);
   const [uploadedSummary, setUploadedSummary] = useState<{
     fileName: string;
     folderName: string;
     shareUrl: string;
+    keptExistingUrl?: boolean;
   } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const currentUrlRef = useRef(currentAudioUrl);
+  useEffect(() => {
+    currentUrlRef.current = currentAudioUrl;
+  }, [currentAudioUrl]);
   const pendingFileRef = useRef<File | null>(null);
   const setQueuedFile = useCallback((file: File | null) => {
     pendingFileRef.current = file;
@@ -186,13 +202,31 @@ export function useQuestionAudioDriveUpload({
         setQueuedFile(null);
         setPhase('idle');
         setStatusMessage(null);
-        setUploadedSummary({
-          fileName: res.fileName,
-          folderName: res.folderName,
-          shareUrl: res.shareUrl,
-        });
-        onUploadedShareUrl(res.shareUrl);
-        toast.success(`Audio tersimpan ke folder Drive '${res.folderName}' & link terpasang.`);
+        const existingTrimmed = currentUrlRef.current.trim();
+        if (existingTrimmed && existingTrimmed !== res.shareUrl.trim()) {
+          setUploadedSummary({
+            fileName: res.fileName,
+            folderName: res.folderName,
+            shareUrl: res.shareUrl,
+            keptExistingUrl: true,
+          });
+          setPendingReplaceDecision({
+            fileName: res.fileName,
+            folderName: res.folderName,
+            shareUrl: res.shareUrl,
+            previousUrl: existingTrimmed,
+          });
+          toast.success(`Audio tersimpan ke folder Drive '${res.folderName}'.`);
+        } else {
+          setUploadedSummary({
+            fileName: res.fileName,
+            folderName: res.folderName,
+            shareUrl: res.shareUrl,
+            keptExistingUrl: false,
+          });
+          onUploadedShareUrl(res.shareUrl);
+          toast.success(`Audio tersimpan ke folder Drive '${res.folderName}' & link terpasang.`);
+        }
       } catch (err) {
         if (controller.signal.aborted) return;
         if (err instanceof DOMException && err.name === 'AbortError') {
@@ -341,6 +375,22 @@ export function useQuestionAudioDriveUpload({
     setStatusMessage(null);
   }
 
+  function confirmReplaceWithDriveUpload() {
+    if (!pendingReplaceDecision) return;
+    const { shareUrl, folderName } = pendingReplaceDecision;
+    setPendingReplaceDecision(null);
+    setUploadedSummary((prev) => (prev ? { ...prev, keptExistingUrl: false } : prev));
+    onUploadedShareUrl(shareUrl);
+    toast.success(`Tautan audio diganti dengan file baru dari folder '${folderName}'.`);
+  }
+
+  function keepExistingAudioAndLeaveInDrive() {
+    if (!pendingReplaceDecision) return;
+    const { folderName } = pendingReplaceDecision;
+    setPendingReplaceDecision(null);
+    toast.success(`Audio baru dibiarkan di Google Drive '${folderName}'; tautan lama dipertahankan.`);
+  }
+
   return {
     phase,
     statusMessage,
@@ -354,8 +404,11 @@ export function useQuestionAudioDriveUpload({
     reconnectCandidate,
     fallbackConsentUrl,
     pendingFilename,
+    pendingReplaceDecision,
     uploadedSummary,
     uploadFile,
+    confirmReplaceWithDriveUpload,
+    keepExistingAudioAndLeaveInDrive,
     openGoogleDriveConsent,
     triggerUploadFlow,
     cancelUpload,

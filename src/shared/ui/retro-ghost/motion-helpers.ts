@@ -8,8 +8,13 @@ import {
   type BubbleTailSide,
   type RetroBubbleMeta,
 } from './constants';
-import type { GhostKinematicState, StepBehaviorResult } from './ghost-behavior-state';
-import { clamp, lerp } from './palette';
+import {
+  renderMotionAndHeatBlur,
+  type HistorySlot,
+} from './aura-bats-renderer';
+import type { EtherealFxState } from './ethereal-fx-renderer';
+import type { GhostKinematicState, StepBehaviorResult, StripBoundsBox } from './ghost-behavior-state';
+import { clamp, lerp, smoothstep, type RgbColor } from './palette';
 
 export interface RoamTarget {
   x: number;
@@ -17,13 +22,7 @@ export interface RoamTarget {
   z: number;
 }
 
-export interface GhostStripBounds {
-  left: number;
-  right: number;
-  centerY: number;
-  minY: number;
-  maxY: number;
-}
+export type GhostStripBounds = StripBoundsBox;
 
 export interface BlurHistorySlot {
   canvas: HTMLCanvasElement;
@@ -45,25 +44,33 @@ export interface MotionBlurRingBuffer {
 
 export const BLUR_PIXEL_RATIO = 2;
 
-export function createMotionBlurRingBuffer(): MotionBlurRingBuffer {
+export function createOffscreenCanvasPair(): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D | null;
+} {
   const canCreateCanvas = typeof document !== 'undefined';
-  const slots: BlurHistorySlot[] = Array.from({ length: HISTORY_FRAMES }, () => {
-    const c = canCreateCanvas ? document.createElement('canvas') : ({} as HTMLCanvasElement);
-    if (canCreateCanvas) {
-      c.width = GRID_SIZE;
-      c.height = GRID_SIZE;
+  const canvas = canCreateCanvas ? document.createElement('canvas') : ({} as HTMLCanvasElement);
+  if (canCreateCanvas) {
+    canvas.width = GRID_SIZE;
+    canvas.height = GRID_SIZE;
+  }
+  let ctx: CanvasRenderingContext2D | null = null;
+  if (canCreateCanvas && typeof canvas.getContext === 'function') {
+    try {
+      ctx = canvas.getContext('2d', { alpha: true });
+    } catch {
+      ctx = null;
     }
-    let slotCtx: CanvasRenderingContext2D | null = null;
-    if (canCreateCanvas && typeof c.getContext === 'function') {
-      try {
-        slotCtx = c.getContext('2d', { alpha: true });
-      } catch {
-        slotCtx = null;
-      }
-    }
+  }
+  return { canvas, ctx };
+}
+
+export function createMotionBlurRingBuffer(): MotionBlurRingBuffer {
+  const slots: HistorySlot[] = Array.from({ length: HISTORY_FRAMES }, () => {
+    const { canvas, ctx } = createOffscreenCanvasPair();
     return {
-      canvas: c,
-      ctx: slotCtx,
+      canvas,
+      ctx,
       x: 0,
       y: 0,
       rot: 0,
@@ -151,6 +158,7 @@ export function measureStripBounds(
       return {
         left,
         right,
+        centerX: (left + right) * 0.5,
         centerY,
         minY: centerY - 6,
         maxY: centerY + 6,
@@ -161,6 +169,7 @@ export function measureStripBounds(
   return {
     left: Math.max(36, anchorX - fallbackSpan),
     right: anchorX + fallbackSpan,
+    centerX: anchorX,
     centerY: anchorY,
     minY: anchorY - 6,
     maxY: anchorY + 6,
@@ -278,65 +287,17 @@ export function computeBubbleTransform(params: {
 /**
  * Draws silky sub-frame interpolated cartoon motion blur from the snapshot ring buffer.
  */
-function renderInterpolatedMotionBlur(
-  blurCtx: CanvasRenderingContext2D | null,
-  blurCanvas: HTMLCanvasElement | null,
-  ring: MotionBlurRingBuffer,
-  spritePx: number,
-  speed: number,
-  speedZ: number,
-): void {
-  if (!blurCtx || !blurCanvas) return;
-  const totalMotion = speed + speedZ * 420;
-  if (totalMotion <= 175) {
-    if (ring.hadPixels) {
-      blurCtx.clearRect(0, 0, blurCanvas.width, blurCanvas.height);
-      ring.hadPixels = false;
-    }
-    return;
-  }
-
-  blurCtx.clearRect(0, 0, blurCanvas.width, blurCanvas.height);
-  ring.hadPixels = true;
-
-  const invBlur = 1 / BLUR_PIXEL_RATIO;
-  const drawSize = spritePx * invBlur;
-  const intensity = clamp((totalMotion - 175) / 640, 0, 1);
-
-  for (let age = HISTORY_FRAMES - 1; age >= 1; age--) {
-    const idxA = (ring.head - 1 - age + HISTORY_FRAMES * 2) % HISTORY_FRAMES;
-    const idxB = (ring.head - age + HISTORY_FRAMES * 2) % HISTORY_FRAMES;
-    const snapA = ring.slots[idxA];
-    const snapB = ring.slots[idxB];
-    if (!snapA?.valid || !snapB?.valid) continue;
-
-    const subSteps = 2;
-    for (let s = 0; s < subSteps; s++) {
-      const f = s / subSteps;
-      const ix = lerp(snapA.x, snapB.x, f) * invBlur;
-      const iy = lerp(snapA.y, snapB.y, f) * invBlur;
-      const irot = lerp(snapA.rot, snapB.rot, f);
-      const isx = lerp(snapA.sx, snapB.sx, f);
-      const isy = lerp(snapA.sy, snapB.sy, f);
-
-      const falloff = 1 - (age - f * 0.5) / HISTORY_FRAMES;
-      const alpha = clamp(falloff * falloff * 0.34 * intensity, 0, 0.32);
-      if (alpha < 0.015) continue;
-
-      blurCtx.save();
-      blurCtx.globalAlpha = alpha;
-      blurCtx.translate(ix, iy);
-      blurCtx.rotate(irot);
-      blurCtx.scale(isx, isy);
-      blurCtx.drawImage(snapA.canvas, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
-      blurCtx.restore();
-    }
-  }
+export interface GhostFrameTransformResult {
+  renderY: number;
+  tiltDeg: number;
+  scaleX: number;
+  scaleY: number;
 }
 
 export function applyGhostDomTransforms(params: {
   state: GhostKinematicState;
   step: StepBehaviorResult;
+  elapsed: number;
   clampedZ: number;
   depthScale: number;
   vw: number;
@@ -346,19 +307,27 @@ export function applyGhostDomTransforms(params: {
   blurCanvas: HTMLCanvasElement | null;
   blurCtx: CanvasRenderingContext2D | null;
   blurRing: MotionBlurRingBuffer;
+  tintCanvas: HTMLCanvasElement | null;
+  tintCtx: CanvasRenderingContext2D | null;
+  fxState: EtherealFxState;
   bubbleWrapEl: HTMLDivElement | null;
   tipOffsetRef: MutableRefObject<number | null>;
   activeBubbleMeta: RetroBubbleMeta | null;
   elevatedOverlay?: boolean;
   spritePx: number;
   bobOffset: number;
+  tiltMult: number;
+  motionBlurMult: number;
+  auraHeat: number;
+  angryAuraRgb: RgbColor;
   isContained?: boolean;
   bubbleWidth?: number;
   bubbleHeight?: number;
-}): void {
+}): GhostFrameTransformResult {
   const {
     state,
     step,
+    elapsed,
     clampedZ,
     depthScale,
     vw,
@@ -368,12 +337,19 @@ export function applyGhostDomTransforms(params: {
     blurCanvas,
     blurCtx,
     blurRing,
+    tintCanvas,
+    tintCtx,
+    fxState,
     bubbleWrapEl,
     tipOffsetRef,
     activeBubbleMeta,
     elevatedOverlay = false,
     spritePx,
     bobOffset,
+    tiltMult,
+    motionBlurMult,
+    auraHeat,
+    angryAuraRgb,
     isContained = false,
     bubbleWidth,
     bubbleHeight,
@@ -381,37 +357,87 @@ export function applyGhostDomTransforms(params: {
 
   const speed = Math.hypot(state.smoothVelX, state.smoothVelY);
   const speedZ = Math.abs(state.smoothVelZ);
-  const totalMotion = speed + speedZ * 420;
-  const dashStretch = clamp(speed / 2400, 0, 0.14);
-  const tiltDeg = clamp(state.smoothVelX * 0.02 + step.spineBend * 3.5 + step.rightTiltDeg, -16, 16);
+  const vanishAmt = step.vanishAmount;
+  const totalMotion =
+    speed +
+    speedZ * 420 +
+    (vanishAmt > 0.02 && vanishAmt < 0.96 ? 520 * Math.sin(vanishAmt * Math.PI) : 0);
+
+  const vanishStretch = vanishAmt * 0.16;
+  const dashStretch = clamp(speed / 2400, 0, 0.14) + vanishStretch;
+  const angryLiftStretch = step.angryBlend * 0.055;
+  const tiltDeg =
+    vanishAmt > 0.65
+      ? clamp(state.smoothVelX * 0.012 * tiltMult + step.rightTiltDeg, -14, 14)
+      : clamp((state.smoothVelX * 0.02 + step.spineBend * 3.5) * tiltMult + step.rightTiltDeg, -22, 22);
   const jellySquash = clamp(step.jellySquash + step.rightStretch * 0.35, -0.18, 0.18);
-  const scaleX = depthScale * (1 - jellySquash * 0.55 + dashStretch * 0.65);
-  const scaleY = depthScale * (1 + jellySquash * 0.72 - dashStretch * 0.35);
+  const scaleX = depthScale * (1 - jellySquash * 0.55 + dashStretch * 0.65 - angryLiftStretch * 0.45);
+  const scaleY = depthScale * (1 + jellySquash * 0.72 - dashStretch * 0.35 + angryLiftStretch);
   const renderY = state.posY + step.rightHopPx * depthScale;
 
+  const vanishBlurPx = Math.pow(vanishAmt, 0.85) * 5.2;
+  const wrapperOpacity = smoothstep(0.97, 0.04, vanishAmt);
+  const filterParts: string[] = [];
+  if (vanishBlurPx > 0.06) {
+    filterParts.push(`blur(${vanishBlurPx.toFixed(2)}px)`);
+  }
+  if (step.angryBlend > 0.03 && wrapperOpacity > 0.05 && auraHeat > 0.05) {
+    const glowAmt = step.angryBlend * wrapperOpacity * Math.min(1.4, auraHeat);
+    filterParts.push(
+      `drop-shadow(0 0 ${(11 * glowAmt).toFixed(1)}px rgba(${angryAuraRgb[0]}, ${angryAuraRgb[1]}, ${angryAuraRgb[2]}, ${(0.62 * glowAmt).toFixed(2)}))`,
+    );
+  }
+
+  wrapper.style.opacity = wrapperOpacity.toFixed(3);
+  wrapper.style.filter = filterParts.length > 0 ? filterParts.join(' ') : 'none';
   wrapper.style.transformOrigin = '50% 62%';
   wrapper.style.transform = `translate3d(${state.posX.toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
   wrapper.style.zIndex = elevatedOverlay ? '55' : clampedZ > 0.35 ? '25' : '20';
 
-  if (totalMotion > 45 || blurRing.hadPixels) {
-    const slot = blurRing.slots[blurRing.head];
-    if (slot) {
-      if (slot.ctx) {
-        slot.ctx.clearRect(0, 0, GRID_SIZE, GRID_SIZE);
+  const slot = blurRing.slots[blurRing.head];
+  if (slot) {
+    if (slot.ctx) {
+      slot.ctx.clearRect(0, 0, GRID_SIZE, GRID_SIZE);
+      if (vanishAmt < 0.96) {
         slot.ctx.drawImage(canvas, 0, 0);
       }
-      slot.x = state.posX;
-      slot.y = renderY;
-      slot.rot = (tiltDeg * Math.PI) / 180;
-      slot.sx = scaleX;
-      slot.sy = scaleY;
-      slot.speed = totalMotion;
-      slot.valid = true;
-      blurRing.head = (blurRing.head + 1) % HISTORY_FRAMES;
     }
+    slot.x = state.posX;
+    slot.y = renderY;
+    slot.rot = (tiltDeg * Math.PI) / 180;
+    slot.sx = scaleX;
+    slot.sy = scaleY;
+    slot.speed = speed + speedZ * 420 + (vanishAmt > 0.06 ? 480 : 0);
+    slot.valid = vanishAmt < 0.96;
+    blurRing.head = (blurRing.head + 1) % HISTORY_FRAMES;
   }
 
-  renderInterpolatedMotionBlur(blurCtx, blurCanvas, blurRing, spritePx, speed, speedZ);
+  if (blurCtx && blurCanvas) {
+    renderMotionAndHeatBlur({
+      blurCtx,
+      blurCanvas,
+      spriteCanvas: canvas,
+      tintCanvas,
+      tintCtx,
+      fxState,
+      historyBuffers: blurRing.slots,
+      historyHead: blurRing.head,
+      baseSizePx: spritePx,
+      totalMotion,
+      motionBlurMult,
+      angryBlend: step.angryBlend,
+      vanishAmount: vanishAmt,
+      auraHeat,
+      angryAuraRgb,
+      elapsed,
+      posX: state.posX,
+      posY: renderY,
+      tiltDeg,
+      scaleX,
+      scaleY,
+      depthScale,
+    });
+  }
 
   if (bubbleWrapEl) {
     bubbleWrapEl.style.zIndex = elevatedOverlay ? '60' : '30';
@@ -442,4 +468,6 @@ export function applyGhostDomTransforms(params: {
       bubbleWrapEl.style.opacity = '0';
     }
   }
+
+  return { renderY, tiltDeg, scaleX, scaleY };
 }

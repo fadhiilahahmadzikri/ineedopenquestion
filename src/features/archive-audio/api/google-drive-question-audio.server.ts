@@ -1,6 +1,6 @@
 import 'server-only';
 import { getInterviewByIdForAdmin } from '@/entities/interview/server';
-import { ALLOWED_AUDIO_BASE_MIMES, QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { canonicalizeAudioMime, detectAudioMimeFromBytes, extensionForMime } from '@/shared/lib/voice';
@@ -72,7 +72,7 @@ export async function prepareQuestionAudioGoogleDriveUploadUseCase(
     return err(
       appError(
         ERROR_CODES.BAD_MIME,
-        'Format file biner bukan audio yang didukung (MP3, WAV, M4A, OGG, atau WebM).',
+        'Format file biner bukan audio yang didukung (MP3, WAV, M4A, OGG, WebM, atau FLAC).',
         415,
       ),
     );
@@ -82,12 +82,12 @@ export async function prepareQuestionAudioGoogleDriveUploadUseCase(
     ? canonicalizeAudioMime(input.declaredMimeType)
     : detectedMime;
   if (
-    !ALLOWED_AUDIO_BASE_MIMES.includes(
-      detectedMime as (typeof ALLOWED_AUDIO_BASE_MIMES)[number],
+    !QUESTION_AUDIO_CONFIG.GDRIVE_ALLOWED_MIMES.includes(
+      detectedMime as (typeof QUESTION_AUDIO_CONFIG.GDRIVE_ALLOWED_MIMES)[number],
     ) ||
     (input.declaredMimeType.trim() &&
-      !ALLOWED_AUDIO_BASE_MIMES.includes(
-        declaredCanonical as (typeof ALLOWED_AUDIO_BASE_MIMES)[number],
+      !QUESTION_AUDIO_CONFIG.GDRIVE_ALLOWED_MIMES.includes(
+        declaredCanonical as (typeof QUESTION_AUDIO_CONFIG.GDRIVE_ALLOWED_MIMES)[number],
       ))
   ) {
     return err(

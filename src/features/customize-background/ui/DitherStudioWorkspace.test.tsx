@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DASHBOARD_DITHER_CONFIG } from '@/shared/config';
+import { API_ROUTES, DASHBOARD_DITHER_CONFIG } from '@/shared/config';
 import { TooltipProvider } from '@/shared/ui/tooltip';
-import { resetDashboardDitherConfig } from '../model/background-config-storage';
+import {
+  DEFAULT_DASHBOARD_DITHER_CONFIG,
+  resetDashboardDitherConfig,
+} from '../model/background-config-storage';
 import { AdminSettingsConsole } from './AdminSettingsConsole';
 import { DashboardDitherLayer } from './DashboardDitherLayer';
 
@@ -38,9 +41,28 @@ function installMockCanvas2D(): void {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => mockCtx);
 }
 
+function installMockDitherApiFetch(): ReturnType<typeof vi.fn> {
+  let stored = { ...DEFAULT_DASHBOARD_DITHER_CONFIG };
+  const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'PATCH' && typeof init.body === 'string') {
+      const parsed = JSON.parse(init.body) as { config?: typeof stored };
+      if (parsed.config) {
+        stored = { ...stored, ...parsed.config };
+      }
+    }
+    return new Response(
+      JSON.stringify({ config: stored, updatedAt: '2026-12-12T10:00:00.000Z' }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  vi.stubGlobal('fetch', mockFetch);
+  return mockFetch;
+}
+
 describe('AdminSettingsConsole, DitherStudioWorkspace, and DashboardDitherLayer', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     window.localStorage.clear();
     resetDashboardDitherConfig();
     installMockCanvas2D();
@@ -48,6 +70,7 @@ describe('AdminSettingsConsole, DitherStudioWorkspace, and DashboardDitherLayer'
 
   it('toggles dashboard dither state and saves selected texture + custom OKLCH palette via Bento Studio', async () => {
     const user = userEvent.setup();
+    const fetchMock = installMockDitherApiFetch();
 
     render(
       <TooltipProvider>
@@ -61,6 +84,10 @@ describe('AdminSettingsConsole, DitherStudioWorkspace, and DashboardDitherLayer'
       name: /aktifkan latar belakang dithering dashboard/i,
     });
     await user.click(toggleSwitch);
+    expect(fetchMock).toHaveBeenCalledWith(
+      API_ROUTES.ADMIN_SETTINGS_DITHER,
+      expect.objectContaining({ method: 'PATCH' }),
+    );
     expect(window.localStorage.getItem(DASHBOARD_DITHER_CONFIG.STORAGE_KEY)).toContain(
       '"enabled":false',
     );

@@ -4,6 +4,7 @@ import {
   ActivityIcon,
   CheckIcon,
   LayersIcon,
+  Loader2Icon,
   RotateCcwIcon,
   Undo2Icon,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ interface DitherStudioWorkspaceProps {
   draft: DashboardDitherConfig;
   initialMode: DitherThemeMode;
   isDirty: boolean;
+  isSaving?: boolean;
   onPatch: (partial: Partial<DashboardDitherConfig>) => void;
   onRevert: () => void;
   onResetDefault: () => void;
@@ -42,6 +44,7 @@ export function DitherStudioWorkspace({
   draft,
   initialMode,
   isDirty,
+  isSaving = false,
   onPatch,
   onRevert,
   onResetDefault,
@@ -171,6 +174,7 @@ export function DitherStudioWorkspace({
               type="button"
               size="sm"
               variant="ghost"
+              disabled={isSaving}
               onClick={onResetDefault}
               className="gap-1.5 text-xs"
             >
@@ -182,7 +186,7 @@ export function DitherStudioWorkspace({
               type="button"
               size="sm"
               variant="outline"
-              disabled={!isDirty}
+              disabled={!isDirty || isSaving}
               onClick={onRevert}
               className="gap-1.5 text-xs"
             >
@@ -194,10 +198,15 @@ export function DitherStudioWorkspace({
               type="button"
               size="sm"
               variant="default"
+              disabled={isSaving}
               onClick={onSave}
               className="gap-1.5 text-xs"
             >
-              <CheckIcon className="size-3.5" />
+              {isSaving ? (
+                <Loader2Icon className="size-3.5 animate-spin" />
+              ) : (
+                <CheckIcon className="size-3.5" />
+              )}
               <span>Simpan & Terapkan</span>
             </Button>
           </div>

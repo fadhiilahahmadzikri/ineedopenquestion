@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/shared/ui/button"
+import { ActiveModalPortalProvider } from "@/shared/ui/active-modal-portal"
 import { HotkeysScopeGate } from "@/shared/ui/app-hotkeys-provider"
 import { XIcon } from "lucide-react"
 import { extractSingleFormElement, partitionModalFooter } from "./partition-modal-footer"
@@ -80,6 +81,7 @@ function DialogContent({
   hotkeyExclusive?: boolean;
 }) {
   const { open } = React.useContext(DialogHotkeyStateContext)
+  const portalRef = React.useRef<HTMLDivElement | null>(null)
   const { bodyNodes, footerNodes } = partitionModalFooter(children, DialogFooter)
   const formElement = footerNodes.length === 0 ? extractSingleFormElement(bodyNodes) : null
 
@@ -146,18 +148,20 @@ function DialogContent({
     )
 
   return (
-    <DialogPortal>
-      <DialogOverlay />
-      <DialogPrimitive.Popup
-        data-slot="dialog-content"
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-surface-tray p-1.5 text-sm text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] duration-100 outline-none sm:max-w-sm dark:ring-white/[0.06] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className
-        )}
-        {...props}
-      >
-        {scopedShellChildren}
-      </DialogPrimitive.Popup>
+    <DialogPortal ref={portalRef}>
+      <ActiveModalPortalProvider value={portalRef}>
+        <DialogOverlay />
+        <DialogPrimitive.Popup
+          data-slot="dialog-content"
+          className={cn(
+            "fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-surface-tray p-1.5 text-sm text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] duration-100 outline-none sm:max-w-sm dark:ring-white/[0.06] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            className
+          )}
+          {...props}
+        >
+          {scopedShellChildren}
+        </DialogPrimitive.Popup>
+      </ActiveModalPortalProvider>
     </DialogPortal>
   )
 }

@@ -1,6 +1,7 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { getResolvedDitherConfigServer } from '@/entities/studio-appearance/server';
 import { listWorkspacesBasic } from '@/entities/workspace/server';
 import { requireAdminServer } from '@/features/admin-auth/server';
 import { PAGE_ROUTES } from '@/shared/config';
@@ -19,10 +20,11 @@ export async function AdminLayout({ children }: { children: ReactNode }) {
     redirect(PAGE_ROUTES.ADMIN_WORKSPACE);
   }
 
-  const [cookieStore, headerList, workspaces] = await Promise.all([
+  const [cookieStore, headerList, workspaces, initialDitherConfig] = await Promise.all([
     cookies(),
     headers(),
     auth.value.isMasterAdmin ? listWorkspacesBasic() : Promise.resolve(null),
+    getResolvedDitherConfigServer(),
   ]);
 
   const sidebarCookie = cookieStore.get(SIDEBAR_STATE_COOKIE)?.value;
@@ -38,6 +40,7 @@ export async function AdminLayout({ children }: { children: ReactNode }) {
       isPlatformAdmin={auth.value.isMasterAdmin}
       defaultSidebarOpen={defaultSidebarOpen}
       platform={platform}
+      initialDitherConfig={initialDitherConfig}
     >
       {children}
     </AdminShell>

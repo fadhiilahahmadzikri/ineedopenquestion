@@ -17,6 +17,9 @@ export interface PreprocessAudioInput {
   trimStartMs?: number;
   trimEndMs?: number;
   normalizeLoudness?: boolean;
+  bitrateKbps?: number;
+  channelCount?: 1 | 2;
+  gainLinear?: number;
   signal?: AbortSignal;
 }
 
@@ -43,19 +46,22 @@ function parseDurationMsFromFfmpegStderr(stderr: string): number {
   return h * 3_600_000 + m * 60_000 + s * 1_000 + Number(frac);
 }
 
-function buildCodecArgs(format: QuestionAudioExportFormat): string[] {
+function buildCodecArgs(format: QuestionAudioExportFormat, bitrateKbps?: number): string[] {
   const spec = QUESTION_AUDIO_EXPORT_FORMATS[format];
+  const resolvedBitrate = bitrateKbps ? `${bitrateKbps}k` : spec.bitrate;
   switch (format) {
     case 'mp3':
-      return ['-c:a', 'libmp3lame', '-b:a', spec.bitrate ?? '128k', '-f', 'mp3'];
+      return ['-c:a', 'libmp3lame', '-b:a', resolvedBitrate ?? '128k', '-f', 'mp3'];
     case 'wav':
       return ['-c:a', 'pcm_s16le', '-ar', '44100', '-f', 'wav'];
     case 'webm':
       return ['-c:a', 'libopus', '-b:a', spec.bitrate ?? '96k', '-f', 'webm'];
     case 'm4a':
-      return ['-c:a', 'aac', '-b:a', spec.bitrate ?? '128k', '-movflags', '+faststart', '-f', 'mp4'];
+      return ['-c:a', 'aac', '-b:a', resolvedBitrate ?? '128k', '-movflags', '+faststart', '-f', 'mp4'];
     case 'ogg':
       return ['-c:a', 'libopus', '-b:a', spec.bitrate ?? '96k', '-f', 'ogg'];
+    case 'flac':
+      return ['-c:a', 'flac', '-compression_level', '5', '-f', 'flac'];
   }
 }
 
@@ -123,13 +129,23 @@ export class FfmpegAudioTranscodeService implements AudioTranscodeService {
           args.push('-t', durationSec.toFixed(3));
         }
 
+        const filters: string[] = [];
+        if (input.gainLinear && Math.abs(input.gainLinear - 1) > 0.01) {
+          const safeGain = Math.max(0.25, Math.min(1.5, input.gainLinear));
+          filters.push(`volume=${safeGain.toFixed(2)}`);
+        }
         if (input.normalizeLoudness) {
-          args.push('-af', QUESTION_AUDIO_CAPTURE_CONFIG.NORMALIZE_FILTER);
+          filters.push(QUESTION_AUDIO_CAPTURE_CONFIG.NORMALIZE_FILTER);
         } else {
-          args.push('-af', 'aresample=async=1:first_pts=0');
+          filters.push('aresample=async=1:first_pts=0');
+        }
+        args.push('-af', filters.join(','));
+
+        if (input.channelCount === 1 || input.channelCount === 2) {
+          args.push('-ac', String(input.channelCount));
         }
 
-        args.push(...buildCodecArgs(input.targetFormat), outPath);
+        args.push(...buildCodecArgs(input.targetFormat, input.bitrateKbps), outPath);
 
         const stderr = await runFfmpegBinary(args, {
           signal: input.signal,

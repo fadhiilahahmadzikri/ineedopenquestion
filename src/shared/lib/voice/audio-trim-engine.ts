@@ -1,5 +1,6 @@
-import { QUESTION_AUDIO_CAPTURE_CONFIG } from '@/shared/config';
+import { QUESTION_AUDIO_CAPTURE_CONFIG, SOUND_STUDIO_LIMITS } from '@/shared/config';
 import { extractWaveformPeaks } from './audio-buffer-analyzer';
+import type { AudioKeepRegion } from './audio-region-codec';
 import { getAudioContextConstructor } from './level-meter';
 
 export interface PcmAudioTrack {
@@ -215,4 +216,64 @@ export function createWebAudioBufferFromTrack(
     buffer.copyToChannel(new Float32Array(channel), idx);
   });
   return buffer;
+}
+
+/**
+ * Stitches one or more keep regions into a single anti-click PcmAudioTrack with cosine
+ * de-click edge fades, optional gain scaling, and digital headroom limiting (`<= 0.95`).
+ */
+export function buildMergedRegionTimeline(
+  track: PcmAudioTrack,
+  regions: readonly AudioKeepRegion[],
+  options?: {
+    gainScale?: number;
+    ceilingLinear?: number;
+  },
+): PcmAudioTrack {
+  if (regions.length === 0) return track;
+  if (regions.length === 1 && (!options?.gainScale || options.gainScale === 1)) {
+    return slicePcmAudioSegment(track, regions[0]!.startSec, regions[0]!.endSec);
+  }
+
+  const gainScale = Math.max(
+    SOUND_STUDIO_LIMITS.MIN_GAIN_SCALE,
+    Math.min(SOUND_STUDIO_LIMITS.MAX_GAIN_SCALE, options?.gainScale ?? 1),
+  );
+  const ceiling = options?.ceilingLinear ?? SOUND_STUDIO_LIMITS.HEADROOM_CEILING_LINEAR;
+  const slicedList = regions.map((r) => slicePcmAudioSegment(track, r.startSec, r.endSec));
+  const totalSamples = slicedList.reduce((acc, part) => acc + (part.channels[0]?.length ?? 0), 0);
+  const channelCount = Math.max(1, track.channels.length);
+
+  const stitched: Float32Array[] = Array.from(
+    { length: channelCount },
+    () => new Float32Array(Math.max(1, totalSamples)),
+  );
+
+  let peakMag = 0;
+  let cursor = 0;
+  for (const part of slicedList) {
+    const len = part.channels[0]?.length ?? 0;
+    for (let ch = 0; ch < channelCount; ch++) {
+      const src = part.channels[ch] ?? part.channels[0]!;
+      const dst = stitched[ch]!;
+      for (let i = 0; i < len; i++) {
+        const val = (src[i] ?? 0) * gainScale;
+        dst[cursor + i] = val;
+        const abs = Math.abs(val);
+        if (abs > peakMag) peakMag = abs;
+      }
+    }
+    cursor += len;
+  }
+
+  if (peakMag > ceiling && peakMag > 0) {
+    const limitFactor = ceiling / peakMag;
+    for (const channel of stitched) {
+      for (let i = 0; i < channel.length; i++) {
+        channel[i] = (channel[i] ?? 0) * limitFactor;
+      }
+    }
+  }
+
+  return createPcmAudioTrack(stitched, track.sampleRate);
 }

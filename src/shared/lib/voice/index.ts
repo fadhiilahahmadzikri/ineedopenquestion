@@ -17,6 +17,20 @@ export {
 } from './audio-buffer-analyzer';
 export { AudioElementSpectrum, attachAudioElementAnalyser } from './audio-element-spectrum';
 export {
+  computeTotalKeptDuration,
+  createInitialRegionsState,
+  createRegionsFromVadSegments,
+  mergeOverlappingRegions,
+  moveRegionEdge,
+  removeRegionById,
+  shiftRegionWindow,
+  sortKeepRegions,
+  splitRegionAtCursor,
+  type AudioKeepRegion,
+  type AudioRegionsState,
+} from './audio-region-codec';
+export {
+  buildMergedRegionTimeline,
   createPcmAudioTrack,
   createWebAudioBufferFromTrack,
   excisePcmAudioRange,
@@ -25,6 +39,21 @@ export {
   slicePcmAudioSegment,
   type PcmAudioTrack,
 } from './audio-trim-engine';
+export { WebAudioCueSynth, type StudioCueKind } from './cue-synth';
+export {
+  computeShadedGapIntervals,
+  createFullViewport,
+  estimateAudioOutputBytes,
+  normalizedXToTime,
+  panViewportBySec,
+  panViewportToCenterRatio,
+  sampleTrackWindowEnvelope,
+  timeToNormalizedX,
+  zoomViewportAroundAnchor,
+  type AudioViewportWindow,
+  type AudioWindowPeak,
+  type TimeInterval,
+} from './waveform-zoom-codec';
 export { detectCapabilities, type VoiceCapabilities } from './capabilities';
 export {
   getAudioCaptureEngine,

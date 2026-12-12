@@ -1,11 +1,17 @@
 import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_MASCOT_CONFIG } from '@/shared/config';
+import { StudioMascotConfigProvider } from './mascot-studio-context';
 import { RetroGhostMascot } from './RetroGhostMascot';
 
 describe('RetroGhostMascot', () => {
-  it('renders only the standalone mascot without POC swatch or toggle controls', () => {
-    const { container } = render(<RetroGhostMascot />);
+  it('renders the standalone mascot with layered canvases and zero inline POC controls', () => {
+    const { container } = render(
+      <StudioMascotConfigProvider initialConfig={DEFAULT_MASCOT_CONFIG}>
+        <RetroGhostMascot />
+      </StudioMascotConfigProvider>,
+    );
 
     const sprite = screen.getByRole('img', { name: 'Maskot hantu retro' });
     expect(sprite).toBeInTheDocument();
@@ -13,6 +19,7 @@ describe('RetroGhostMascot', () => {
     expect(container.querySelectorAll('.retro-ghost-box')).toHaveLength(1);
     expect(container.querySelector('[data-slot="retro-ghost-fx"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="retro-ghost-blur"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="retro-ghost-eye-fx"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="retro-ghost-anchor"]')).toBeInTheDocument();
     expect(container.querySelector('[data-ghost-ui="true"]')).toBeNull();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

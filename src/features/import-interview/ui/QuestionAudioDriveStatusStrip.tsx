@@ -41,7 +41,7 @@ export function QuestionAudioDriveStatusStrip({
       <div
         data-slot="question-drive-upload-progress"
         data-shader-corner="right"
-        className="relative mt-2 flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-xl border border-emerald-500/25 bg-[oklch(0.14_0.014_168)] px-3 py-2 text-zinc-100 shadow-xs"
+        className="relative mt-2 flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-xl bg-[oklch(0.14_0.014_168)] px-3 py-2 text-zinc-100 shadow-xs"
         style={{
           backgroundImage:
             'radial-gradient(68% 155% at 100% 50%, rgba(16, 185, 129, 0.24) 0%, rgba(52, 211, 153, 0.08) 46%, transparent 78%)',
@@ -76,7 +76,7 @@ export function QuestionAudioDriveStatusStrip({
       <div
         data-slot="question-drive-consent-prompt"
         role="status"
-        className="relative mt-2 overflow-hidden rounded-xl border border-border/80 bg-surface-tray p-3"
+        className="relative mt-2 overflow-hidden rounded-xl bg-surface-tray p-3 ring-1 ring-border/45"
         style={{
           backgroundImage:
             'radial-gradient(62% 145% at 100% 50%, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0.04) 48%, transparent 78%)',

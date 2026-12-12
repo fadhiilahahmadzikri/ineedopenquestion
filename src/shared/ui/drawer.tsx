@@ -3,6 +3,10 @@
 import * as React from "react"
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 import { cn } from "cn"
+import {
+  ActiveModalPortalProvider,
+  useActiveModalPortalContainer,
+} from "@/shared/ui/active-modal-portal"
 import { HotkeysScopeGate } from "@/shared/ui/app-hotkeys-provider"
 
 type DrawerContextProps = {
@@ -120,6 +124,11 @@ function DrawerContent({
   ...props
 }: DrawerPrimitive.Popup.Props) {
   const { hasSnapPoints, modal, open, showSwipeHandle, stacked, swipeDirection } = useDrawer()
+  const parentPortalContainer = useActiveModalPortalContainer()
+  const ownPortalRef = React.useRef<HTMLDivElement | null>(null)
+  const portalContainer =
+    modal === false && stacked && parentPortalContainer ? parentPortalContainer : undefined
+  const activeProvidedPortal = portalContainer ?? ownPortalRef
   const swipeAxis =
     swipeDirection === "down" || swipeDirection === "up" ? "y" : "x"
 
@@ -133,49 +142,51 @@ function DrawerContent({
   )
 
   return (
-    <DrawerPortal data-slot="drawer-portal">
-      {modal === true && (
-        <DrawerOverlay
-          data-snap-points={hasSnapPoints ? "" : undefined}
-          className={stacked ? "z-[60]" : undefined}
-        />
-      )}
-      <DrawerPrimitive.Viewport
-        data-slot="drawer-viewport"
-        data-modal={modal}
-        className={cn("pointer-events-none fixed inset-0 select-none", stacked ? "z-[60]" : "z-50")}
-      >
-        <DrawerPrimitive.Popup
-          data-slot="drawer-popup"
-          data-swipe-axis={swipeAxis}
-          data-snap-points={hasSnapPoints ? "" : undefined}
-          className={cn(
-            "group/drawer-popup pointer-events-auto fixed flex max-h-[85dvh] min-h-0 flex-col bg-popover text-sm text-popover-foreground transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform outline-none select-none data-swiping:duration-0",
-            stacked ? "z-[60]" : "z-50",
-            "data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:w-3/4 data-[swipe-axis=x]:sm:max-w-sm",
-            // Bottom sheet (slides cleanly up/down via hardware transform)
-            "data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:rounded-t-2xl data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[transform:translate3d(0,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)),0)] data-[swipe-direction=down]:data-starting-style:[transform:translate3d(0,100%,0)] data-[swipe-direction=down]:data-ending-style:[transform:translate3d(0,100%,0)]",
-            // Top sheet
-            "data-[swipe-direction=up]:top-0 data-[swipe-direction=up]:rounded-b-2xl data-[swipe-direction=up]:border-b data-[swipe-direction=up]:[transform:translate3d(0,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)),0)] data-[swipe-direction=up]:data-starting-style:[transform:translate3d(0,-100%,0)] data-[swipe-direction=up]:data-ending-style:[transform:translate3d(0,-100%,0)]",
-            // Left sheet
-            "data-[swipe-direction=left]:left-0 data-[swipe-direction=left]:rounded-r-2xl data-[swipe-direction=left]:border-r data-[swipe-direction=left]:[transform:translate3d(var(--drawer-swipe-movement-x,0px),0,0)] data-[swipe-direction=left]:data-starting-style:[transform:translate3d(-100%,0,0)] data-[swipe-direction=left]:data-ending-style:[transform:translate3d(-100%,0,0)]",
-            // Right sheet
-            "data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:rounded-l-2xl data-[swipe-direction=right]:border-l data-[swipe-direction=right]:[transform:translate3d(var(--drawer-swipe-movement-x,0px),0,0)] data-[swipe-direction=right]:data-starting-style:[transform:translate3d(100%,0,0)] data-[swipe-direction=right]:data-ending-style:[transform:translate3d(100%,0,0)]",
-            "data-starting-style:opacity-0 data-ending-style:opacity-0",
-            className
-          )}
-          {...props}
+    <DrawerPortal ref={ownPortalRef} container={portalContainer} data-slot="drawer-portal">
+      <ActiveModalPortalProvider value={activeProvidedPortal}>
+        {modal === true && (
+          <DrawerOverlay
+            data-snap-points={hasSnapPoints ? "" : undefined}
+            className={stacked ? "z-[60]" : undefined}
+          />
+        )}
+        <DrawerPrimitive.Viewport
+          data-slot="drawer-viewport"
+          data-modal={modal}
+          className={cn("pointer-events-none fixed inset-0 select-none", stacked ? "z-[60]" : "z-50")}
         >
-          {showSwipeHandle && <DrawerSwipeHandle />}
-          {modal === true ? (
-            <HotkeysScopeGate scope="drawer" exclusive enabled={open}>
-              {innerContent}
-            </HotkeysScopeGate>
-          ) : (
-            innerContent
-          )}
-        </DrawerPrimitive.Popup>
-      </DrawerPrimitive.Viewport>
+          <DrawerPrimitive.Popup
+            data-slot="drawer-popup"
+            data-swipe-axis={swipeAxis}
+            data-snap-points={hasSnapPoints ? "" : undefined}
+            className={cn(
+              "group/drawer-popup pointer-events-auto fixed flex max-h-[85dvh] min-h-0 flex-col bg-popover text-sm text-popover-foreground transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform outline-none select-none data-swiping:duration-0",
+              stacked ? "z-[60]" : "z-50",
+              "data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:w-3/4 data-[swipe-axis=x]:sm:max-w-sm",
+              // Bottom sheet (slides cleanly up/down via hardware transform)
+              "data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:rounded-t-2xl data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[transform:translate3d(0,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)),0)] data-[swipe-direction=down]:data-starting-style:[transform:translate3d(0,100%,0)] data-[swipe-direction=down]:data-ending-style:[transform:translate3d(0,100%,0)]",
+              // Top sheet
+              "data-[swipe-direction=up]:top-0 data-[swipe-direction=up]:rounded-b-2xl data-[swipe-direction=up]:border-b data-[swipe-direction=up]:[transform:translate3d(0,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)),0)] data-[swipe-direction=up]:data-starting-style:[transform:translate3d(0,-100%,0)] data-[swipe-direction=up]:data-ending-style:[transform:translate3d(0,-100%,0)]",
+              // Left sheet
+              "data-[swipe-direction=left]:left-0 data-[swipe-direction=left]:rounded-r-2xl data-[swipe-direction=left]:border-r data-[swipe-direction=left]:[transform:translate3d(var(--drawer-swipe-movement-x,0px),0,0)] data-[swipe-direction=left]:data-starting-style:[transform:translate3d(-100%,0,0)] data-[swipe-direction=left]:data-ending-style:[transform:translate3d(-100%,0,0)]",
+              // Right sheet
+              "data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:rounded-l-2xl data-[swipe-direction=right]:border-l data-[swipe-direction=right]:[transform:translate3d(var(--drawer-swipe-movement-x,0px),0,0)] data-[swipe-direction=right]:data-starting-style:[transform:translate3d(100%,0,0)] data-[swipe-direction=right]:data-ending-style:[transform:translate3d(100%,0,0)]",
+              "data-starting-style:opacity-0 data-ending-style:opacity-0",
+              className
+            )}
+            {...props}
+          >
+            {showSwipeHandle && <DrawerSwipeHandle />}
+            {modal === true ? (
+              <HotkeysScopeGate scope="drawer" exclusive enabled={open}>
+                {innerContent}
+              </HotkeysScopeGate>
+            ) : (
+              innerContent
+            )}
+          </DrawerPrimitive.Popup>
+        </DrawerPrimitive.Viewport>
+      </ActiveModalPortalProvider>
     </DrawerPortal>
   )
 }

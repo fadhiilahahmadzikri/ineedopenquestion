@@ -1,5 +1,6 @@
 import { BAYER_2X2, type BubbleTailSide, type BubbleVariant } from './constants';
-import { clamp, type RgbColor } from './palette';
+import { clamp, hexToRgb, lerp, type RgbColor } from './palette';
+import type { GhostEmotion } from './viseme';
 
 export const BUBBLE_PIXEL_UNIT = 2;
 export const BUBBLE_TAIL_HEIGHT = 12;
@@ -31,6 +32,101 @@ const SPOOF_TONE_RAMP: readonly [RgbColor, RgbColor, RgbColor, RgbColor] = [
   [255, 224, 174],
   [244, 198, 132],
 ];
+
+const DARK_TONE_RAMP: readonly [RgbColor, RgbColor, RgbColor, RgbColor] = [
+  [42, 46, 74],
+  [30, 34, 58],
+  [20, 23, 42],
+  [12, 14, 28],
+];
+
+export interface BubbleThemeOptions {
+  emotion?: GhostEmotion;
+  auraColor?: string;
+  angryBubbleColor?: string;
+  angryBubbleTextColor?: string;
+  darkVoidColor?: string;
+}
+
+function mixRgb(a: RgbColor, b: RgbColor, t: number): RgbColor {
+  return [
+    clamp(Math.round(lerp(a[0], b[0], t)), 0, 255),
+    clamp(Math.round(lerp(a[1], b[1], t)), 0, 255),
+    clamp(Math.round(lerp(a[2], b[2], t)), 0, 255),
+  ];
+}
+
+function resolveBubblePalette(
+  variant: BubbleVariant,
+  theme?: BubbleThemeOptions,
+): { border: RgbColor; ramp: readonly [RgbColor, RgbColor, RgbColor, RgbColor] } {
+  if (variant === 'spoof') {
+    return { border: BORDER_RGB, ramp: SPOOF_TONE_RAMP };
+  }
+  const emotion = theme?.emotion ?? 'happy';
+  if (emotion === 'angry') {
+    const customBubble =
+      theme?.angryBubbleColor && theme.angryBubbleColor !== 'auto'
+        ? hexToRgb(theme.angryBubbleColor)
+        : null;
+    const auraRgb = hexToRgb(theme?.auraColor || '#38BDF8');
+    if (customBubble) {
+      return {
+        border: mixRgb(customBubble, [12, 10, 18], 0.72),
+        ramp: [
+          mixRgb(customBubble, [255, 255, 255], 0.28),
+          customBubble,
+          mixRgb(customBubble, [18, 14, 28], 0.16),
+          mixRgb(customBubble, [18, 14, 28], 0.34),
+        ],
+      };
+    }
+    return {
+      border: [
+        Math.round(auraRgb[0] * 0.22),
+        Math.round(auraRgb[1] * 0.22),
+        Math.round(auraRgb[2] * 0.32),
+      ],
+      ramp: [
+        mixRgb(auraRgb, [255, 255, 255], 0.9),
+        mixRgb(auraRgb, [255, 255, 255], 0.68),
+        mixRgb(auraRgb, [255, 255, 255], 0.42),
+        mixRgb(auraRgb, [255, 255, 255], 0.2),
+      ],
+    };
+  }
+  if (emotion === 'dark') {
+    if (theme?.darkVoidColor && theme.darkVoidColor !== 'auto') {
+      const base = hexToRgb(theme.darkVoidColor);
+      return {
+        border: [6, 7, 15],
+        ramp: [
+          mixRgb(base, [96, 108, 168], 0.34),
+          mixRgb(base, [76, 86, 140], 0.24),
+          mixRgb(base, [48, 54, 92], 0.16),
+          base,
+        ],
+      };
+    }
+    return { border: [6, 7, 15], ramp: DARK_TONE_RAMP };
+  }
+  return { border: BORDER_RGB, ramp: IDLE_TONE_RAMP };
+}
+
+export function resolveBubbleTextColorHex(
+  variant: BubbleVariant,
+  theme?: BubbleThemeOptions,
+): string {
+  if (variant === 'spoof') return '#121629';
+  const emotion = theme?.emotion ?? 'happy';
+  if (emotion === 'angry' && theme?.angryBubbleTextColor && theme.angryBubbleTextColor !== 'auto') {
+    return theme.angryBubbleTextColor;
+  }
+  const { ramp } = resolveBubblePalette(variant, theme);
+  const sample = ramp[1];
+  const luma = (0.299 * sample[0] + 0.587 * sample[1] + 0.114 * sample[2]) / 255;
+  return luma < 0.48 ? '#E0E7FF' : '#1A2038';
+}
 
 export function resolveBubbleTipRatioX(tailSide: BubbleTailSide): number {
   if (tailSide === 'center') return 0.5;
@@ -146,6 +242,7 @@ export function renderUnifiedBubblePixelFrame(
   mask: UnifiedBubblePixelMask,
   timeSec: number,
   variant: BubbleVariant,
+  theme?: BubbleThemeOptions,
 ): void {
   const { fill, border, metrics } = mask;
   const { gridWidth: gw, gridHeight: gh, bodyGridWidth, bodyGridHeight } = metrics;
@@ -154,7 +251,7 @@ export function renderUnifiedBubblePixelFrame(
   const y1 = 1 + bodyGridHeight - 1;
   const isSpoof = variant === 'spoof';
   const speed = isSpoof ? 5.2 : 2.9;
-  const ramp = isSpoof ? SPOOF_TONE_RAMP : IDLE_TONE_RAMP;
+  const { border: borderRgb, ramp } = resolveBubblePalette(variant, theme);
   const shadeSpan = Math.max(6, Math.round(bodyGridHeight * 0.42));
   const bodyShadeStart = y1 - shadeSpan;
 
@@ -168,9 +265,9 @@ export function renderUnifiedBubblePixelFrame(
       const bayer = bayerRow[x & 1]!;
 
       if (border[idx]) {
-        data[pIdx] = BORDER_RGB[0];
-        data[pIdx + 1] = BORDER_RGB[1];
-        data[pIdx + 2] = BORDER_RGB[2];
+        data[pIdx] = borderRgb[0];
+        data[pIdx + 1] = borderRgb[1];
+        data[pIdx + 2] = borderRgb[2];
         data[pIdx + 3] = 255;
         continue;
       }

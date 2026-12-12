@@ -476,3 +476,16 @@ export const groqTranscriptionCache = pgTable(
   },
   (table) => [index('groq_transcription_cache_sha_idx').on(table.audioSha256)],
 );
+
+export const studioAppearanceSettings = pgTable(
+  'studio_appearance_settings',
+  {
+    id: smallint('id').primaryKey().default(1),
+    mascotConfig: jsonb('mascot_config').$type<Record<string, unknown>>().notNull().default({}),
+    ditherConfig: jsonb('dither_config').$type<Record<string, unknown>>().notNull().default({}),
+    updatedByClerkUserId: text('updated_by_clerk_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check('studio_appearance_settings_id_singleton_chk', sql`${table.id} = 1`)],
+);

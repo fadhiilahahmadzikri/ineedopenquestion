@@ -224,7 +224,12 @@ export const QUESTION_AUDIO_CONFIG = {
   GDRIVE_DEFAULT_CONNECTOR_FOLDER: 'open-question-backup' as const,
   GDRIVE_DEFAULT_CONNECTOR_NAME: 'Google Drive Wawancara' as const,
   GDRIVE_OAUTH_MESSAGE_TYPE: 'oq:gdrive-oauth-result' as const,
-  GDRIVE_ALLOWED_EXTENSIONS: ['.mp3', '.wav', '.m4a', '.ogg', '.webm'] as const,
+  GDRIVE_ALLOWED_MIMES: [
+    ...ALLOWED_AUDIO_BASE_MIMES,
+    'audio/flac',
+    'audio/x-flac',
+  ] as const,
+  GDRIVE_ALLOWED_EXTENSIONS: ['.mp3', '.wav', '.m4a', '.ogg', '.webm', '.flac'] as const,
 } as const;
 
 export const QUESTION_SRT_CONFIG = {

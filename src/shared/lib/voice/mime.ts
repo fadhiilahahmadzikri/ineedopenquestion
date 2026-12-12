@@ -8,6 +8,7 @@ const MIME_ALIAS_MAP: Record<string, string> = {
   'audio/vnd.wave': 'audio/wav',
   'audio/m4a': 'audio/mp4',
   'application/ogg': 'audio/ogg',
+  'audio/x-flac': 'audio/flac',
 };
 
 export function pickRecorderMime(): string | null {
@@ -32,6 +33,7 @@ export function extensionForMime(mime: string): string {
   if (base === 'audio/ogg') return 'ogg';
   if (base === 'audio/mpeg') return 'mp3';
   if (base === 'audio/wav') return 'wav';
+  if (base === 'audio/flac') return 'flac';
   return 'webm';
 }
 
@@ -71,6 +73,10 @@ export function detectAudioMimeFromBytes(bytes: Uint8Array): string | null {
   // ISO BMFF / M4A / MP4: ftyp at byte offset 4
   if (bytes.length >= 12 && hasAsciiAt(bytes, 4, 'ftyp')) {
     return 'audio/mp4';
+  }
+  // FLAC: fLaC stream marker
+  if (hasAsciiAt(bytes, 0, 'fLaC')) {
+    return 'audio/flac';
   }
 
   return null;

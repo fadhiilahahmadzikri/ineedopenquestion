@@ -42,6 +42,7 @@ export {
   socialLinks,
   storageProviderEnum,
   storageSettings,
+  studioAppearanceSettings,
   transcriptSourceEnum,
   transcriptStatusEnum,
   workspaces,

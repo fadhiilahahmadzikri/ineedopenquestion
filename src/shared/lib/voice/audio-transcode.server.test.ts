@@ -7,7 +7,7 @@ import { detectAudioMimeFromBytes } from './mime';
 import { encodePcmChannelsToWav } from './wav-encoder';
 
 describe('FfmpegAudioTranscodeService multi-format preprocessing', () => {
-  it('converts and trims WAV audio into valid MP3, WAV, WebM, M4A, and OGG outputs', async () => {
+  it('converts and trims WAV audio into valid MP3, WAV, WebM, M4A, OGG, and FLAC outputs', async () => {
     const sampleRate = 16_000;
     const tone = new Float32Array(sampleRate * 2);
     for (let i = 0; i < tone.length; i++) {
@@ -24,6 +24,7 @@ describe('FfmpegAudioTranscodeService multi-format preprocessing', () => {
       webm: 'audio/webm',
       m4a: 'audio/mp4',
       ogg: 'audio/ogg',
+      flac: 'audio/flac',
     } as const;
 
     for (const [format, expectedMime] of Object.entries(expectedMimes)) {
@@ -33,6 +34,8 @@ describe('FfmpegAudioTranscodeService multi-format preprocessing', () => {
         trimStartMs: 250,
         trimEndMs: 1_250,
         normalizeLoudness: false,
+        bitrateKbps: 192,
+        channelCount: 1,
       });
 
       expect(res.ok).toBe(true);

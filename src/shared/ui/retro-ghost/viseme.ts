@@ -1,147 +1,203 @@
-import type { ExternalGhostBubble } from './constants';
-import { clamp, lerp } from './palette';
+import {
+  MASCOT_EMOTIONS,
+  type MascotEmotion,
+  type MascotEmotionMode,
+  type MascotEyeStyle,
+  type MascotVowel,
+} from '@/shared/config';
+import type { TimedSrtWord } from '@/shared/lib/stt';
 
-export type GhostEmotion = 'happy' | 'wink' | 'surprised' | 'sad' | 'sleepy';
-export type GhostEmotionMode = 'auto' | GhostEmotion;
-export type GhostEyeStyle = 'expressive' | 'legacy';
+export type GhostEmotion = MascotEmotion;
+export type GhostEmotionMode = MascotEmotionMode;
+export type GhostEyeStyle = MascotEyeStyle;
 
-export type VisemeKey =
-  | 'REST'
-  | 'SMILE'
-  | 'SAD'
-  | 'SLEEPY'
-  | 'SURPRISED'
+export type MouthVisemeKey =
+  | 'CLOSED'
+  | 'SMILE_CLOSED'
+  | 'HALF_OPEN'
   | 'A'
   | 'I'
   | 'U'
   | 'E'
   | 'O'
-  | 'CONS';
+  | 'ANGRY_CLOSED'
+  | 'SLEEPY_CLOSED'
+  | 'DARK_IDLE';
 
-export interface MouthShapeSpec {
-  w: number;
-  h: number;
-  open: number;
-  curve: number;
-  round: number;
-  tongue: number;
+export type VisemeKey = MouthVisemeKey;
+
+export const EXTREME_INTERVIEW_EMOTION_POOL: readonly GhostEmotion[] = MASCOT_EMOTIONS;
+export const INTERVIEW_EMOTION_POOL: readonly GhostEmotion[] = ['happy', 'wink', 'sleepy'];
+
+export function charToMouthViseme(ch: string | undefined | null): MouthVisemeKey {
+  if (!ch) return 'CLOSED';
+  const upper = ch.toUpperCase();
+  if (upper === 'A') return 'A';
+  if (upper === 'I' || upper === 'Y') return 'I';
+  if (upper === 'U' || upper === 'W') return 'U';
+  if (upper === 'E') return 'E';
+  if (upper === 'O') return 'O';
+  if ('LNRSTZDHJCKGQ'.includes(upper)) return 'HALF_OPEN';
+  return 'CLOSED';
 }
 
-export interface MutableMouthShape {
-  w: number;
-  h: number;
-  open: number;
-  curve: number;
-  round: number;
-  tongue: number;
+export function pickFormantViseme(low: number, mid: number, high: number): MouthVisemeKey {
+  if (low + mid + high < 0.08) return 'HALF_OPEN';
+  if (low > mid * 1.15 && low > high * 1.2) return low > 0.45 ? 'O' : 'U';
+  if (mid > high * 1.1) return mid > 0.48 ? 'A' : 'E';
+  if (high > mid * 1.05) return 'I';
+  return 'A';
 }
 
-/**
- * Interview-safe autonomous emotion pool (explicitly excludes angry mood).
- */
-export const INTERVIEW_EMOTION_POOL: readonly GhostEmotion[] = [
-  'happy',
-  'wink',
-  'surprised',
-  'sad',
-  'sleepy',
-] as const;
+export function analyzeAudioFreqData(
+  freqData: Uint8Array,
+  sampleRate = 44_100,
+): { level: number; viseme: MouthVisemeKey } {
+  const binCount = freqData.length;
+  if (binCount === 0) return { level: 0, viseme: 'CLOSED' };
 
-export const VISEME_SHAPES: Record<VisemeKey, MouthShapeSpec> = {
-  REST: { w: 2.2, h: 0.75, open: 0.0, curve: 0.25, round: 0.4, tongue: 0.0 },
-  SMILE: { w: 3.4, h: 1.5, open: 0.35, curve: 0.65, round: 0.3, tongue: 0.35 },
-  SAD: { w: 3.3, h: 1.1, open: 0.08, curve: -0.95, round: 0.2, tongue: 0.0 },
-  SLEEPY: { w: 2.3, h: 2.9, open: 0.72, curve: -0.1, round: 0.92, tongue: 0.45 },
-  SURPRISED: { w: 2.9, h: 4.3, open: 0.92, curve: 0.0, round: 0.95, tongue: 0.55 },
-  A: { w: 4.7, h: 4.8, open: 1.0, curve: 0.32, round: 0.68, tongue: 0.85 },
-  I: { w: 5.5, h: 2.0, open: 0.68, curve: 0.52, round: 0.22, tongue: 0.45 },
-  U: { w: 2.3, h: 2.5, open: 0.85, curve: 0.0, round: 1.0, tongue: 0.38 },
-  E: { w: 4.9, h: 3.1, open: 0.82, curve: 0.38, round: 0.42, tongue: 0.65 },
-  O: { w: 3.4, h: 4.6, open: 0.96, curve: -0.05, round: 0.96, tongue: 0.68 },
-  CONS: { w: 3.0, h: 1.5, open: 0.42, curve: 0.15, round: 0.45, tongue: 0.22 },
-} as const;
+  const nyquist = sampleRate * 0.5;
+  const hzPerBin = nyquist / binCount;
 
-export function charToVisemeKey(ch?: string | null): VisemeKey {
-  if (!ch) return 'REST';
-  const c = ch.toLowerCase();
-  if (c === 'a') return 'A';
-  if (c === 'i' || c === 'y') return 'I';
-  if (c === 'u' || c === 'w') return 'U';
-  if (c === 'e') return 'E';
-  if (c === 'o') return 'O';
-  if ('bpmfv'.includes(c)) return 'REST';
-  if (/[a-z0-9]/.test(c)) return 'CONS';
-  if (c === '!' || c === '?') return 'O';
-  return 'REST';
+  const bandEnergy = (lowHz: number, highHz: number): number => {
+    const startBin = Math.max(0, Math.floor(lowHz / hzPerBin));
+    const endBin = Math.min(binCount - 1, Math.ceil(highHz / hzPerBin));
+    if (endBin < startBin) return 0;
+    let sum = 0;
+    for (let i = startBin; i <= endBin; i++) {
+      sum += freqData[i] ?? 0;
+    }
+    return sum / ((endBin - startBin + 1) * 255);
+  };
+
+  const f1Low = bandEnergy(220, 620);
+  const f1Mid = bandEnergy(620, 1250);
+  const f2Front = bandEnergy(1250, 2900);
+  const sibilant = bandEnergy(3200, 6000);
+  const level = Math.min(1, Math.max(f1Low, f1Mid, f2Front) * 2.1 + sibilant * 0.45);
+
+  if (level <= 0.045) return { level: 0, viseme: 'CLOSED' };
+  if (sibilant > 0.2 && f1Mid < 0.14) return { level, viseme: 'HALF_OPEN' };
+  return { level, viseme: pickFormantViseme(f1Low, f1Mid, f2Front) };
+}
+
+export interface TimedVisemeSample {
+  isActive: boolean;
+  viseme: MouthVisemeKey;
+  energy: number;
 }
 
 export function sampleExternalSubtitleViseme(
-  bubble: ExternalGhostBubble,
-): { viseme: VisemeKey; energy: number } | null {
-  if (!bubble.words || bubble.words.length === 0 || bubble.currentTimeSec === undefined) {
+  words: readonly TimedSrtWord[] | undefined,
+  currentTimeSec: number | undefined,
+  cueStartSec: number | undefined,
+  cueEndSec: number | undefined,
+  fallbackText: string,
+): TimedVisemeSample | null {
+  if (currentTimeSec === undefined || !Number.isFinite(currentTimeSec)) return null;
+
+  if (words && words.length > 0) {
+    let activeWord: TimedSrtWord | null = null;
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (!w) continue;
+      if (currentTimeSec >= w.startSec && currentTimeSec <= w.endSec + 0.04) {
+        activeWord = w;
+        break;
+      }
+    }
+    if (!activeWord) {
+      return { isActive: false, viseme: 'CLOSED', energy: 0 };
+    }
+    const cleanChars = activeWord.text.replace(/[^a-zA-Z0-9]/g, '');
+    if (cleanChars.length === 0) {
+      return { isActive: false, viseme: 'CLOSED', energy: 0 };
+    }
+    const wordDuration = Math.max(0.08, activeWord.endSec - activeWord.startSec);
+    const localProgress = Math.min(0.999, Math.max(0, (currentTimeSec - activeWord.startSec) / wordDuration));
+    const ch = cleanChars[Math.floor(localProgress * cleanChars.length)] ?? 'A';
+    const syllablePulse = Math.sin(localProgress * Math.PI);
+    return {
+      isActive: true,
+      viseme: charToMouthViseme(ch),
+      energy: 0.48 + syllablePulse * 0.48,
+    };
+  }
+
+  if (cueStartSec === undefined || cueEndSec === undefined || cueEndSec <= cueStartSec) {
     return null;
   }
-  const t = bubble.currentTimeSec;
-  const activeWord = bubble.words.find((w) => t >= w.startSec && t <= w.endSec + 0.12);
-  if (!activeWord || !activeWord.text) return null;
-  const duration = Math.max(0.08, activeWord.endSec - activeWord.startSec);
-  const wordProgress = clamp((t - activeWord.startSec) / duration, 0, 0.999);
-  const charIdx = Math.floor(wordProgress * activeWord.text.length);
-  const ch = activeWord.text[charIdx] ?? activeWord.text[0];
+  if (currentTimeSec < cueStartSec || currentTimeSec > cueEndSec) {
+    return { isActive: false, viseme: 'CLOSED', energy: 0 };
+  }
+  const cleanChars = fallbackText.replace(/[^a-zA-Z0-9]/g, '');
+  if (cleanChars.length === 0) {
+    return { isActive: false, viseme: 'CLOSED', energy: 0 };
+  }
+  const cueProgress = Math.min(0.999, Math.max(0, (currentTimeSec - cueStartSec) / (cueEndSec - cueStartSec)));
+  const ch = cleanChars[Math.floor(cueProgress * cleanChars.length)] ?? 'A';
   return {
-    viseme: charToVisemeKey(ch),
-    energy: 'aiueoAIUEO'.includes(ch ?? '') ? 0.78 : 0.45,
+    isActive: true,
+    viseme: charToMouthViseme(ch),
+    energy: 0.55 + 0.35 * Math.abs(Math.sin(cueProgress * Math.PI * 3)),
   };
 }
 
-export function stepMouthMorphState(
-  mouthState: MutableMouthShape,
-  params: {
-    dt: number;
-    elapsed: number;
-    emotion: GhostEmotion;
-    audioFormant: { viseme: VisemeKey; energy: number } | null;
-    subtitleFormant: { viseme: VisemeKey; energy: number } | null;
-    voiceLevel: number;
-    typingViseme: VisemeKey;
-    typingEnergy: number;
-    isTyping: boolean;
-    isSpeakingAudio: boolean;
-  },
-): void {
-  let desiredVisemeKey: VisemeKey = 'REST';
-  let talkEnergy = 0;
+export function resolveGhostMouthViseme(params: {
+  emotion: GhostEmotion;
+  manualVowel?: MascotVowel | null;
+  liveSpeechViseme?: MouthVisemeKey | null;
+  timedSample?: TimedVisemeSample | null;
+  typingAgeSec: number;
+  lastTypedChar?: string;
+  voiceLevel: number;
+  talkEnergy: number;
+  elapsed: number;
+  isSpoofClose: boolean;
+}): { viseme: MouthVisemeKey; mouthOpenEnergy: number } {
+  const {
+    emotion,
+    manualVowel,
+    liveSpeechViseme,
+    timedSample,
+    typingAgeSec,
+    lastTypedChar,
+    voiceLevel,
+    talkEnergy,
+    elapsed,
+    isSpoofClose,
+  } = params;
 
-  if (params.audioFormant && params.audioFormant.energy > 0.05) {
-    desiredVisemeKey = params.audioFormant.viseme;
-    talkEnergy = params.audioFormant.energy;
-  } else if (params.subtitleFormant && params.subtitleFormant.energy > 0.05) {
-    desiredVisemeKey = params.subtitleFormant.viseme;
-    talkEnergy = params.subtitleFormant.energy;
-  } else if (params.voiceLevel > 0.08) {
-    desiredVisemeKey = params.voiceLevel > 0.36 ? 'A' : 'O';
-    talkEnergy = params.voiceLevel;
-  } else if (params.isTyping) {
-    desiredVisemeKey = params.typingViseme;
-    talkEnergy = params.typingEnergy;
-  } else if (params.emotion === 'happy' || params.emotion === 'wink') {
-    desiredVisemeKey = 'SMILE';
-  } else if (params.emotion === 'sad') {
-    desiredVisemeKey = 'SAD';
-  } else if (params.emotion === 'sleepy') {
-    desiredVisemeKey = Math.sin(params.elapsed * 0.95) > 0.72 ? 'SLEEPY' : 'REST';
-  } else if (params.emotion === 'surprised') {
-    desiredVisemeKey = 'SURPRISED';
+  if (manualVowel) {
+    return { viseme: manualVowel, mouthOpenEnergy: 0.92 };
   }
-
-  const targetShape = VISEME_SHAPES[desiredVisemeKey] ?? VISEME_SHAPES.REST;
-  const mouthLerp = Math.min(1, params.dt * 24);
-  const voiceAmpScale = params.isSpeakingAudio ? clamp(0.68 + talkEnergy * 0.62, 0.68, 1.3) : 1.0;
-
-  mouthState.w = lerp(mouthState.w, targetShape.w * lerp(1, voiceAmpScale, 0.35), mouthLerp);
-  mouthState.h = lerp(mouthState.h, targetShape.h * voiceAmpScale, mouthLerp);
-  mouthState.open = lerp(mouthState.open, targetShape.open * voiceAmpScale, mouthLerp);
-  mouthState.curve = lerp(mouthState.curve, targetShape.curve, mouthLerp);
-  mouthState.round = lerp(mouthState.round, targetShape.round, mouthLerp);
-  mouthState.tongue = lerp(mouthState.tongue, targetShape.tongue, mouthLerp);
+  if (liveSpeechViseme && liveSpeechViseme !== 'CLOSED') {
+    return { viseme: liveSpeechViseme, mouthOpenEnergy: Math.max(0.35, voiceLevel) };
+  }
+  if (timedSample?.isActive) {
+    return { viseme: timedSample.viseme, mouthOpenEnergy: timedSample.energy };
+  }
+  if (isSpoofClose) {
+    return { viseme: 'A', mouthOpenEnergy: 1 };
+  }
+  if (typingAgeSec < 0.24 && lastTypedChar) {
+    const chViseme = charToMouthViseme(lastTypedChar);
+    return {
+      viseme: emotion === 'dark' && chViseme === 'CLOSED' ? 'HALF_OPEN' : chViseme,
+      mouthOpenEnergy: 0.8,
+    };
+  }
+  if (talkEnergy > 0.14 || voiceLevel > 0.08) {
+    const cycle: readonly MouthVisemeKey[] = ['A', 'O', 'E', 'HALF_OPEN'];
+    const idx = Math.floor(elapsed * 9) % cycle.length;
+    return {
+      viseme: cycle[idx] ?? 'HALF_OPEN',
+      mouthOpenEnergy: Math.min(1, Math.max(voiceLevel, talkEnergy)),
+    };
+  }
+  if (emotion === 'angry') return { viseme: 'ANGRY_CLOSED', mouthOpenEnergy: 0 };
+  if (emotion === 'sleepy') return { viseme: 'SLEEPY_CLOSED', mouthOpenEnergy: 0 };
+  if (emotion === 'dark') return { viseme: 'DARK_IDLE', mouthOpenEnergy: 0.2 };
+  if (emotion === 'happy' || emotion === 'wink') return { viseme: 'SMILE_CLOSED', mouthOpenEnergy: 0 };
+  return { viseme: 'CLOSED', mouthOpenEnergy: 0 };
 }

@@ -19,6 +19,9 @@ export interface PreprocessQuestionAudioInput {
   trimStartMs?: number;
   trimEndMs?: number;
   normalizeLoudness?: boolean;
+  bitrateKbps?: number;
+  channelCount?: 1 | 2;
+  gainLinear?: number;
   signal?: AbortSignal;
 }
 
@@ -56,6 +59,9 @@ export async function preprocessQuestionAudioUseCase(
     trimStartMs: input.trimStartMs,
     trimEndMs: input.trimEndMs,
     normalizeLoudness: input.normalizeLoudness,
+    bitrateKbps: input.bitrateKbps,
+    channelCount: input.channelCount,
+    gainLinear: input.gainLinear,
     signal: input.signal,
   });
 
