@@ -16,11 +16,7 @@ import {
   resolveViewportCenterFlowPoint,
   type SwapMenuState,
 } from './flowchart-graph-helpers';
-import {
-  FLOWCHART_START_NODE_ID,
-  type FlowchartEdge,
-  type FlowchartNode,
-} from './interview-flowchart';
+import type { FlowchartEdge, FlowchartNode } from './interview-flowchart';
 import { makeFlowEdgeKey, type FlowItState } from './use-flowchart-flow-it';
 
 export {
@@ -86,10 +82,9 @@ export function decorateFlowchartNodes(
     const isFlowVisited =
       isFlowSessionActive &&
       !isFlowActive &&
-      (node.id === FLOWCHART_START_NODE_ID || flowItState.visitedNodeIds.has(node.id));
+      flowItState.visitedNodeIds.has(node.id);
     const isFlowDimmed =
       isFlowSessionActive &&
-      node.id !== FLOWCHART_START_NODE_ID &&
       !flowItState.visitedNodeIds.has(node.id);
     const isBranchDimmed = Boolean(isolatedNodeIds && !isolatedNodeIds.has(node.id));
     const isBranchHighlighted = Boolean(isolatedNodeIds && isolatedNodeIds.has(node.id));
@@ -114,7 +109,7 @@ export function decorateFlowchartNodes(
       const nextDraggable = !isFlowSessionActive && !isPreviewing;
       const nextIsFlowPlaying = isStart ? isPlaying : false;
       const nextIsFlowPaused = isStart ? isPaused : false;
-      const nextIsFlowDimmed = isStart ? false : isFlowDimmed;
+      const nextIsFlowDimmed = isFlowDimmed;
       const nextToggle = isStart && !isPreviewing ? onToggleFlowIt : undefined;
       if (
         node.draggable === nextDraggable &&

@@ -696,12 +696,12 @@ p_ai --> [*]
     expect(searchTrigger).toHaveClass('h-10', 'flex-1', 'min-w-0');
     expect(within(stickySidebar).getByRole('button', { name: 'Menu aksi wawancara' })).toBeInTheDocument();
 
-    // Opens non-blocking bottom-up Search Drawer without clutter subtitle, stats at footer, and dismisses on outside click
+    // Opens non-blocking bottom-up Search Drawer on bottom-right without clutter subtitle, stats at footer, and dismisses on outside click
     await user.click(searchTrigger);
     expect(await screen.findByRole('heading', { name: 'Pencarian Formulir' })).toBeInTheDocument();
     const drawerEl = screen.getByRole('region', { name: 'Pencarian Formulir' });
     expect(drawerEl).toHaveAttribute('data-direction', 'bottom');
-    expect(drawerEl).toHaveAttribute('data-anchor', 'bottom-center');
+    expect(drawerEl).toHaveAttribute('data-anchor', 'bottom-right');
     expect(within(drawerEl).queryByText(/Cari pertanyaan, bidang, pengaturan/i)).not.toBeInTheDocument();
     expect(drawerEl.querySelector('[data-slot="builder-search-footer"]')).toBeInTheDocument();
 

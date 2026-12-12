@@ -112,7 +112,7 @@ interface InterviewBuilderSearchDrawerProps {
 }
 
 /**
- * Bottom-up non-blocking Search Drawer for the non-flowchart Interview Builder.
+ * Bottom-right bottom-up non-blocking Search Drawer for the non-flowchart Interview Builder.
  * Evaluates a pre-indexed client index across all tabs and smoothly jumps + shimmers targets.
  */
 export function InterviewBuilderSearchDrawer({
@@ -178,13 +178,13 @@ export function InterviewBuilderSearchDrawer({
         open={search.open}
         onClose={search.closeSearch}
         direction="bottom"
-        anchor="bottom-center"
+        anchor="bottom-right"
         edgeStyle="flush"
         dismissOnOutsideClick
         ignoreOutsideSelector='[data-slot="builder-search-trigger"]'
         showHandle
         title="Pencarian Formulir"
-        className="w-[min(36rem,calc(100%-1.5rem))] max-lg:bottom-20 max-lg:rounded-b-2xl max-lg:border-b max-lg:pb-1.5"
+        className="w-[min(22.5rem,calc(100%-1.5rem))] lg:right-5 max-lg:inset-x-0 max-lg:mx-auto max-lg:bottom-20 max-lg:rounded-b-2xl max-lg:border-b max-lg:pb-1.5"
       >
         <div className="space-y-2.5">
           <div className="relative">

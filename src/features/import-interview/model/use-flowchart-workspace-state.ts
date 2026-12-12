@@ -37,6 +37,7 @@ import { useFlowchartContextMenu } from './use-flowchart-context-menu';
 import { useFlowchartDragSwap } from './use-flowchart-drag-swap';
 import { useFlowchartEdgeInteractions } from './use-flowchart-edge-interactions';
 import { useFlowchartEditorHotkeys } from './use-flowchart-editor-hotkeys';
+import { resolveSelectedFlowStartId } from './flow-it-traversal';
 import { useFlowchartFlowIt } from './use-flowchart-flow-it';
 import { useFlowchartHistory } from './use-flowchart-history';
 import {
@@ -343,22 +344,32 @@ export function useFlowchartWorkspaceState({
   });
   const closeSearch = search.closeSearch;
 
+  const implicitStartId = useMemo(
+    () => resolveSelectedFlowStartId(activeDraft.questions, selectionPalette.selectedQuestionIds),
+    [activeDraft.questions, selectionPalette.selectedQuestionIds],
+  );
+
   const isPreviewing = Boolean(history.previewEntry);
-  const handleToggleFlowIt = useCallback(() => {
-    clearContextMenu();
-    if (isFlowPlaying) {
-      pauseFlowIt();
-      return;
-    }
-    closeSearch();
-    closeOverlayPanels();
-    setBranchHoverEdgeId(null);
-    if (isFlowPaused) {
-      resumeFlowIt();
-      return;
-    }
-    startFlowIt();
-  }, [clearContextMenu, closeOverlayPanels, closeSearch, isFlowPaused, isFlowPlaying, pauseFlowIt, resumeFlowIt, startFlowIt]);
+  const runFlowItToggle = useCallback(
+    (startId?: string) => {
+      clearContextMenu();
+      if (isFlowPlaying) {
+        pauseFlowIt();
+        return;
+      }
+      closeSearch();
+      closeOverlayPanels();
+      setBranchHoverEdgeId(null);
+      if (isFlowPaused) {
+        resumeFlowIt();
+        return;
+      }
+      startFlowIt(startId);
+    },
+    [clearContextMenu, closeOverlayPanels, closeSearch, isFlowPaused, isFlowPlaying, pauseFlowIt, resumeFlowIt, startFlowIt],
+  );
+  const handleToggleFlowIt = useCallback(() => runFlowItToggle(implicitStartId), [implicitStartId, runFlowItToggle]);
+  const handleToggleFlowItFromStart = useCallback(() => runFlowItToggle(undefined), [runFlowItToggle]);
 
   useFlowchartDecoratedGraphSync({
     nodes,
@@ -387,7 +398,7 @@ export function useFlowchartWorkspaceState({
     onEditQuestion: handleEditQuestion,
     onDeleteQuestion: handleDeleteQuestion,
     onOpenColorPicker: handleOpenColorPicker,
-    onToggleFlowIt: handleToggleFlowIt,
+    onToggleFlowIt: handleToggleFlowItFromStart,
     onHoverBranch: setBranchHoverEdgeId,
     onChooseBranch: chooseBranch,
     onStartTargetPull: edgeUx.startEdgeTargetPull,
@@ -473,6 +484,7 @@ export function useFlowchartWorkspaceState({
     handleNodeDragStop: dragSwap.handleNodeDragStop,
     swapQuestionNodesById: dragSwap.swapQuestionNodesById,
     handleToggleFlowIt,
+    handleToggleFlowItFromStart,
     screenToFlowPosition: reactFlow.screenToFlowPosition,
     ...styleActions,
   };

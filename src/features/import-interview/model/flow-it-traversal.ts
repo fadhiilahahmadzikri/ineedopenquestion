@@ -4,9 +4,11 @@ import { API_ROUTES, FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import {
   builderDraftToDefinition,
   END_NODE_ID,
+  resolveDraftStartId,
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
+import { FLOWCHART_START_NODE_ID } from './flowchart-layout-engine';
 
 export type FlowItPhase =
   | 'idle'
@@ -47,6 +49,44 @@ export function makeFlowEdgeKey(
   targetId: string,
 ): string {
   return `${sourceId}->${sourceHandle}->${targetId}`;
+}
+
+export function resolveSelectedFlowStartId(
+  questions: readonly BuilderQuestion[],
+  selectedQuestionIds: readonly string[],
+): string | undefined {
+  if (selectedQuestionIds.length === 0) return undefined;
+  const selectedSet = new Set(selectedQuestionIds);
+  return questions.find((q) => selectedSet.has(q.id))?.id;
+}
+
+export function resolveFlowItStartSeed(
+  draft: InterviewBuilderDraft,
+  fromQuestionId?: string,
+): {
+  targetId: string;
+  currentNodeId: string;
+  visitedNodeIds: Set<string>;
+  visitedEdgeKeys: Set<string>;
+} | null {
+  const customTarget = fromQuestionId?.trim();
+  const targetId = customTarget || resolveDraftStartId(draft);
+  if (!targetId) return null;
+
+  if (customTarget) {
+    return {
+      targetId,
+      currentNodeId: targetId,
+      visitedNodeIds: new Set<string>(),
+      visitedEdgeKeys: new Set<string>(),
+    };
+  }
+  return {
+    targetId,
+    currentNodeId: FLOWCHART_START_NODE_ID,
+    visitedNodeIds: new Set<string>([FLOWCHART_START_NODE_ID]),
+    visitedEdgeKeys: new Set<string>([makeFlowEdgeKey(FLOWCHART_START_NODE_ID, 'start', targetId)]),
+  };
 }
 
 export function resolveExpectedQuestionAudioSrc(question: BuilderQuestion): string | null {

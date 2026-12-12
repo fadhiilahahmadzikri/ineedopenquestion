@@ -431,7 +431,7 @@ export function FlowchartCanvasWorkspace({
             onDeleteQuestion={ws.handleDeleteQuestion}
             onSwapSelectedNodes={ws.swapQuestionNodesById}
             onDeleteSelectedNodes={ws.handleDeleteSelectedNodes}
-            onToggleFlowIt={ws.handleToggleFlowIt}
+            onToggleFlowIt={ws.handleToggleFlowItFromStart}
             onStopFlowIt={ws.flowIt.stopFlowIt}
             onSpawnNodeAtPoint={ws.spawnAndOpenNodeDrawer}
             onToggleSimpleView={ws.viewModes.toggleSimpleView}

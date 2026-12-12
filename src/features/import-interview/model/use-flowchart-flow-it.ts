@@ -6,7 +6,6 @@ import { API_ROUTES, FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import {
   END_NODE_ID,
-  resolveDraftStartId,
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
@@ -20,13 +19,13 @@ import {
   INITIAL_FLOW_IT_STATE,
   makeFlowEdgeKey,
   resolveExpectedQuestionAudioSrc,
+  resolveFlowItStartSeed,
   resolveNextFlowItTarget,
   scheduleFlowItBranchFlicker,
   withVisitedFlowItEntries,
   type FlowItActivePhase,
   type FlowItState,
 } from './flow-it-traversal';
-import { FLOWCHART_START_NODE_ID } from './interview-flowchart';
 import { computeMeanAudioLevel, type FlowItMediaFrame } from './flow-it-spectrum-context';
 
 export { makeFlowEdgeKey };
@@ -44,7 +43,7 @@ export interface FlowchartFlowItController {
   isActive: boolean;
   isPlaying: boolean;
   isPaused: boolean;
-  startFlowIt: () => void;
+  startFlowIt: (fromQuestionId?: string) => void;
   pauseFlowIt: () => void;
   resumeFlowIt: () => void;
   stopFlowIt: () => void;
@@ -300,27 +299,28 @@ export function useFlowchartFlowIt({
     enterNodeRef.current = enterNode;
   }, [enterNode]);
 
-  const startFlowIt = useCallback(() => {
-    const currentDraft = draftRef.current;
-    const startId = resolveDraftStartId(currentDraft);
-    if (!startId) return;
+  const startFlowIt = useCallback(
+    (fromQuestionId?: string) => {
+      const seed = resolveFlowItStartSeed(draftRef.current, fromQuestionId);
+      if (!seed) return;
 
-    cleanupMedia();
-    const token = runTokenRef.current + 1;
-    runTokenRef.current = token;
+      cleanupMedia();
+      const token = runTokenRef.current + 1;
+      runTokenRef.current = token;
 
-    const startEdgeKey = makeFlowEdgeKey(FLOWCHART_START_NODE_ID, 'start', startId);
-    setSpectrumBars([]);
-    setState({
-      ...INITIAL_FLOW_IT_STATE,
-      phase: 'holding',
-      currentNodeId: FLOWCHART_START_NODE_ID,
-      visitedNodeIds: new Set<string>([FLOWCHART_START_NODE_ID]),
-      visitedEdgeKeys: new Set<string>([startEdgeKey]),
-    });
+      setSpectrumBars([]);
+      setState({
+        ...INITIAL_FLOW_IT_STATE,
+        phase: 'holding',
+        currentNodeId: seed.currentNodeId,
+        visitedNodeIds: seed.visitedNodeIds,
+        visitedEdgeKeys: seed.visitedEdgeKeys,
+      });
 
-    enterNode(startId, token);
-  }, [cleanupMedia, enterNode]);
+      enterNode(seed.targetId, token);
+    },
+    [cleanupMedia, enterNode],
+  );
 
   const pauseFlowIt = useCallback(() => {
     const live = stateRef.current;

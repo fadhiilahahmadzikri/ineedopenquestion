@@ -397,4 +397,68 @@ describe('useFlowchartFlowIt', () => {
     });
     expect(result.current.state.currentNodeId).toBe(END_NODE_ID);
   });
+
+  it('starts Flow It implicitly from an explicit mid-flow question ID without marking Mulai as visited', () => {
+    const draft = createEmptyBuilderDraft();
+    draft.startId = 'p1';
+    draft.questions = [
+      {
+        id: 'p1',
+        type: 'open',
+        prompt: 'Pertanyaan 1',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'p2',
+      },
+      {
+        id: 'p2',
+        type: 'open',
+        prompt: 'Pertanyaan 2',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'p3',
+      },
+      {
+        id: 'p3',
+        type: 'open',
+        prompt: 'Pertanyaan 3',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: END_NODE_ID,
+      },
+    ];
+
+    const onFocusNode = vi.fn();
+    const { result } = renderHook(() => useFlowchartFlowIt({ draft, onFocusNode }));
+
+    act(() => {
+      result.current.startFlowIt('p2');
+    });
+
+    expect(result.current.isPlaying).toBe(true);
+    expect(result.current.state.currentNodeId).toBe('p2');
+    expect(result.current.state.visitedNodeIds.has('p2')).toBe(true);
+    expect(result.current.state.visitedNodeIds.has('p1')).toBe(false);
+    expect(result.current.state.visitedNodeIds.has('__start__')).toBe(false);
+    expect(onFocusNode).toHaveBeenCalledWith('p2');
+
+    act(() => {
+      vi.advanceTimersByTime(FLOWCHART_SIMULATION_CONFIG.SILENT_STEP_HOLD_MS);
+    });
+    expect(result.current.state.currentNodeId).toBe('p3');
+    expect(result.current.state.visitedNodeIds.has('p3')).toBe(true);
+
+    act(() => {
+      result.current.stopFlowIt();
+      result.current.startFlowIt();
+    });
+    expect(result.current.state.currentNodeId).toBe('p1');
+    expect(result.current.state.visitedNodeIds.has('__start__')).toBe(true);
+  });
 });

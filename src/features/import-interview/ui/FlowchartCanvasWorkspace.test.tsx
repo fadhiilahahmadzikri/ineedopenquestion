@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
+import { AppHotkeysProvider } from '@/shared/ui/app-hotkeys-provider';
 import { createEmptyBuilderDraft, END_NODE_ID } from '../model/builder';
 import { InterviewFlowchartDialog } from './InterviewFlowchartDialog';
 
@@ -676,6 +677,70 @@ describe('FlowchartCanvasWorkspace studio enhancements', () => {
     await waitFor(() => {
       expect(onApplyDraft).not.toHaveBeenCalled();
       expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+  }, 30_000);
+
+  it('keeps navbar Putar enabled when unselected (starts at Mulai) and implicitly plays from selected node without changing button label', async () => {
+    const draft = createEmptyBuilderDraft();
+    draft.title = 'Implicit Flow From Node Test';
+    draft.startId = 'p1';
+    draft.questions = [
+      { id: 'p1', type: 'open', prompt: 'Pertanyaan Satu', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'p2' },
+      { id: 'p2', type: 'open', prompt: 'Pertanyaan Dua', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: 'p3' },
+      { id: 'p3', type: 'open', prompt: 'Pertanyaan Tiga', helper: '', promptAudioUrl: '', optional: false, maxAnswerSeconds: 60, next: END_NODE_ID },
+    ];
+
+    const { baseElement } = render(
+      <AppHotkeysProvider platform="windows">
+        <InterviewFlowchartDialog
+          open
+          onOpenChange={vi.fn()}
+          interviewId="int_implicit_selected_start"
+          draft={draft}
+          onApplyDraft={vi.fn()}
+        />
+      </AppHotkeysProvider>,
+    );
+
+    const playBtn = screen.getByRole('button', { name: 'Putar Flow It dari navbar' });
+    expect(playBtn).toBeEnabled();
+    expect(playBtn).toHaveTextContent('Putar');
+
+    // Select Node #2 -> button remains implicit "Putar" and plays straight from p2 while dimming Mulai & p1
+    const p2Wrapper = baseElement.querySelector('.react-flow__node[data-id="p2"]') as HTMLElement;
+    fireEvent.click(p2Wrapper);
+    expect(p2Wrapper.className).toContain('selected');
+    expect(screen.getByRole('button', { name: 'Putar Flow It dari navbar' })).toHaveTextContent('Putar');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Putar Flow It dari navbar' }));
+
+    await waitFor(() => {
+      const p1Node = baseElement.querySelector('[data-testid="flowchart-node-p1"]') as HTMLElement;
+      const p2Node = baseElement.querySelector('[data-testid="flowchart-node-p2"]') as HTMLElement;
+      const startNode = baseElement.querySelector('[data-testid="flowchart-boundary-start"]') as HTMLElement;
+      expect(p1Node.parentElement?.className).toContain('opacity-30');
+      expect(startNode.className).toContain('opacity-30');
+      expect(p2Node).toHaveAttribute('data-highlight-width');
+      expect(p1Node).not.toHaveAttribute('data-highlight-width');
+    });
+
+    // Stop simulation, clear node selection via Escape, and verify unselected Putar starts cleanly from p1
+    fireEvent.click(screen.getByRole('button', { name: 'Hentikan Flow It dari navbar' }));
+    act(() => {
+      fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
+      fireEvent.keyUp(document, { key: 'Escape', code: 'Escape' });
+    });
+    await waitFor(() => {
+      expect(p2Wrapper.className).not.toContain('selected');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Putar Flow It dari navbar' }));
+    await waitFor(() => {
+      const p1Node = baseElement.querySelector('[data-testid="flowchart-node-p1"]') as HTMLElement;
+      const startNode = baseElement.querySelector('[data-testid="flowchart-boundary-start"]') as HTMLElement;
+      expect(p1Node.parentElement?.className).not.toContain('opacity-30');
+      expect(startNode.className).not.toContain('opacity-30');
+      expect(p1Node).toHaveAttribute('data-highlight-width');
     });
   }, 30_000);
 });
