@@ -26,7 +26,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
-import { HoldDistortionOverlay } from '@/shared/ui/hold-distortion';
+import {
+  HoldDistortionOverlay,
+  useOptionalHoldDistortionStage,
+} from '@/shared/ui/hold-distortion';
 import { MilestoneTreeItem } from '@/shared/ui/milestone-tree';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 import { SortableDragHandle } from '@/shared/ui/sortable-list';
@@ -88,10 +91,12 @@ export function QuestionRowEditor({
   } = useSortableRow({ id: q.id, disabled: dragDisabled || selectionMode });
 
   const rowRef = useRef<HTMLDivElement | null>(null);
+  const stageBridge = useOptionalHoldDistortionStage();
   const longPress = useLongPress({
     disabled: selectionMode,
     targetRef: rowRef,
     sourceId: q.id,
+    stageBridge,
     onLongPress: () => onEnterSelectionMode?.(),
   });
 
@@ -166,7 +171,9 @@ export function QuestionRowEditor({
             <span className="sr-only">Diubah pada sesi ini</span>
           </>
         ) : null}
-        <HoldDistortionOverlay subscribe={longPress.subscribeDistortion} />
+        {!stageBridge ? (
+          <HoldDistortionOverlay subscribe={longPress.subscribeDistortion} />
+        ) : null}
         <MilestoneTreeItem
           isFirst={isFirst}
           isLast={isLast}

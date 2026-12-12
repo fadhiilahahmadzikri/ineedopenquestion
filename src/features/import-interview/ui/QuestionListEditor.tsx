@@ -12,6 +12,7 @@ import {
   GroupedListItem,
   GroupedSection,
 } from '@/shared/ui/grouped-list';
+import { HoldDistortionStage } from '@/shared/ui/hold-distortion';
 import { SortableListContainer } from '@/shared/ui/sortable-list';
 import {
   END_NODE_ID,
@@ -293,82 +294,84 @@ export function QuestionListEditor({
         onBulkSetDisabled={applyBulkActiveChange}
       />
 
-      <SortableListContainer
-        items={visibleQuestions}
-        getId={({ question }) => question.id}
-        disabled={isFiltered || bulkRunning || selectionMode}
-        onReorder={handleQuestionReorder}
-      >
-        <GroupedList>
-          {visibleQuestions.length === 0 ? (
-            <GroupedListItem className="flex flex-wrap items-center justify-between gap-3 py-6">
-              <p className="text-sm text-muted-foreground">
-                Tidak ada pertanyaan yang cocok dengan filter ini.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setTypeFilter('all')}
-              >
-                Reset Filter
-              </Button>
-            </GroupedListItem>
-          ) : (
-            visibleQuestions.map(({ question: q, index: idx }, visibleIdx) => (
-              <QuestionRowEditor
-                key={q.id}
-                question={q}
-                index={idx}
-                isFirst={visibleIdx === 0}
-                isLast={visibleIdx === visibleQuestions.length - 1}
-                canDelete={questions.length > 1 && !bulkRunning}
-                dragDisabled={isFiltered || bulkRunning || selectionMode}
-                selectionMode={selectionMode}
-                isSelected={selectedSet.has(q.id)}
-                isSessionEdited={Boolean(sessionEditedIds?.has(q.id))}
-                isJumpHighlighted={highlightedAnchorId === `builder-question-${q.id}`}
-                bulkStatus={bulkStatusById[q.id] ?? 'idle'}
-                onOpenEditor={() => {
-                  onClearModalJumpTarget?.();
-                  setEditingQuestionId(q.id);
-                }}
-                onCopyContext={() => void handleCopyQuestionContext(q, idx)}
-                onRequestDelete={() => setDeleteTargetIndex(idx)}
-                onToggleActive={(active) =>
-                  onChange(
-                    questions.map((item, i) =>
-                      i === idx ? withQuestionActiveState(item, active) : item,
-                    ),
-                  )
-                }
-                onEnterSelectionMode={() => enterSelectionWithId(q.id)}
-                onToggleSelect={() => toggleSelectId(q.id)}
-                getError={getError}
-              />
-            ))
-          )}
+      <HoldDistortionStage>
+        <SortableListContainer
+          items={visibleQuestions}
+          getId={({ question }) => question.id}
+          disabled={isFiltered || bulkRunning || selectionMode}
+          onReorder={handleQuestionReorder}
+        >
+          <GroupedList>
+            {visibleQuestions.length === 0 ? (
+              <GroupedListItem className="flex flex-wrap items-center justify-between gap-3 py-6">
+                <p className="text-sm text-muted-foreground">
+                  Tidak ada pertanyaan yang cocok dengan filter ini.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setTypeFilter('all')}
+                >
+                  Reset Filter
+                </Button>
+              </GroupedListItem>
+            ) : (
+              visibleQuestions.map(({ question: q, index: idx }, visibleIdx) => (
+                <QuestionRowEditor
+                  key={q.id}
+                  question={q}
+                  index={idx}
+                  isFirst={visibleIdx === 0}
+                  isLast={visibleIdx === visibleQuestions.length - 1}
+                  canDelete={questions.length > 1 && !bulkRunning}
+                  dragDisabled={isFiltered || bulkRunning || selectionMode}
+                  selectionMode={selectionMode}
+                  isSelected={selectedSet.has(q.id)}
+                  isSessionEdited={Boolean(sessionEditedIds?.has(q.id))}
+                  isJumpHighlighted={highlightedAnchorId === `builder-question-${q.id}`}
+                  bulkStatus={bulkStatusById[q.id] ?? 'idle'}
+                  onOpenEditor={() => {
+                    onClearModalJumpTarget?.();
+                    setEditingQuestionId(q.id);
+                  }}
+                  onCopyContext={() => void handleCopyQuestionContext(q, idx)}
+                  onRequestDelete={() => setDeleteTargetIndex(idx)}
+                  onToggleActive={(active) =>
+                    onChange(
+                      questions.map((item, i) =>
+                        i === idx ? withQuestionActiveState(item, active) : item,
+                      ),
+                    )
+                  }
+                  onEnterSelectionMode={() => enterSelectionWithId(q.id)}
+                  onToggleSelect={() => toggleSelectId(q.id)}
+                  getError={getError}
+                />
+              ))
+            )}
 
-          <div className="grid grid-cols-1 gap-[1px] border-t border-border/55 bg-surface-tray sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => addQuestion('open')}
-              className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-            >
-              <PlusIcon className="size-4" aria-hidden="true" />
-              Membutuhkan Suara
-            </button>
-            <button
-              type="button"
-              onClick={() => addQuestion('binary')}
-              className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-            >
-              <GitBranchIcon className="size-4" aria-hidden="true" />
-              Membutuhkan Pilihan
-            </button>
-          </div>
-        </GroupedList>
-      </SortableListContainer>
+            <div className="grid grid-cols-1 gap-[1px] border-t border-border/55 bg-surface-tray sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => addQuestion('open')}
+                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                <PlusIcon className="size-4" aria-hidden="true" />
+                Membutuhkan Suara
+              </button>
+              <button
+                type="button"
+                onClick={() => addQuestion('binary')}
+                className="flex h-12 cursor-pointer items-center justify-center gap-2 bg-card px-4 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-surface-row-hover hover:text-foreground focus-visible:bg-surface-row-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                <GitBranchIcon className="size-4" aria-hidden="true" />
+                Membutuhkan Pilihan
+              </button>
+            </div>
+          </GroupedList>
+        </SortableListContainer>
+      </HoldDistortionStage>
 
       <QuestionEditorDialog
         key={editingQuestion?.id ?? 'closed'}

@@ -189,42 +189,77 @@ function renderCanvas2DWave(
   ctx.fillRect(0, 0, width, height);
 }
 
+export interface HoldDistortionRendererOptions {
+  webglCanvas: HTMLCanvasElement;
+  fallbackCanvas?: HTMLCanvasElement | null;
+}
+
 /**
- * Dual-tier distortion surface engine: prefers WebGL chromatic wavefront shader and falls
- * back transparently to Canvas 2D radial gradient ripples when WebGL is unavailable or lost.
+ * Dual-tier distortion surface engine: lazily allocates WebGL chromatic shader ONLY on first
+ * non-idle hold and keeps a dedicated separate Canvas 2D surface for fallback or context loss.
+ * Never reuses a WebGL-bound <canvas> for 2D rendering and hides lost WebGL surfaces immediately
+ * so Chromium never displays a sad-canvas placeholder.
  */
 export class HoldDistortionRenderer {
-  private readonly canvas: HTMLCanvasElement;
+  private readonly webglCanvas: HTMLCanvasElement;
+  private readonly fallbackCanvas: HTMLCanvasElement | null;
+  private initialized = false;
   private webgl: WebglPipeline | null = null;
   private ctx2d: CanvasRenderingContext2D | null = null;
   private contextLost = false;
+
   private readonly onContextLost = (e: Event) => {
     e.preventDefault();
     this.contextLost = true;
     this.webgl = null;
-    this.ctx2d = this.canvas.getContext('2d');
+    this.webglCanvas.classList.add('hidden');
+    this.activate2dFallback();
   };
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas;
-    canvas.addEventListener('webglcontextlost', this.onContextLost);
-    this.webgl = initWebglPipeline(canvas);
-    if (!this.webgl) {
-      this.ctx2d = canvas.getContext('2d');
+  constructor({ webglCanvas, fallbackCanvas = null }: HoldDistortionRendererOptions) {
+    this.webglCanvas = webglCanvas;
+    this.fallbackCanvas = fallbackCanvas;
+    this.webglCanvas.addEventListener('webglcontextlost', this.onContextLost);
+  }
+
+  private activate2dFallback(): void {
+    if (!this.fallbackCanvas) return;
+    this.fallbackCanvas.classList.remove('hidden');
+    if (!this.ctx2d) {
+      this.ctx2d = this.fallbackCanvas.getContext('2d');
     }
   }
 
+  private ensureInitialized(): void {
+    if (this.initialized) return;
+    this.initialized = true;
+    this.webgl = initWebglPipeline(this.webglCanvas);
+    if (!this.webgl) {
+      this.webglCanvas.classList.add('hidden');
+      this.activate2dFallback();
+      return;
+    }
+    this.webglCanvas.classList.remove('hidden');
+    this.fallbackCanvas?.classList.add('hidden');
+  }
+
   render(snapshot: HoldDistortionSnapshot, logicalW: number, logicalH: number, isDark: boolean): void {
+    if (snapshot.state === 'idle' && !this.initialized) {
+      return;
+    }
+    if (snapshot.state !== 'idle') {
+      this.ensureInitialized();
+    }
+
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
     const pixelW = Math.max(1, Math.round(logicalW * dpr));
     const pixelH = Math.max(1, Math.round(logicalH * dpr));
 
-    if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
-      this.canvas.width = pixelW;
-      this.canvas.height = pixelH;
-    }
-
     if (this.webgl && !this.contextLost) {
+      if (this.webglCanvas.width !== pixelW || this.webglCanvas.height !== pixelH) {
+        this.webglCanvas.width = pixelW;
+        this.webglCanvas.height = pixelH;
+      }
       const { gl, program, uniforms } = this.webgl;
       gl.viewport(0, 0, pixelW, pixelH);
       gl.useProgram(program);
@@ -246,14 +281,18 @@ export class HoldDistortionRenderer {
       return;
     }
 
-    if (this.ctx2d) {
+    if (this.ctx2d && this.fallbackCanvas) {
+      if (this.fallbackCanvas.width !== pixelW || this.fallbackCanvas.height !== pixelH) {
+        this.fallbackCanvas.width = pixelW;
+        this.fallbackCanvas.height = pixelH;
+      }
       this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
       renderCanvas2DWave(this.ctx2d, logicalW, logicalH, snapshot, isDark);
     }
   }
 
   destroy(): void {
-    this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
+    this.webglCanvas.removeEventListener('webglcontextlost', this.onContextLost);
     if (this.webgl) {
       const { gl, buffer, program } = this.webgl;
       gl.deleteBuffer(buffer);
@@ -261,5 +300,6 @@ export class HoldDistortionRenderer {
       this.webgl = null;
     }
     this.ctx2d = null;
+    this.initialized = false;
   }
 }

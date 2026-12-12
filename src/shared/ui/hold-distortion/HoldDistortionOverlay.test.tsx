@@ -193,4 +193,94 @@ describe('HoldDistortionOverlay & useLongPress distortion engine', () => {
     expect(onLongPress).toHaveBeenCalledTimes(1);
     expect(row.dataset.holdState).toBe('triggered');
   });
+
+  it('defers WebGL allocation while idle and hides lost WebGL canvas onto dedicated 2D fallback surface', () => {
+    const mockGl = {
+      VERTEX_SHADER: 0x8b31,
+      FRAGMENT_SHADER: 0x8b30,
+      COMPILE_STATUS: 0x8b81,
+      LINK_STATUS: 0x8b82,
+      ARRAY_BUFFER: 0x8892,
+      STATIC_DRAW: 0x88e4,
+      FLOAT: 0x1406,
+      BLEND: 0x0be2,
+      ONE: 1,
+      ONE_MINUS_SRC_ALPHA: 0x0303,
+      COLOR_BUFFER_BIT: 0x4000,
+      TRIANGLES: 0x0004,
+      createShader: vi.fn(() => ({})),
+      shaderSource: vi.fn(),
+      compileShader: vi.fn(),
+      getShaderParameter: vi.fn(() => true),
+      deleteShader: vi.fn(),
+      createProgram: vi.fn(() => ({})),
+      attachShader: vi.fn(),
+      linkProgram: vi.fn(),
+      getProgramParameter: vi.fn(() => true),
+      deleteProgram: vi.fn(),
+      createBuffer: vi.fn(() => ({})),
+      deleteBuffer: vi.fn(),
+      bindBuffer: vi.fn(),
+      bufferData: vi.fn(),
+      getAttribLocation: vi.fn(() => 0),
+      useProgram: vi.fn(),
+      enableVertexAttribArray: vi.fn(),
+      vertexAttribPointer: vi.fn(),
+      getUniformLocation: vi.fn(() => ({})),
+      viewport: vi.fn(),
+      enable: vi.fn(),
+      blendFunc: vi.fn(),
+      clearColor: vi.fn(),
+      clear: vi.fn(),
+      uniform2f: vi.fn(),
+      uniform1f: vi.fn(),
+      drawArrays: vi.fn(),
+    };
+    const mockCtx2d = {
+      clearRect: vi.fn(),
+      setTransform: vi.fn(),
+      createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      fillRect: vi.fn(),
+      fillStyle: '',
+    };
+
+    const webglGetContextCalls: Array<{ canvas: HTMLCanvasElement; kind: string }> = [];
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement,
+      kind: string,
+    ) {
+      webglGetContextCalls.push({ canvas: this, kind });
+      if (kind === 'webgl2') return mockGl as unknown as WebGL2RenderingContext;
+      if (kind === '2d') return mockCtx2d as unknown as CanvasRenderingContext2D;
+      return null;
+    } as typeof HTMLCanvasElement.prototype.getContext);
+
+    const { container, getByRole } = render(<HoldBlockProbe onLongPress={vi.fn()} />);
+    const canvases = container.querySelectorAll('canvas');
+    expect(canvases).toHaveLength(2);
+    const webglCanvas = canvases[0]!;
+    const fallbackCanvas = canvases[1]!;
+
+    // Idle mount allocates zero GPU/2D contexts
+    expect(webglGetContextCalls).toHaveLength(0);
+    expect(fallbackCanvas).toHaveClass('hidden');
+
+    fireEvent.pointerDown(getByRole('button', { name: 'Tahan Baris' }), {
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 40,
+      clientY: 20,
+    });
+    expect(webglGetContextCalls).toHaveLength(1);
+    expect(webglGetContextCalls[0]?.kind).toBe('webgl2');
+    expect(webglCanvas).not.toHaveClass('hidden');
+
+    // Simulate Chromium evicting/losing WebGL context: dead WebGL canvas must hide immediately
+    // and never ask for a 2d context on itself; only fallbackCanvas may bind '2d'.
+    fireEvent(webglCanvas, new Event('webglcontextlost', { cancelable: true }));
+    expect(webglCanvas).toHaveClass('hidden');
+    expect(fallbackCanvas).not.toHaveClass('hidden');
+    expect(webglGetContextCalls.some((c) => c.canvas === webglCanvas && c.kind === '2d')).toBe(false);
+    expect(webglGetContextCalls.some((c) => c.canvas === fallbackCanvas && c.kind === '2d')).toBe(true);
+  });
 });

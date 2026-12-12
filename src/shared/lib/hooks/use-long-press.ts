@@ -182,6 +182,10 @@ export function useLongPress({
   }, [emitSnapshot, stopHoldRaf]);
 
   useEffect(() => {
+    if (disabled) clearTimer();
+  }, [clearTimer, disabled]);
+
+  useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);

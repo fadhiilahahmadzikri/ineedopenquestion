@@ -161,6 +161,10 @@ describe('QuestionListEditor', () => {
       expect(checkboxes).toHaveLength(3);
       expect(checkboxes[1]).toBeChecked();
 
+      const editorRoot = checkboxes[0]!.closest('[data-slot="grouped-section"]')!;
+      expect(editorRoot.querySelectorAll('[data-slot="hold-distortion-stage"]')).toHaveLength(1);
+      expect(editorRoot.querySelectorAll('[data-slot="hold-distortion-overlay"]')).toHaveLength(0);
+
       fireEvent.click(screen.getByRole('button', { name: 'Ubah ke Nonaktif' }));
       expect(onChange).toHaveBeenLastCalledWith(
         expect.arrayContaining([expect.objectContaining({ id: 'p2', disabled: true })]),

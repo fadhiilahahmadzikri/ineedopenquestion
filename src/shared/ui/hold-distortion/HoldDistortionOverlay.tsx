@@ -29,47 +29,56 @@ function isDarkThemeActive(): boolean {
   return document.documentElement.classList.contains('dark');
 }
 
+function applyHoldRingSnapshot(ring: HTMLSpanElement | null, snapshot: HoldDistortionSnapshot): void {
+  if (!ring) return;
+  if (snapshot.state === 'idle') {
+    ring.classList.add('opacity-0');
+    ring.removeAttribute('data-hold-state');
+    return;
+  }
+  ring.classList.remove('opacity-0');
+  ring.style.setProperty('--hold-origin-x', `${(snapshot.originX * 100).toFixed(2)}%`);
+  ring.style.setProperty('--hold-origin-y', `${(snapshot.originY * 100).toFixed(2)}%`);
+  ring.style.setProperty('--hold-progress', snapshot.progress.toFixed(4));
+  ring.style.setProperty('--hold-wave', snapshot.waveProgress.toFixed(4));
+  ring.dataset.holdState = snapshot.state;
+}
+
 /**
- * Container-scoped GPU/Canvas overlay for standard block hold-to-action cards or items.
- * Stays inactive and pointer-transparent while idle; awakens smoothly on hold and wave burst.
+ * Container-scoped GPU/Canvas overlay for standalone hold-to-action blocks.
+ * Uses lazy initialization and dedicated WebGL + Canvas 2D surfaces so lost WebGL
+ * contexts never show a broken canvas icon.
  */
 export function HoldDistortionOverlay({ subscribe, className }: HoldDistortionOverlayProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const webglCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ringRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
-    const canvas = canvasRef.current;
-    const ring = ringRef.current;
-    if (!container || !canvas) return;
+    const webglCanvas = webglCanvasRef.current;
+    const fallbackCanvas = fallbackCanvasRef.current;
+    if (!container || !webglCanvas) return;
 
-    const renderer = new HoldDistortionRenderer(canvas);
+    const renderer = new HoldDistortionRenderer({ webglCanvas, fallbackCanvas });
 
     const draw = (snapshot: HoldDistortionSnapshot) => {
       if (snapshot.state === 'idle') {
-        canvas.classList.add('opacity-0');
-        if (ring) {
-          ring.classList.add('opacity-0');
-        }
+        webglCanvas.classList.add('opacity-0');
+        fallbackCanvas?.classList.add('opacity-0');
+        applyHoldRingSnapshot(ringRef.current, snapshot);
         renderer.render(snapshot, container.clientWidth || 1, container.clientHeight || 1, isDarkThemeActive());
         return;
       }
 
-      canvas.classList.remove('opacity-0');
       const rect = container.getBoundingClientRect();
       const w = rect.width || container.clientWidth || 320;
       const h = rect.height || container.clientHeight || 72;
       renderer.render(snapshot, w, h, isDarkThemeActive());
-
-      if (ring) {
-        ring.classList.remove('opacity-0');
-        ring.style.setProperty('--hold-origin-x', `${(snapshot.originX * 100).toFixed(2)}%`);
-        ring.style.setProperty('--hold-origin-y', `${(snapshot.originY * 100).toFixed(2)}%`);
-        ring.style.setProperty('--hold-progress', snapshot.progress.toFixed(4));
-        ring.style.setProperty('--hold-wave', snapshot.waveProgress.toFixed(4));
-        ring.dataset.holdState = snapshot.state;
-      }
+      webglCanvas.classList.remove('opacity-0');
+      fallbackCanvas?.classList.remove('opacity-0');
+      applyHoldRingSnapshot(ringRef.current, snapshot);
     };
 
     const unsubscribe = subscribe(draw);
@@ -90,8 +99,12 @@ export function HoldDistortionOverlay({ subscribe, className }: HoldDistortionOv
       )}
     >
       <canvas
-        ref={canvasRef}
+        ref={webglCanvasRef}
         className="pointer-events-none size-full opacity-0 transition-opacity duration-150"
+      />
+      <canvas
+        ref={fallbackCanvasRef}
+        className="pointer-events-none absolute inset-0 hidden size-full opacity-0 transition-opacity duration-150"
       />
       <span
         ref={ringRef}
@@ -107,27 +120,31 @@ export function useOptionalHoldDistortionStage(): HoldDistortionStageBridge | nu
   return useContext(HoldDistortionStageContext);
 }
 
-interface HoldDistortionTableStageProps {
+interface HoldDistortionStageProps {
   children: ReactNode;
   className?: string;
 }
 
 /**
- * Table-safe overlay stage that renders hold-to-action chromatic waves over HTML `<tr>` rows
- * without injecting invalid non-table elements inside `<tr>` or clipping at `<td>` seams.
+ * Shared single-surface overlay stage for long lists and tables (`<table>` or grouped block lists).
+ * Shares 1 lazy renderer across all child rows so large lists never exhaust browser WebGL quotas.
  */
-export function HoldDistortionTableStage({ children, className }: HoldDistortionTableStageProps) {
+export function HoldDistortionStage({ children, className }: HoldDistortionStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const webglCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ringRef = useRef<HTMLSpanElement | null>(null);
   const rendererRef = useRef<HoldDistortionRenderer | null>(null);
   const activeSourceRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const renderer = new HoldDistortionRenderer(canvas);
+    const webglCanvas = webglCanvasRef.current;
+    if (!webglCanvas) return;
+    const renderer = new HoldDistortionRenderer({
+      webglCanvas,
+      fallbackCanvas: fallbackCanvasRef.current,
+    });
     rendererRef.current = renderer;
     return () => {
       renderer.destroy();
@@ -136,15 +153,16 @@ export function HoldDistortionTableStage({ children, className }: HoldDistortion
   }, []);
 
   const hideLayer = useCallback(() => {
-    const layer = layerRef.current;
-    if (layer) {
-      layer.classList.add('opacity-0');
-    }
-    const ring = ringRef.current;
-    if (ring) {
-      ring.classList.add('opacity-0');
-      ring.removeAttribute('data-hold-state');
-    }
+    layerRef.current?.classList.add('opacity-0');
+    applyHoldRingSnapshot(ringRef.current, {
+      state: 'idle',
+      progress: 0,
+      waveProgress: 0,
+      originX: 0.5,
+      originY: 0.5,
+      waveEpoch: 0,
+      targetEl: null,
+    });
   }, []);
 
   const publish = useCallback(
@@ -153,7 +171,6 @@ export function HoldDistortionTableStage({ children, className }: HoldDistortion
       const stage = stageRef.current;
       const layer = layerRef.current;
       const renderer = rendererRef.current;
-      const ring = ringRef.current;
       if (!stage || !layer || !renderer) return;
 
       if (snapshot.state === 'idle' || !snapshot.targetEl) {
@@ -172,18 +189,10 @@ export function HoldDistortionTableStage({ children, className }: HoldDistortion
       layer.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0)`;
       layer.style.width = `${w.toFixed(1)}px`;
       layer.style.height = `${h.toFixed(1)}px`;
-      layer.classList.remove('opacity-0');
 
       renderer.render(snapshot, w, h, isDarkThemeActive());
-
-      if (ring) {
-        ring.classList.remove('opacity-0');
-        ring.style.setProperty('--hold-origin-x', `${(snapshot.originX * 100).toFixed(2)}%`);
-        ring.style.setProperty('--hold-origin-y', `${(snapshot.originY * 100).toFixed(2)}%`);
-        ring.style.setProperty('--hold-progress', snapshot.progress.toFixed(4));
-        ring.style.setProperty('--hold-wave', snapshot.waveProgress.toFixed(4));
-        ring.dataset.holdState = snapshot.state;
-      }
+      layer.classList.remove('opacity-0');
+      applyHoldRingSnapshot(ringRef.current, snapshot);
     },
     [hideLayer],
   );
@@ -207,7 +216,7 @@ export function HoldDistortionTableStage({ children, className }: HoldDistortion
       <div
         ref={stageRef}
         data-slot="hold-distortion-stage"
-        className={cn('relative w-full overflow-hidden rounded-xl', className)}
+        className={cn('relative w-full rounded-xl', className)}
       >
         {children}
         <div
@@ -215,7 +224,11 @@ export function HoldDistortionTableStage({ children, className }: HoldDistortion
           aria-hidden="true"
           className="pointer-events-none absolute top-0 left-0 z-[15] overflow-hidden opacity-0 transition-opacity duration-150"
         >
-          <canvas ref={canvasRef} className="pointer-events-none size-full" />
+          <canvas ref={webglCanvasRef} className="pointer-events-none size-full" />
+          <canvas
+            ref={fallbackCanvasRef}
+            className="pointer-events-none absolute inset-0 hidden size-full"
+          />
           <span
             ref={ringRef}
             className="hold-distortion-css-ring pointer-events-none absolute inset-0 opacity-0"
@@ -225,3 +238,5 @@ export function HoldDistortionTableStage({ children, className }: HoldDistortion
     </HoldDistortionStageContext.Provider>
   );
 }
+
+export const HoldDistortionTableStage = HoldDistortionStage;
