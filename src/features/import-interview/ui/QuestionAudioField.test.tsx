@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { QuestionAudioField } from './QuestionAudioField';
 
@@ -395,5 +396,90 @@ describe('QuestionAudioField', () => {
     expect(onSyncQuestionPrompt).toHaveBeenCalledWith(
       'Boleh sebutkan nama lengkap Anda saat ini?',
     );
+  });
+
+  it('toggles lazy inline Google TTS iframe panel directly in QuestionAudioField without modals and copies prompt text', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const originalClipboard = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    try {
+      const { rerender } = render(
+        <TooltipProvider>
+          <QuestionAudioField
+            questionId="p_tts"
+            questionPrompt="Bagaimana pengalaman Anda di klinik?"
+            value=""
+            onChange={vi.fn()}
+          />
+        </TooltipProvider>,
+      );
+
+      // Lazy mount: iframe stays absent before user toggles Google TTS panel open
+      expect(
+        screen.queryByTitle(`${QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_TITLE} (p_tts)`),
+      ).not.toBeInTheDocument();
+
+      const openBtn = screen.getByRole('button', { name: 'Buat audio lewat Google TTS' });
+      expect(openBtn).toHaveAttribute('aria-expanded', 'false');
+      await user.click(openBtn);
+
+      const closeToggleBtn = screen.getByRole('button', { name: 'Tutup generator audio Google TTS' });
+      expect(closeToggleBtn).toHaveAttribute('aria-expanded', 'true');
+      const iframe = screen.getByTitle(
+        `${QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_TITLE} (p_tts)`,
+      ) as HTMLIFrameElement;
+      expect(iframe.src).toBe(QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_URL);
+
+      await user.click(screen.getByRole('button', { name: 'Salin Teks' }));
+      expect(writeText).toHaveBeenCalledWith('Bagaimana pengalaman Anda di klinik?');
+
+      // Close via panel header close button
+      await user.click(screen.getByRole('button', { name: 'Tutup panel Google TTS' }));
+      expect(
+        screen.queryByTitle(`${QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_TITLE} (p_tts)`),
+      ).not.toBeInTheDocument();
+
+      // Re-open with empty prompt -> copy action disables cleanly
+      rerender(
+        <TooltipProvider>
+          <QuestionAudioField
+            questionId="p_tts"
+            questionPrompt="   "
+            value=""
+            onChange={vi.fn()}
+          />
+        </TooltipProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Buat audio lewat Google TTS' }));
+      expect(screen.getByRole('button', { name: 'Salin Teks' })).toBeDisabled();
+
+      // Opt-out hides trigger and unmounts panel cleanly
+      rerender(
+        <TooltipProvider>
+          <QuestionAudioField
+            questionId="p_tts"
+            questionPrompt="Teks baru"
+            value=""
+            enableTtsGenerator={false}
+            onChange={vi.fn()}
+          />
+        </TooltipProvider>,
+      );
+      expect(
+        screen.queryByRole('button', { name: /Google TTS/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTitle(`${QUESTION_AUDIO_CONFIG.GOOGLE_TTS_EMBED_TITLE} (p_tts)`),
+      ).not.toBeInTheDocument();
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(window.navigator, 'clipboard', originalClipboard);
+      }
+    }
   });
 });

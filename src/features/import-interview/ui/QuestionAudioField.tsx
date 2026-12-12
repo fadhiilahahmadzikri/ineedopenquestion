@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import {
   CaptionsIcon,
   EyeIcon,
   InfoIcon,
   SparklesIcon,
+  SpeechIcon,
   SquareIcon,
   Volume2Icon,
 } from 'lucide-react';
@@ -16,6 +18,7 @@ import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { useQuestionAudioField } from '../model/use-question-audio-field';
+import { QuestionAudioTtsPanel } from './QuestionAudioTtsPanel';
 import { QuestionMascotPreviewModal } from './QuestionMascotPreviewModal';
 import { QuestionSrtDialog } from './QuestionSrtDialog';
 
@@ -28,6 +31,7 @@ interface QuestionAudioFieldProps {
   value: string;
   srtValue?: string;
   cacheKeyValue?: string;
+  enableTtsGenerator?: boolean;
   onChange: (nextValue: string) => void;
   onSrtGenerated?: (next: { srt: string; cacheKey?: string }) => void;
   onSrtChange?: (nextSrt: string) => void;
@@ -45,6 +49,7 @@ export function QuestionAudioField({
   value,
   srtValue = '',
   cacheKeyValue = '',
+  enableTtsGenerator = true,
   onChange,
   onSrtGenerated,
   onSrtChange,
@@ -52,6 +57,10 @@ export function QuestionAudioField({
   error,
   onBlur,
 }: QuestionAudioFieldProps) {
+  const [ttsOpenForId, setTtsOpenForId] = useState<string | null>(null);
+  const ttsPanelId = `q-tts-panel-${questionId}`;
+  const ttsOpen = enableTtsGenerator && ttsOpenForId === questionId;
+
   const audio = useQuestionAudioField({
     interviewId,
     locale,
@@ -88,7 +97,7 @@ export function QuestionAudioField({
           </TooltipContent>
         </Tooltip>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <Input
           id={`q-audio-${questionId}`}
           type="url"
@@ -98,7 +107,20 @@ export function QuestionAudioField({
           onPaste={audio.handleUrlPaste}
           onChange={(e) => audio.handleUrlChange(e.target.value)}
           onBlur={audio.handleUrlBlur}
+          className="min-w-[12rem] flex-1"
         />
+        {enableTtsGenerator ? (
+          <ActionIconButton
+            label={ttsOpen ? 'Tutup generator audio Google TTS' : 'Buat audio lewat Google TTS'}
+            variant={ttsOpen ? 'secondary' : 'outline'}
+            size="icon"
+            aria-expanded={ttsOpen}
+            aria-controls={ttsPanelId}
+            onClick={() => setTtsOpenForId((prev) => (prev === questionId ? null : questionId))}
+            className="shrink-0"
+            icon={<SpeechIcon className="size-4" aria-hidden="true" />}
+          />
+        ) : null}
         {audio.isAudioVerified ? (
           <>
             <ActionIconButton
@@ -179,6 +201,15 @@ export function QuestionAudioField({
         >
           {audio.activeStatus.message}
         </p>
+      ) : null}
+
+      {ttsOpen ? (
+        <QuestionAudioTtsPanel
+          panelId={ttsPanelId}
+          questionId={questionId}
+          questionPrompt={questionPrompt}
+          onClose={() => setTtsOpenForId(null)}
+        />
       ) : null}
 
       {audio.isAudioVerified ? (

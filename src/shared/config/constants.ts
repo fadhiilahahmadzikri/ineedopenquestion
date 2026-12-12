@@ -217,6 +217,9 @@ export const QUESTION_AUDIO_CONFIG = {
   VERIFY_DEBOUNCE_MS: 450,
   CACHE_CONTROL: 'public, s-maxage=3600, stale-while-revalidate=86400',
   GOOGLE_DRIVE_HOSTS: ['drive.google.com', 'docs.google.com', 'drive.usercontent.google.com'] as const,
+  GOOGLE_TTS_EMBED_URL:
+    'https://www.gstatic.com/cloud-site-ux/text_to_speech/text_to_speech.min.html' as const,
+  GOOGLE_TTS_EMBED_TITLE: 'Panel Google Cloud Text-to-Speech' as const,
 } as const;
 
 export const QUESTION_SRT_CONFIG = {
