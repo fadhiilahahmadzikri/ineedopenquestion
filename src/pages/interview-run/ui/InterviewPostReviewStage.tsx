@@ -82,6 +82,10 @@ export function InterviewPostReviewStage({
 }: InterviewPostReviewStageProps) {
   const t = useT(definition.locale);
 
+  const pendingTranscriptCount = answers.filter(
+    (a) => a.transcriptStatus === 'pending',
+  ).length;
+
   if (selfieConfig.mode === 'disabled') {
     if (!definition.settings.review.finalReview) {
       return (
@@ -111,6 +115,7 @@ export function InterviewPostReviewStage({
           definition={definition}
           activeAnswers={answers}
           pendingCount={outbox.pendingCount}
+          pendingTranscriptCount={pendingTranscriptCount}
           failedCount={outbox.failedCount}
           firstFailedCode={outbox.firstFailedCode}
           onRetrySync={outbox.retry}
@@ -143,6 +148,7 @@ export function InterviewPostReviewStage({
           definition={definition}
           activeAnswers={answers}
           pendingCount={outbox.pendingCount}
+          pendingTranscriptCount={pendingTranscriptCount}
           failedCount={outbox.failedCount}
           firstFailedCode={outbox.firstFailedCode}
           onRetrySync={outbox.retry}
@@ -162,6 +168,8 @@ export function InterviewPostReviewStage({
           aspectRatioLabel={aspectRatioLabel}
           ratioValue={selfieConfig.ratioValue}
           canGoBackToReview={definition.settings.review.finalReview}
+          pendingUploadCount={outbox.pendingCount}
+          pendingTranscriptCount={pendingTranscriptCount}
           onCapturedSuccess={onCapturedSelfie}
           onSkip={selfieConfig.mode === 'optional' ? onSkipSelfie : undefined}
           onBackToReview={() => onSetPostReviewStage('review')}
@@ -183,6 +191,7 @@ export function InterviewPostReviewStage({
           }
           ratioValue={selfieConfig.ratioValue}
           pendingCount={outbox.pendingCount}
+          pendingTranscriptCount={pendingTranscriptCount}
           failedCount={outbox.failedCount}
           firstFailedCode={outbox.firstFailedCode}
           selfieSyncPending={selfieOutbox.hasPending}

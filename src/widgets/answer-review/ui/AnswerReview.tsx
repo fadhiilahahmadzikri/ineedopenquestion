@@ -9,7 +9,7 @@ import {
   type ReviewAnswerItem,
 } from '@/entities/answer';
 import { deriveFlow, type InterviewDefinition } from '@/entities/interview';
-import { CompleteInterviewButton } from '@/features/complete-interview';
+import { CompleteInterviewButton, RespondentCompletionDock } from '@/features/complete-interview';
 import { fetchSessionReviewClient } from '@/features/submit-answer';
 import { REVIEW_POLL_INTERVAL_MS } from '@/shared/config';
 import { useT } from '@/shared/i18n';
@@ -29,6 +29,7 @@ interface AnswerReviewProps {
   definition: InterviewDefinition;
   activeAnswers: ActiveAnswerRecord[];
   pendingCount: number;
+  pendingTranscriptCount?: number;
   failedCount: number;
   firstFailedCode: string | null;
   onRetrySync: () => void;
@@ -43,6 +44,7 @@ export function AnswerReview({
   definition,
   activeAnswers,
   pendingCount,
+  pendingTranscriptCount: pendingTranscriptCountProp = 0,
   failedCount,
   firstFailedCode,
   onRetrySync,
@@ -111,8 +113,11 @@ export function AnswerReview({
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  const hasPendingTranscript =
-    pendingCount === 0 && reviewList.some((item) => item.transcriptStatus === 'pending');
+  const computedPendingTranscriptCount = reviewList.filter(
+    (item) => item.transcriptStatus === 'pending',
+  ).length;
+  const pendingTranscriptCount = Math.max(pendingTranscriptCountProp, computedPendingTranscriptCount);
+  const hasPendingTranscript = pendingCount === 0 && pendingTranscriptCount > 0;
 
   useEffect(() => {
     if (!hasPendingTranscript) return;
@@ -229,26 +234,32 @@ export function AnswerReview({
         ))}
       </Accordion>
 
-      <div className="mt-auto pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        {onProceed ? (
-          <Button
-            type="button"
-            size="lg"
-            className="h-12 w-full rounded-xl"
-            disabled={pendingCount > 0 || failedCount > 0}
-            onClick={onProceed}
-          >
-            {proceedLabel ?? t.continueToSelfie}
-          </Button>
-        ) : (
-          <CompleteInterviewButton
-            sessionId={sessionId}
-            slug={slug}
-            locale={definition.locale}
-            disabled={pendingCount > 0 || failedCount > 0}
-          />
-        )}
-      </div>
+      <RespondentCompletionDock
+        locale={definition.locale}
+        pendingUploadCount={pendingCount}
+        pendingTranscriptCount={pendingTranscriptCount}
+        hasBlockingError={failedCount > 0}
+        renderAction={(dockDisabled) =>
+          onProceed ? (
+            <Button
+              type="button"
+              size="lg"
+              className="h-12 w-full rounded-xl"
+              disabled={dockDisabled}
+              onClick={onProceed}
+            >
+              {proceedLabel ?? t.continueToSelfie}
+            </Button>
+          ) : (
+            <CompleteInterviewButton
+              sessionId={sessionId}
+              slug={slug}
+              locale={definition.locale}
+              disabled={dockDisabled}
+            />
+          )
+        }
+      />
     </div>
   );
 }

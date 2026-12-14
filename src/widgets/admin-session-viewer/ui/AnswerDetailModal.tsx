@@ -82,8 +82,9 @@ export function AnswerDetailModal({
           <DialogTitle className="pt-1 text-base leading-snug">{item.questionPrompt}</DialogTitle>
           <DialogDescription>
             {formatInputMethodLabel(item.inputMethod, item.degradedReason)} ·{' '}
-            {formatTranscriptSourceLabel(item.transcriptSource)} ·{' '}
-            {formatTranscriptStatusLabel(item.transcriptStatus)}
+            {item.inputMethod === 'text'
+              ? formatTranscriptStatusLabel(item.transcriptStatus)
+              : `${formatTranscriptSourceLabel(item.transcriptSource)} · ${formatTranscriptStatusLabel(item.transcriptStatus)}`}
           </DialogDescription>
         </DialogHeader>
 

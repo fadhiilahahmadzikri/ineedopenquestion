@@ -1,7 +1,13 @@
 'use client';
 
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { FileTextIcon, RotateCcwIcon, Volume2Icon } from 'lucide-react';
+import {
+  FileTextIcon,
+  KeyboardIcon,
+  MessageSquareTextIcon,
+  RotateCcwIcon,
+  Volume2Icon,
+} from 'lucide-react';
 import { isPreviouslyAnsweredRecord, type ActiveAnswerRecord } from '@/entities/answer';
 import type { ActiveAnswer, InterviewDefinition, Question } from '@/entities/interview';
 import { QuestionCard } from '@/entities/question';
@@ -286,16 +292,48 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
               onCancel={ctrl.recorder.resetRecord}
             />
           ) : targetQuestion.type === 'open' && ctrl.blockedReason === 'in-app' ? (
-            <UnsupportedBrowser locale={definition.locale} />
+            <div className="flex w-full max-w-md flex-col items-center gap-3">
+              <UnsupportedBrowser locale={definition.locale} />
+              {ctrl.openInputMode === 'per_question' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 rounded-xl border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                  onClick={() => {
+                    ctrl.recorder.resetRecord();
+                    ctrl.chooseTextInput();
+                  }}
+                >
+                  <KeyboardIcon className="size-4" aria-hidden="true" />
+                  {t.inputChoiceTextLabel}
+                </Button>
+              ) : null}
+            </div>
           ) : targetQuestion.type === 'open' && ctrl.blockedReason ? (
-            <PermissionDenied
-              locale={definition.locale}
-              reason={ctrl.blockedReason}
-              onRetry={() => {
-                ctrl.recorder.resetRecord();
-                void ctrl.recorder.tapMic();
-              }}
-            />
+            <div className="flex w-full max-w-md flex-col items-center gap-3">
+              <PermissionDenied
+                locale={definition.locale}
+                reason={ctrl.blockedReason}
+                onRetry={() => {
+                  ctrl.recorder.resetRecord();
+                  void ctrl.recorder.tapMic();
+                }}
+              />
+              {ctrl.openInputMode === 'per_question' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 rounded-xl border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                  onClick={() => {
+                    ctrl.recorder.resetRecord();
+                    ctrl.chooseTextInput();
+                  }}
+                >
+                  <KeyboardIcon className="size-4" aria-hidden="true" />
+                  {t.inputChoiceTextLabel}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </main>
 
@@ -355,15 +393,29 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             </Button>
           ) : !ctrl.showPrimer && !ctrl.blockedReason ? (
             <MicButton
-              label={existingAnswer ? t.reviewSavedAnswer : t.tapToAnswer}
+              label={
+                existingAnswer
+                  ? t.reviewSavedAnswer
+                  : ctrl.openInputMode === 'text_only'
+                    ? t.tapToType
+                    : ctrl.openInputMode === 'per_question'
+                      ? t.tapToChooseInput
+                      : t.tapToAnswer
+              }
+              icon={
+                !existingAnswer && ctrl.openInputMode === 'text_only' ? (
+                  <KeyboardIcon className="size-7" aria-hidden="true" />
+                ) : !existingAnswer && ctrl.openInputMode === 'per_question' ? (
+                  <MessageSquareTextIcon className="size-7" aria-hidden="true" />
+                ) : undefined
+              }
               disabled={ctrl.isDrawerOpen}
               onClick={() => {
                 if (existingAnswer) {
                   ctrl.openSavedAnswerReview();
                   return;
                 }
-                onStopPromptAudio();
-                void ctrl.recorder.tapMic();
+                ctrl.openOpenAnswerEntry();
               }}
             />
           ) : null}
@@ -373,6 +425,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           open={ctrl.isDrawerOpen}
           mode={ctrl.drawerMode}
           locale={definition.locale}
+          openInputMode={ctrl.openInputMode}
           targetQuestion={targetQuestion}
           elapsedMs={ctrl.recorder.state.context.elapsedMs}
           maxAnswerSeconds={ctrl.maxAnswerSeconds}
@@ -384,8 +437,16 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             ctrl.recorder.state.context.strategy === 'audio_only'
           }
           hasConfirmContent={Boolean(ctrl.draft) || (ctrl.reviewingSaved && Boolean(existingAnswer))}
-          hasUnsavedDraft={Boolean(ctrl.draft)}
+          hasUnsavedDraft={
+            Boolean(ctrl.draft) ||
+            (ctrl.drawerMode === 'text_input' && ctrl.textDraft.trim().length > 0)
+          }
           showLiveCaption={ctrl.liveSttEnabled}
+          textDraftValue={ctrl.textDraft}
+          onTextDraftChange={ctrl.setTextDraft}
+          onChooseVoiceInput={ctrl.chooseVoiceInput}
+          onChooseTextInput={ctrl.chooseTextInput}
+          onSubmitTextAnswer={ctrl.handleSubmitTextAnswer}
           confirmTitle={ctrl.draft ? undefined : ctrl.reviewingSaved ? t.savedAnswerTitle : undefined}
           confirmTranscript={confirmTranscript}
           confirmTranscriptStatus={confirmTranscriptStatus}

@@ -187,6 +187,38 @@ export const idDictionary: TranslationDictionary = {
     'Buat akun untuk menyusun pertanyaan suara dan membagikan tautan wawancara Anda sendiri.',
   createAccountCta: 'Buat akun',
   alreadyHaveAccountCta: 'Sudah punya akun? Masuk',
+  tapToType: 'Ketuk untuk mengetik',
+  tapToChooseInput: 'Ketuk untuk menjawab',
+  inputChoiceTitle: 'Mau jawab pakai suara atau nulis aja?',
+  inputChoiceSubtitle: 'Pilih yang paling nyaman buat kamu sekarang ya.',
+  inputChoiceVoiceLabel: 'Jawab pakai suara',
+  inputChoiceVoiceHint: 'Langsung bicara seperti biasa',
+  inputChoiceTextLabel: 'Mending nulis aja',
+  inputChoiceTextHint: 'Ketik jawabanmu langsung tanpa bersuara',
+  textInputTitle: 'Tulis jawabanmu di sini',
+  textInputPlaceholder: 'Ketik jawabanmu dengan jelas...',
+  textInputSubmit: 'Kirim jawaban',
+  textInputSwitchToVoice: 'Atau jawab pakai suara',
+  textInputCharCount: (count, max) => `${count}/${max} karakter`,
+  textInputEmptyError: 'Tulis jawabanmu terlebih dahulu sebelum melanjutkan.',
+  reviewStillProcessingTitle: 'Sebentar lagi selesai, jangan tinggalkan halaman ini',
+  reviewStillProcessingBody: (uploads, transcripts) => {
+    const parts: string[] = [];
+    if (uploads > 0) parts.push(`${uploads} rekaman sedang diunggah`);
+    if (transcripts > 0) parts.push(`${transcripts} transkrip sedang disusun`);
+    return parts.length > 0
+      ? `Sistem masih memproses (${parts.join(', ')}). Tunggu sebentar ya sampai semua beres.`
+      : 'Sistem masih menyelesaikan penyimpanan jawabanmu. Tunggu sebentar ya.';
+  },
+  reviewAllReadyTitle: 'Semua jawaban sudah siap!',
+  reviewAllReadyBody: 'Proses unggah dan transkrip selesai. Kamu bisa lanjut ke langkah berikutnya.',
+  reviewHideDrawer: 'Tinjau ringkasan dulu',
+  reviewOpenStatus: 'Lihat status proses',
+  reviewSlowSttEscapeHint:
+    'Penyusunan transkrip butuh waktu lebih lama, tapi jawabanmu sudah tersimpan aman. Kamu boleh lanjut sekarang.',
+  reviewSlowSttProceedNow: 'Lanjutkan sekarang',
+  selfieNotFinalReminder:
+    'Ini belum selesai sepenuhnya. Setelah selfie, jangan lupa tekan tombol Kirim Jawaban di langkah terakhir.',
   errors: {
     interview_not_found: 'Wawancara tidak ditemukan atau belum dipublikasikan.',
     consent_required: 'Persetujuan diperlukan sebelum memulai wawancara.',

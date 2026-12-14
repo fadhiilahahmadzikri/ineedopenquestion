@@ -106,6 +106,7 @@ export function QuestionAudioFieldDialogs({
 
       <ConfirmActionDialog
         open={srtPromptOpen}
+        stacked
         onOpenChange={setSrtPromptOpen}
         title="Buat subtitle (SRT) sekarang?"
         description="Jika dibuat, subtitle mengikuti isi audio asli. Jika tidak, tampilan memakai teks pertanyaan."
@@ -121,6 +122,7 @@ export function QuestionAudioFieldDialogs({
 
       <ConfirmActionDialog
         open={Boolean(pendingTranscriptSync)}
+        stacked
         onOpenChange={(open) => {
           if (!open) onDismissTranscriptSync();
         }}

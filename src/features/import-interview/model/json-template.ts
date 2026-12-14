@@ -72,6 +72,7 @@ Gunakan panduan skema dan aturan di bawah ini saat menyusun definisi wawancara d
 - \`settings\`:
   - \`review.perAnswerConfirm\`: boolean (\`true\` disarankan agar narasumber dapat meninjau ulang tiap jawaban).
   - \`review.finalReview\`: boolean (\`true\` disarankan untuk ringkasan akhir).
+  - \`review.openInputMode\`: opsional \`"voice_only" | "text_only" | "per_question"\` (bawaan \`"voice_only"\`).
   - \`collectRespondentName\`: boolean opsional (\`true\` jika ingin menampilkan kolom nama panggilan opsional di layar pembuka).
   - \`selfie\`: opsional \`{ "mode": "disabled" | "optional" | "required", "aspectRatio": "1:1" | "4:3" | "16:9" | "custom", "customAspectWidth"?: number, "customAspectHeight"?: number }\` untuk konfigurasi dokumentasi selfie akhir.
   - \`maxAnswerSeconds\`: bilangan bulat antara \`${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MIN}\` sampai \`${INTERVIEW_FIELD_LIMITS.MAX_ANSWER_SECONDS_MAX}\` (bawaan \`${INTERVIEW_FIELD_LIMITS.DEFAULT_MAX_ANSWER_SECONDS}\`).

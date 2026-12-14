@@ -5,6 +5,11 @@ export {
   type PreprocessQuestionAudioResult,
 } from './api/preprocess-audio.server';
 export {
+  checkQuestionAudioSrtFreshnessUseCase,
+  type QuestionSrtFreshnessCheckItem,
+  type QuestionSrtFreshnessCheckResult,
+} from './api/question-audio-srt-check.server';
+export {
   generateQuestionAudioSrtUseCase,
   resolveQuestionAudioMap,
   resolveQuestionAudioWordsMap,

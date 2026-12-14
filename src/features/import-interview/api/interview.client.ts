@@ -3,6 +3,8 @@ import { ApiHttpError, fetchJson, isProblemBody } from '@/shared/api';
 import {
   API_ROUTES,
   QUESTION_AUDIO_EXPORT_FORMATS,
+  SRT_FRESHNESS_STATUSES,
+  type PromptAudioSrtMeta,
   type QuestionAudioExportFormat,
 } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
@@ -24,6 +26,13 @@ const statusResponseSchema = z.object({
   status: z.enum(['published', 'archived']),
 });
 
+const promptAudioSrtMetaSchema = z.object({
+  etag: z.string().nullable().optional(),
+  lastModified: z.string().nullable().optional(),
+  contentLength: z.number().nullable().optional(),
+  checkedAt: z.string().optional(),
+});
+
 const questionAudioSrtResponseSchema = z.object({
   srt: z.string(),
   cueCount: z.number(),
@@ -33,7 +42,25 @@ const questionAudioSrtResponseSchema = z.object({
   cacheHit: z.boolean().optional(),
   model: z.string().optional(),
   seamWarnings: z.array(z.string()).optional(),
+  sourceUrl: z.string().optional(),
+  audioSha256: z.string().optional(),
+  srtMeta: promptAudioSrtMetaSchema.optional(),
 });
+
+const questionAudioSrtCheckResponseSchema = z.object({
+  results: z.array(
+    z.object({
+      questionId: z.string(),
+      status: z.enum(SRT_FRESHNESS_STATUSES),
+      needsRegen: z.boolean(),
+      reason: z.string(),
+    }),
+  ),
+});
+
+export type QuestionSrtFreshnessResult = z.infer<
+  typeof questionAudioSrtCheckResponseSchema
+>['results'][number];
 
 export type GoogleDriveUploadStage =
   | 'authenticating'
@@ -283,16 +310,38 @@ export async function preprocessQuestionAudioClient(input: {
   };
 }
 
-export async function generateQuestionAudioSrtClient(input: {
-  promptAudioUrl: string;
-  locale: 'id-ID' | 'en-US';
-  promptHint?: string;
-  interviewId?: string;
-  questionId?: string;
-}): Promise<z.infer<typeof questionAudioSrtResponseSchema>> {
+export async function generateQuestionAudioSrtClient(
+  input: {
+    promptAudioUrl: string;
+    locale: 'id-ID' | 'en-US';
+    promptHint?: string;
+    interviewId?: string;
+    questionId?: string;
+  },
+  signal?: AbortSignal,
+): Promise<z.infer<typeof questionAudioSrtResponseSchema>> {
   return fetchJson(API_ROUTES.ADMIN_QUESTION_AUDIO_SRT, questionAudioSrtResponseSchema, {
     method: 'POST',
     body: JSON.stringify(input),
+    signal,
+  });
+}
+
+export async function checkQuestionAudioSrtFreshnessClient(
+  items: Array<{
+    questionId: string;
+    promptAudioUrl: string;
+    hasSrt: boolean;
+    promptAudioSrtSourceUrl?: string;
+    promptAudioSrtAudioSha256?: string;
+    promptAudioSrtMeta?: PromptAudioSrtMeta;
+  }>,
+  signal?: AbortSignal,
+): Promise<z.infer<typeof questionAudioSrtCheckResponseSchema>> {
+  return fetchJson(API_ROUTES.ADMIN_QUESTION_AUDIO_SRT_CHECK, questionAudioSrtCheckResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify({ items }),
+    signal,
   });
 }
 

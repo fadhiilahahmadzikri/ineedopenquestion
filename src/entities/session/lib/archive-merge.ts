@@ -1,5 +1,6 @@
 import { unzipSync, zipSync } from 'fflate';
 import { EXPORT_CONFIG } from '@/shared/config';
+import type { CanonicalInputMethod } from '@/shared/config';
 import type { ExportAnswerRecord, ExportSessionRecord } from './export-types';
 import { buildStructuredExportJson } from './export-workbook';
 import { buildExportExcelBytes } from './export-xlsx';
@@ -71,7 +72,7 @@ interface ParsedStructuredJson {
       questionNumber: number;
       questionId: string;
       questionPrompt: string;
-      inputMethod: 'voice' | 'tap' | 'skip';
+      inputMethod: CanonicalInputMethod;
       polarity: 'positive' | 'negative' | null;
       polarityLabel: string | null;
       transcript: string | null;

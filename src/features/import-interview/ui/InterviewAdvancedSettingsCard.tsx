@@ -6,6 +6,7 @@ import {
   INTERVIEW_FIELD_LIMITS,
   SELFIE_ASPECT_PRESETS,
   computeSelfieAspectMetrics,
+  type OpenAnswerInputMode,
   type SelfieMode,
   type SkepticismMode,
 } from '@/entities/interview';
@@ -43,6 +44,24 @@ const SKEPTICISM_OPTIONS: readonly TopperSelectOption<SkepticismMode>[] = [
     value: 'per_question',
     label: 'Atur per pertanyaan',
     description: 'Aktifkan manual per item melalui Pengaturan Tambahan pertanyaan.',
+  },
+];
+
+const OPEN_INPUT_MODE_OPTIONS: readonly TopperSelectOption<OpenAnswerInputMode>[] = [
+  {
+    value: 'voice_only',
+    label: 'Suara saja (Bawaan)',
+    description: 'Narasumber menjawab setiap pertanyaan terbuka menggunakan rekaman suara.',
+  },
+  {
+    value: 'text_only',
+    label: 'Teks saja (Ketik manual)',
+    description: 'Dari awal hingga akhir, pertanyaan terbuka langsung dijawab lewat ketik teks.',
+  },
+  {
+    value: 'per_question',
+    label: 'Pilih per pertanyaan',
+    description: 'Setiap pertanyaan menanyakan ke narasumber ingin menjawab lewat suara atau mengetik.',
   },
 ];
 
@@ -150,6 +169,23 @@ export function InterviewAdvancedSettingsCard({
             value={draft.skepticismMode}
             options={SKEPTICISM_OPTIONS}
             onValueChange={(nextMode) => onUpdateDraft({ skepticismMode: nextMode })}
+          />
+
+          <TopperSelectRow
+            itemProps={buildSearchTargetDomProps('builder-adv-open-input', highlightedAnchorId)}
+            title="Metode input jawaban"
+            description={
+              draft.openInputMode === 'text_only'
+                ? 'Seluruh pertanyaan terbuka memakai input ketik teks tanpa rekaman audio.'
+                : draft.openInputMode === 'per_question'
+                  ? 'Narasumber memilih jawab dengan suara atau mengetik di setiap pertanyaan.'
+                  : 'Pertanyaan terbuka dijawab memakai rekaman suara seperti bawaan.'
+            }
+            drawerTitle="Metode Input Jawaban"
+            drawerDescription="Tentukan apakah narasumber memakai suara saja, ketik teks saja, atau memilih sendiri di tiap pertanyaan."
+            value={draft.openInputMode}
+            options={OPEN_INPUT_MODE_OPTIONS}
+            onValueChange={(nextMode) => onUpdateDraft({ openInputMode: nextMode })}
           />
         </GroupedList>
       </GroupedSection>

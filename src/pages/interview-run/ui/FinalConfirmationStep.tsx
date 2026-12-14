@@ -9,7 +9,7 @@ import {
   RotateCcwIcon,
 } from 'lucide-react';
 import { SelfieDisclaimerButton } from '@/features/capture-selfie';
-import { CompleteInterviewButton } from '@/features/complete-interview';
+import { CompleteInterviewButton, RespondentCompletionDock } from '@/features/complete-interview';
 import { useT } from '@/shared/i18n';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -29,6 +29,7 @@ interface FinalConfirmationStepProps {
   selfieSrc: string | null;
   ratioValue: number;
   pendingCount: number;
+  pendingTranscriptCount?: number;
   failedCount: number;
   firstFailedCode: string | null;
   selfieSyncPending: boolean;
@@ -52,6 +53,7 @@ export function FinalConfirmationStep({
   selfieSrc,
   ratioValue,
   pendingCount,
+  pendingTranscriptCount = 0,
   failedCount,
   firstFailedCode,
   selfieSyncPending,
@@ -65,7 +67,8 @@ export function FinalConfirmationStep({
 }: FinalConfirmationStepProps) {
   const t = useT(locale);
   const selfieMissingWhenRequired = selfieMode === 'required' && !hasSelfie;
-  const hasBusyProcess = pendingCount > 0 || selfieSyncPending;
+  const hasBusyProcess =
+    pendingCount > 0 || pendingTranscriptCount > 0 || selfieSyncPending;
   const submitDisabled =
     hasBusyProcess || failedCount > 0 || selfieSyncFailed || selfieMissingWhenRequired;
 
@@ -183,29 +186,37 @@ export function FinalConfirmationStep({
         </GroupedList>
       </GroupedSection>
 
-      <div className="mt-auto flex flex-col gap-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <CompleteInterviewButton
-          sessionId={sessionId}
-          slug={slug}
-          locale={locale}
-          disabled={submitDisabled}
-          onBeforeComplete={onBeforeComplete}
-        />
-
-        {onBackToReview ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={hasBusyProcess}
-            className="min-h-11 w-full rounded-xl text-muted-foreground"
-            onClick={onBackToReview}
-          >
-            <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-            {t.selfieBackToReview}
-          </Button>
-        ) : null}
-      </div>
+      <RespondentCompletionDock
+        locale={locale}
+        pendingUploadCount={pendingCount}
+        pendingTranscriptCount={pendingTranscriptCount}
+        selfieSyncPending={selfieSyncPending}
+        hasBlockingError={failedCount > 0 || selfieSyncFailed || selfieMissingWhenRequired}
+        renderAction={(dockDisabled) => (
+          <CompleteInterviewButton
+            sessionId={sessionId}
+            slug={slug}
+            locale={locale}
+            disabled={dockDisabled || submitDisabled}
+            onBeforeComplete={onBeforeComplete}
+          />
+        )}
+        secondaryAction={
+          onBackToReview ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={hasBusyProcess}
+              className="min-h-11 w-full rounded-xl text-muted-foreground"
+              onClick={onBackToReview}
+            >
+              <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
+              {t.selfieBackToReview}
+            </Button>
+          ) : null
+        }
+      />
     </div>
   );
 }

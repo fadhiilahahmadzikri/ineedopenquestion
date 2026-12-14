@@ -1,5 +1,5 @@
 import { resolveSelfieConfig, type InterviewDefinition } from '@/entities/interview/@x/session';
-import { API_ROUTES } from '@/shared/config';
+import { API_ROUTES, type CanonicalInputMethod } from '@/shared/config';
 import { formatPolarityLabel } from '@/shared/i18n';
 import { extensionForImageMime } from '@/shared/api';
 import { extensionForMime } from '@/shared/lib/voice';
@@ -21,7 +21,7 @@ export interface MinimalInterviewDef {
 export interface MinimalAnswerAttempt {
   id: string;
   questionId: string;
-  inputMethod: 'voice' | 'tap' | 'skip';
+  inputMethod: CanonicalInputMethod;
   polarity: 'positive' | 'negative' | null;
   transcript: string | null;
   transcriptSource: 'web_speech' | 'server_stt' | 'none';

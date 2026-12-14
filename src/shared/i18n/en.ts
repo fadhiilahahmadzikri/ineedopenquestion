@@ -184,6 +184,38 @@ export const enDictionary: TranslationDictionary = {
     'Create an account to design voice interviews and share your own interview links.',
   createAccountCta: 'Create account',
   alreadyHaveAccountCta: 'Already have an account? Sign in',
+  tapToType: 'Tap to type answer',
+  tapToChooseInput: 'Tap to answer',
+  inputChoiceTitle: 'Speak or type your answer?',
+  inputChoiceSubtitle: 'Pick whichever feels most comfortable right now.',
+  inputChoiceVoiceLabel: 'Answer by voice',
+  inputChoiceVoiceHint: 'Speak your response out loud',
+  inputChoiceTextLabel: 'Type instead',
+  inputChoiceTextHint: 'Write your answer silently',
+  textInputTitle: 'Type your answer',
+  textInputPlaceholder: 'Write your answer clearly here...',
+  textInputSubmit: 'Save answer',
+  textInputSwitchToVoice: 'Or answer by voice',
+  textInputCharCount: (count, max) => `${count}/${max} chars`,
+  textInputEmptyError: 'Please write an answer before continuing.',
+  reviewStillProcessingTitle: 'Almost done, please stay on this page',
+  reviewStillProcessingBody: (uploads, transcripts) => {
+    const parts: string[] = [];
+    if (uploads > 0) parts.push(`${uploads} recording upload(s)`);
+    if (transcripts > 0) parts.push(`${transcripts} transcript(s) in progress`);
+    return parts.length > 0
+      ? `Still finalizing (${parts.join(' and ')}). Please wait a moment until everything finishes.`
+      : 'Finalizing your saved responses. Please wait a moment.';
+  },
+  reviewAllReadyTitle: 'Everything is ready!',
+  reviewAllReadyBody: 'Uploads and transcripts are complete. You can move to the next step now.',
+  reviewHideDrawer: 'Review summary',
+  reviewOpenStatus: 'View progress',
+  reviewSlowSttEscapeHint:
+    'Transcription is taking longer than usual, but your recordings are saved safely. You can continue now.',
+  reviewSlowSttProceedNow: 'Continue now',
+  selfieNotFinalReminder:
+    'One final step remains after this. Remember to press Submit Answers on the confirmation screen.',
   errors: {
     interview_not_found: 'Interview not found or not published.',
     consent_required: 'Consent is required before starting.',

@@ -192,10 +192,20 @@ export function InterviewRunClient({
     t.audioAutoplayBlockedHint,
   ]);
 
-  const hasPendingTranscript =
-    !isOnReview &&
-    outbox.pendingCount === 0 &&
-    answers.some((a) => a.transcriptStatus === 'pending');
+  const pendingTranscriptCount = answers.filter(
+    (a) => a.transcriptStatus === 'pending',
+  ).length;
+  const hasPendingTranscript = outbox.pendingCount === 0 && pendingTranscriptCount > 0;
+
+  useEffect(() => {
+    if (pendingTranscriptCount === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [pendingTranscriptCount]);
 
   useEffect(() => {
     if (!hasPendingTranscript) return;

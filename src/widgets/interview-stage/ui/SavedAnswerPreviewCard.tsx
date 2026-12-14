@@ -1,6 +1,6 @@
 'use client';
 
-import { Volume2Icon } from 'lucide-react';
+import { KeyboardIcon, Volume2Icon } from 'lucide-react';
 import {
   AnswerSummary,
   isPreviouslyAnsweredRecord,
@@ -32,6 +32,11 @@ export function SavedAnswerPreviewCard({
         {polarityLabel ? (
           <Badge variant={answer.polarity === 'positive' ? 'default' : 'outline'}>
             {polarityLabel}
+          </Badge>
+        ) : answer.inputMethod === 'text' ? (
+          <Badge variant="outline" className="gap-1 border-white/15 text-xs text-white/80">
+            <KeyboardIcon className="size-3" aria-hidden="true" />
+            {t.inputChoiceTextLabel}
           </Badge>
         ) : null}
       </div>

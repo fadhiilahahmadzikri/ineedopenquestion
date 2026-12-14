@@ -1,5 +1,6 @@
 export {
   formatArchivePlatformLabel,
+  formatArchiveStageLabel,
   formatArchiveStatusLabel,
   formatDurationHuman,
   formatInputMethodLabel,

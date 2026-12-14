@@ -7,7 +7,11 @@ export function buildDraftCommitArtifacts(pending: PendingDraft): {
   payload: CommitAnswerRequest;
   nextRecord: ActiveAnswerRecord;
 } {
-  const inputMethod = pending.blob ? 'voice' : 'tap';
+  const inputMethod = pending.blob
+    ? 'voice'
+    : pending.strategy === 'text_only'
+      ? 'text'
+      : 'tap';
   const payload: CommitAnswerRequest = {
     answerId: pending.answerId,
     questionId: pending.questionId,
@@ -56,6 +60,32 @@ export function buildDraftCommitArtifacts(pending: PendingDraft): {
 }
 
 /** Builds the server commit payload and optimistic local record for a skipped or previously answered question. */
+export function createNonVoicePendingDraft(input: {
+  questionId: string;
+  transcript: string;
+  polarity: PendingDraft['polarity'];
+  strategy: 'text_only' | 'tap_only';
+}): PendingDraft {
+  return {
+    questionId: input.questionId,
+    answerId: crypto.randomUUID(),
+    blob: null,
+    mime: '',
+    durationMs: 0,
+    audioPath: null,
+    audioStorageProvider: null,
+    audioSizeBytes: null,
+    audioUploaded: true,
+    transcript: input.transcript,
+    transcriptSource: 'none',
+    transcriptStatus: 'done',
+    confidence: null,
+    polarity: input.polarity,
+    strategy: input.strategy,
+    degradedReason: null,
+  };
+}
+
 export function buildSkipCommitArtifacts(
   questionId: string,
   degradedReason: string | null,

@@ -1,6 +1,10 @@
 import 'server-only';
 import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm';
-import { OPENING_GREETING_ID, type InterviewVisibility } from '@/shared/config';
+import {
+  OPENING_GREETING_ID,
+  type InterviewVisibility,
+  type PromptAudioSrtMeta,
+} from '@/shared/config';
 import {
   archiveBatches,
   archiveDestinations,
@@ -20,11 +24,10 @@ import {
 } from './interview-session-previews.server';
 import {
   interviewSchema,
-  formatSelfieAspectLabel,
-  resolveSelfieConfig,
   type InterviewDefinition,
   type SelfieMode,
 } from '../model/schema';
+import { formatSelfieAspectLabel, resolveSelfieConfig } from '../model/selfie-config';
 
 export interface AdminInterviewSummary {
   id: string;
@@ -398,6 +401,11 @@ export async function saveQuestionAudioSrt(
   questionId: string,
   srt: string,
   cacheKey?: string,
+  provenance?: {
+    sourceUrl?: string;
+    audioSha256?: string;
+    meta?: PromptAudioSrtMeta;
+  },
 ): Promise<Result<{ saved: boolean }, AppError>> {
   const db = getDb();
   const conds = [eq(interviews.id, interviewId)];
@@ -432,6 +440,9 @@ export async function saveQuestionAudioSrt(
             ...opening,
             promptAudioSrt: srt,
             ...(cacheKey ? { promptAudioCacheKey: cacheKey } : {}),
+            ...(provenance?.sourceUrl ? { promptAudioSrtSourceUrl: provenance.sourceUrl } : {}),
+            ...(provenance?.audioSha256 ? { promptAudioSrtAudioSha256: provenance.audioSha256 } : {}),
+            ...(provenance?.meta ? { promptAudioSrtMeta: provenance.meta } : {}),
           },
         },
       };
@@ -453,6 +464,9 @@ export async function saveQuestionAudioSrt(
           ...q,
           promptAudioSrt: srt,
           ...(cacheKey ? { promptAudioCacheKey: cacheKey } : {}),
+          ...(provenance?.sourceUrl ? { promptAudioSrtSourceUrl: provenance.sourceUrl } : {}),
+          ...(provenance?.audioSha256 ? { promptAudioSrtAudioSha256: provenance.audioSha256 } : {}),
+          ...(provenance?.meta ? { promptAudioSrtMeta: provenance.meta } : {}),
         };
       }
       return q;

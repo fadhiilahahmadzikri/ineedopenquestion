@@ -6,7 +6,8 @@ import type {
   PublicInterviewCatalogItem,
   PublicInterviewCatalogResult,
 } from '../model/public-catalog';
-import { interviewSchema, resolveSelfieConfig } from '../model/schema';
+import { interviewSchema } from '../model/schema';
+import { resolveSelfieConfig } from '../model/selfie-config';
 
 export interface ListPublicInterviewsFilter {
   query?: string;

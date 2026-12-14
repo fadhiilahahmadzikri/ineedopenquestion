@@ -225,37 +225,44 @@ export function AdminSentInvitationsTable({
                           </TableCell>
                         ) : null}
 
-                        <TableCell className="px-4 align-top whitespace-normal sm:px-5 sm:align-middle">
+                        <TableCell className="max-w-[min(15rem,58vw)] overflow-hidden px-4 align-top whitespace-normal sm:max-w-64 sm:px-5 sm:align-middle md:max-w-72">
                           <div data-hold-impact="content" className="flex min-w-0 flex-col gap-1">
-                            <span className="text-sm font-medium break-all text-foreground sm:break-normal">
+                            <span
+                              title={item.email}
+                              className="block truncate text-sm font-medium text-foreground"
+                            >
                               {item.email}
                             </span>
-                            <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:hidden">
                               <Link
                                 href={PAGE_ROUTES.ADMIN_INTERVIEW(item.interviewId)}
                                 prefetch={false}
-                                className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                title={item.interviewTitle}
+                                className="block max-w-full truncate text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                               >
                                 {item.interviewTitle}
                               </Link>
                               <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
                               {showTenantColumn ? (
-                                <Badge variant="squircleNeutral">{item.tenantName}</Badge>
+                                <Badge variant="squircleNeutral" className="max-w-36 truncate">
+                                  {item.tenantName}
+                                </Badge>
                               ) : null}
                             </div>
                           </div>
                         </TableCell>
 
-                        <TableCell className="hidden px-4 whitespace-normal sm:table-cell sm:px-5">
+                        <TableCell className="hidden max-w-60 overflow-hidden px-4 whitespace-normal sm:table-cell sm:px-5 md:max-w-72">
                           <div data-hold-impact="content" className="flex min-w-0 flex-col gap-1">
                             <Link
                               href={PAGE_ROUTES.ADMIN_INTERVIEW(item.interviewId)}
                               prefetch={false}
-                              className="line-clamp-1 text-sm font-medium text-foreground hover:underline"
+                              title={item.interviewTitle}
+                              className="block truncate text-sm font-medium text-foreground hover:underline"
                             >
                               {item.interviewTitle}
                             </Link>
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                               <Badge
                                 variant={
                                   item.interviewVisibility === 'private'
@@ -266,7 +273,10 @@ export function AdminSentInvitationsTable({
                                 {formatInterviewVisibilityLabel(item.interviewVisibility)}
                               </Badge>
                               {showTenantColumn ? (
-                                <span className="text-xs text-muted-foreground">
+                                <span
+                                  title={item.tenantName}
+                                  className="max-w-36 truncate text-xs text-muted-foreground"
+                                >
                                   {item.tenantName}
                                 </span>
                               ) : null}

@@ -147,4 +147,39 @@ describe('AdminSessionsTable', () => {
     fireEvent.click(selectAllBtn);
     expect(onSelectAllActionHeader).toHaveBeenCalledTimes(1);
   });
+
+  it('clamps super-long first answer previews with truncate, max-w cell constraints, and full title tooltips', () => {
+    const longAnswer =
+      'Saya sangat terkesan dengan pelayanan di stasiun ini tetapi antrean di loket saat jam sibuk pagi hari masih terasa terlalu panjang sehingga membuat jadwal keberangkatan sering terhambat oleh penumpang lain.';
+    const { container } = render(
+      <TooltipProvider>
+        <AdminSessionsTable
+          sessions={[
+            {
+              id: '33333333-3333-4333-8333-333333333333',
+              interviewTitle: 'Survei Layanan Transportasi Umum Jabodetabek',
+              status: 'completed',
+              respondentName: null,
+              firstAnswerPreview: longAnswer,
+              activeAnswerCount: 1,
+              startedAt: '2026-12-07T09:00:00.000Z',
+            },
+          ]}
+          totalCount={1}
+          page={1}
+          pageSize={10}
+          totalPages={1}
+          basePath="/admin/sessions"
+        />
+      </TooltipProvider>,
+    );
+
+    const respondentLink = screen.getByRole('link', { name: `“${longAnswer}”` });
+    expect(respondentLink).toHaveClass('truncate');
+    expect(respondentLink).toHaveAttribute('title', `“${longAnswer}”`);
+    const cell = respondentLink.closest('td');
+    expect(cell?.className).toContain('overflow-hidden');
+    expect(cell?.className).toContain('max-w-');
+    expect(container.querySelector('[data-slot="table-container"]')).toBeInTheDocument();
+  });
 });

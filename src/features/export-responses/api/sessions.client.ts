@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { API_ROUTES } from '@/shared/config';
+import { API_ROUTES, INPUT_METHOD_VALUES } from '@/shared/config';
 import { fetchExportSessionsPageClient } from '@/entities/session';
 import { fetchJson, storageProviderSchema } from '@/shared/api';
 import type {
@@ -40,7 +40,7 @@ const adminSessionListResponseSchema: z.ZodType<AdminSessionListResponse> = z.ob
 const sessionAnswerItemSchema = z.object({
   id: z.string(),
   questionId: z.string(),
-  inputMethod: z.enum(['voice', 'tap', 'skip']),
+  inputMethod: z.enum(INPUT_METHOD_VALUES),
   polarity: z.enum(['positive', 'negative']).nullable(),
   transcript: z.string().nullable(),
   transcriptSource: z.enum(['web_speech', 'server_stt', 'none']),

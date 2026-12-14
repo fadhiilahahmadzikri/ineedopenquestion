@@ -76,16 +76,28 @@ export function SocialLinkRow({
           <SocialPlatformLogo platformKey={item.platformKey} dimmed={!item.isEnabled} />
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-sm font-medium text-foreground">{item.title}</span>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span
+                title={item.title}
+                className="max-w-full truncate text-sm font-medium text-foreground"
+              >
+                {item.title}
+              </span>
               <span className="text-xs text-muted-foreground">
                 · {getSocialPlatformLabel(item.platformKey)}
               </span>
               {item.subtitle ? (
-                <span className="text-xs text-muted-foreground">· {item.subtitle}</span>
+                <span
+                  title={item.subtitle}
+                  className="max-w-56 truncate text-xs text-muted-foreground"
+                >
+                  · {item.subtitle}
+                </span>
               ) : null}
             </div>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.url}</p>
+            <p title={item.url} className="mt-0.5 truncate text-xs text-muted-foreground">
+              {item.url}
+            </p>
           </div>
         </div>
 

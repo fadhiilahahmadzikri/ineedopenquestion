@@ -84,7 +84,12 @@ export function DestinationRow({
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="text-sm font-medium text-foreground">{destination.name}</span>
+              <span
+                title={destination.name}
+                className="max-w-full truncate text-sm font-medium text-foreground"
+              >
+                {destination.name}
+              </span>
               {credentialBroken ? (
                 <Badge variant="squircleDestructive">Kredensial tidak cocok</Badge>
               ) : null}
@@ -97,7 +102,10 @@ export function DestinationRow({
                 />
               </span>
             </div>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            <p
+              title={destination.maskedTarget}
+              className="mt-0.5 truncate text-xs text-muted-foreground"
+            >
               {destination.maskedTarget}
             </p>
             {credentialBroken ? (

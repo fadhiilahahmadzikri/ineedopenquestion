@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import { fetchJson, storageProviderSchema } from '@/shared/api';
-import { API_ROUTES } from '@/shared/config';
+import { API_ROUTES, INPUT_METHOD_VALUES } from '@/shared/config';
 import {
   commitAnswerResponseSchema,
   transcriptStatusEnumSchema,
@@ -16,7 +16,7 @@ const reviewResponseSchema = z.object({
       questionId: z.string(),
       prompt: z.string(),
       type: z.enum(['open', 'binary']),
-      inputMethod: z.enum(['voice', 'tap', 'skip']),
+      inputMethod: z.enum(INPUT_METHOD_VALUES),
       polarity: z.enum(['positive', 'negative']).nullable(),
       polarityLabel: z.string().nullable(),
       transcript: z.string().nullable(),
@@ -48,7 +48,7 @@ const sessionSnapshotAnswersSchema = z.object({
     z.object({
       id: z.string(),
       questionId: z.string(),
-      inputMethod: z.enum(['voice', 'tap', 'skip']),
+      inputMethod: z.enum(INPUT_METHOD_VALUES),
       polarity: z.enum(['positive', 'negative']).nullable(),
       transcript: z.string().nullable(),
       transcriptSource: z.enum(['web_speech', 'server_stt', 'none']),

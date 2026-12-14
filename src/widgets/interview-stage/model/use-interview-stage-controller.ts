@@ -5,6 +5,7 @@ import type { ActiveAnswerRecord, TranscriptSource, TranscriptStatus } from '@/e
 import {
   isQuestionSkepticismActive,
   offPathAnswerIds,
+  resolveOpenInputMode,
   type ActiveAnswer,
   type InterviewDefinition,
   type Polarity,
@@ -27,6 +28,7 @@ import { computeSpectrumEnergy } from '@/shared/lib/voice';
 import {
   buildDraftCommitArtifacts,
   buildSkipCommitArtifacts,
+  createNonVoicePendingDraft,
 } from './answer-record-builder';
 import type { PendingDraft, PostRecordMode } from './types';
 import { useStageAudioUrls } from './use-stage-audio-urls';
@@ -55,15 +57,18 @@ export function useInterviewStageController({
   onCancelEdit,
 }: UseInterviewStageControllerParams) {
   const t = useT(definition.locale);
+  const openInputMode = resolveOpenInputMode(definition);
   const [prevQuestionId, setPrevQuestionId] = useState(targetQuestion.id);
   const [postRecordMode, setPostRecordMode] = useState<PostRecordMode>('closed');
   const [draft, setDraft] = useState<PendingDraft | null>(null);
+  const [textDraft, setTextDraft] = useState('');
   const [reviewingSaved, setReviewingSaved] = useState(false);
   const [branchDialogCount, setBranchDialogCount] = useState<number | null>(null);
 
   if (targetQuestion.id !== prevQuestionId) {
     setPrevQuestionId(targetQuestion.id);
     setDraft(null);
+    setTextDraft('');
     setReviewingSaved(false);
     setPostRecordMode('closed');
     setBranchDialogCount(null);
@@ -112,10 +117,14 @@ export function useInterviewStageController({
     const shouldCheckSkepticism =
       skepticismDeclinedQidRef.current !== current.id &&
       isQuestionSkepticismActive(definitionRef.current, current, priorAnsweredCount);
+    const currentOpenMode = resolveOpenInputMode(definitionRef.current);
     setPostRecordMode((prev) => {
       if (prev !== 'closed') return prev;
       if (current.type === 'binary') return 'picking';
-      return shouldCheckSkepticism ? 'skepticism_check' : 'ready';
+      if (shouldCheckSkepticism) return 'skepticism_check';
+      if (currentOpenMode === 'per_question') return 'input_choice';
+      if (currentOpenMode === 'text_only') return 'text_input';
+      return 'ready';
     });
   }, []);
 
@@ -309,6 +318,47 @@ export function useInterviewStageController({
     }
   }
 
+  function openOpenAnswerEntry() {
+    onStopPromptAudio();
+    if (openInputMode === 'text_only') {
+      setPostRecordMode('text_input');
+      return;
+    }
+    if (openInputMode === 'per_question') {
+      setPostRecordMode('input_choice');
+      return;
+    }
+    setPostRecordMode('closed');
+    void recorder.tapMic();
+  }
+
+  function chooseVoiceInput() {
+    onStopPromptAudio();
+    setPostRecordMode('closed');
+    recorder.resetRecord();
+    void recorder.tapMic();
+  }
+
+  function chooseTextInput() {
+    onStopPromptAudio();
+    recorder.resetRecord();
+    setPostRecordMode('text_input');
+  }
+
+  function handleSubmitTextAnswer(rawText: string) {
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+    setTextDraft('');
+    void finalizeDraftWithBranchGuard(
+      createNonVoicePendingDraft({
+        questionId: targetQuestion.id,
+        transcript: trimmed,
+        polarity: null,
+        strategy: 'text_only',
+      }),
+    );
+  }
+
   function handleDismissDrawer() {
     if (postRecordMode === 'completing_check' || postRecordMode === 'completing_message') {
       return;
@@ -319,6 +369,7 @@ export function useInterviewStageController({
       recorder.resetRecord();
     }
     setDraft(null);
+    setTextDraft('');
     setReviewingSaved(false);
     setPostRecordMode('closed');
   }
@@ -328,6 +379,12 @@ export function useInterviewStageController({
       { type: 'answer.redone', payload: { questionId: targetQuestion.id } },
     ]);
     onStopPromptAudio();
+    const priorTypedText =
+      draft?.strategy === 'text_only'
+        ? (draft.transcript ?? '')
+        : reviewingSaved && existingAnswer?.inputMethod === 'text'
+          ? (existingAnswer.transcript ?? '')
+          : '';
     setDraft(null);
     setReviewingSaved(false);
 
@@ -336,8 +393,19 @@ export function useInterviewStageController({
       return;
     }
 
-    setPostRecordMode('closed');
     recorder.resetRecord();
+    if (priorTypedText) {
+      setTextDraft(priorTypedText);
+    }
+    if (openInputMode === 'text_only') {
+      setPostRecordMode('text_input');
+      return;
+    }
+    if (openInputMode === 'per_question') {
+      setPostRecordMode('input_choice');
+      return;
+    }
+    setPostRecordMode('closed');
     void recorder.tapMic();
   }
 
@@ -360,68 +428,32 @@ export function useInterviewStageController({
     });
   }
 
-  async function handleSkipOptional() {
-    await commitNonVoiceSkip(null);
-  }
-
-  async function handleConfirmPreviouslyAnswered() {
-    await commitNonVoiceSkip(PREVIOUSLY_ANSWERED_CAPTURE_REASON);
-  }
-
-  function handleDeclinePreviouslyAnswered() {
-    skepticismDeclinedQidRef.current = targetQuestion.id;
-    onStopPromptAudio();
-    setPostRecordMode('closed');
-    void recorder.tapMic();
-  }
-
-  function handleSelectBinaryChoice(polarity: Polarity) {
-    if (targetQuestion.type !== 'binary') return;
-    onStopPromptAudio();
-    const tapDraft: PendingDraft = {
-      questionId: targetQuestion.id,
-      answerId: crypto.randomUUID(),
-      blob: null,
-      mime: '',
-      durationMs: 0,
-      audioPath: null,
-      audioStorageProvider: null,
-      audioSizeBytes: null,
-      audioUploaded: true,
-      transcript: targetQuestion[polarity].label,
-      transcriptSource: 'none',
-      transcriptStatus: 'done',
-      confidence: null,
-      polarity,
-      strategy: 'tap_only',
-      degradedReason: null,
-    };
-    void finalizeDraftWithBranchGuard(tapDraft);
-  }
-
   return {
-    draft,
-    reviewingSaved,
-    branchDialogCount,
-    draftAudioSrc,
-    savedAudioSrc,
-    liveSttEnabled,
-    maxAnswerSeconds: effectiveMaxAnswerSeconds,
-    recorder,
-    showPrimer: recorder.state.matches('primer'),
-    blockedReason,
-    drawerMode,
-    isDrawerOpen,
-    voiceLevel,
-    openAfterPromptAudio,
-    openSavedAnswerReview,
-    handleKeepConfirmed,
-    handleDismissDrawer,
+    openInputMode, draft, textDraft, setTextDraft, reviewingSaved, branchDialogCount,
+    draftAudioSrc, savedAudioSrc, liveSttEnabled, maxAnswerSeconds: effectiveMaxAnswerSeconds,
+    recorder, showPrimer: recorder.state.matches('primer'), blockedReason, drawerMode, isDrawerOpen,
+    voiceLevel, openAfterPromptAudio, openOpenAnswerEntry, chooseVoiceInput, chooseTextInput,
+    handleSubmitTextAnswer, openSavedAnswerReview, handleKeepConfirmed, handleDismissDrawer,
     handleChangeDraft,
-    handleSkipOptional,
-    handleConfirmPreviouslyAnswered,
-    handleDeclinePreviouslyAnswered,
-    handleSelectBinaryChoice,
+    handleSkipOptional: () => commitNonVoiceSkip(null),
+    handleConfirmPreviouslyAnswered: () =>
+      commitNonVoiceSkip(PREVIOUSLY_ANSWERED_CAPTURE_REASON),
+    handleDeclinePreviouslyAnswered: () => {
+      skepticismDeclinedQidRef.current = targetQuestion.id;
+      openOpenAnswerEntry();
+    },
+    handleSelectBinaryChoice: (polarity: Polarity) => {
+      if (targetQuestion.type !== 'binary') return;
+      onStopPromptAudio();
+      void finalizeDraftWithBranchGuard(
+        createNonVoicePendingDraft({
+          questionId: targetQuestion.id,
+          transcript: targetQuestion[polarity].label,
+          polarity,
+          strategy: 'tap_only',
+        }),
+      );
+    },
     startBinaryPicker: () => {
       onStopPromptAudio();
       setPostRecordMode('picking');

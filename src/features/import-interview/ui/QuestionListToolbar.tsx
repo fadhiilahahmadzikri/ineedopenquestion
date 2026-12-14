@@ -85,23 +85,27 @@ export function QuestionListToolbarActions({
 interface QuestionListToolbarProps {
   selectionMode: boolean;
   selectedCount: number;
+  selectedAudioCount?: number;
   allVisibleSelected: boolean;
   selectedActiveCount: number;
   selectedInactiveCount: number;
   onToggleSelectAllVisible: () => void;
   onClearSelection: () => void;
   onBulkSetDisabled: (disabled: boolean) => void;
+  onOpenBulkSrtSelected?: () => void;
 }
 
 export function QuestionListToolbar({
   selectionMode,
   selectedCount,
+  selectedAudioCount = 0,
   allVisibleSelected,
   selectedActiveCount,
   selectedInactiveCount,
   onToggleSelectAllVisible,
   onClearSelection,
   onBulkSetDisabled,
+  onOpenBulkSrtSelected,
 }: QuestionListToolbarProps) {
   return (
     <BulkSelectionTopper
@@ -134,6 +138,17 @@ export function QuestionListToolbar({
           className="h-10 w-full max-md:h-11 sm:w-auto"
         >
           Aktifkan
+        </Button>
+      ) : null}
+      {selectedAudioCount > 0 && onOpenBulkSrtSelected ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="default"
+          onClick={onOpenBulkSrtSelected}
+          className="h-10 w-full max-md:h-11 sm:w-auto"
+        >
+          Buat Ulang SRT ({selectedAudioCount})
         </Button>
       ) : null}
     </BulkSelectionTopper>

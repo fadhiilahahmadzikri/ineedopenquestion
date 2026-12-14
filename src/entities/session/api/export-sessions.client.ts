@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { fetchJson } from '@/shared/api';
-import { API_ROUTES, EXPORT_CONFIG } from '@/shared/config';
+import { API_ROUTES, EXPORT_CONFIG, INPUT_METHOD_VALUES } from '@/shared/config';
 import type { ExportSessionsPagePayload } from '../lib/export-types';
 
 const exportAnswerRecordSchema = z.object({
@@ -8,7 +8,7 @@ const exportAnswerRecordSchema = z.object({
   questionNumber: z.number(),
   questionId: z.string(),
   questionPrompt: z.string(),
-  inputMethod: z.enum(['voice', 'tap', 'skip']),
+  inputMethod: z.enum(INPUT_METHOD_VALUES),
   polarity: z.enum(['positive', 'negative']).nullable(),
   polarityLabel: z.string().nullable(),
   transcript: z.string().nullable(),

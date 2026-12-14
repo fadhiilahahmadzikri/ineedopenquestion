@@ -126,19 +126,23 @@ export function buildSessionTableColumns({
           const timeLabel = formatSessionTime(s.startedAt);
 
           return (
-            <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex w-full min-w-0 max-w-[min(17rem,62vw)] items-center gap-3.5 sm:max-w-72 md:max-w-80 lg:max-w-96">
               <SkeuomorphicShelter size="lg">
                 <RetroGhostMiniAvatar className="size-8" />
               </SkeuomorphicShelter>
               <div data-hold-impact="content" className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex min-w-0 items-center gap-1.5">
                   {selectionMode ? (
-                    <span className="block truncate text-sm font-medium text-foreground">
+                    <span
+                      title={primaryLabel}
+                      className="block truncate text-sm font-medium text-foreground"
+                    >
                       {primaryLabel}
                     </span>
                   ) : (
                     <Link
                       href={PAGE_ROUTES.ADMIN_SESSION(s.id)}
+                      title={primaryLabel}
                       className="block truncate text-sm font-medium text-foreground hover:underline"
                     >
                       {primaryLabel}
@@ -154,7 +158,9 @@ export function buildSessionTableColumns({
                   ) : null}
                 </div>
                 {secondarySnippet ? (
-                  <p className="truncate text-xs text-muted-foreground">{secondarySnippet}</p>
+                  <p title={secondarySnippet} className="truncate text-xs text-muted-foreground">
+                    {secondarySnippet}
+                  </p>
                 ) : null}
                 <p className="truncate text-[11px] text-muted-foreground sm:hidden">
                   {s.activeAnswerCount} jawaban · {dateLabel} {timeLabel}
@@ -171,8 +177,12 @@ export function buildSessionTableColumns({
             id: 'tenant',
             header: 'Tenant',
             cell: (info) => (
-              <div data-hold-impact="badge" className="inline-flex">
-                <Badge variant="outline" className="max-w-36 truncate font-normal">
+              <div data-hold-impact="badge" className="inline-flex max-w-36">
+                <Badge
+                  variant="outline"
+                  title={info.getValue()}
+                  className="max-w-36 truncate font-normal"
+                >
                   {info.getValue()}
                 </Badge>
               </div>
@@ -188,7 +198,8 @@ export function buildSessionTableColumns({
             cell: (info) => (
               <span
                 data-hold-impact="content"
-                className="block max-w-52 truncate text-xs text-muted-foreground"
+                title={info.getValue()}
+                className="block max-w-44 truncate text-xs text-muted-foreground sm:max-w-52"
               >
                 {info.getValue()}
               </span>

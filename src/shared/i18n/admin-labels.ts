@@ -1,5 +1,6 @@
 import {
   PREVIOUSLY_ANSWERED_CAPTURE_REASON,
+  type ArchiveStageKey,
   type EmailOutboxStatus,
   type InterviewShareStatus,
   type InterviewVisibility,
@@ -38,10 +39,11 @@ const INTERVIEW_STATUS_LABELS: Record<'draft' | 'published' | 'archived', string
   archived: 'Diarsipkan',
 };
 
-const INPUT_METHOD_LABELS: Record<'voice' | 'tap' | 'skip', string> = {
+const INPUT_METHOD_LABELS: Record<'voice' | 'tap' | 'skip' | 'text', string> = {
   voice: 'Rekaman suara',
   tap: 'Pilihan tombol',
   skip: 'Dilewati',
+  text: 'Ketik manual',
 };
 
 const TRANSCRIPT_SOURCE_LABELS: Record<'web_speech' | 'server_stt' | 'none', string> = {
@@ -65,6 +67,18 @@ const SUPERSEDED_REASON_LABELS: Record<'replaced' | 'branch_changed', string> = 
 const ARCHIVE_STATUS_LABELS: Record<'sending' | 'sent' | 'completed' | 'failed', string> = {
   sending: 'Sedang mengirim',
   sent: 'Terkirim',
+  completed: 'Selesai',
+  failed: 'Gagal',
+};
+
+const ARCHIVE_STAGE_LABELS: Record<ArchiveStageKey, string> = {
+  queued: 'Menunggu proses',
+  selecting_candidates: 'Memilih berkas audio',
+  downloading_media: 'Mengunduh rekaman & swafoto',
+  building_zip: 'Menyusun paket ZIP',
+  uploading_destinations: 'Mengirim ke tujuan arsip',
+  recording_receipts: 'Mencatat status arsip',
+  cleaning_storage: 'Membersihkan storage sumber',
   completed: 'Selesai',
   failed: 'Gagal',
 };
@@ -157,6 +171,10 @@ export function formatSupersededReasonLabel(reason: string): string {
 
 export function formatArchiveStatusLabel(status: string): string {
   return ARCHIVE_STATUS_LABELS[status as keyof typeof ARCHIVE_STATUS_LABELS] ?? status;
+}
+
+export function formatArchiveStageLabel(stage: string): string {
+  return ARCHIVE_STAGE_LABELS[stage as keyof typeof ARCHIVE_STAGE_LABELS] ?? stage;
 }
 
 export function formatArchivePlatformLabel(platform: string): string {

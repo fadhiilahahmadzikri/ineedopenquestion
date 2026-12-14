@@ -1,8 +1,12 @@
 import type { Polarity } from '@/entities/interview/@x/answer';
 import type { StorageProviderId } from '@/shared/api';
-import { PREVIOUSLY_ANSWERED_CAPTURE_REASON, type SessionStatus } from '@/shared/config';
+import {
+  PREVIOUSLY_ANSWERED_CAPTURE_REASON,
+  type CanonicalInputMethod,
+  type SessionStatus,
+} from '@/shared/config';
 
-export type InputMethod = 'voice' | 'tap' | 'skip';
+export type InputMethod = CanonicalInputMethod;
 export type TranscriptSource = 'web_speech' | 'server_stt' | 'none';
 export type TranscriptStatus = 'none' | 'pending' | 'done' | 'failed';
 

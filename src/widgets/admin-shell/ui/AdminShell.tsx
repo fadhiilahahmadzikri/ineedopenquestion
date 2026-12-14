@@ -17,6 +17,7 @@ import {
 } from './AdminBreadcrumbProvider';
 import { AdminHotkeysLayer } from './AdminHotkeysLayer';
 import { AdminSidebar } from './AdminSidebar';
+import { UnsavedNavigationProvider } from '@/shared/model';
 import { SidebarToggle } from './SidebarToggle';
 
 export function AdminShell({
@@ -43,7 +44,8 @@ export function AdminShell({
       <TooltipProvider>
       <AdminHotkeysLayer platform={platform}>
         <AdminLivePresenceProvider tenantId={tenantId} tenantIds={tenantIds}>
-          <ExportJobsProvider>
+          <UnsavedNavigationProvider>
+            <ExportJobsProvider>
             <WebhookBackupProvider>
               <AdminBreadcrumbProvider>
                 <SidebarProvider
@@ -84,6 +86,7 @@ export function AdminShell({
               <ExportJobsTray />
             </WebhookBackupProvider>
           </ExportJobsProvider>
+          </UnsavedNavigationProvider>
         </AdminLivePresenceProvider>
       </AdminHotkeysLayer>
     </TooltipProvider>

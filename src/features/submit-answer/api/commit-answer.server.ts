@@ -5,6 +5,7 @@ import {
   deriveFlow,
   isQuestionSkepticismActive,
   offPathAnswerIds,
+  resolveOpenInputMode,
   type ActiveAnswer,
   type Polarity,
 } from '@/entities/interview';
@@ -56,7 +57,15 @@ export async function commitAnswerUseCase(
 
   let resolvedPolarity: Polarity | null = input.polarity;
   let resolvedTranscript = input.transcript;
+  let resolvedTranscriptSource = input.transcriptSource;
+  let resolvedCaptureStrategy = input.capture.strategy;
+
   if (question.type === 'binary') {
+    if (input.inputMethod === 'text') {
+      return err(
+        appError(ERROR_CODES.VALIDATION_ERROR, 'Text answers are only supported for open questions.', 400),
+      );
+    }
     if (!resolvedPolarity) {
       return err(
         appError(
@@ -69,6 +78,30 @@ export async function commitAnswerUseCase(
     resolvedTranscript = question[resolvedPolarity].label;
   } else {
     resolvedPolarity = null;
+    if (input.inputMethod === 'text') {
+      if (resolveOpenInputMode(def) === 'voice_only') {
+        return err(
+          appError(
+            ERROR_CODES.VALIDATION_ERROR,
+            'Manual text responses are not enabled for this interview.',
+            400,
+          ),
+        );
+      }
+      const trimmedText = input.transcript?.trim() ?? '';
+      if (!trimmedText || input.audio !== null) {
+        return err(
+          appError(
+            ERROR_CODES.VALIDATION_ERROR,
+            'Text answer requires non-empty text and no audio attachment.',
+            400,
+          ),
+        );
+      }
+      resolvedTranscript = trimmedText;
+      resolvedTranscriptSource = 'none';
+      resolvedCaptureStrategy = 'text_only';
+    }
   }
 
   if (input.audio) {
@@ -122,7 +155,7 @@ export async function commitAnswerUseCase(
     inputMethod: input.inputMethod,
     polarity: resolvedPolarity,
     transcript: resolvedTranscript,
-    transcriptSource: input.transcriptSource,
+    transcriptSource: resolvedTranscriptSource,
     transcriptStatus: initialTranscriptStatus,
     transcriptConfidence: input.transcriptConfidence,
     audioPath: input.audio?.path ?? null,
@@ -130,7 +163,7 @@ export async function commitAnswerUseCase(
     audioMime: input.audio?.mime ?? null,
     audioDurationMs: input.audio?.durationMs ?? null,
     audioSizeBytes: input.audio?.sizeBytes ?? null,
-    captureStrategy: input.capture.strategy,
+    captureStrategy: resolvedCaptureStrategy,
     degradedReason: input.capture.degradedReason,
     obsoleteQuestionIds: obsoleteIds,
   });

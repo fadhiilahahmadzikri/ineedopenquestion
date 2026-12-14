@@ -56,6 +56,7 @@ interface QuestionListEditorProps {
   bulkStatusById?: Record<string, QuestionBulkSrtStatus>;
   onSelectedIdsChange?: (nextIds: string[]) => void;
   onBulkSetDisabled?: (disabled: boolean) => void;
+  onOpenBulkSrtSelected?: () => void;
   onChange: (next: BuilderQuestion[]) => void;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
@@ -84,6 +85,7 @@ export function QuestionListEditor({
   bulkStatusById = {},
   onSelectedIdsChange,
   onBulkSetDisabled,
+  onOpenBulkSrtSelected,
   onChange,
   getError,
   onTouchField,
@@ -277,6 +279,9 @@ export function QuestionListEditor({
       <QuestionListToolbar
         selectionMode={selectionMode}
         selectedCount={selectedIds.length}
+        selectedAudioCount={
+          questions.filter((q) => selectedSet.has(q.id) && Boolean(q.promptAudioUrl.trim())).length
+        }
         allVisibleSelected={allVisibleSelected}
         selectedActiveCount={selectedActiveCount}
         selectedInactiveCount={selectedInactiveCount}
@@ -292,6 +297,7 @@ export function QuestionListEditor({
         }}
         onClearSelection={clearSelection}
         onBulkSetDisabled={applyBulkActiveChange}
+        onOpenBulkSrtSelected={onOpenBulkSrtSelected}
       />
 
       <HoldDistortionStage>

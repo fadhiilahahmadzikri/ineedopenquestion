@@ -47,14 +47,16 @@ function AlertDialogPortal({ ...props }: AlertDialogPrimitive.Portal.Props) {
 function AlertDialogOverlay({
   className,
   stacked = false,
+  forceRender = true,
   ...props
 }: AlertDialogPrimitive.Backdrop.Props & { stacked?: boolean }) {
   return (
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
+      forceRender={forceRender}
       className={cn(
         "fixed inset-0 isolate bg-black/60 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
-        stacked ? "z-[70]" : "z-50",
+        stacked ? "z-[75]" : "z-[60]",
         className
       )}
       {...props}
@@ -98,7 +100,7 @@ function AlertDialogContent({
         data-size={size}
         className={cn(
           "group/alert-dialog-content fixed top-1/2 left-1/2 flex max-h-[90dvh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-clip rounded-2xl bg-surface-tray p-1.5 text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] duration-100 outline-none dark:ring-white/[0.06] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          stacked ? "z-[70]" : "z-50",
+          stacked ? "z-[75]" : "z-[60]",
           size === "sm"
             ? "w-full max-w-xs"
             : "w-fit min-w-[min(22rem,calc(100vw-2rem))] max-w-[min(34rem,calc(100vw-2rem))]",

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { validateQuestionAudioUrl } from '@/entities/interview';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { InterviewBuilderDraft } from './builder';
+import { clearQuestionSrtProvenancePatch } from './builder-srt-provenance';
 
 export type SelectiveExportFieldKey =
   | 'title'
@@ -277,9 +278,19 @@ export function applyPartialJsonPatchToDraft(
       patch.promptAudioUrl !== undefined && nextAudio !== q.promptAudioUrl.trim();
     const srtUpdate =
       patch.promptAudioSrt !== undefined
-        ? { promptAudioSrt: patch.promptAudioSrt, ...(audioChanged ? { promptAudioCacheKey: '' } : {}) }
+        ? {
+            promptAudioSrt: patch.promptAudioSrt,
+            ...(audioChanged
+              ? {
+                  promptAudioCacheKey: '',
+                  promptAudioSrtSourceUrl: undefined,
+                  promptAudioSrtAudioSha256: undefined,
+                  promptAudioSrtMeta: undefined,
+                }
+              : {}),
+          }
         : audioChanged
-          ? { promptAudioSrt: '', promptAudioCacheKey: '' }
+          ? clearQuestionSrtProvenancePatch()
           : {};
 
     const commonBase = {

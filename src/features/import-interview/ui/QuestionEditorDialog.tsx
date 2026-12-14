@@ -23,6 +23,10 @@ import { Textarea } from '@/shared/ui/textarea';
 import { TopperSelectField, type TopperSelectOption } from '@/shared/ui/topper-select';
 import { SettingToggleRow } from '@/shared/ui/topper-setting-rows';
 import { END_NODE_ID, type BuilderQuestion } from '../model/builder';
+import {
+  buildQuestionSrtUpdatePatch,
+  clearQuestionSrtProvenancePatch,
+} from '../model/builder-srt-provenance';
 import type { QuestionModalFieldKey } from '../model/builder-unsaved-diff';
 import { buildModalFieldTargetDomProps } from '../lib/builder-search-dom';
 import { DecisionBranchEditor } from './DecisionBranchEditor';
@@ -218,16 +222,11 @@ export function QuestionEditorDialog({
                       onPatch({
                         promptAudioUrl: nextUrl,
                         ...(nextUrl.trim() !== q.promptAudioUrl.trim()
-                          ? { promptAudioSrt: '', promptAudioCacheKey: '' }
+                          ? clearQuestionSrtProvenancePatch()
                           : {}),
                       })
                     }
-                    onSrtGenerated={(next) =>
-                      onPatch({
-                        promptAudioSrt: next.srt,
-                        ...(next.cacheKey ? { promptAudioCacheKey: next.cacheKey } : {}),
-                      })
-                    }
+                    onSrtGenerated={(next) => onPatch(buildQuestionSrtUpdatePatch(next))}
                     onSrtChange={(nextSrt) => onPatch({ promptAudioSrt: nextSrt })}
                     onSyncQuestionPrompt={(nextPrompt) => {
                       onPatch({ prompt: nextPrompt });

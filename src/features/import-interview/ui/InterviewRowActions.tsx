@@ -9,6 +9,7 @@ import {
   ExternalLinkIcon,
   FileJsonIcon,
   MoreVerticalIcon,
+  PencilIcon,
   Share2Icon,
   SlidersHorizontalIcon,
   Trash2Icon,
@@ -141,6 +142,19 @@ export function InterviewRowActions({
               Kelola wawancara
             </DropdownMenuItem>
           ) : null}
+
+          <DropdownMenuItem
+            render={
+              <Link
+                href={`${PAGE_ROUTES.ADMIN_INTERVIEW(interviewId)}?mode=edit`}
+                prefetch={false}
+              />
+            }
+            nativeButton={false}
+          >
+            <PencilIcon aria-hidden="true" />
+            Sesuaikan wawancara
+          </DropdownMenuItem>
 
           <DropdownMenuItem
             disabled={busy}

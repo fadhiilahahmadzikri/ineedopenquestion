@@ -1,26 +1,26 @@
 'use client';
 
-import { useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { InterviewDefinition } from '@/entities/interview';
-import { ApiHttpError } from '@/shared/api';
-import { PAGE_ROUTES, type InterviewVisibility } from '@/shared/config';
+import type { InterviewVisibility } from '@/shared/config';
 import { useIsCompactBuilder } from '@/shared/lib/hooks';
 import { useZodValidationPipeline } from '@/shared/model';
 import { cn } from '@/shared/lib/utils';
 import { Tabs, TabsContent } from '@/shared/ui/tabs';
-import { publishInterviewClient } from '../api/interview.client';
 import { isTypingFieldElement, scrollBuilderContainerToTop, summarizeBuilderQuestionMetrics } from '../lib/builder-dom';
 import {
-  builderDraftToDefinition, createEmptyBuilderDraft, definitionToBuilderDraft,
+  createEmptyBuilderDraft, definitionToBuilderDraft,
   previewEstimatedMinutes, sanitizeSlugTyping, slugifyTitle, withQuestionActiveState, type InterviewBuilderDraft,
 } from '../model/builder';
 import { useBuilderDiffNavigation } from '../model/use-builder-diff-navigation';
+import { useBuilderPublish } from '../model/use-builder-publish';
 import { useBuilderSearch } from '../model/use-builder-search';
 import { useSessionEditedQuestions } from '../model/use-session-edited-questions';
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { useBulkQuestionSrt } from '../model/use-bulk-question-srt';
+import { useBuilderUnsavedGuard } from '../model/use-builder-unsaved-guard';
+import type { BulkSrtScope } from '../model/bulk-srt-utils';
 import { BuilderSessionProviders } from './BuilderSessionProviders';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
 import { InterviewBuilderDialogs } from './InterviewBuilderDialogs';
@@ -66,7 +66,6 @@ export function InterviewBuilderForm({
   sidebarTopSlot,
   stepperStickyTopClassName,
 }: InterviewBuilderFormProps) {
-  const router = useRouter();
   const [savedBaseline, setSavedBaseline] = useState(() => ({
     draft: initialDefinition ? definitionToBuilderDraft(initialDefinition) : createEmptyBuilderDraft(),
     destIds: initialLinkedDestinationIds,
@@ -84,9 +83,9 @@ export function InterviewBuilderForm({
   const [localJsonModalOpen, setLocalJsonModalOpen] = useState(false);
   const [localFlowchartOpen, setLocalFlowchartOpen] = useState(false);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
+  const [bulkSrtOpen, setBulkSrtOpen] = useState(false);
+  const [bulkSrtScope, setBulkSrtScope] = useState<BulkSrtScope>('smart_changed');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [pendingDefinition, setPendingDefinition] = useState<InterviewDefinition | null>(null);
   const pendingDrawerRevealRef = useRef(false);
   const revealQuestionHandlerRef = useRef<((questionId: string) => void) | null>(null);
 
@@ -197,49 +196,35 @@ export function InterviewBuilderForm({
     notifyCompactDrawerOnChange(true);
   };
 
-  async function publishDefinition(def: InterviewDefinition) {
-    setSubmitting(true);
-    try {
-      const res = await publishInterviewClient({
-        ...(interviewId ? { interviewId } : {}),
-        definition: def,
-        destinationIds: linkedDestIds,
-      });
-      const syncedDraft = { ...draft, slug: res.slug };
+  const {
+    submitting,
+    pendingDefinition,
+    clearPendingDefinition,
+    publishDefinition,
+    saveDraftDirect,
+    submitVisual,
+  } = useBuilderPublish({
+    interviewId,
+    draft,
+    linkedDestIds,
+    validation,
+    resolveTabForErrorPath,
+    onActiveSectionChange: setActiveSection,
+    onPublishSucceeded: (resSlug) => {
+      const syncedDraft = { ...draft, slug: resSlug };
       setDraft(syncedDraft);
       setSavedBaseline({ draft: syncedDraft, destIds: linkedDestIds });
-      setPendingDefinition(null);
       setJsonModalOpen(false);
       setSelectedQuestionIds([]);
       pendingDrawerRevealRef.current = false;
       setMobileDrawerOpen(false);
-      const message = interviewId
-        ? 'Perubahan wawancara berhasil disimpan.'
-        : 'Wawancara baru berhasil diterbitkan.';
-      toast.success(message);
-      if (!interviewId) {
-        router.push(PAGE_ROUTES.ADMIN_INTERVIEW(res.interviewId));
-      }
-      router.refresh();
-    } catch (error) {
-      toast.error(error instanceof ApiHttpError ? error.message : 'Gagal menyimpan wawancara.');
-    } finally {
-      setSubmitting(false);
-    }
-  }
+    },
+  });
 
-  function submitVisual(e: FormEvent) {
-    e.preventDefault();
-    const res = validation.submit(draft);
-    if (!res.ok) {
-      const firstPath = Object.keys(res.errors)[0] ?? '';
-      setActiveSection(resolveTabForErrorPath(firstPath));
-      toast.error(res.firstError ?? 'Periksa kembali isian formulir.');
-      return;
-    }
-
-    setPendingDefinition(builderDraftToDefinition(draft));
-  }
+  const leaveGuard = useBuilderUnsavedGuard({
+    unsavedChangesCount,
+    onSaveNow: saveDraftDirect,
+  });
 
   function handleDiscardAllChanges() {
     setDraft(savedBaseline.draft);
@@ -345,6 +330,10 @@ export function InterviewBuilderForm({
                   if (added) notifyCompactDrawerOnChange(true);
                 }}
                 onBulkSetDisabled={handleBulkSetDisabled}
+                onOpenBulkSrtSelected={() => {
+                  setBulkSrtScope('selected');
+                  setBulkSrtOpen(true);
+                }}
                 onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
                 getError={validation.getError}
                 onTouchField={validation.touch}
@@ -416,7 +405,10 @@ export function InterviewBuilderForm({
               bulkSrtRunning={bulkSrt.bulkRunning}
               bulkSrtProgress={bulkSrt.bulkProgress}
               bulkSrtSummary={bulkSrt.bulkSummary}
-              onRunBulkSrt={() => void bulkSrt.runBulkSrt()}
+              onOpenBulkSrtDialog={() => {
+                setBulkSrtScope('smart_changed');
+                setBulkSrtOpen(true);
+              }}
               onCancelBulkSrt={bulkSrt.cancelBulkSrt}
               {...publishControlsProps}
             />
@@ -464,14 +456,22 @@ export function InterviewBuilderForm({
         discardDialogOpen={discardDialogOpen}
         onDiscardDialogOpenChange={setDiscardDialogOpen}
         pendingDefinition={pendingDefinition}
-        onClearPendingDefinition={() => setPendingDefinition(null)}
+        onClearPendingDefinition={clearPendingDefinition}
         flowchartOpen={flowchartOpen}
         onFlowchartOpenChange={setFlowchartOpen}
+        bulkSrtOpen={bulkSrtOpen}
+        bulkSrtInitialScope={bulkSrtScope}
+        onBulkSrtOpenChange={setBulkSrtOpen}
+        selectedQuestionIds={selectedQuestionIds}
+        bulkSrt={bulkSrt}
+        leaveGuard={leaveGuard}
         onLoadJsonToVisual={handleLoadJsonToVisual}
         onApplyPartialPatch={(nextDraft) => {
           setDraft(nextDraft); validation.reset(); setJsonModalOpen(false); notifyCompactDrawerOnChange(true);
         }}
-        onPublishDefinition={publishDefinition}
+        onPublishDefinition={async (def) => {
+          await publishDefinition(def);
+        }}
         onConfirmDiscardChanges={handleDiscardAllChanges}
         onApplyFlowchartDraft={(nextDraft) => {
           setDraft(nextDraft); validation.clearPathPrefix('questions'); validation.clearPathPrefix('startId'); notifyCompactDrawerOnChange(true);
@@ -482,7 +482,14 @@ export function InterviewBuilderForm({
 
       <InterviewBuilderSearchDrawer
         search={builderSearch}
-        hotkeyEnabled={!flowchartOpen && !jsonModalOpen && !discardDialogOpen && !pendingDefinition}
+        hotkeyEnabled={
+          !flowchartOpen &&
+          !jsonModalOpen &&
+          !discardDialogOpen &&
+          !pendingDefinition &&
+          !bulkSrtOpen &&
+          !leaveGuard.leavePromptOpen
+        }
       />
     </BuilderSessionProviders>
   );

@@ -437,6 +437,7 @@ export function DatabaseInspectorDialog({
 
       <ConfirmActionDialog
         open={deleteTargets !== null && deleteTargets.length > 0}
+        stacked
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setDeleteTargets(null);
         }}

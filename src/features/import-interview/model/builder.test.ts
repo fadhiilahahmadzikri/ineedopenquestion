@@ -151,6 +151,7 @@ describe('interview visual builder model', () => {
       perAnswerConfirm: false,
       finalReview: false,
       skepticismMode: 'per_question',
+      openInputMode: 'per_question',
       selfieMode: 'disabled',
       selfieAspectRatio: '1:1',
       selfieCustomWidth: 3,

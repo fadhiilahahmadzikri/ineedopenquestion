@@ -94,12 +94,18 @@ export async function checkGroqAdmission(
 
   if (budgetState?.pausedUntil && budgetState.pausedUntil.getTime() > now.getTime()) {
     const resumeAt = budgetState.pausedUntil.toISOString();
+    const retryAfterSec = Math.max(1, Math.ceil((budgetState.pausedUntil.getTime() - now.getTime()) / 1000));
     return err(
       appError(
         ERROR_CODES.RATE_LIMITED,
         `Kuota Groq API sedang jeda sementara hingga ${new Date(resumeAt).toLocaleTimeString('id-ID')}.`,
         429,
-        { resumeAt, reason: budgetState.lastReason ?? 'rate_limit_pause' },
+        {
+          sttFailureKind: 'rate_limit',
+          retryAfterSec,
+          resumeAt,
+          reason: budgetState.lastReason ?? 'rate_limit_pause',
+        },
       ),
     );
   }
@@ -110,6 +116,8 @@ export async function checkGroqAdmission(
     const resumeAt = new Date(now.getTime() + 60_000).toISOString();
     return err(
       appError(ERROR_CODES.RATE_LIMITED, 'Batas RPM aman Groq Whisper tercapai.', 429, {
+        sttFailureKind: 'rate_limit',
+        retryAfterSec: 60,
         resumeAt,
         reason: 'rpm_limit',
       }),
@@ -123,7 +131,12 @@ export async function checkGroqAdmission(
         ERROR_CODES.RATE_LIMITED,
         'Batas detik audio per jam (ASH) Groq Whisper tercapai.',
         429,
-        { resumeAt, reason: 'ash_limit' },
+        {
+          sttFailureKind: 'rate_limit',
+          retryAfterSec: 15 * 60,
+          resumeAt,
+          reason: 'ash_limit',
+        },
       ),
     );
   }
@@ -135,7 +148,11 @@ export async function checkGroqAdmission(
         ERROR_CODES.RATE_LIMITED,
         'Kuota harian Groq Whisper (RPD/ASD) telah mencapai batas aman.',
         429,
-        { resumeAt: nextUtcMidnight, reason: 'daily_limit' },
+        {
+          sttFailureKind: 'quota_exhausted',
+          resumeAt: nextUtcMidnight,
+          reason: 'daily_limit',
+        },
       ),
     );
   }

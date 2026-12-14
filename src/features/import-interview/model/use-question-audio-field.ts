@@ -14,9 +14,11 @@ import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
 import { parseSrtCues } from '@/shared/lib/stt';
 import { AudioElementSpectrum } from '@/shared/lib/voice';
 import { generateQuestionAudioSrtClient } from '../api/interview.client';
+import type { GeneratedSrtPayload } from './builder-srt-provenance';
 import {
   analyzeTranscriptPromptState,
 } from './question-transcript-sync';
+import { formatSrtReadyStatusMessage } from '../lib/question-audio-srt-feedback';
 import {
   checkAudioPreviewAvailability,
   probeAudioPlayability,
@@ -30,7 +32,7 @@ export interface UseQuestionAudioFieldOptions {
   value: string;
   srtValue: string;
   onChange: (nextValue: string) => void;
-  onSrtGenerated?: (next: { srt: string; cacheKey?: string }) => void;
+  onSrtGenerated?: (next: GeneratedSrtPayload) => void;
   onSyncQuestionPrompt?: (nextPrompt: string) => void;
   error?: string;
   onBlur?: () => void;
@@ -405,18 +407,17 @@ export function useQuestionAudioField({
         questionId,
       });
       srtGeneratedLocallyRef.current = true;
-      onSrtGenerated?.({ srt: res.srt, cacheKey: res.cacheKey });
-      const sourceNote = res.cacheHit ? ' dari cache IR (0 kuota)' : res.model ? ` via ${res.model}` : '';
-      const seamNote =
-        res.seamWarnings && res.seamWarnings.length > 0
-          ? ` Peringatan sambungan: ${res.seamWarnings.join(', ')}.`
-          : '';
+      onSrtGenerated?.({
+        srt: res.srt,
+        cacheKey: res.cacheKey,
+        sourceUrl: res.sourceUrl,
+        audioSha256: res.audioSha256,
+        srtMeta: res.srtMeta,
+      });
       setStatusFeedback({
         url: trimmedUrl,
         isError: false,
-        message: res.savedToDb
-          ? `SRT AI siap${sourceNote} dan tersimpan.${seamNote}`
-          : `SRT AI siap${sourceNote}. Simpan perubahan wawancara untuk menetapkannya.${seamNote}`,
+        message: formatSrtReadyStatusMessage(res),
       });
 
       const transcriptState = analyzeTranscriptPromptState({

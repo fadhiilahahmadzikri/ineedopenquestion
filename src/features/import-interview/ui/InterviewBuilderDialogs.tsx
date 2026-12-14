@@ -1,6 +1,16 @@
 'use client';
 
 import type { FlowchartNodePositions, InterviewDefinition } from '@/entities/interview';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
+import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import {
   Dialog,
@@ -9,7 +19,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { Spinner } from '@/shared/ui/spinner';
 import type { BuilderQuestion, InterviewBuilderDraft } from '../model/builder';
+import type { BulkSrtScope } from '../model/bulk-srt-utils';
+import type { useBuilderUnsavedGuard } from '../model/use-builder-unsaved-guard';
+import type { useBulkQuestionSrt } from '../model/use-bulk-question-srt';
+import { BulkSrtOperationDialog } from './BulkSrtOperationDialog';
 import { InterviewFlowchartDialog } from './InterviewFlowchartDialog';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
 
@@ -29,6 +44,12 @@ interface InterviewBuilderDialogsProps {
   onClearPendingDefinition: () => void;
   flowchartOpen: boolean;
   onFlowchartOpenChange: (open: boolean) => void;
+  bulkSrtOpen: boolean;
+  bulkSrtInitialScope: BulkSrtScope;
+  onBulkSrtOpenChange: (open: boolean) => void;
+  selectedQuestionIds: readonly string[];
+  bulkSrt: ReturnType<typeof useBulkQuestionSrt>;
+  leaveGuard: ReturnType<typeof useBuilderUnsavedGuard>;
   onLoadJsonToVisual: (def: InterviewDefinition) => void;
   onApplyPartialPatch: (nextDraft: InterviewBuilderDraft) => void;
   onPublishDefinition: (def: InterviewDefinition) => Promise<void>;
@@ -57,6 +78,12 @@ export function InterviewBuilderDialogs({
   onClearPendingDefinition,
   flowchartOpen,
   onFlowchartOpenChange,
+  bulkSrtOpen,
+  bulkSrtInitialScope,
+  onBulkSrtOpenChange,
+  selectedQuestionIds,
+  bulkSrt,
+  leaveGuard,
   onLoadJsonToVisual,
   onApplyPartialPatch,
   onPublishDefinition,
@@ -132,6 +159,72 @@ export function InterviewBuilderDialogs({
         getError={getError}
         onTouchField={onTouchField}
       />
+
+      <BulkSrtOperationDialog
+        open={bulkSrtOpen}
+        initialScope={bulkSrtInitialScope}
+        onOpenChange={onBulkSrtOpenChange}
+        questions={draft.questions}
+        audioQuestions={bulkSrt.audioQuestions}
+        missingSrtCount={bulkSrt.missingSrtCount}
+        selectedQuestionIds={selectedQuestionIds}
+        bulkRunning={bulkSrt.bulkRunning}
+        bulkProgress={bulkSrt.bulkProgress}
+        rateLimitWait={bulkSrt.rateLimitWait}
+        stoppedResult={bulkSrt.stoppedResult}
+        smartScanLoading={bulkSrt.smartScanLoading}
+        smartScanError={bulkSrt.smartScanError}
+        smartScanResults={bulkSrt.smartScanResults}
+        onScanSmart={bulkSrt.scanSmartChanges}
+        onStartBulkSrt={bulkSrt.runBulkSrt}
+        onCancelBulkSrt={bulkSrt.cancelBulkSrt}
+      />
+
+      <AlertDialog
+        open={leaveGuard.leavePromptOpen}
+        onOpenChange={(nextOpen) => {
+          if (!leaveGuard.savingBeforeLeave) {
+            leaveGuard.setLeavePromptOpen(nextOpen);
+          }
+        }}
+      >
+        <AlertDialogContent stacked>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Simpan perubahan sekarang?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Terdapat {unsavedChangesCount} perubahan yang belum disimpan di halaman Sesuaikan
+              Wawancara. Simpan sekarang sebelum meninggalkan atau memuat ulang halaman?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-wrap gap-2">
+            <AlertDialogCancel
+              disabled={leaveGuard.savingBeforeLeave}
+              onClick={leaveGuard.cancelLeavePrompt}
+              className="min-h-11"
+            >
+              Tetap di Halaman Ini
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={leaveGuard.savingBeforeLeave}
+              onClick={leaveGuard.confirmLeaveWithoutSaving}
+              className="min-h-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              Tinggalkan Tanpa Simpan
+            </Button>
+            <Button
+              type="button"
+              disabled={leaveGuard.savingBeforeLeave}
+              onClick={() => void leaveGuard.confirmSaveAndContinue()}
+              className="min-h-11 gap-2"
+            >
+              {leaveGuard.savingBeforeLeave ? <Spinner className="size-4" /> : null}
+              {leaveGuard.savingBeforeLeave ? 'Menyimpan...' : 'Simpan Sekarang'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

@@ -4,6 +4,7 @@ import {
   INTERVIEW_QID_REGEX,
   INTERVIEW_SLUG_REGEX,
   QUESTION_NODE_COLOR_REGEX,
+  openAnswerInputModeSchema,
   skepticismModeSchema,
   validateInterview,
   validateQuestionAudioUrl,
@@ -33,6 +34,19 @@ const audioUrlFieldSchema = z
       });
     }
   });
+
+const srtProvenanceDraftFields = {
+  promptAudioSrtSourceUrl: z.string().trim().max(INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX).optional(),
+  promptAudioSrtAudioSha256: z.string().trim().max(128).optional(),
+  promptAudioSrtMeta: z
+    .object({
+      etag: z.string().max(256).nullable().optional(),
+      lastModified: z.string().max(128).nullable().optional(),
+      contentLength: z.number().int().nonnegative().nullable().optional(),
+      checkedAt: z.string().max(64).optional(),
+    })
+    .optional(),
+};
 
 const openQuestionDraftSchema = z.object({
   id: z.string().regex(INTERVIEW_QID_REGEX),
@@ -66,6 +80,7 @@ const openQuestionDraftSchema = z.object({
     .trim()
     .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
     .optional(),
+  ...srtProvenanceDraftFields,
   disabled: z.boolean().optional(),
   nodeColor: z
     .string()
@@ -120,6 +135,7 @@ const binaryQuestionDraftSchema = z.object({
     .trim()
     .max(INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX)
     .optional(),
+  ...srtProvenanceDraftFields,
   disabled: z.boolean().optional(),
   nodeColor: z
     .string()
@@ -263,6 +279,7 @@ export const interviewBuilderDraftSchema = z
     perAnswerConfirm: z.boolean(),
     finalReview: z.boolean(),
     skepticismMode: skepticismModeSchema,
+    openInputMode: openAnswerInputModeSchema,
     selfieMode: z.enum(['disabled', 'optional', 'required']),
     selfieAspectRatio: z.enum(['1:1', '4:3', '16:9', 'custom']),
     selfieCustomWidth: z.number().int().min(1).max(100),

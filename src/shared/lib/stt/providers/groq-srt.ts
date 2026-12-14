@@ -12,6 +12,7 @@ import {
   recordGroqAttempt,
   saveCachedGroqTranscription,
 } from '../groq-budget.server';
+import { classifyGroqHttpError } from '../groq-error';
 import { estimateChunkBilledSeconds, planAudioChunks } from '../groq-planner';
 import { reconcileChunksToIr, validateChunkPayloadShape } from '../groq-reconcile';
 import type { ChunkPlan, Manifest, Ms, RawGroqChunkRecord } from '../groq-types';
@@ -156,24 +157,19 @@ async function sendChunkWithBudgetAndRetry(params: {
     const retryAfterSec = parseRetryAfterHeader(response);
 
     if (response.status === 429) {
+      const errorBody = await response.json().catch(() => null);
+      const classified = classifyGroqHttpError(429, errorBody, retryAfterSec);
       await recordGroqAttempt({
         chunkIndex: params.chunk.index,
         model: params.model,
         statusCode: 429,
         audioDurationMs: chunkDurationMs,
         latencyMs,
-        retryAfterSec,
-        errorCode: ERROR_CODES.RATE_LIMITED,
+        retryAfterSec: classified.waitSec ?? retryAfterSec,
+        errorCode: classified.recordedCode,
       }).catch(() => {});
 
-      return err(
-        appError(
-          ERROR_CODES.RATE_LIMITED,
-          `Batas kuota Groq API tercapai (HTTP 429). Coba lagi dalam ${retryAfterSec ?? 60} detik.`,
-          429,
-          { retryAfterSec: retryAfterSec ?? 60 },
-        ),
-      );
+      return err(classified.appError);
     }
 
     if (response.status >= 500) {
@@ -198,15 +194,17 @@ async function sendChunkWithBudgetAndRetry(params: {
     }
 
     if (!response.ok) {
+      const errorBody = await response.json().catch(() => null);
+      const classified = classifyGroqHttpError(response.status, errorBody, retryAfterSec);
       await recordGroqAttempt({
         chunkIndex: params.chunk.index,
         model: params.model,
         statusCode: response.status,
         audioDurationMs: chunkDurationMs,
         latencyMs,
-        errorCode: `HTTP_${response.status}`,
+        errorCode: classified.recordedCode,
       }).catch(() => {});
-      return err(appError(ERROR_CODES.STT_FAILED, `Groq Whisper API HTTP ${response.status}`, 502));
+      return err(classified.appError);
     }
 
     const parsed = groqVerboseSchema.safeParse(await response.json().catch(() => null));
@@ -323,6 +321,7 @@ export class GroqSrtProvider implements SrtGenerationProvider {
           ERROR_CODES.STT_UNCONFIGURED,
           'GROQ_API_KEY belum dikonfigurasi pada environment server.',
           503,
+          { sttFailureKind: 'auth_invalid', reason: 'api_key_missing' },
         ),
       );
     }

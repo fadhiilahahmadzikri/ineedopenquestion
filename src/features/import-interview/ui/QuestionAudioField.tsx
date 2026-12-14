@@ -20,6 +20,7 @@ import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { useQuestionAudioDriveUpload } from '../model/use-question-audio-drive-upload';
+import type { GeneratedSrtPayload } from '../model/builder-srt-provenance';
 import { useQuestionAudioField } from '../model/use-question-audio-field';
 import { useQuestionAudioRecorder } from '../model/use-question-audio-recorder';
 import type { SelectableWebhookDestination } from './InterviewDestinationsSection';
@@ -45,7 +46,7 @@ interface QuestionAudioFieldProps {
   enableTtsGenerator?: boolean;
   googleDriveDestinations?: readonly SelectableWebhookDestination[];
   onChange: (nextValue: string) => void;
-  onSrtGenerated?: (next: { srt: string; cacheKey?: string }) => void;
+  onSrtGenerated?: (next: GeneratedSrtPayload) => void;
   onSrtChange?: (nextSrt: string) => void;
   onSyncQuestionPrompt?: (nextPrompt: string) => void;
   error?: string;

@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
+import {
+  FLOWCHART_SIMULATION_CONFIG,
+  OPEN_INPUT_MODE_VALUES,
+  type OpenInputMode,
+} from '@/shared/config';
 
 export const INTERVIEW_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const INTERVIEW_QID_REGEX = /^[a-z][a-z0-9_]*$/;
@@ -114,6 +118,19 @@ const baseQuestionFields = {
       `Kunci cache audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX} karakter.`,
     )
     .optional(),
+  promptAudioSrtSourceUrl: z
+    .string()
+    .max(INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX)
+    .optional(),
+  promptAudioSrtAudioSha256: z.string().max(128).optional(),
+  promptAudioSrtMeta: z
+    .strictObject({
+      etag: z.string().max(256).nullable().optional(),
+      lastModified: z.string().max(128).nullable().optional(),
+      contentLength: z.number().int().nonnegative().nullable().optional(),
+      checkedAt: z.string().max(64).optional(),
+    })
+    .optional(),
   disabled: z.boolean().optional(),
   nodeColor: z
     .string()
@@ -168,6 +185,9 @@ export const openingGreetingSchema = z.strictObject({
   promptAudioUrl: baseQuestionFields.promptAudioUrl,
   promptAudioSrt: baseQuestionFields.promptAudioSrt,
   promptAudioCacheKey: baseQuestionFields.promptAudioCacheKey,
+  promptAudioSrtSourceUrl: baseQuestionFields.promptAudioSrtSourceUrl,
+  promptAudioSrtAudioSha256: baseQuestionFields.promptAudioSrtAudioSha256,
+  promptAudioSrtMeta: baseQuestionFields.promptAudioSrtMeta,
 });
 
 export const endQuestionSchema = z.strictObject({
@@ -190,6 +210,9 @@ export const endQuestionSchema = z.strictObject({
   promptAudioUrl: baseQuestionFields.promptAudioUrl,
   promptAudioSrt: baseQuestionFields.promptAudioSrt,
   promptAudioCacheKey: baseQuestionFields.promptAudioCacheKey,
+  promptAudioSrtSourceUrl: baseQuestionFields.promptAudioSrtSourceUrl,
+  promptAudioSrtAudioSha256: baseQuestionFields.promptAudioSrtAudioSha256,
+  promptAudioSrtMeta: baseQuestionFields.promptAudioSrtMeta,
   actionLabel: z
     .string()
     .max(
@@ -243,11 +266,13 @@ export const FLOWCHART_ORIENTATIONS = ['horizontal', 'vertical'] as const;
 export const FLOWCHART_ARROW_STYLES = ['orthogonal', 'curved', 'straight'] as const;
 export const FLOWCHART_EDGE_PATTERNS = ['dashed', 'solid'] as const;
 export const SKEPTICISM_MODES = ['off', 'global', 'per_question'] as const;
+export const OPEN_ANSWER_INPUT_MODES = OPEN_INPUT_MODE_VALUES;
 
 export const flowchartOrientationSchema = z.enum(FLOWCHART_ORIENTATIONS);
 export const flowchartArrowStyleSchema = z.enum(FLOWCHART_ARROW_STYLES);
 export const flowchartEdgePatternSchema = z.enum(FLOWCHART_EDGE_PATTERNS);
 export const skepticismModeSchema = z.enum(SKEPTICISM_MODES);
+export const openAnswerInputModeSchema = z.enum(OPEN_ANSWER_INPUT_MODES);
 
 export const flowchartNodePointSchema = z.strictObject({
   x: z.number().finite(),
@@ -280,6 +305,7 @@ export type FlowchartOrientation = z.infer<typeof flowchartOrientationSchema>;
 export type FlowchartArrowStyle = z.infer<typeof flowchartArrowStyleSchema>;
 export type FlowchartEdgePattern = z.infer<typeof flowchartEdgePatternSchema>;
 export type SkepticismMode = z.infer<typeof skepticismModeSchema>;
+export type OpenAnswerInputMode = OpenInputMode;
 export type FlowchartNodePositions = Record<string, { x: number; y: number }>;
 export type FlowchartEdgeColorKey = 'start' | 'next' | 'positiveNext' | 'negativeNext' | 'disabled';
 export type FlowchartEdgeColorsConfig = z.infer<typeof flowchartEdgeColorsSchema>;
@@ -357,6 +383,7 @@ export const interviewSchema = z.strictObject({
       perAnswerConfirm: z.boolean().default(true),
       finalReview: z.boolean().default(true),
       skepticismMode: skepticismModeSchema.optional(),
+      openInputMode: openAnswerInputModeSchema.optional(),
     }),
     collectRespondentName: z.boolean().optional(),
     collectRespondentAge: z.boolean().optional(),
@@ -428,67 +455,14 @@ export type BinaryQuestion = z.infer<typeof binaryQuestionSchema>;
 export type Question = z.infer<typeof questionSchema>;
 export type InterviewDefinition = z.infer<typeof interviewSchema>;
 
-export const SELFIE_ASPECT_PRESETS: ReadonlyArray<{
-  value: SelfieAspectRatio;
-  label: string;
-  description: string;
-}> = [
-  { value: '1:1', label: '1:1 Persegi', description: 'Seimbang untuk avatar & kartu' },
-  { value: '4:3', label: '4:3 Lanskap', description: 'Standar potret horizontal' },
-  { value: '16:9', label: '16:9 Lebar', description: 'Bingkai lebar ala desktop' },
-  { value: 'custom', label: 'Kustom', description: 'Atur rasio bebas' },
-];
-
-export function computeSelfieAspectMetrics(
-  aspectRatio: SelfieAspectRatio,
-  customWidth?: number,
-  customHeight?: number,
-): { ratioValue: number; label: string } {
-  const w = customWidth && customWidth > 0 ? Math.floor(customWidth) : 1;
-  const h = customHeight && customHeight > 0 ? Math.floor(customHeight) : 1;
-  switch (aspectRatio) {
-    case '1:1':
-      return { ratioValue: 1, label: '1:1' };
-    case '4:3':
-      return { ratioValue: 4 / 3, label: '4:3' };
-    case '16:9':
-      return { ratioValue: 16 / 9, label: '16:9' };
-    case 'custom':
-      return { ratioValue: w / h, label: `${w}:${h}` };
-  }
-}
-
-export function resolveSelfieConfig(definition: InterviewDefinition): ResolvedSelfieConfig {
-  const raw = definition.settings.selfie;
-  if (!raw) {
-    return { mode: 'disabled', aspectRatio: '1:1', ratioValue: 1 };
-  }
-
-  const { ratioValue } = computeSelfieAspectMetrics(
-    raw.aspectRatio,
-    raw.customAspectWidth,
-    raw.customAspectHeight,
-  );
-
-  return {
-    mode: raw.mode,
-    aspectRatio: raw.aspectRatio,
-    ratioValue,
-  };
-}
-
-export function formatSelfieAspectLabel(definition: InterviewDefinition): string {
-  const raw = definition.settings.selfie;
-  if (!raw) return '1:1';
-  return computeSelfieAspectMetrics(
-    raw.aspectRatio,
-    raw.customAspectWidth,
-    raw.customAspectHeight,
-  ).label;
-}
-
 export function resolveSkepticismMode(
   definition: Pick<InterviewDefinition, 'settings'>,
 ): SkepticismMode {
   return definition.settings.review.skepticismMode ?? 'global';
+}
+
+export function resolveOpenInputMode(
+  definition: Pick<InterviewDefinition, 'settings'>,
+): OpenAnswerInputMode {
+  return definition.settings.review.openInputMode ?? 'voice_only';
 }

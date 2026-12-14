@@ -218,7 +218,7 @@ export function QuestionMascotPreviewModal({
 }: QuestionMascotPreviewModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md" cardClassName="bg-[#060911] p-6 text-white ring-white/10">
+      <DialogContent stacked className="sm:max-w-md" cardClassName="bg-[#060911] p-6 text-white ring-white/10">
         <DialogTitle className="sr-only">Pratinjau Maskot Pertanyaan</DialogTitle>
         {open ? (
           <ActivePreviewStage audioUrl={audioUrl} srt={srt} fallbackPrompt={fallbackPrompt} />

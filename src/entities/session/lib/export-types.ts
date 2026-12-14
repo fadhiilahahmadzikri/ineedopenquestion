@@ -1,3 +1,5 @@
+import type { CanonicalInputMethod } from '@/shared/config';
+
 export type ExportFormat = 'xlsx' | 'json' | 'zip' | 'selfies_zip';
 
 export type SelfieConfigMode = 'disabled' | 'optional' | 'required';
@@ -49,7 +51,7 @@ export interface ExportAnswerRecord {
   questionNumber: number;
   questionId: string;
   questionPrompt: string;
-  inputMethod: 'voice' | 'tap' | 'skip';
+  inputMethod: CanonicalInputMethod;
   degradedReason?: string | null;
   polarity: 'positive' | 'negative' | null;
   polarityLabel: string | null;

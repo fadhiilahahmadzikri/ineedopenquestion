@@ -31,6 +31,16 @@ vi.mock('../api/interview.client', async () => {
     ...actual,
     publishInterviewClient: (...args: unknown[]) => publishMock(...(args as [])),
     deleteInterviewClient: vi.fn(async () => {}),
+    checkQuestionAudioSrtFreshnessClient: vi.fn(
+      async (items: Array<{ questionId: string; hasSrt: boolean }>) => ({
+        results: items.map((item) => ({
+          questionId: item.questionId,
+          status: item.hasSrt ? ('up_to_date' as const) : ('missing_srt' as const),
+          needsRegen: !item.hasSrt,
+          reason: item.hasSrt ? 'Sudah sinkron' : 'Belum memiliki subtitle SRT',
+        })),
+      }),
+    ),
     generateQuestionAudioSrtClient: (...args: unknown[]) => bulkSrtMock(...(args as [])),
     fetchInterviewDefinitionClient: vi.fn(async (id: string) => ({
       interviewId: id,
@@ -651,14 +661,23 @@ p_ai --> [*]
 
     await user.click(srtBtn);
     expect(bulkSrtMock).not.toHaveBeenCalled();
-    expect(await screen.findByText('Buat SRT untuk audio pertanyaan?')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Ya, Buat SRT' }));
+    expect(await screen.findByText('Buat Ulang Subtitle SRT Massal')).toBeInTheDocument();
+    const startBulkBtn = await screen.findByRole('button', { name: 'Mulai Proses (1)' });
+    await waitFor(() => expect(startBulkBtn).toBeEnabled());
+    await user.click(startBulkBtn);
 
     await waitFor(() => {
       expect(bulkSrtMock).toHaveBeenCalledTimes(1);
     });
+    const bulkDialog = screen.getByRole('dialog');
     expect(
-      await screen.findByText('Selesai: 1 SRT audio berhasil dibuat berurutan.'),
+      await within(bulkDialog).findByText('Selesai: 1 SRT audio berhasil dibuat berurutan.'),
+    ).toBeInTheDocument();
+    await user.click(within(bulkDialog).getByRole('button', { name: 'Tutup' }));
+    expect(
+      await within(sidebarAside as HTMLElement).findByText(
+        'Selesai: 1 SRT audio berhasil dibuat berurutan.',
+      ),
     ).toBeInTheDocument();
     expect(
       within(sidebarAside as HTMLElement).getByRole('button', {

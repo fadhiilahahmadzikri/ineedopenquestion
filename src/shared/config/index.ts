@@ -108,6 +108,26 @@ export {
 } from './question-audio-capture';
 
 export {
+  ARCHIVE_STAGE_KEYS,
+  BULK_SRT_CONFIG,
+  CAPTURE_STRATEGY_VALUES,
+  INPUT_METHOD_VALUES,
+  OPEN_INPUT_MODE_VALUES,
+  RESPONDENT_COMPLETION_CONFIG,
+  SRT_FRESHNESS_STATUSES,
+  STT_FAILURE_KINDS,
+  TEXT_ANSWER_MAX_LENGTH,
+  type AnswerCaptureStrategy,
+  type ArchiveBatchMilestone,
+  type ArchiveMilestoneStatus,
+  type ArchiveStageKey,
+  type CanonicalInputMethod,
+  type OpenInputMode,
+  type PromptAudioSrtMeta,
+  type SrtFreshnessStatus,
+  type SttFailureKind,
+} from './archive-stages';
+export {
   DEFAULT_DASHBOARD_DITHER_CONFIG,
   DITHER_HEIGHT_ANCHORS,
   DITHER_PALETTE_IDS,

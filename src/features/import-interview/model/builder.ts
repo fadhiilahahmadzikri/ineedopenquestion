@@ -5,6 +5,7 @@ import {
 } from '@/shared/config';
 import {
   estimateInterviewMinutes,
+  resolveOpenInputMode,
   resolveSkepticismMode,
   type FlowchartArrowStyle,
   type FlowchartEdgeColorsConfig,
@@ -13,12 +14,17 @@ import {
   type FlowchartNodeShape,
   type FlowchartOrientation,
   type InterviewDefinition,
+  type OpenAnswerInputMode,
   type Question,
   type SelfieAspectRatio,
   type SelfieMode,
   type SkepticismMode,
 } from '@/entities/interview';
 import { previewEstimatedMinutes, validateBuilderDraftHuman } from './builder-validation';
+import {
+  extractSrtProvenance,
+  type PromptAudioSrtProvenanceFields,
+} from './builder-srt-provenance';
 import {
   END_NODE_ID,
   collectSessionEditedQuestionIds,
@@ -45,7 +51,7 @@ export {
   withQuestionActiveState,
 };
 
-export interface BuilderOpenQuestion {
+export interface BuilderOpenQuestion extends PromptAudioSrtProvenanceFields {
   id: string;
   type: 'open';
   prompt: string;
@@ -62,7 +68,7 @@ export interface BuilderOpenQuestion {
   next: string;
 }
 
-export interface BuilderBinaryQuestion {
+export interface BuilderBinaryQuestion extends PromptAudioSrtProvenanceFields {
   id: string;
   type: 'binary';
   prompt: string;
@@ -104,6 +110,7 @@ export interface InterviewBuilderDraft {
   perAnswerConfirm: boolean;
   finalReview: boolean;
   skepticismMode: SkepticismMode;
+  openInputMode: OpenAnswerInputMode;
   selfieMode: SelfieMode;
   selfieAspectRatio: SelfieAspectRatio;
   selfieCustomWidth: number;
@@ -166,6 +173,7 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
     perAnswerConfirm: true,
     finalReview: true,
     skepticismMode: 'global',
+    openInputMode: 'voice_only',
     selfieMode: 'disabled',
     selfieAspectRatio: '1:1',
     selfieCustomWidth: 3,
@@ -216,6 +224,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
         promptAudioUrl: q.promptAudioUrl ?? '',
         ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
         ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
+        ...(q.promptAudioSrt ? extractSrtProvenance(q) : {}),
         ...(q.disabled ? { disabled: true } : {}),
         ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
         ...(q.nodeShape ? { nodeShape: q.nodeShape } : {}),
@@ -233,6 +242,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
       promptAudioUrl: q.promptAudioUrl ?? '',
       ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
       ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
+      ...(q.promptAudioSrt ? extractSrtProvenance(q) : {}),
       ...(q.disabled ? { disabled: true } : {}),
       ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
       ...(q.nodeShape ? { nodeShape: q.nodeShape } : {}),
@@ -274,6 +284,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     perAnswerConfirm: def.settings.review.perAnswerConfirm,
     finalReview: def.settings.review.finalReview,
     skepticismMode: resolveSkepticismMode(def),
+    openInputMode: resolveOpenInputMode(def),
     selfieMode: def.settings.selfie?.mode ?? 'disabled',
     selfieAspectRatio: def.settings.selfie?.aspectRatio ?? '1:1',
     selfieCustomWidth: def.settings.selfie?.customAspectWidth ?? 3,
@@ -337,6 +348,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
         ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
         ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
+        ...(audioTrimmed && srtTrimmed ? extractSrtProvenance(q) : {}),
         ...(q.disabled ? { disabled: true } : {}),
         ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
         ...(nodeShape ? { nodeShape } : {}),
@@ -357,6 +369,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
       ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
       ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
+      ...(audioTrimmed && srtTrimmed ? extractSrtProvenance(q) : {}),
       ...(q.disabled ? { disabled: true } : {}),
       ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
       ...(nodeShape ? { nodeShape } : {}),
@@ -427,6 +440,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
         perAnswerConfirm: draft.perAnswerConfirm,
         finalReview: draft.finalReview,
         skepticismMode: draft.skepticismMode,
+        ...(draft.openInputMode !== 'voice_only' ? { openInputMode: draft.openInputMode } : {}),
       },
       ...(draft.collectRespondentName ? { collectRespondentName: true } : {}),
       ...(draft.collectRespondentAge ? { collectRespondentAge: true } : {}),

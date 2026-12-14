@@ -15,7 +15,7 @@ export const interviewShareStatusEnum = pgEnum('interview_share_status', [
 export const emailOutboxKindEnum = pgEnum('email_outbox_kind', [...EMAIL_OUTBOX_KINDS]);
 export const emailOutboxStatusEnum = pgEnum('email_outbox_status', [...EMAIL_OUTBOX_STATUSES]);
 export const sessionStatusEnum = pgEnum('session_status', [...SESSION_STATUSES]);
-export const inputMethodEnum = pgEnum('input_method', ['voice', 'tap', 'skip']);
+export const inputMethodEnum = pgEnum('input_method', ['voice', 'tap', 'skip', 'text']);
 export const transcriptSourceEnum = pgEnum('transcript_source', [
   'web_speech',
   'server_stt',

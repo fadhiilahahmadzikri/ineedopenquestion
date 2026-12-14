@@ -70,7 +70,7 @@ export function QuestionPromptSyncOffer({
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent flush className="sm:max-w-lg" cardClassName="bg-background/95">
+        <DialogContent stacked flush className="sm:max-w-lg" cardClassName="bg-background/95">
           <DialogHeader className="border-b border-border/60 bg-card px-4 py-3.5 pr-12 sm:px-5">
             <DialogTitle className="text-base">{dialogTitle}</DialogTitle>
             <DialogDescription>

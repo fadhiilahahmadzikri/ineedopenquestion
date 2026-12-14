@@ -74,6 +74,7 @@ export function FlowchartSubdialogs({
     <>
       <ConfirmActionDialog
         open={pendingEdgeDescription !== null}
+        stacked
         onOpenChange={(nextOpen) => {
           if (!nextOpen) onDismissEdgeConfirm();
         }}
@@ -85,6 +86,7 @@ export function FlowchartSubdialogs({
 
       <ConfirmActionDialog
         open={deleteQuestion !== null}
+        stacked
         onOpenChange={(nextOpen) => {
           if (!nextOpen) onDismissDelete();
         }}
@@ -142,6 +144,7 @@ export function FlowchartSubdialogs({
 
       <ConfirmActionDialog
         open={newWorkspaceConfirmOpen}
+        stacked
         onOpenChange={onNewWorkspaceConfirmOpenChange}
         title="Buat workspace flowchart baru?"
         description="Semua pertanyaan di kanvas saat ini akan diganti dengan susunan awal yang bersih untuk mulai menyusun alur baru secara visual."

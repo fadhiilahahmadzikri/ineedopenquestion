@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { fetchJson, storageProviderSchema, type StorageProviderId } from '@/shared/api';
-import { API_ROUTES } from '@/shared/config';
+import {
+  API_ROUTES,
+  ARCHIVE_STAGE_KEYS,
+  type ArchiveBatchMilestone,
+} from '@/shared/config';
 import type {
   ArchiveBatchRunResult,
   ArchiveBatchSummary,
@@ -77,6 +81,14 @@ const dbQuotaStatsSchema = z.object({
   activeLiveSessionsCount: z.number(),
 });
 
+const archiveBatchMilestoneSchema: z.ZodType<ArchiveBatchMilestone> = z.object({
+  stage: z.enum(ARCHIVE_STAGE_KEYS),
+  status: z.enum(['pending', 'in_progress', 'done', 'failed']),
+  startedAt: z.string(),
+  finishedAt: z.string().nullable().optional(),
+  detail: z.string().nullable().optional(),
+});
+
 const batchSummarySchema: z.ZodType<ArchiveBatchSummary> = z.object({
   id: z.string(),
   interviewId: z.string().nullable(),
@@ -87,6 +99,8 @@ const batchSummarySchema: z.ZodType<ArchiveBatchSummary> = z.object({
   zipPartCount: z.number(),
   deletedFromStorage: z.boolean(),
   errorMessage: z.string().nullable(),
+  currentStage: z.enum(ARCHIVE_STAGE_KEYS).nullable().optional(),
+  milestones: z.array(archiveBatchMilestoneSchema).optional(),
   createdAt: z.string(),
   completedAt: z.string().nullable(),
 });

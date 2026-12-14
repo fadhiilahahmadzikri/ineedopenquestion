@@ -49,16 +49,16 @@ export function ArchiveBatchRunner({
   );
   const hasCompletedOrAbandoned =
     stats.unarchivedCompletedCount > 0 || stats.unarchivedAbandonedCount > 0;
-  const defaultBackupOnly = !hasCompletedOrAbandoned && stats.unarchivedInProgressCount > 0;
+  const defaultIncludeInProgress = !hasCompletedOrAbandoned && stats.unarchivedInProgressCount > 0;
 
   const [selectedInterviewId, setSelectedInterviewId] = useState<string>(ALL_INTERVIEWS_VALUE);
   const [selectedDestIds, setSelectedDestIds] = useState<string[]>(() =>
     enabledDestinations.map((d) => d.id),
   );
   const [includeAbandoned, setIncludeAbandoned] = useState(false);
-  const [includeInProgress, setIncludeInProgress] = useState(defaultBackupOnly);
+  const [includeInProgress, setIncludeInProgress] = useState(defaultIncludeInProgress);
   const [includeSuperseded, setIncludeSuperseded] = useState(true);
-  const [deleteAfterSend, setDeleteAfterSend] = useState(!defaultBackupOnly);
+  const [deleteAfterSend, setDeleteAfterSend] = useState(false);
 
   const [running, setRunning] = useState(false);
   const [autoRunning, setAutoRunning] = useState(false);
@@ -241,7 +241,7 @@ export function ArchiveBatchRunner({
             disabled={running}
             onClick={() => handleSelectMode(false)}
             className={cn(
-              'rounded-xl border p-3 text-left transition-colors',
+              'min-h-11 cursor-pointer rounded-xl border p-3 text-left transition-colors',
               !deleteAfterSend
                 ? 'border-primary bg-primary/5 ring-1 ring-primary'
                 : 'border-border bg-card hover:bg-muted/40',
@@ -249,7 +249,11 @@ export function ArchiveBatchRunner({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">Backup Saja</span>
-              {!deleteAfterSend ? <Badge>Dipilih</Badge> : null}
+              {!deleteAfterSend ? (
+                <Badge>Dipilih (Bawaan)</Badge>
+              ) : (
+                <Badge variant="outline">Bawaan Aman</Badge>
+              )}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Kirim ZIP lengkap (.xlsx, .json &amp; audio). Rekaman di web tetap aman &amp; bisa
@@ -262,7 +266,7 @@ export function ArchiveBatchRunner({
             disabled={running}
             onClick={() => handleSelectMode(true)}
             className={cn(
-              'rounded-xl border p-3 text-left transition-colors',
+              'min-h-11 cursor-pointer rounded-xl border p-3 text-left transition-colors',
               deleteAfterSend
                 ? 'border-primary bg-primary/5 ring-1 ring-primary'
                 : 'border-border bg-card hover:bg-muted/40',
@@ -379,6 +383,7 @@ export function ArchiveBatchRunner({
         <Button
           type="button"
           size="sm"
+          className="max-md:min-h-11"
           disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
           onClick={() => requestBatchExecution(false)}
         >
@@ -394,6 +399,7 @@ export function ArchiveBatchRunner({
           type="button"
           size="sm"
           variant="secondary"
+          className="max-md:min-h-11"
           disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
           onClick={() => requestBatchExecution(true)}
         >
@@ -410,6 +416,7 @@ export function ArchiveBatchRunner({
             type="button"
             variant="destructive"
             size="sm"
+            className="max-md:min-h-11"
             onClick={() => {
               stopRequestedRef.current = true;
             }}

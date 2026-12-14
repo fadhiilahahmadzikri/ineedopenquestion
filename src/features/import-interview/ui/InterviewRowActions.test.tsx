@@ -69,6 +69,11 @@ describe('InterviewRowActions', () => {
     await user.click(trigger);
 
     expect(await screen.findByText('Salin tautan narasumber')).toBeInTheDocument();
+    const editLink = screen.getByRole('menuitem', { name: 'Sesuaikan wawancara' });
+    expect(editLink).toHaveAttribute(
+      'href',
+      '/admin/interviews/11111111-1111-4111-8111-111111111111?mode=edit',
+    );
     expect(screen.getByText('Buka halaman narasumber')).toBeInTheDocument();
     expect(screen.getByText('Arsipkan wawancara')).toBeInTheDocument();
 

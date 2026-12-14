@@ -495,4 +495,87 @@ describe('Archive and Webhooks refined UI', () => {
     expect(backupItem).toHaveAttribute('aria-disabled', 'true');
     expect(testItem).toHaveAttribute('aria-disabled', 'true');
   });
+
+  it('defaults ArchiveBatchRunner to Backup Saja even when completed recordings exist', () => {
+    render(
+      <ArchiveBatchRunner
+        stats={{
+          storedFileCount: 5,
+          storedTotalBytes: 4096,
+          unarchivedCompletedCount: 4,
+          unarchivedCompletedBytes: 3072,
+          unarchivedAbandonedCount: 0,
+          unarchivedAbandonedBytes: 0,
+          unarchivedInProgressCount: 0,
+          unarchivedInProgressBytes: 0,
+          archivedStillInStorageCount: 0,
+          archivedStillInStorageBytes: 0,
+          byProvider: EMPTY_BY_PROVIDER,
+        }}
+        interviews={[]}
+        destinations={[
+          {
+            id: 'dest-1',
+            name: 'Discord Riset',
+            platform: 'discord_webhook',
+            maskedTarget: 'https://discord.com/api/webhooks/...xyz',
+            isEnabled: true,
+            createdAt: '2026-12-07T08:00:00.000Z',
+          },
+        ]}
+        interviewLinks={[]}
+        onBatchFinished={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /Kirim Backup \(1 Paket\)/i })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Arsipkan 1 Paket/i })).not.toBeInTheDocument();
+  });
+
+  it('expands ArchiveBatchHistory accordion rows to show milestones and error diagnostics', async () => {
+    const user = userEvent.setup();
+    render(
+      <ArchiveBatchHistory
+        batches={[
+          {
+            id: 'batch-1111-2222',
+            interviewId: null,
+            destinationIds: ['d-1'],
+            status: 'failed',
+            fileCount: 50,
+            totalAudioBytes: 18_000_000,
+            zipPartCount: 1,
+            deletedFromStorage: false,
+            currentStage: 'uploading_destinations',
+            errorMessage: 'Gateway timeout saat upload ke Google Drive.',
+            milestones: [
+              {
+                stage: 'downloading_media',
+                status: 'done',
+                startedAt: '2026-12-14T16:35:09.000Z',
+                finishedAt: '2026-12-14T16:35:20.000Z',
+                detail: '50 rekaman diunduh',
+              },
+              {
+                stage: 'uploading_destinations',
+                status: 'failed',
+                startedAt: '2026-12-14T16:35:25.000Z',
+                finishedAt: '2026-12-14T16:36:10.000Z',
+                detail: 'Timeout pada tujuan arsip',
+              },
+            ],
+            createdAt: '2026-12-14T16:35:09.000Z',
+            completedAt: '2026-12-14T16:36:10.000Z',
+          },
+        ]}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: /Gagal/i });
+    await user.click(trigger);
+
+    expect(await screen.findByText('Mengunduh rekaman & swafoto')).toBeInTheDocument();
+    expect(screen.getByText('50 rekaman diunduh')).toBeInTheDocument();
+    expect(screen.getByText('Timeout pada tujuan arsip')).toBeInTheDocument();
+  });
 });

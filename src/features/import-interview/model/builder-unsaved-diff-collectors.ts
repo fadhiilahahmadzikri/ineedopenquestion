@@ -22,6 +22,12 @@ const SKEPTICISM_LABELS: Record<InterviewBuilderDraft['skepticismMode'], string>
   per_question: 'Atur per pertanyaan',
 };
 
+const OPEN_INPUT_MODE_LABELS: Record<InterviewBuilderDraft['openInputMode'], string> = {
+  voice_only: 'Suara saja',
+  text_only: 'Teks saja',
+  per_question: 'Pilih per pertanyaan',
+};
+
 const SELFIE_LABELS: Record<InterviewBuilderDraft['selfieMode'], string> = {
   disabled: 'Nonaktif',
   optional: 'Opsional',
@@ -144,6 +150,14 @@ export function collectAdvancedDetails(
       'Cek jawaban sebelumnya',
       `Diubah dari "${SKEPTICISM_LABELS[base.skepticismMode]}" ke "${SKEPTICISM_LABELS[curr.skepticismMode]}"`,
       'builder-adv-skepticism',
+    );
+  }
+  if (base.openInputMode !== curr.openInputMode) {
+    pushAdv(
+      'adv:openInputMode',
+      'Metode input jawaban',
+      `Diubah dari "${OPEN_INPUT_MODE_LABELS[base.openInputMode]}" ke "${OPEN_INPUT_MODE_LABELS[curr.openInputMode]}"`,
+      'builder-adv-open-input',
     );
   }
   if (base.defaultMaxAnswerSeconds !== curr.defaultMaxAnswerSeconds) {

@@ -16,6 +16,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  ARCHIVE_STAGE_KEYS,
+  type ArchiveBatchMilestone,
+} from '@/shared/config';
+import {
   archiveBatchStatusEnum,
   archivePlatformEnum,
   branchPolarityEnum,
@@ -214,6 +218,8 @@ export const archiveBatches = pgTable(
     zipPartCount: integer('zip_part_count').notNull().default(0),
     deletedFromStorage: boolean('deleted_from_storage').notNull().default(false),
     errorMessage: text('error_message'),
+    currentStage: text('current_stage').$type<(typeof ARCHIVE_STAGE_KEYS)[number] | null>(),
+    milestones: jsonb('milestones').$type<ArchiveBatchMilestone[]>().notNull().default([]),
     createdBy: uuid('created_by'),
     createdByClerkUserId: text('created_by_clerk_user_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

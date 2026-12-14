@@ -1,58 +1,50 @@
 import 'server-only';
-import { desc, eq } from 'drizzle-orm';
-import type {
-  AudioStorageStats,
-  SupabaseDatabaseQuotaStats,
-  UnarchivedAudioCandidate,
-} from '@/entities/answer';
+import { eq } from 'drizzle-orm';
+import type { UnarchivedAudioCandidate } from '@/entities/answer';
 import {
-  countPendingBackupForDestinations,
-  getAudioStorageStats,
-  getSupabaseDatabaseQuotaStats,
   listAnswersForSessionIds,
   listUnarchivedAudioCandidates,
   markAnswersAudioArchivedTx,
 } from '@/entities/answer/server';
-import { listInterviewsForAdmin, type AdminInterviewSummary } from '@/entities/interview/server';
 import {
   hydrateExportSessions,
   listExportableSessionsByIds,
-  listLiveProtectedSessionIdsBestEffort,
   listSelfieSourcesForSessionIds,
   type ExportSessionRecord,
   type SessionSelfieSource,
 } from '@/entities/session/server';
-import { ARCHIVE_LIMITS } from '@/shared/config';
+import {
+  ARCHIVE_LIMITS,
+  type ArchiveBatchMilestone,
+  type ArchiveStageKey,
+} from '@/shared/config';
 import { archiveBatches, getDb } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
+import { formatBytes } from '@/shared/lib/utils';
 import type { StorageProviderId } from '@/shared/api';
 import {
   getStorageDriverById,
   removeObjectsAcrossProviders,
   type StorageObjectRef,
 } from '@/shared/api/server';
-import type {
-  ArchiveBatchRunResult,
-  ArchiveBatchSummary,
-  ArchiveDestinationConfig,
-  MaskedDestination,
-} from '../model/types';
+import type { ArchiveBatchRunResult, ArchiveDestinationConfig } from '../model/types';
 import {
   buildArchiveZipPayloads,
   buildQuestionOrdinalMap,
   downloadCandidatesConcurrently,
   downloadSessionSelfiesConcurrently,
 } from './archive-batch-zip.server';
-import type { RunArchiveBatchInput } from './contracts';
-import type { InterviewDestinationLink } from './destination-links.server';
 import {
-  listAllInterviewDestinationLinks,
-  listDecryptedDestinationsByIds,
-  listMaskedDestinations,
-  type DecryptedDestination,
-} from './destinations.server';
+  completeAllMilestones,
+  failMilestonesAtStage,
+  persistArchiveBatchStage,
+  startMilestoneStage,
+} from './archive-batch-milestones.server';
+import { resolveRemainingCounts, resolveTargetInterviewIds } from './archive-batch-overview.server';
+import type { RunArchiveBatchInput } from './contracts';
+import { listDecryptedDestinationsByIds, type DecryptedDestination } from './destinations.server';
 import { createArchiveTransport } from './transports/transport-factory';
 import type { ArchiveTransport } from './transports/transport.interface';
 
@@ -148,128 +140,6 @@ export function groupSessionEvents(
   }));
 }
 
-export async function listArchiveBatches(
-  tenantId?: string,
-  limit = 30,
-): Promise<ArchiveBatchSummary[]> {
-  const db = getDb();
-  const base = db.select().from(archiveBatches);
-  const rows = tenantId
-    ? await base
-        .where(eq(archiveBatches.tenantId, tenantId))
-        .orderBy(desc(archiveBatches.createdAt))
-        .limit(limit)
-    : await base.orderBy(desc(archiveBatches.createdAt)).limit(limit);
-
-  return rows.map((row) => ({
-    id: row.id,
-    interviewId: row.interviewId,
-    destinationIds: row.destinationIds,
-    status: row.status,
-    fileCount: row.fileCount,
-    totalAudioBytes: Number(row.totalAudioBytes),
-    zipPartCount: row.zipPartCount,
-    deletedFromStorage: row.deletedFromStorage,
-    errorMessage: row.errorMessage,
-    createdAt: row.createdAt.toISOString(),
-    completedAt: row.completedAt ? row.completedAt.toISOString() : null,
-  }));
-}
-
-export async function getArchiveOverviewUseCase(
-  readTenantId: string | undefined,
-  destinationsTenantId: string,
-): Promise<{
-  stats: AudioStorageStats;
-  dbStats: SupabaseDatabaseQuotaStats;
-  destinations: MaskedDestination[];
-  batches: ArchiveBatchSummary[];
-  interviews: AdminInterviewSummary[];
-  interviewLinks: InterviewDestinationLink[];
-  pendingCounts: Record<string, { files: number; bytes: number }>;
-}> {
-  const protectedIdsPromise = listLiveProtectedSessionIdsBestEffort(undefined, readTenantId);
-  const [stats, dbStats, destinations, batches, interviews, interviewLinks] = await Promise.all([
-    protectedIdsPromise.then((ids) => getAudioStorageStats(undefined, ids, readTenantId)),
-    protectedIdsPromise.then((ids) => getSupabaseDatabaseQuotaStats(ids, readTenantId)),
-    listMaskedDestinations(destinationsTenantId),
-    listArchiveBatches(readTenantId),
-    listInterviewsForAdmin(readTenantId),
-    listAllInterviewDestinationLinks(destinationsTenantId),
-  ]);
-
-  const linkedByDest = new Map<string, string[]>();
-  for (const link of interviewLinks) {
-    if (!link.isActive) continue;
-    const list = linkedByDest.get(link.destinationId) ?? [];
-    list.push(link.interviewId);
-    linkedByDest.set(link.destinationId, list);
-  }
-
-  const pendingCounts = await countPendingBackupForDestinations(
-    destinations.map((dest) => ({
-      id: dest.id,
-      linkedInterviewIds: linkedByDest.get(dest.id) ?? [],
-    })),
-    readTenantId,
-  );
-
-  return { stats, dbStats, destinations, batches, interviews, interviewLinks, pendingCounts };
-}
-
-function resolveTargetInterviewIds(input: RunArchiveBatchInput): string[] | undefined {
-  if (input.interviewIds && input.interviewIds.length > 0) {
-    return [...new Set(input.interviewIds)];
-  }
-  return input.interviewId ? [input.interviewId] : undefined;
-}
-
-async function resolveRemainingCounts(options: {
-  tenantId: string;
-  backupTargetDestinationId?: string;
-  targetInterviewIds?: string[];
-  input: RunArchiveBatchInput;
-}): Promise<{ remainingFiles: number; remainingBytes: number }> {
-  if (options.backupTargetDestinationId) {
-    const counts = await countPendingBackupForDestinations(
-      [
-        {
-          id: options.backupTargetDestinationId,
-          linkedInterviewIds: options.targetInterviewIds ?? [],
-        },
-      ],
-      options.tenantId,
-    );
-    const entry = counts[options.backupTargetDestinationId];
-    return {
-      remainingFiles: entry?.files ?? 0,
-      remainingBytes: entry?.bytes ?? 0,
-    };
-  }
-
-  return countRemainingForInput(
-    await getAudioStorageStats(options.targetInterviewIds, [], options.tenantId),
-    options.input,
-  );
-}
-
-function countRemainingForInput(
-  stats: AudioStorageStats,
-  input: Pick<RunArchiveBatchInput, 'includeAbandoned' | 'includeInProgress'>,
-): { remainingFiles: number; remainingBytes: number } {
-  let remainingFiles = stats.unarchivedCompletedCount;
-  let remainingBytes = stats.unarchivedCompletedBytes;
-  if (input.includeAbandoned) {
-    remainingFiles += stats.unarchivedAbandonedCount;
-    remainingBytes += stats.unarchivedAbandonedBytes;
-  }
-  if (input.includeInProgress) {
-    remainingFiles += stats.unarchivedInProgressCount;
-    remainingBytes += stats.unarchivedInProgressBytes;
-  }
-  return { remainingFiles, remainingBytes };
-}
-
 export async function runAudioArchiveBatchUseCase(
   tenantId: string,
   adminUserId: string,
@@ -349,6 +219,13 @@ export async function runAudioArchiveBatchUseCase(
 
   const totalRawBytes = selected.reduce((sum, item) => sum + item.audioSizeBytes, 0);
   const db = getDb();
+  const batchStartedAtMs = Date.now();
+  let activeStage: ArchiveStageKey = 'selecting_candidates';
+  let milestones: ArchiveBatchMilestone[] = startMilestoneStage(
+    [],
+    'selecting_candidates',
+    `${selected.length} berkas dipilih (${formatBytes(totalRawBytes)})`,
+  );
 
   const [batchRow] = await db
     .insert(archiveBatches)
@@ -359,6 +236,8 @@ export async function runAudioArchiveBatchUseCase(
       status: 'sending',
       fileCount: selected.length,
       totalAudioBytes: totalRawBytes,
+      currentStage: activeStage,
+      milestones,
       createdBy: null,
       createdByClerkUserId: adminUserId,
     })
@@ -371,11 +250,23 @@ export async function runAudioArchiveBatchUseCase(
   const questionMetaMap = buildQuestionOrdinalMap(selected);
 
   try {
-    const { downloaded, missingIds } = await downloadCandidatesConcurrently(
+    activeStage = 'downloading_media';
+    milestones = await persistArchiveBatchStage({
+      batchId: batchRow.id,
+      milestones,
+      stage: activeStage,
+      detail: `Mengunduh ${selected.length} rekaman (${formatBytes(totalRawBytes)})`,
+    });
+
+    const { downloaded, missingIds, deferredIds } = await downloadCandidatesConcurrently(
       selected,
       questionMetaMap,
       deps.downloadAudio,
+      { deadlineMs: batchStartedAtMs + ARCHIVE_LIMITS.SOFT_DEADLINE_MS },
     );
+    const deferredSet = new Set(deferredIds);
+    const processedCandidates =
+      deferredSet.size > 0 ? selected.filter((s) => !deferredSet.has(s.answerId)) : selected;
 
     const loadSessions = deps.loadSessionsForExport ?? defaultLoadSessionsForExport;
     const listSelfies = deps.listSelfieSources ?? listSelfieSourcesForSessionIds;
@@ -392,6 +283,16 @@ export async function runAudioArchiveBatchUseCase(
       downloadSelfie,
     );
 
+    activeStage = 'building_zip';
+    milestones = await persistArchiveBatchStage({
+      batchId: batchRow.id,
+      milestones,
+      stage: activeStage,
+      detail: `${downloaded.length} audio, ${selfiesBySessionId.size} swafoto${
+        deferredIds.length > 0 ? `, ${deferredIds.length} ditunda ke paket berikutnya` : ''
+      }`,
+    });
+
     const builtPayloads = await buildArchiveZipPayloads({
       batchId: batchRow.id,
       downloaded,
@@ -399,6 +300,14 @@ export async function runAudioArchiveBatchUseCase(
       selfiesBySessionId,
       maxPartBytes,
       deleteAfterSend: input.deleteAfterSend,
+    });
+
+    activeStage = 'uploading_destinations';
+    milestones = await persistArchiveBatchStage({
+      batchId: batchRow.id,
+      milestones,
+      stage: activeStage,
+      detail: `Mengirim ${builtPayloads.length} bagian ZIP ke ${enabledDestinations.length} tujuan`,
     });
 
     await Promise.all(
@@ -409,27 +318,45 @@ export async function runAudioArchiveBatchUseCase(
       }),
     );
 
-    await db
-      .update(archiveBatches)
-      .set({
-        status: 'sent',
-        zipPartCount: builtPayloads.length,
-        fileCount: downloaded.length,
-        totalAudioBytes: downloaded.reduce((s, d) => s + d.sizeBytes, 0),
-      })
-      .where(eq(archiveBatches.id, batchRow.id));
-
+    const downloadedBytesTotal = downloaded.reduce((s, d) => s + d.sizeBytes, 0);
     const presentStorageItems: StorageObjectRef[] = downloaded.map((d) => ({
       provider: d.candidate.audioStorageProvider,
       kind: 'audio',
       key: d.candidate.audioPath,
     }));
+
     if (input.deleteAfterSend && presentStorageItems.length > 0) {
+      activeStage = 'cleaning_storage';
+      milestones = await persistArchiveBatchStage({
+        batchId: batchRow.id,
+        milestones,
+        stage: activeStage,
+        detail: `Membersihkan ${presentStorageItems.length} berkas audio dari storage`,
+        extra: {
+          status: 'sent',
+          zipPartCount: builtPayloads.length,
+          fileCount: downloaded.length,
+          totalAudioBytes: downloadedBytesTotal,
+        },
+      });
       await deps.removeObjects(presentStorageItems);
     }
 
-    const allAnswerIds = selected.map((s) => s.answerId);
-    const freedBytes = downloaded.reduce((sum, d) => sum + d.sizeBytes, 0);
+    activeStage = 'recording_receipts';
+    milestones = await persistArchiveBatchStage({
+      batchId: batchRow.id,
+      milestones,
+      stage: activeStage,
+      detail: `Mencatat ${processedCandidates.length} status arsip ke database`,
+      extra: {
+        status: 'sent',
+        zipPartCount: builtPayloads.length,
+        fileCount: downloaded.length,
+        totalAudioBytes: downloadedBytesTotal,
+      },
+    });
+
+    const allAnswerIds = processedCandidates.map((s) => s.answerId);
     const clearAudioPath = input.deleteAfterSend;
 
     await markAnswersAudioArchivedTx({
@@ -438,17 +365,24 @@ export async function runAudioArchiveBatchUseCase(
       backupDestinationIds: enabledDestinations.map((d) => d.id),
       clearAudioPath,
       sessionEventsToLog: groupSessionEvents(
-        selected.map((s) => ({
+        processedCandidates.map((s) => ({
           sessionId: s.sessionId,
           audioSizeBytes: s.audioSizeBytes,
         })),
       ),
     });
 
+    milestones = completeAllMilestones(
+      milestones,
+      `${downloaded.length} file selesai diproses`,
+    );
+
     await db
       .update(archiveBatches)
       .set({
         status: 'completed',
+        currentStage: 'completed',
+        milestones,
         deletedFromStorage: clearAudioPath,
         completedAt: new Date(),
       })
@@ -471,7 +405,7 @@ export async function runAudioArchiveBatchUseCase(
       batchId: batchRow.id,
       archivedCount: downloaded.length,
       deletedCount: clearAudioPath ? downloaded.length : 0,
-      freedBytes: clearAudioPath ? freedBytes : 0,
+      freedBytes: clearAudioPath ? downloadedBytesTotal : 0,
       partsSent: builtPayloads.length,
       missingFromStorageCount: missingIds.length,
       remainingFiles: remaining.remainingFiles,
@@ -479,10 +413,13 @@ export async function runAudioArchiveBatchUseCase(
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Archive batch failed.';
+    const failedMilestones = failMilestonesAtStage(milestones, activeStage, message);
     await db
       .update(archiveBatches)
       .set({
         status: 'failed',
+        currentStage: activeStage,
+        milestones: failedMilestones,
         errorMessage: message.slice(0, 500),
         completedAt: new Date(),
       })
@@ -490,6 +427,7 @@ export async function runAudioArchiveBatchUseCase(
 
     serverLogger.error('Audio archive batch failed (storage kept intact)', {
       batchId: batchRow.id,
+      failedStage: activeStage,
       error: message,
     });
 

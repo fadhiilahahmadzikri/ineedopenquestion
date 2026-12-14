@@ -1,10 +1,8 @@
 'use client';
 
-import { useState } from 'react';
 import { FileSlidersIcon, SparklesIcon, SquareIcon, WorkflowIcon } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
-import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
 import { Spinner } from '@/shared/ui/spinner';
 import { UnsavedChangesIndicator } from '@/shared/ui/unsaved-changes-indicator';
 import {
@@ -21,7 +19,7 @@ interface InterviewBuilderSidebarAsideProps extends InterviewPublishCardBodyProp
   bulkSrtRunning?: boolean;
   bulkSrtProgress?: { done: number; total: number } | null;
   bulkSrtSummary?: string | null;
-  onRunBulkSrt?: () => void;
+  onOpenBulkSrtDialog?: () => void;
   onCancelBulkSrt?: () => void;
 }
 
@@ -38,19 +36,16 @@ export function InterviewBuilderSidebarAside({
   bulkSrtRunning = false,
   bulkSrtProgress = null,
   bulkSrtSummary = null,
-  onRunBulkSrt,
+  onOpenBulkSrtDialog,
   onCancelBulkSrt,
   ...publishProps
 }: InterviewBuilderSidebarAsideProps) {
-  const [confirmSrtOpen, setConfirmSrtOpen] = useState(false);
-
   const srtButtonLabel =
     missingSrtCount > 0
       ? `Buat SRT Massal (${missingSrtCount})`
       : audioCount > 0
         ? `Buat Ulang SRT (${audioCount})`
         : 'Buat SRT Massal (0)';
-  const srtTargetCount = missingSrtCount > 0 ? missingSrtCount : audioCount;
 
   return (
     <aside
@@ -104,9 +99,9 @@ export function InterviewBuilderSidebarAside({
               type="button"
               variant="outline"
               size="sm"
-              disabled={audioCount === 0 || !onRunBulkSrt}
+              disabled={audioCount === 0 || !onOpenBulkSrtDialog}
               className="w-full justify-start gap-2"
-              onClick={() => setConfirmSrtOpen(true)}
+              onClick={onOpenBulkSrtDialog}
             >
               <SparklesIcon className="size-4" aria-hidden="true" />
               {srtButtonLabel}
@@ -129,22 +124,6 @@ export function InterviewBuilderSidebarAside({
           <InterviewPublishCardBody {...publishProps} />
         </Card>
       ) : null}
-
-      <ConfirmActionDialog
-        open={confirmSrtOpen}
-        onOpenChange={setConfirmSrtOpen}
-        title={missingSrtCount > 0 ? 'Buat SRT untuk audio pertanyaan?' : 'Buat ulang seluruh SRT audio?'}
-        description={
-          missingSrtCount > 0
-            ? `Sebanyak ${srtTargetCount} file audio pertanyaan yang belum memiliki subtitle akan ditranskrip menjadi SRT secara berurutan.`
-            : `Sebanyak ${srtTargetCount} file audio pertanyaan akan ditranskrip ulang untuk memperbarui seluruh subtitle SRT.`
-        }
-        confirmLabel={missingSrtCount > 0 ? 'Ya, Buat SRT' : 'Ya, Buat Ulang SRT'}
-        onConfirm={() => {
-          setConfirmSrtOpen(false);
-          onRunBulkSrt?.();
-        }}
-      />
     </aside>
   );
 }

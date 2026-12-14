@@ -1,3 +1,5 @@
+import type { ArchiveBatchMilestone, ArchiveStageKey } from '@/shared/config';
+
 export type ArchivePlatform =
   | 'discord_webhook'
   | 'telegram_bot'
@@ -69,6 +71,8 @@ export interface ArchiveBatchSummary {
   zipPartCount: number;
   deletedFromStorage: boolean;
   errorMessage: string | null;
+  currentStage?: ArchiveStageKey | null;
+  milestones?: ArchiveBatchMilestone[];
   createdAt: string;
   completedAt: string | null;
 }

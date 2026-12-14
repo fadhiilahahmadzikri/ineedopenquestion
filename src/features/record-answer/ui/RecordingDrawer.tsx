@@ -30,6 +30,8 @@ import { RecordingProgressBar, type RecordingProgressPhase } from './RecordingPr
 
 export type ActiveDrawerMode =
   | 'ready'
+  | 'input_choice'
+  | 'text_input'
   | 'skepticism_check'
   | 'recording'
   | 'transcribing'
@@ -122,7 +124,10 @@ export function RecordingDrawer({
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) return;
     if (isLockedMode) return;
-    if (activeMode === 'recording' || (activeMode === 'confirming' && hasUnsavedDraft)) {
+    if (
+      activeMode === 'recording' ||
+      ((activeMode === 'confirming' || activeMode === 'text_input') && hasUnsavedDraft)
+    ) {
       setConfirmCancelOpen(true);
       return;
     }
@@ -250,14 +255,16 @@ export function RecordingDrawer({
       </Drawer>
 
       <AlertDialog open={showCancelDialog} onOpenChange={setConfirmCancelOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent stacked>
           <AlertDialogHeader>
             <AlertDialogTitle>{t.cancelRecordingTitle}</AlertDialogTitle>
             <AlertDialogDescription>{t.cancelRecordingBody}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>
-              {activeMode === 'confirming' ? t.keepReviewing : t.continueRecording}
+              {activeMode === 'confirming' || activeMode === 'text_input'
+                ? t.keepReviewing
+                : t.continueRecording}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"

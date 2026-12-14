@@ -49,14 +49,16 @@ function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
 function DialogOverlay({
   className,
   forceRender = true,
+  stacked = false,
   ...props
-}: DialogPrimitive.Backdrop.Props) {
+}: DialogPrimitive.Backdrop.Props & { stacked?: boolean }) {
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       forceRender={forceRender}
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/65 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate bg-black/65 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        stacked ? "z-[70]" : "z-50",
         className
       )}
       {...props}
@@ -70,12 +72,14 @@ function DialogContent({
   children,
   showCloseButton = true,
   flush = false,
+  stacked = false,
   hotkeyScope,
   hotkeyExclusive = true,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
   flush?: boolean;
+  stacked?: boolean;
   cardClassName?: string;
   hotkeyScope?: string | null;
   hotkeyExclusive?: boolean;
@@ -150,11 +154,12 @@ function DialogContent({
   return (
     <DialogPortal ref={portalRef}>
       <ActiveModalPortalProvider value={portalRef}>
-        <DialogOverlay />
+        <DialogOverlay stacked={stacked} />
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           className={cn(
-            "fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-surface-tray p-1.5 text-sm text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] duration-100 outline-none sm:max-w-sm dark:ring-white/[0.06] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            "fixed top-1/2 left-1/2 flex max-h-[90dvh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-surface-tray p-1.5 text-sm text-card-foreground ring-1 ring-border/80 shadow-[var(--shadow-clerk-dialog)] duration-100 outline-none sm:max-w-sm dark:ring-white/[0.06] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            stacked ? "z-[70]" : "z-50",
             className
           )}
           {...props}

@@ -1,10 +1,12 @@
 import 'server-only';
 export {
-  getArchiveOverviewUseCase,
-  listArchiveBatches,
   runAudioArchiveBatchUseCase,
   type ArchiveBatchDeps,
 } from './api/archive-batch.server';
+export {
+  getArchiveOverviewUseCase,
+  listArchiveBatches,
+} from './api/archive-batch-overview.server';
 export {
   purgeAlreadyArchivedStorageUseCase,
   purgeBackedUpSessionsUseCase,

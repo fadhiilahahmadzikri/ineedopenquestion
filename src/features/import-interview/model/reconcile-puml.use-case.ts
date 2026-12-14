@@ -13,6 +13,7 @@ import {
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
+import { extractSrtProvenance } from './builder-srt-provenance';
 import {
   PUML_MILESTONE_TITLES,
   type ParsedPumlInterview,
@@ -62,6 +63,7 @@ function mergeParsedQuestion(
     ...(existing?.promptAudioCacheKey
       ? { promptAudioCacheKey: existing.promptAudioCacheKey }
       : {}),
+    ...(existing?.promptAudioSrt ? extractSrtProvenance(existing) : {}),
     ...(existing?.nodeColor ? { nodeColor: existing.nodeColor } : {}),
   };
 

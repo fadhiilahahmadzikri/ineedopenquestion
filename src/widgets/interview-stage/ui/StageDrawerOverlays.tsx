@@ -2,7 +2,7 @@
 
 import { MicIcon } from 'lucide-react';
 import type { TranscriptStatus } from '@/entities/answer';
-import type { Polarity, Question } from '@/entities/interview';
+import type { OpenAnswerInputMode, Polarity, Question } from '@/entities/interview';
 import { PolarityPicker } from '@/features/classify-binary-answer';
 import { ConfirmAnswer } from '@/features/confirm-answer';
 import { BranchChangeDialog } from '@/features/edit-answer';
@@ -10,6 +10,8 @@ import { RecordingDrawer, type ActiveDrawerMode } from '@/features/record-answer
 import { useT } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { Spinner } from '@/shared/ui/spinner';
+import { StageInputChoicePanel } from './StageInputChoicePanel';
+import { StageTextInputPanel } from './StageTextInputPanel';
 
 export type StageDrawerMode = 'closed' | ActiveDrawerMode;
 
@@ -17,6 +19,7 @@ interface StageDrawerOverlaysProps {
   open: boolean;
   mode: StageDrawerMode;
   locale: string;
+  openInputMode?: OpenAnswerInputMode;
   targetQuestion: Extract<Question, { type: 'open' | 'binary' }>;
   elapsedMs: number;
   maxAnswerSeconds: number;
@@ -27,6 +30,11 @@ interface StageDrawerOverlaysProps {
   hasConfirmContent: boolean;
   hasUnsavedDraft?: boolean;
   showLiveCaption?: boolean;
+  textDraftValue?: string;
+  onTextDraftChange?: (value: string) => void;
+  onChooseVoiceInput?: () => void;
+  onChooseTextInput?: () => void;
+  onSubmitTextAnswer?: (value: string) => void;
   confirmTitle?: string;
   confirmTranscript: string | null;
   confirmTranscriptStatus?: TranscriptStatus;
@@ -54,6 +62,7 @@ export function StageDrawerOverlays({
   open,
   mode,
   locale,
+  openInputMode = 'voice_only',
   targetQuestion,
   elapsedMs,
   maxAnswerSeconds,
@@ -64,6 +73,11 @@ export function StageDrawerOverlays({
   hasConfirmContent,
   hasUnsavedDraft = false,
   showLiveCaption,
+  textDraftValue = '',
+  onTextDraftChange,
+  onChooseVoiceInput,
+  onChooseTextInput,
+  onSubmitTextAnswer,
   confirmTitle,
   confirmTranscript,
   confirmTranscriptStatus = 'none',
@@ -129,6 +143,27 @@ export function StageDrawerOverlays({
               </Button>
             </div>
           </div>
+        ) : null}
+
+        {mode === 'input_choice' && targetQuestion.type === 'open' ? (
+          <StageInputChoicePanel
+            locale={locale}
+            onChooseVoice={() => onChooseVoiceInput?.()}
+            onChooseText={() => onChooseTextInput?.()}
+            onDismiss={onDismissReady}
+          />
+        ) : null}
+
+        {mode === 'text_input' && targetQuestion.type === 'open' ? (
+          <StageTextInputPanel
+            locale={locale}
+            value={textDraftValue}
+            canSwitchToVoice={openInputMode === 'per_question'}
+            onChange={(nextValue) => onTextDraftChange?.(nextValue)}
+            onSubmit={(submittedValue) => onSubmitTextAnswer?.(submittedValue)}
+            onSwitchToVoice={() => onChooseVoiceInput?.()}
+            onCancel={onCancelRecording}
+          />
         ) : null}
 
         {mode === 'ready' && targetQuestion.type === 'open' ? (

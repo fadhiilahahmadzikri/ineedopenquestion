@@ -141,7 +141,14 @@ vi.mock('./destinations.server', () => ({
 }));
 
 vi.mock('@/shared/lib/db', () => ({
-  archiveBatches: { id: 'id', tenantId: 'tenant_id', createdAt: 'created_at' },
+  archiveBatches: {
+    id: 'id',
+    tenantId: 'tenant_id',
+    status: 'status',
+    currentStage: 'current_stage',
+    milestones: 'milestones',
+    createdAt: 'created_at',
+  },
   getDb: () => ({
     insert: () => ({
       values: () => ({
@@ -750,5 +757,46 @@ describe('runAudioArchiveBatchUseCase Two-Phase Delete-Last invariant', () => {
     expect(clearAnswerAudioByIdsSpy).toHaveBeenCalledWith('supabase', [
       '00000000-0000-4000-8000-0000000000a1',
     ]);
+  });
+
+  it('reconciles stale sending batches older than threshold into failed with stage diagnostics', async () => {
+    const { reconcileAndNormalizeBatches } = await import('./archive-batch-milestones.server');
+    const nowMs = Date.UTC(2026, 11, 15, 1, 0, 0);
+    const staleCreated = new Date(nowMs - 10 * 60_000);
+
+    const normalized = await reconcileAndNormalizeBatches(
+      [
+        {
+          id: 'stale-batch-1',
+          interviewId: null,
+          destinationIds: ['d-1'],
+          status: 'sending',
+          fileCount: 50,
+          totalAudioBytes: 18_000_000,
+          zipPartCount: 0,
+          deletedFromStorage: false,
+          errorMessage: null,
+          currentStage: 'uploading_destinations',
+          milestones: [
+            {
+              stage: 'uploading_destinations',
+              status: 'in_progress',
+              startedAt: staleCreated.toISOString(),
+              finishedAt: null,
+              detail: 'Mengirim ke tujuan arsip',
+            },
+          ],
+          createdAt: staleCreated,
+          completedAt: null,
+        },
+      ],
+      nowMs,
+    );
+
+    expect(normalized).toHaveLength(1);
+    expect(normalized[0]?.status).toBe('failed');
+    expect(normalized[0]?.errorMessage).toContain('Mengirim ke tujuan arsip');
+    expect(normalized[0]?.milestones?.some((m) => m.status === 'failed')).toBe(true);
+    expect(mockState.batchUpdates.at(-1)?.status).toBe('failed');
   });
 });

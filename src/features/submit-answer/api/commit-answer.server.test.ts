@@ -153,4 +153,53 @@ describe('commitAnswerUseCase with skepticism answered_previously skips', () => 
     }
     expect(commitAnswerTxMock).not.toHaveBeenCalled();
   });
+
+  it('rejects text input when interview openInputMode is voice_only and accepts it in text_only mode', async () => {
+    listActiveAnswersMock.mockResolvedValue([]);
+
+    const rejected = await commitAnswerUseCase(makeSession(), {
+      answerId: '00000000-0000-4000-8000-000000000013',
+      questionId: 'p1',
+      inputMethod: 'text',
+      polarity: null,
+      transcript: 'Jawaban diketik di kereta',
+      transcriptSource: 'none',
+      transcriptConfidence: null,
+      audio: null,
+      capture: { strategy: 'text_only', degradedReason: null },
+    });
+
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) {
+      expect(rejected.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+    }
+
+    const textAllowedDef: InterviewDefinition = {
+      ...BASE_DEF,
+      settings: {
+        ...BASE_DEF.settings,
+        review: { ...BASE_DEF.settings.review, openInputMode: 'text_only' },
+      },
+    };
+    const accepted = await commitAnswerUseCase(makeSession(textAllowedDef), {
+      answerId: '00000000-0000-4000-8000-000000000014',
+      questionId: 'p1',
+      inputMethod: 'text',
+      polarity: null,
+      transcript: 'Jawaban diketik di kereta',
+      transcriptSource: 'none',
+      transcriptConfidence: null,
+      audio: null,
+      capture: { strategy: 'text_only', degradedReason: null },
+    });
+
+    expect(accepted.ok).toBe(true);
+    expect(commitAnswerTxMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        questionId: 'p1',
+        inputMethod: 'text',
+        transcript: 'Jawaban diketik di kereta',
+      }),
+    );
+  });
 });

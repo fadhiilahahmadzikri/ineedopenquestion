@@ -175,5 +175,28 @@ export interface TranslationDictionary {
   createOwnInterviewBody: string;
   createAccountCta: string;
   alreadyHaveAccountCta: string;
+  tapToType: string;
+  tapToChooseInput: string;
+  inputChoiceTitle: string;
+  inputChoiceSubtitle: string;
+  inputChoiceVoiceLabel: string;
+  inputChoiceVoiceHint: string;
+  inputChoiceTextLabel: string;
+  inputChoiceTextHint: string;
+  textInputTitle: string;
+  textInputPlaceholder: string;
+  textInputSubmit: string;
+  textInputSwitchToVoice: string;
+  textInputCharCount: (count: number, max: number) => string;
+  textInputEmptyError: string;
+  reviewStillProcessingTitle: string;
+  reviewStillProcessingBody: (uploads: number, transcripts: number) => string;
+  reviewAllReadyTitle: string;
+  reviewAllReadyBody: string;
+  reviewHideDrawer: string;
+  reviewOpenStatus: string;
+  reviewSlowSttEscapeHint: string;
+  reviewSlowSttProceedNow: string;
+  selfieNotFinalReminder: string;
   errors: Record<string, string>;
 }

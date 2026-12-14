@@ -63,7 +63,7 @@ export function QuestionSrtDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent stacked className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Teks SRT Audio</DialogTitle>
           <DialogDescription>

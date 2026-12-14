@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
 import {
   buildGoogleDriveDirectDownloadUrl,
@@ -11,7 +12,12 @@ import {
 } from '@/entities/interview';
 import { saveQuestionAudioSrt } from '@/entities/interview/server';
 import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
-import { GROQ_PIPELINE_CONFIG, OPENING_GREETING_ID, QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import {
+  GROQ_PIPELINE_CONFIG,
+  OPENING_GREETING_ID,
+  QUESTION_AUDIO_CONFIG,
+  type PromptAudioSrtMeta,
+} from '@/shared/config';
 import { getDb, groqTranscriptionCache } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { fetchExternalAudioBuffer, proxyRangeAudioStream } from '@/shared/lib/http';
@@ -20,7 +26,7 @@ import type { CanonicalTranscriptIr, TimedSrtWord } from '@/shared/lib/stt';
 import { generateSrtFromAudioService } from '@/shared/lib/stt/index.server';
 import { assertSafeExternalUrl } from '@/shared/lib/url/index.server';
 
-const AUDIO_FETCH_MESSAGES = {
+export const AUDIO_FETCH_MESSAGES = {
   unaccessibleMessage:
     'File audio tidak dapat diakses publik. Pastikan tautan berbagi terbuka untuk umum.',
   rejectHtmlMessage:
@@ -68,7 +74,7 @@ async function fetchAndStreamExternalAudio(
   });
 }
 
-async function resolveExternalAudioUpstreamUrl(
+export async function resolveExternalAudioUpstreamUrl(
   rawUrl: string,
 ): Promise<Result<string, AppError>> {
   const validRes = validateQuestionAudioUrl(rawUrl);
@@ -142,13 +148,17 @@ export interface GenerateQuestionAudioSrtOutput {
   cacheHit?: boolean;
   model?: string;
   seamWarnings?: string[];
+  sourceUrl?: string;
+  audioSha256?: string;
+  srtMeta?: PromptAudioSrtMeta;
 }
 
 export async function generateQuestionAudioSrtUseCase(
   input: GenerateQuestionAudioSrtInput,
   tenantId?: string,
 ): Promise<Result<GenerateQuestionAudioSrtOutput, AppError>> {
-  const resolved = await resolveExternalAudioUpstreamUrl(input.promptAudioUrl);
+  const sourceUrl = input.promptAudioUrl.trim();
+  const resolved = await resolveExternalAudioUpstreamUrl(sourceUrl);
   if (!resolved.ok) return resolved;
 
   const fetched = await fetchExternalAudioBuffer(resolved.value, {
@@ -159,6 +169,14 @@ export async function generateQuestionAudioSrtUseCase(
     tooLargeMessage: 'Ukuran file audio melebihi batas analisis 24 MB.',
   });
   if (!fetched.ok) return fetched;
+
+  const audioSha256 = createHash('sha256').update(Buffer.from(fetched.value.buffer)).digest('hex');
+  const srtMeta: PromptAudioSrtMeta = {
+    etag: fetched.value.etag,
+    lastModified: fetched.value.lastModified,
+    contentLength: fetched.value.contentLength,
+    checkedAt: new Date().toISOString(),
+  };
 
   const srtResult = await generateSrtFromAudioService({
     audio: fetched.value.buffer,
@@ -178,6 +196,11 @@ export async function generateQuestionAudioSrtUseCase(
       input.questionId,
       srtResult.value.srt,
       srtResult.value.cacheKey,
+      {
+        sourceUrl,
+        audioSha256,
+        meta: srtMeta,
+      },
     );
     if (!saveRes.ok) return saveRes;
     savedToDb = saveRes.value.saved;
@@ -192,6 +215,9 @@ export async function generateQuestionAudioSrtUseCase(
     cacheHit: srtResult.value.cacheHit,
     model: srtResult.value.model,
     seamWarnings: srtResult.value.seamWarnings,
+    sourceUrl,
+    audioSha256,
+    srtMeta,
   });
 }
 

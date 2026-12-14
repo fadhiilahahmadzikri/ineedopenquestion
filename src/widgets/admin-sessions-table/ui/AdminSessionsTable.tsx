@@ -280,6 +280,10 @@ export function AdminSessionsTable({
                       className={cn(
                         isSelect ? 'w-10 py-3 pr-0 pl-4 sm:pl-5' : 'px-4 py-3 sm:px-5',
                         hiddenMobile,
+                        colId === 'respondent' &&
+                          'max-w-[18rem] overflow-hidden sm:max-w-80 md:max-w-96',
+                        colId === 'tenant' && 'max-w-40 overflow-hidden',
+                        colId === 'interview' && 'max-w-48 overflow-hidden sm:max-w-56',
                         colId === 'status' ||
                           colId === 'answers' ||
                           colId === 'startedDate' ||

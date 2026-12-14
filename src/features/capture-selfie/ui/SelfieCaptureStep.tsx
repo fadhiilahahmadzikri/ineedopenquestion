@@ -1,9 +1,11 @@
 'use client';
 
-import { ArrowLeftIcon, CameraIcon, SkipForwardIcon } from 'lucide-react';
+import { ArrowLeftIcon, CameraIcon, InfoIcon, SkipForwardIcon } from 'lucide-react';
 import { useT } from '@/shared/i18n';
+import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { CircularTriggerButton } from '@/shared/ui/circular-trigger-button';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { Spinner } from '@/shared/ui/spinner';
 import { enqueueSelfieUpload } from '../model/selfie-outbox';
 import { useSelfieCamera } from '../model/use-selfie-camera';
 import { FullscreenCameraOverlay } from './FullscreenCameraOverlay';
@@ -16,6 +18,8 @@ interface SelfieCaptureStepProps {
   aspectRatioLabel: string;
   ratioValue: number;
   canGoBackToReview: boolean;
+  pendingUploadCount?: number;
+  pendingTranscriptCount?: number;
   onCapturedSuccess: (previewUrl: string) => void;
   onSkip?: () => void;
   onBackToReview?: () => void;
@@ -28,6 +32,8 @@ export function SelfieCaptureStep({
   aspectRatioLabel,
   ratioValue,
   canGoBackToReview,
+  pendingUploadCount = 0,
+  pendingTranscriptCount = 0,
   onCapturedSuccess,
   onSkip,
   onBackToReview,
@@ -124,6 +130,23 @@ export function SelfieCaptureStep({
           aspectRatioLabel={aspectRatioLabel}
           defaultOpenOnceKey={`oq_selfie_privacy_seen:${sessionId}`}
         />
+      </div>
+
+      <div className="space-y-2">
+        {pendingUploadCount > 0 || pendingTranscriptCount > 0 ? (
+          <Alert>
+            <Spinner />
+            <AlertDescription className="text-xs">
+              <strong>{t.reviewStillProcessingTitle}.</strong>{' '}
+              {t.reviewStillProcessingBody(pendingUploadCount, pendingTranscriptCount)}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <Alert>
+          <InfoIcon className="size-4" aria-hidden="true" />
+          <AlertDescription className="text-xs">{t.selfieNotFinalReminder}</AlertDescription>
+        </Alert>
       </div>
 
       <FullscreenCameraOverlay

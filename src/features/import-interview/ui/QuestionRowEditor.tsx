@@ -36,9 +36,8 @@ import { SortableDragHandle } from '@/shared/ui/sortable-list';
 import { Spinner } from '@/shared/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { BuilderQuestion } from '../model/builder';
+import type { QuestionBulkSrtStatus } from '../model/bulk-srt-utils';
 import { buildSearchTargetDomProps } from '../lib/builder-search-dom';
-
-export type QuestionBulkSrtStatus = 'idle' | 'processing' | 'done' | 'error';
 
 interface QuestionRowEditorProps {
   question: BuilderQuestion;

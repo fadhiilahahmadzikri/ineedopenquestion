@@ -43,15 +43,22 @@ export async function downloadCandidatesConcurrently(
   selected: UnarchivedAudioCandidate[],
   questionMetaMap: Map<string, { number: number; prompt: string }>,
   downloadAudio: (path: string, provider: StorageProviderId) => Promise<Uint8Array | null>,
-): Promise<{ downloaded: DownloadedCandidate[]; missingIds: string[] }> {
+  options?: { deadlineMs?: number },
+): Promise<{ downloaded: DownloadedCandidate[]; missingIds: string[]; deferredIds: string[] }> {
   const downloadedSlots: Array<DownloadedCandidate | null> = new Array(selected.length).fill(null);
   const missingIds: string[] = [];
+  const attemptedIndices = new Set<number>();
+  let downloadedCount = 0;
   let cursor = 0;
 
   async function runWorker() {
     while (cursor < selected.length) {
+      if (downloadedCount > 0 && options?.deadlineMs !== undefined && Date.now() >= options.deadlineMs) {
+        break;
+      }
       const idx = cursor;
       cursor += 1;
+      attemptedIndices.add(idx);
       const candidate = selected[idx];
       if (!candidate) continue;
 
@@ -77,6 +84,7 @@ export async function downloadCandidatesConcurrently(
         }),
         questionPrompt: qMeta?.prompt ?? candidate.questionId,
       };
+      downloadedCount += 1;
     }
   }
 
@@ -86,6 +94,9 @@ export async function downloadCandidatesConcurrently(
   return {
     downloaded: downloadedSlots.filter((item): item is DownloadedCandidate => item !== null),
     missingIds,
+    deferredIds: selected
+      .filter((_, index) => !attemptedIndices.has(index))
+      .map((item) => item.answerId),
   };
 }
 
