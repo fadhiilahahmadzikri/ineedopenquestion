@@ -88,4 +88,47 @@ p2 --> p1
     expect(plan.milestones[3]?.status).toBe('pending');
     expect(plan.errors.join(' ')).toContain('Cycle');
   });
+
+  it('preserves postMediaAudio assets and revealQuestionAfterMedia across PUML edits while promptMedia remains', () => {
+    const currentDraft = createEmptyBuilderDraft();
+    currentDraft.startId = 'p1';
+    currentDraft.questions = [
+      {
+        id: 'p1',
+        type: 'open',
+        prompt: 'Bagaimana pendapat Anda?',
+        helper: '',
+        promptAudioUrl: 'https://cdn.example.com/bridging.mp3',
+        promptMedia: {
+          url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view',
+          kind: 'auto',
+          orientation: 'landscape',
+          autoRotate: true,
+          autoPlayAfterAudio: true,
+          postMediaAudioUrl: 'https://cdn.example.com/closing.mp3',
+          postMediaAudioSrt: '1\n00:00:00,000 --> 00:00:02,000\nNah setelah lihat video',
+          postMediaAudioCacheKey: 'cache-post-1',
+          revealQuestionAfterMedia: true,
+        },
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: END_NODE_ID,
+      },
+    ];
+
+    const updatedPuml = `@startuml
+[*] --> p1
+state "Bagaimana pendapat Kakak sekarang?" as p1 <<open>>
+p1 : media=https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view
+p1 --> [*]
+@enduml`;
+
+    const plan = reconcilePumlToDraft({ rawText: updatedPuml, currentDraft });
+    expect(plan.isReady).toBe(true);
+    const reconciledP1 = plan.nextDraft?.questions.find((q) => q.id === 'p1');
+    expect(reconciledP1?.promptMedia?.postMediaAudioUrl).toBe('https://cdn.example.com/closing.mp3');
+    expect(reconciledP1?.promptMedia?.postMediaAudioSrt).toContain('Nah setelah lihat video');
+    expect(reconciledP1?.promptMedia?.postMediaAudioCacheKey).toBe('cache-post-1');
+    expect(reconciledP1?.promptMedia?.revealQuestionAfterMedia).toBe(true);
+  });
 });

@@ -94,7 +94,9 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
   const isBinary = question.type === 'binary';
   const hasAudio = Boolean(question.promptAudioUrl.trim());
   const hasSrt = Boolean(question.promptAudioSrt?.trim());
-  const promptMedia = resolveQuestionMediaPresentation(question.promptMedia);
+  const promptMedia = resolveQuestionMediaPresentation(question.promptMedia, {
+    adminPreview: true,
+  });
   const isShowingInlineMedia = Boolean(isFlowPlayingMedia && promptMedia);
   const nodeShape = resolveEffectiveNodeShape(question.nodeShape);
   const canDelete = totalQuestions > 1;

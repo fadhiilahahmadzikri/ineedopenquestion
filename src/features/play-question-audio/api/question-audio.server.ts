@@ -5,12 +5,13 @@ import {
   buildGoogleDriveDirectDownloadUrl,
   extractGoogleDriveFileId,
   inferAudioContentType,
+  makePostMediaAudioId,
   resolveBackendQuestionAudioSrc,
   resolveInterviewMediaNode,
   validateQuestionAudioUrl,
   type InterviewDefinition,
 } from '@/entities/interview';
-import { saveQuestionAudioSrt } from '@/entities/interview/server';
+import { getInterviewAccessTargetById, saveQuestionAudioSrt } from '@/entities/interview/server';
 import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
 import {
   GROQ_PIPELINE_CONFIG,
@@ -50,10 +51,22 @@ export function resolveQuestionAudioMap(
     }
   }
   for (const q of definition.questions) {
-    if (!q.promptAudioUrl) continue;
-    const src = resolveBackendQuestionAudioSrc(slug, q.id, q.promptAudioUrl);
-    if (src) {
-      map[q.id] = src;
+    if (q.promptAudioUrl) {
+      const src = resolveBackendQuestionAudioSrc(slug, q.id, q.promptAudioUrl);
+      if (src) {
+        map[q.id] = src;
+      }
+    }
+    if (q.type !== 'end' && q.promptMedia?.postMediaAudioUrl) {
+      const postMediaNodeId = makePostMediaAudioId(q.id);
+      const postSrc = resolveBackendQuestionAudioSrc(
+        slug,
+        postMediaNodeId,
+        q.promptMedia.postMediaAudioUrl,
+      );
+      if (postSrc) {
+        map[postMediaNodeId] = postSrc;
+      }
     }
   }
   return map;
@@ -156,7 +169,20 @@ export interface GenerateQuestionAudioSrtOutput {
 export async function generateQuestionAudioSrtUseCase(
   input: GenerateQuestionAudioSrtInput,
   tenantId?: string,
+  options?: { actorTenantId?: string },
 ): Promise<Result<GenerateQuestionAudioSrtOutput, AppError>> {
+  let effectiveGroqTenantId = tenantId;
+  if (!effectiveGroqTenantId && input.interviewId) {
+    const target = await getInterviewAccessTargetById(undefined, input.interviewId);
+    if (!target) {
+      return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Wawancara tidak ditemukan.', 404));
+    }
+    effectiveGroqTenantId = target.tenantId;
+  }
+  if (!effectiveGroqTenantId) {
+    effectiveGroqTenantId = options?.actorTenantId;
+  }
+
   const sourceUrl = input.promptAudioUrl.trim();
   const resolved = await resolveExternalAudioUpstreamUrl(sourceUrl);
   if (!resolved.ok) return resolved;
@@ -179,6 +205,7 @@ export async function generateQuestionAudioSrtUseCase(
   };
 
   const srtResult = await generateSrtFromAudioService({
+    tenantId: effectiveGroqTenantId,
     audio: fetched.value.buffer,
     mime: fetched.value.mime,
     locale: input.locale ?? 'id-ID',
@@ -236,6 +263,16 @@ export async function resolveQuestionAudioWordsMap(
     ...definition.questions
       .filter((q) => Boolean(q.promptAudioCacheKey))
       .map((q) => ({ questionId: q.id, cacheKey: q.promptAudioCacheKey! })),
+    ...definition.questions.flatMap((q) =>
+      q.type !== 'end' && q.promptMedia?.postMediaAudioCacheKey
+        ? [
+            {
+              questionId: makePostMediaAudioId(q.id),
+              cacheKey: q.promptMedia.postMediaAudioCacheKey,
+            },
+          ]
+        : [],
+    ),
   ];
 
   if (questionCacheKeys.length === 0) return {};

@@ -243,4 +243,62 @@ describe('QuestionEditorDialog minimalist sections and Topper selectors', () => 
       prompt: 'Transkrip suara asli untuk pertanyaan ini.',
     });
   });
+
+  it('reveals conditional post-media closing audio toggle only when media URL is attached', async () => {
+    const user = userEvent.setup();
+    const onPatch = vi.fn();
+
+    const { rerender } = render(
+      <TooltipProvider>
+        <QuestionEditorDialog
+          open
+          onOpenChange={vi.fn()}
+          question={SAMPLE_QUESTION}
+          index={0}
+          questions={[SAMPLE_QUESTION]}
+          targetLabel={() => 'Selesai (Halaman Terima Kasih)'}
+          onPatch={onPatch}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(
+      screen.queryByRole('switch', {
+        name: 'Tambahkan audio atau rekaman penutup setelah media selesai',
+      }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <TooltipProvider>
+        <QuestionEditorDialog
+          open
+          onOpenChange={vi.fn()}
+          question={{
+            ...SAMPLE_QUESTION,
+            promptMedia: {
+              url: 'https://cdn.example.com/demo.png',
+              kind: 'image',
+            },
+          }}
+          index={0}
+          questions={[SAMPLE_QUESTION]}
+          targetLabel={() => 'Selesai (Halaman Terima Kasih)'}
+          onPatch={onPatch}
+        />
+      </TooltipProvider>,
+    );
+
+    const toggle = screen.getByRole('switch', {
+      name: 'Tambahkan audio atau rekaman penutup setelah media selesai',
+    });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+    await user.click(toggle);
+    expect(screen.getByLabelText('Audio / Recording Penutup Setelah Media')).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', {
+        name: 'Munculkan teks pertanyaan setelah media dan audio penutup selesai',
+      }),
+    ).toHaveAttribute('aria-checked', 'true');
+  });
 });

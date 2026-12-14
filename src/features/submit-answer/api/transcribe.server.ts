@@ -19,7 +19,7 @@ import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { serverLogger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { getStorageDriverById } from '@/shared/api/server';
-import { getSttProvider } from '@/shared/lib/stt/index.server';
+import { resolveSttProviderForTenant } from '@/shared/lib/stt/index.server';
 import type { TranscribeRequest, TranscribeResponse } from './contracts';
 
 async function runSttProvider(
@@ -27,12 +27,13 @@ async function runSttProvider(
   mime: string,
   locale: string,
   timeoutMs: number = STT_TIMEOUT_MS,
+  tenantId?: string,
 ): Promise<Result<{ providerId: string; transcript: string; confidence: number | null }, AppError>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const provider = getSttProvider();
+    const provider = await resolveSttProviderForTenant(tenantId);
     const sttRes = await provider.transcribe({
       audio: audioBuffer,
       mime,
@@ -106,7 +107,13 @@ export async function transcribeAnswerUseCase(
     bytes.byteOffset + bytes.byteLength,
   ) as ArrayBuffer;
   const mime = input.mime || 'audio/webm';
-  const sttRes = await runSttProvider(audioBuffer, mime, session.definition.locale);
+  const sttRes = await runSttProvider(
+    audioBuffer,
+    mime,
+    session.definition.locale,
+    STT_TIMEOUT_MS,
+    session.tenantId,
+  );
   if (!sttRes.ok) {
     return sttRes;
   }
@@ -148,6 +155,8 @@ export async function transcribeLiveChunkUseCase(
     audioBuffer,
     MIME_TYPES.AUDIO_WAV,
     session.definition.locale,
+    STT_TIMEOUT_MS,
+    session.tenantId,
   );
   if (!sttRes.ok) {
     return sttRes;
@@ -254,6 +263,7 @@ export async function transcribeSavedAnswerUseCase(
       mime,
       row.locale,
       BACKGROUND_STT_TIMEOUT_MS,
+      row.tenantId,
     );
 
     if (!sttRes.ok) {

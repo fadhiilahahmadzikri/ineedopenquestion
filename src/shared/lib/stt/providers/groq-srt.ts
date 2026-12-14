@@ -14,6 +14,7 @@ import {
 } from '../groq-budget.server';
 import { classifyGroqHttpError } from '../groq-error';
 import { estimateChunkBilledSeconds, planAudioChunks } from '../groq-planner';
+import { executeWithTenantGroqPool } from '../groq-pool.server';
 import { reconcileChunksToIr, validateChunkPayloadShape } from '../groq-reconcile';
 import type { ChunkPlan, Manifest, Ms, RawGroqChunkRecord } from '../groq-types';
 import { buildCuesFromIr, formatSrtFromMsCues } from '../srt';
@@ -83,6 +84,8 @@ function parseRetryAfterHeader(res: Response): number | null {
 }
 
 async function sendChunkWithBudgetAndRetry(params: {
+  tenantId?: string;
+  connectorId?: string;
   apiKey: string;
   chunk: ChunkPlan;
   chunkFlac: Buffer;
@@ -93,9 +96,12 @@ async function sendChunkWithBudgetAndRetry(params: {
 }): Promise<Result<RawGroqChunkRecord, AppError>> {
   const chunkDurationMs: Ms = Math.max(0, params.chunk.extEndMs - params.chunk.extStartMs);
   const billedEst = estimateChunkBilledSeconds(params.chunk.extStartMs, params.chunk.extEndMs);
+  const scope = params.connectorId
+    ? { connectorId: params.connectorId, tenantId: params.tenantId }
+    : undefined;
 
   for (let attempt = 1; attempt <= GROQ_PIPELINE_CONFIG.RETRY_MAX_ATTEMPTS; attempt++) {
-    const admission = await checkGroqAdmission(billedEst);
+    const admission = await checkGroqAdmission(billedEst, new Date(), scope);
     if (!admission.ok) return admission;
 
     const form = new FormData();
@@ -125,6 +131,8 @@ async function sendChunkWithBudgetAndRetry(params: {
       });
     } catch (error) {
       await recordGroqAttempt({
+        tenantId: params.tenantId,
+        connectorId: params.connectorId,
         chunkIndex: params.chunk.index,
         model: params.model,
         statusCode: params.signal?.aborted ? 499 : 0,
@@ -160,6 +168,8 @@ async function sendChunkWithBudgetAndRetry(params: {
       const errorBody = await response.json().catch(() => null);
       const classified = classifyGroqHttpError(429, errorBody, retryAfterSec);
       await recordGroqAttempt({
+        tenantId: params.tenantId,
+        connectorId: params.connectorId,
         chunkIndex: params.chunk.index,
         model: params.model,
         statusCode: 429,
@@ -167,6 +177,8 @@ async function sendChunkWithBudgetAndRetry(params: {
         latencyMs,
         retryAfterSec: classified.waitSec ?? retryAfterSec,
         errorCode: classified.recordedCode,
+        failureKind: classified.kind,
+        errorMessage: classified.appError.message,
       }).catch(() => {});
 
       return err(classified.appError);
@@ -174,6 +186,8 @@ async function sendChunkWithBudgetAndRetry(params: {
 
     if (response.status >= 500) {
       await recordGroqAttempt({
+        tenantId: params.tenantId,
+        connectorId: params.connectorId,
         chunkIndex: params.chunk.index,
         model: params.model,
         statusCode: response.status,
@@ -197,12 +211,16 @@ async function sendChunkWithBudgetAndRetry(params: {
       const errorBody = await response.json().catch(() => null);
       const classified = classifyGroqHttpError(response.status, errorBody, retryAfterSec);
       await recordGroqAttempt({
+        tenantId: params.tenantId,
+        connectorId: params.connectorId,
         chunkIndex: params.chunk.index,
         model: params.model,
         statusCode: response.status,
         audioDurationMs: chunkDurationMs,
         latencyMs,
         errorCode: classified.recordedCode,
+        failureKind: classified.kind,
+        errorMessage: classified.appError.message,
       }).catch(() => {});
       return err(classified.appError);
     }
@@ -210,6 +228,8 @@ async function sendChunkWithBudgetAndRetry(params: {
     const parsed = groqVerboseSchema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) {
       await recordGroqAttempt({
+        tenantId: params.tenantId,
+        connectorId: params.connectorId,
         chunkIndex: params.chunk.index,
         model: params.model,
         statusCode: 422,
@@ -231,6 +251,8 @@ async function sendChunkWithBudgetAndRetry(params: {
 
     if (!validateChunkPayloadShape(record)) {
       await recordGroqAttempt({
+        tenantId: params.tenantId,
+        connectorId: params.connectorId,
         chunkIndex: params.chunk.index,
         model: params.model,
         statusCode: 422,
@@ -249,6 +271,8 @@ async function sendChunkWithBudgetAndRetry(params: {
     }
 
     await recordGroqAttempt({
+      tenantId: params.tenantId,
+      connectorId: params.connectorId,
       chunkIndex: params.chunk.index,
       model: params.model,
       statusCode: 200,
@@ -309,17 +333,23 @@ async function resolveSizeSafeChunks(params: {
   return ok(resolved);
 }
 
+export interface GroqSrtProviderConfig {
+  tenantId?: string;
+  connectorId?: string;
+  apiKey?: string;
+}
+
 export class GroqSrtProvider implements SrtGenerationProvider {
   readonly id = 'groq_whisper';
 
-  constructor(private readonly apiKey?: string) {}
+  constructor(private readonly config: GroqSrtProviderConfig = {}) {}
 
   async generateSrt(input: SrtGenerationInput) {
-    if (!this.apiKey) {
+    if (!this.config.apiKey && !this.config.tenantId) {
       return err(
         appError(
           ERROR_CODES.STT_UNCONFIGURED,
-          'GROQ_API_KEY belum dikonfigurasi pada environment server.',
+          'Belum ada API key Groq aktif untuk organisasi ini. Tambahkan API key Groq di menu Konektor.',
           503,
           { sttFailureKind: 'auth_invalid', reason: 'api_key_missing' },
         ),
@@ -396,15 +426,31 @@ export class GroqSrtProvider implements SrtGenerationProvider {
 
       const rawChunks: RawGroqChunkRecord[] = [];
       for (const item of preparedRes.value) {
-        const res = await sendChunkWithBudgetAndRetry({
-          apiKey: this.apiKey!,
-          chunk: item.plan,
-          chunkFlac: item.flac,
-          model,
-          language: lang,
-          promptHint: staticPrompt,
-          signal: input.signal,
-        });
+        const res = this.config.apiKey
+          ? await sendChunkWithBudgetAndRetry({
+              tenantId: this.config.tenantId,
+              connectorId: this.config.connectorId,
+              apiKey: this.config.apiKey,
+              chunk: item.plan,
+              chunkFlac: item.flac,
+              model,
+              language: lang,
+              promptHint: staticPrompt,
+              signal: input.signal,
+            })
+          : await executeWithTenantGroqPool(this.config.tenantId!, (candidate) =>
+              sendChunkWithBudgetAndRetry({
+                tenantId: this.config.tenantId,
+                connectorId: candidate.connectorId,
+                apiKey: candidate.apiKey,
+                chunk: item.plan,
+                chunkFlac: item.flac,
+                model,
+                language: lang,
+                promptHint: staticPrompt,
+                signal: input.signal,
+              }),
+            );
         if (!res.ok) return res;
         rawChunks.push(res.value);
       }

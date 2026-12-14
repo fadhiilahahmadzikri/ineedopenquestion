@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InterviewDefinition } from '@/entities/interview';
+import { makePostMediaAudioId, resolveInterviewMediaNode, type InterviewDefinition } from '@/entities/interview';
 import { OPENING_GREETING_ID } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
 
@@ -77,5 +77,50 @@ describe('streamPublicQuestionAudioUseCase private access enforcement', () => {
       settings: { ...def.settings, opening: { ...def.settings.opening, enabled: false } },
     });
     expect(disabledMap[OPENING_GREETING_ID]).toBeUndefined();
+  });
+
+  it('maps Beat 3 postMediaAudioUrl under composite ID and resolves media node metadata', () => {
+    const def: InterviewDefinition = {
+      schemaVersion: 1,
+      slug: 'uji-media-penutup',
+      title: 'Uji Media',
+      locale: 'id-ID',
+      settings: {
+        review: { perAnswerConfirm: true, finalReview: true },
+        maxAnswerSeconds: 90,
+        retentionDays: 365,
+        consent: { version: 'v1', title: 'Izin', body: 'Setuju.' },
+      },
+      start: 'q1',
+      questions: [
+        {
+          id: 'q1',
+          type: 'open',
+          prompt: 'Bagaimana menurut Kakak?',
+          promptAudioUrl: 'https://cdn.example.com/bridging.mp3',
+          promptMedia: {
+            url: 'https://cdn.example.com/solusi.mp4',
+            postMediaAudioUrl: 'https://cdn.example.com/closing.mp3',
+            postMediaAudioSrt: '1\n00:00:00,000 --> 00:00:02,000\nSetelah melihat video ini...',
+          },
+          next: 'end',
+        },
+        { id: 'end', type: 'end', title: 'Selesai', message: 'Terima kasih.' },
+      ],
+    };
+
+    const audioMap = resolveQuestionAudioMap('uji-media-penutup', def);
+    const postId = makePostMediaAudioId('q1');
+    expect(audioMap.q1).toBe('https://cdn.example.com/bridging.mp3');
+    expect(audioMap[postId]).toBe('https://cdn.example.com/closing.mp3');
+
+    const node = resolveInterviewMediaNode(def, postId);
+    expect(node).toEqual({
+      id: postId,
+      prompt: 'Bagaimana menurut Kakak?',
+      promptAudioUrl: 'https://cdn.example.com/closing.mp3',
+      promptAudioSrt: '1\n00:00:00,000 --> 00:00:02,000\nSetelah melihat video ini...',
+      promptAudioCacheKey: undefined,
+    });
   });
 });

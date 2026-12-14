@@ -472,6 +472,8 @@ export const RESPONDENT_AGE_LIMITS = {
 } as const;
 
 export const OPENING_GREETING_ID = '__opening__' as const;
+export const POST_MEDIA_AUDIO_ID_SUFFIX = '__post_media' as const;
+export const QUESTION_NODE_ID_MAX = 96;
 
 export const BUILDER_SEARCH_CONFIG = {
   JUMP_HIGHLIGHT_DURATION_MS: 2600,

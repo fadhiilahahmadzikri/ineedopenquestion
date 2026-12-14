@@ -1,0 +1,74 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PromptMediaPlayer } from './PromptMediaPlayer';
+
+describe('PromptMediaPlayer video autoplay, mute fallback, and embed fallback', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('retries autoplay muted on NotAllowedError and exposes an unmute toggle', async () => {
+    const user = userEvent.setup();
+    let callCount = 0;
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => {
+      callCount += 1;
+      if (callCount === 1) {
+        return Promise.reject(new DOMException('Blocked by autoplay policy', 'NotAllowedError'));
+      }
+      return Promise.resolve();
+    });
+
+    render(
+      <PromptMediaPlayer
+        media={{
+          mode: 'video',
+          src: '/api/media/question-media?slug=demo&questionId=q1',
+          fallbackEmbedSrc: 'https://drive.google.com/file/d/123/preview',
+          externalUrl: 'https://drive.google.com/file/d/123/view',
+        }}
+        autoPlay
+      />,
+    );
+
+    await waitFor(() => {
+      expect(playSpy).toHaveBeenCalledTimes(2);
+    });
+
+    const unmuteBtn = await screen.findByRole('button', {
+      name: 'Suara dibisukan · Ketuk untuk Suara',
+    });
+    await user.click(unmuteBtn);
+
+    expect(playSpy).toHaveBeenCalledTimes(3);
+    expect(
+      screen.queryByRole('button', { name: 'Suara dibisukan · Ketuk untuk Suara' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('pauses video when autoPlay flips to false (Flow-It pause) and swaps to fallback iframe on video error', () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+
+    const media = {
+      mode: 'video' as const,
+      src: '/api/admin/media/question-media/preview?url=https%3A%2F%2Fdrive.google.com%2Ffile%2Fd%2F123%2Fview',
+      fallbackEmbedSrc: 'https://drive.google.com/file/d/123/preview',
+      externalUrl: 'https://drive.google.com/file/d/123/view',
+    };
+
+    const { container, rerender } = render(
+      <PromptMediaPlayer media={media} title="Video Demo" autoPlay compact />,
+    );
+
+    const videoEl = container.querySelector('video');
+    expect(videoEl).toBeInTheDocument();
+
+    rerender(<PromptMediaPlayer media={media} title="Video Demo" autoPlay={false} compact />);
+    expect(pauseSpy).toHaveBeenCalled();
+
+    fireEvent.error(videoEl!);
+    const iframe = screen.getByTitle('Video Demo');
+    expect(iframe).toHaveAttribute('src', 'https://drive.google.com/file/d/123/preview');
+  });
+});

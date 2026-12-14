@@ -6,9 +6,9 @@ import { TooltipProvider } from '@/shared/ui/tooltip';
 import { notifySessionPurgeOutcome, notifyStoragePurgeOutcome } from '../lib/purge-feedback';
 import { WebhookBackupProvider } from '../model/webhook-backup-provider';
 import { AdminArchiveConsole } from './AdminArchiveConsole';
-import { AdminWebhooksConsole } from './AdminWebhooksConsole';
 import { ArchiveBatchHistory } from './ArchiveBatchHistory';
 import { ArchiveBatchRunner } from './ArchiveBatchRunner';
+import { BackupConnectorsSection } from './BackupConnectorsSection';
 import { DestinationRow } from './DestinationRow';
 import { PostBackupCleanupDialog } from './PostBackupCleanupDialog';
 import { StorageUsageCard } from './StorageUsageCard';
@@ -280,12 +280,12 @@ describe('Archive and Webhooks refined UI', () => {
     expect(onCancelBackup).toHaveBeenCalledTimes(1);
   });
 
-  it('shows pending backup count in AdminWebhooksConsole subtitle and opens Edit modal from MoreVert menu', async () => {
+  it('shows pending backup count in BackupConnectorsSection description and opens Edit modal from MoreVert menu', async () => {
     const user = userEvent.setup();
     render(
       <TooltipProvider>
         <WebhookBackupProvider>
-          <AdminWebhooksConsole
+          <BackupConnectorsSection
             initialOverview={{
               stats: {
                 storedFileCount: 5,

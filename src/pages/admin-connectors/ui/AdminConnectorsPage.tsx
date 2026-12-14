@@ -1,14 +1,15 @@
 import { redirect } from 'next/navigation';
 import { listWorkspacesBasic, listWorkspacesWithStats } from '@/entities/workspace/server';
 import { requireAdminServer } from '@/features/admin-auth/server';
-import { AdminWebhooksConsole } from '@/features/archive-audio';
 import { getArchiveOverviewUseCase } from '@/features/archive-audio/server';
 import { PAGE_ROUTES } from '@/shared/config';
 import { ERROR_CODES } from '@/shared/lib/errors';
+import { listTenantSttOverview } from '@/shared/lib/stt/index.server';
 import { AdminBreadcrumbOverride } from '@/widgets/admin-shell';
 import { MasterScopedHeader, MasterTenantBentoGrid } from '@/widgets/master-tenant-bento-grid';
+import { AdminConnectorsConsole } from './AdminConnectorsConsole';
 
-export async function AdminWebhooksPage({
+export async function AdminConnectorsPage({
   searchParams,
 }: {
   searchParams?: Promise<{ tenantId?: string }>;
@@ -31,16 +32,16 @@ export async function AdminWebhooksPage({
     return (
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Pilih Tenant: Integrasi Webhook</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Pilih Tenant: Konektor</h1>
           <p className="text-sm text-muted-foreground">
-            Pilih organisasi untuk melihat dan mengelola saluran webhook.
+            Pilih organisasi untuk mengelola saluran backup dan konektor transkrip AI.
           </p>
         </div>
 
         <MasterTenantBentoGrid
           tenants={workspacesWithStats}
-          mode="webhooks"
-          baseHref={PAGE_ROUTES.ADMIN_WEBHOOKS}
+          mode="connectors"
+          baseHref={PAGE_ROUTES.ADMIN_CONNECTORS}
           allowViewAll={false}
         />
       </div>
@@ -52,36 +53,40 @@ export async function AdminWebhooksPage({
 
   if (admin.isMasterAdmin) {
     if (rawTenantId === 'all') {
-      redirect(PAGE_ROUTES.ADMIN_WEBHOOKS);
+      redirect(PAGE_ROUTES.ADMIN_CONNECTORS);
     }
     const workspaces = await listWorkspacesBasic();
     const matched = workspaces.find((w) => w.id === rawTenantId);
     if (!matched) {
-      redirect(PAGE_ROUTES.ADMIN_WEBHOOKS);
+      redirect(PAGE_ROUTES.ADMIN_CONNECTORS);
     }
     targetTenantId = matched.id;
     selectedTenantName = matched.name;
   }
 
-  const overview = await getArchiveOverviewUseCase(targetTenantId, targetTenantId);
+  const [backupOverview, sttOverview] = await Promise.all([
+    getArchiveOverviewUseCase(targetTenantId, targetTenantId),
+    listTenantSttOverview(targetTenantId),
+  ]);
 
   return (
     <>
       {admin.isMasterAdmin ? (
         <AdminBreadcrumbOverride
           items={[
-            { label: 'Integrasi Webhook', href: PAGE_ROUTES.ADMIN_WEBHOOKS },
+            { label: 'Konektor', href: PAGE_ROUTES.ADMIN_CONNECTORS },
             { label: selectedTenantName },
           ]}
         />
       ) : null}
 
-      <AdminWebhooksConsole
-        initialOverview={overview}
+      <AdminConnectorsConsole
+        initialBackupOverview={backupOverview}
+        initialSttOverview={sttOverview}
         scopedTenantId={admin.isMasterAdmin ? targetTenantId : undefined}
         headerSlot={
           admin.isMasterAdmin ? (
-            <MasterScopedHeader backHref={PAGE_ROUTES.ADMIN_WEBHOOKS} title={selectedTenantName} />
+            <MasterScopedHeader backHref={PAGE_ROUTES.ADMIN_CONNECTORS} title={selectedTenantName} />
           ) : undefined
         }
       />

@@ -13,7 +13,7 @@ import {
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
-import { resolveQuestionPromptMediaField } from './builder-media';
+import { preservePostMediaAudioAssets, resolveQuestionPromptMediaField } from './builder-media';
 import { extractSrtProvenance } from './builder-srt-provenance';
 import {
   PUML_MILESTONE_TITLES,
@@ -58,6 +58,7 @@ function mergeParsedQuestion(
   existing: BuilderQuestion | undefined,
   defaultMaxAnswerSeconds: number,
 ): BuilderQuestion {
+  const mergedMedia = preservePostMediaAudioAssets(parsedQ.promptMedia, existing?.promptMedia);
   const preservedAssets = {
     promptAudioUrl: existing?.promptAudioUrl ?? '',
     ...(existing?.promptAudioSrt ? { promptAudioSrt: existing.promptAudioSrt } : {}),
@@ -66,7 +67,7 @@ function mergeParsedQuestion(
       : {}),
     ...(existing?.promptAudioSrt ? extractSrtProvenance(existing) : {}),
     ...(existing?.nodeColor ? { nodeColor: existing.nodeColor } : {}),
-    ...resolveQuestionPromptMediaField(parsedQ.promptMedia),
+    ...resolveQuestionPromptMediaField(mergedMedia),
   };
 
   const base =

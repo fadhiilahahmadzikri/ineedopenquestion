@@ -1,7 +1,17 @@
 import 'server-only';
-import { desc, eq, gte, sql } from 'drizzle-orm';
-import { GROQ_PIPELINE_CONFIG } from '@/shared/config';
-import { getDb, groqBudgetState, groqTranscriptionCache, groqUsageLedger } from '@/shared/lib/db';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import {
+  GROQ_PIPELINE_CONFIG,
+  GROQ_STT_CONNECTOR_CONFIG,
+  type SttFailureKind,
+} from '@/shared/config';
+import {
+  getDb,
+  groqBudgetState,
+  groqTranscriptionCache,
+  groqUsageLedger,
+  sttConnectors,
+} from '@/shared/lib/db';
 import { getServerEnv } from '@/shared/lib/env-server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { err, ok, type Result } from '@/shared/lib/result';
@@ -69,13 +79,26 @@ export function buildGroqUsageWindowSelect(now: Date) {
   };
 }
 
-async function queryWindowedGroqUsage(now: Date) {
+export interface GroqBudgetScope {
+  connectorId?: string;
+  tenantId?: string;
+}
+
+async function queryWindowedGroqUsage(now: Date, scope?: GroqBudgetScope) {
   const db = getDb();
   const { utcDayStart, earliest, selection } = buildGroqUsageWindowSelect(now);
 
+  const ledgerCondition = scope?.connectorId
+    ? and(gte(groqUsageLedger.createdAt, earliest), eq(groqUsageLedger.connectorId, scope.connectorId))
+    : scope?.tenantId
+      ? and(gte(groqUsageLedger.createdAt, earliest), eq(groqUsageLedger.tenantId, scope.tenantId))
+      : gte(groqUsageLedger.createdAt, earliest);
+
   const [stateRows, usageRows] = await Promise.all([
-    db.select().from(groqBudgetState).where(eq(groqBudgetState.id, 1)).limit(1),
-    db.select(selection).from(groqUsageLedger).where(gte(groqUsageLedger.createdAt, earliest)),
+    scope?.connectorId
+      ? Promise.resolve([])
+      : db.select().from(groqBudgetState).where(eq(groqBudgetState.id, 1)).limit(1),
+    db.select(selection).from(groqUsageLedger).where(ledgerCondition),
   ]);
 
   return {
@@ -88,9 +111,10 @@ async function queryWindowedGroqUsage(now: Date) {
 export async function checkGroqAdmission(
   estimatedBilledSec: number,
   now: Date = new Date(),
+  scope?: GroqBudgetScope,
 ): Promise<Result<{ limits: GroqLimitsSnapshot }, AppError>> {
   const limits = loadGroqLimitsFromEnv();
-  const { budgetState, usage: u, utcDayStart } = await queryWindowedGroqUsage(now);
+  const { budgetState, usage: u, utcDayStart } = await queryWindowedGroqUsage(now, scope);
 
   if (budgetState?.pausedUntil && budgetState.pausedUntil.getTime() > now.getTime()) {
     const resumeAt = budgetState.pausedUntil.toISOString();
@@ -160,7 +184,82 @@ export async function checkGroqAdmission(
   return ok({ limits });
 }
 
+async function syncConnectorHealthOnAttempt(
+  db: ReturnType<typeof getDb>,
+  connectorId: string,
+  input: {
+    statusCode: number;
+    retryAfterSec?: number | null;
+    errorCode?: string | null;
+    failureKind?: SttFailureKind;
+    errorMessage?: string | null;
+  },
+): Promise<void> {
+  const now = new Date();
+  if (input.statusCode >= 200 && input.statusCode < 300) {
+    await db
+      .update(sttConnectors)
+      .set({
+        lastUsedAt: now,
+        usageCount: sql`${sttConnectors.usageCount} + 1`,
+        cooldownUntil: null,
+        quotaExhaustedUntil: null,
+        invalidKeyReason: null,
+        lastErrorMessage: null,
+        updatedAt: now,
+      })
+      .where(eq(sttConnectors.id, connectorId));
+    return;
+  }
+
+  if (input.failureKind === 'auth_invalid' || input.statusCode === 401 || input.statusCode === 403) {
+    await db
+      .update(sttConnectors)
+      .set({
+        invalidKeyReason: input.errorCode ?? `HTTP_${input.statusCode}`,
+        lastErrorMessage: input.errorMessage ?? 'Kunci API Groq ditolak atau tidak valid.',
+        updatedAt: now,
+      })
+      .where(eq(sttConnectors.id, connectorId));
+    return;
+  }
+
+  if (input.failureKind === 'quota_exhausted' || input.statusCode === 402) {
+    const quotaExhaustedUntil = new Date(
+      now.getTime() + GROQ_STT_CONNECTOR_CONFIG.QUOTA_EXHAUSTION_COOLDOWN_MS,
+    );
+    await db
+      .update(sttConnectors)
+      .set({
+        quotaExhaustedUntil,
+        cooldownUntil: null,
+        lastErrorMessage: input.errorMessage ?? 'Kuota atau saldo API Groq habis.',
+        updatedAt: now,
+      })
+      .where(eq(sttConnectors.id, connectorId));
+    return;
+  }
+
+  if (input.statusCode === 429 || input.failureKind === 'rate_limit') {
+    const waitSec = Math.max(
+      15,
+      Math.min(3600, input.retryAfterSec ?? GROQ_STT_CONNECTOR_CONFIG.DEFAULT_RATE_LIMIT_COOLDOWN_SEC),
+    );
+    const cooldownUntil = new Date(now.getTime() + waitSec * 1000);
+    await db
+      .update(sttConnectors)
+      .set({
+        cooldownUntil,
+        lastErrorMessage: input.errorMessage ?? `Rate limit Groq aktif (${waitSec} dtk).`,
+        updatedAt: now,
+      })
+      .where(eq(sttConnectors.id, connectorId));
+  }
+}
+
 export async function recordGroqAttempt(input: {
+  tenantId?: string | null;
+  connectorId?: string | null;
   chunkIndex: number;
   model: string;
   statusCode: number;
@@ -168,6 +267,8 @@ export async function recordGroqAttempt(input: {
   latencyMs: number;
   retryAfterSec?: number | null;
   errorCode?: string | null;
+  failureKind?: SttFailureKind;
+  errorMessage?: string | null;
 }): Promise<void> {
   const db = getDb();
   const billedSeconds = Math.max(
@@ -176,6 +277,8 @@ export async function recordGroqAttempt(input: {
   );
 
   await db.insert(groqUsageLedger).values({
+    tenantId: input.tenantId ?? null,
+    connectorId: input.connectorId ?? null,
     chunkIndex: input.chunkIndex,
     model: input.model,
     statusCode: input.statusCode,
@@ -185,6 +288,11 @@ export async function recordGroqAttempt(input: {
     retryAfterSec: input.retryAfterSec ?? null,
     errorCode: input.errorCode ?? null,
   });
+
+  if (input.connectorId) {
+    await syncConnectorHealthOnAttempt(db, input.connectorId, input);
+    return;
+  }
 
   if (input.statusCode === 429) {
     const waitSec = Math.max(15, Math.min(3600, input.retryAfterSec ?? 60));
@@ -277,14 +385,26 @@ export async function saveCachedGroqTranscription(input: {
     });
 }
 
-export async function getGroqBudgetOverview(): Promise<GroqBudgetOverview> {
-  const env = getServerEnv();
+export async function getGroqBudgetOverview(tenantId?: string): Promise<GroqBudgetOverview> {
   const limits = loadGroqLimitsFromEnv();
   const db = getDb();
   const now = new Date();
 
-  const [{ budgetState: st, usage: u }, cacheAggRows, recentRows] = await Promise.all([
-    queryWindowedGroqUsage(now),
+  const connectorCond = tenantId
+    ? and(eq(sttConnectors.tenantId, tenantId), eq(sttConnectors.isEnabled, true))
+    : eq(sttConnectors.isEnabled, true);
+
+  const recentQuery = tenantId
+    ? db
+        .select()
+        .from(groqUsageLedger)
+        .where(eq(groqUsageLedger.tenantId, tenantId))
+        .orderBy(desc(groqUsageLedger.createdAt))
+        .limit(12)
+    : db.select().from(groqUsageLedger).orderBy(desc(groqUsageLedger.createdAt)).limit(12);
+
+  const [{ budgetState: st, usage: u }, cacheAggRows, recentRows, activeConnectors] = await Promise.all([
+    queryWindowedGroqUsage(now, tenantId ? { tenantId } : undefined),
     db
       .select({
         entriesCount: sql<number>`count(*)::int`,
@@ -292,13 +412,15 @@ export async function getGroqBudgetOverview(): Promise<GroqBudgetOverview> {
         savedBilledSeconds: sql<number>`coalesce(sum(${groqTranscriptionCache.hitCount} * greatest(${GROQ_PIPELINE_CONFIG.MIN_BILLED_SECONDS}, ceil(${groqTranscriptionCache.durationMs} / 1000.0))), 0)::int`,
       })
       .from(groqTranscriptionCache),
-    db.select().from(groqUsageLedger).orderBy(desc(groqUsageLedger.createdAt)).limit(12),
+    recentQuery,
+    db.select({ count: sql<number>`count(*)::int` }).from(sttConnectors).where(connectorCond),
   ]);
 
   const c = cacheAggRows[0] ?? { entriesCount: 0, totalHits: 0, savedBilledSeconds: 0 };
+  const activeCount = activeConnectors[0]?.count ?? 0;
 
   return {
-    configured: Boolean(env.GROQ_API_KEY?.trim()),
+    configured: activeCount > 0,
     limits,
     used: u,
     remaining: {

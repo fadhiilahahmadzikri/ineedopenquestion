@@ -1,4 +1,5 @@
 import {
+  API_ROUTES,
   PROMPT_MEDIA_DEFAULTS,
   PROMPT_MEDIA_LIMITS,
   type PromptMediaConfig,
@@ -12,6 +13,7 @@ import {
   buildGoogleDriveShareViewUrl,
   extractGoogleDriveFileId,
   isGoogleDriveHost,
+  validateQuestionAudioUrl,
 } from './question-audio';
 
 export type ResolvedPromptMediaMode = 'video' | 'image' | 'embed';
@@ -20,6 +22,7 @@ export interface ResolvedPromptMedia {
   rawUrl: string;
   mode: ResolvedPromptMediaMode;
   src: string;
+  fallbackEmbedSrc?: string | null;
   externalUrl: string;
   thumbnailUrl: string | null;
   driveFileId: string | null;
@@ -28,6 +31,15 @@ export interface ResolvedPromptMedia {
   orientation: PromptMediaOrientation;
   autoRotate: boolean;
   autoPlayAfterAudio: boolean;
+  hasPostMediaAudio: boolean;
+  postMediaAudioSrt?: string;
+  revealQuestionAfterMedia: boolean;
+}
+
+export interface ResolveQuestionMediaContext {
+  publicInterviewSlug?: string;
+  questionId?: string;
+  adminPreview?: boolean;
 }
 
 function getFileExtensionFromUrl(url: URL): string {
@@ -138,12 +150,35 @@ export function normalizePromptMediaConfig(
   const trimmedUrl = input?.url?.trim();
   if (!trimmedUrl) return undefined;
 
+  const postAudioUrl = input?.postMediaAudioUrl?.trim();
+  const postAudioSrt = input?.postMediaAudioSrt?.trim();
+  const postAudioCacheKey = input?.postMediaAudioCacheKey?.trim();
+  const postAudioSourceUrl = input?.postMediaAudioSrtSourceUrl?.trim();
+  const postAudioSha = input?.postMediaAudioSrtAudioSha256?.trim();
+
   return {
     url: trimmedUrl,
     kind: input?.kind ?? PROMPT_MEDIA_DEFAULTS.KIND,
     orientation: input?.orientation ?? PROMPT_MEDIA_DEFAULTS.ORIENTATION,
     autoRotate: input?.autoRotate ?? PROMPT_MEDIA_DEFAULTS.AUTO_ROTATE,
     autoPlayAfterAudio: input?.autoPlayAfterAudio ?? PROMPT_MEDIA_DEFAULTS.AUTO_PLAY_AFTER_AUDIO,
+    ...(postAudioUrl
+      ? {
+          postMediaAudioUrl: postAudioUrl,
+          ...(postAudioSrt ? { postMediaAudioSrt: postAudioSrt } : {}),
+          ...(postAudioCacheKey ? { postMediaAudioCacheKey: postAudioCacheKey } : {}),
+          ...(postAudioSrt && postAudioSourceUrl
+            ? { postMediaAudioSrtSourceUrl: postAudioSourceUrl }
+            : {}),
+          ...(postAudioSrt && postAudioSha ? { postMediaAudioSrtAudioSha256: postAudioSha } : {}),
+          ...(postAudioSrt && input?.postMediaAudioSrtMeta
+            ? { postMediaAudioSrtMeta: input.postMediaAudioSrtMeta }
+            : {}),
+        }
+      : {}),
+    ...(input?.revealQuestionAfterMedia !== undefined
+      ? { revealQuestionAfterMedia: input.revealQuestionAfterMedia }
+      : {}),
   };
 }
 
@@ -188,6 +223,7 @@ function inferAutoModeFromUrl(
  */
 export function resolveQuestionMediaPresentation(
   media?: PromptMediaConfig | null,
+  context?: ResolveQuestionMediaContext,
 ): ResolvedPromptMedia | null {
   const rawUrl = media?.url?.trim();
   if (!rawUrl) return null;
@@ -205,6 +241,14 @@ export function resolveQuestionMediaPresentation(
   const autoRotate = media?.autoRotate ?? PROMPT_MEDIA_DEFAULTS.AUTO_ROTATE;
   const autoPlayAfterAudio =
     media?.autoPlayAfterAudio ?? PROMPT_MEDIA_DEFAULTS.AUTO_PLAY_AFTER_AUDIO;
+  const rawPostAudio = media?.postMediaAudioUrl?.trim() ?? '';
+  const hasPostMediaAudio = Boolean(rawPostAudio && validateQuestionAudioUrl(rawPostAudio).ok);
+  const postMediaAudioSrt =
+    hasPostMediaAudio && media?.postMediaAudioSrt?.trim()
+      ? media.postMediaAudioSrt.trim()
+      : undefined;
+  const revealQuestionAfterMedia =
+    media?.revealQuestionAfterMedia ?? PROMPT_MEDIA_DEFAULTS.REVEAL_QUESTION_AFTER_MEDIA;
 
   const autoInferred = inferAutoModeFromUrl(url, driveFileId, youTubeId, vimeoId);
 
@@ -220,10 +264,41 @@ export function resolveQuestionMediaPresentation(
   if (driveFileId) {
     const externalUrl = buildGoogleDriveShareViewUrl(driveFileId);
     const thumbnailUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveFileId)}&sz=w1600`;
-    const src =
-      mode === 'image'
-        ? thumbnailUrl
-        : `https://drive.google.com/file/d/${encodeURIComponent(driveFileId)}/preview`;
+    const previewEmbedUrl = `https://drive.google.com/file/d/${encodeURIComponent(driveFileId)}/preview`;
+
+    const publicStreamSrc =
+      context?.publicInterviewSlug && context?.questionId
+        ? API_ROUTES.PUBLIC_QUESTION_MEDIA(context.publicInterviewSlug, context.questionId)
+        : null;
+    const adminStreamSrc = context?.adminPreview
+      ? API_ROUTES.ADMIN_QUESTION_MEDIA_PREVIEW(rawUrl)
+      : null;
+    const nativeStreamSrc = publicStreamSrc ?? adminStreamSrc;
+
+    const shouldStreamDriveVideo =
+      mode !== 'image' && requestedKind !== 'embed' && Boolean(nativeStreamSrc);
+
+    if (shouldStreamDriveVideo && nativeStreamSrc) {
+      return {
+        rawUrl,
+        mode: 'video',
+        src: nativeStreamSrc,
+        fallbackEmbedSrc: previewEmbedUrl,
+        externalUrl,
+        thumbnailUrl,
+        driveFileId,
+        providerLabel: 'Google Drive',
+        supportsEndedEvent: true,
+        orientation,
+        autoRotate,
+        autoPlayAfterAudio,
+        hasPostMediaAudio,
+        ...(postMediaAudioSrt ? { postMediaAudioSrt } : {}),
+        revealQuestionAfterMedia,
+      };
+    }
+
+    const src = mode === 'image' ? thumbnailUrl : previewEmbedUrl;
 
     return {
       rawUrl,
@@ -237,6 +312,9 @@ export function resolveQuestionMediaPresentation(
       orientation,
       autoRotate,
       autoPlayAfterAudio,
+      hasPostMediaAudio,
+      ...(postMediaAudioSrt ? { postMediaAudioSrt } : {}),
+      revealQuestionAfterMedia,
     };
   }
 
@@ -253,6 +331,9 @@ export function resolveQuestionMediaPresentation(
       orientation,
       autoRotate,
       autoPlayAfterAudio,
+      hasPostMediaAudio,
+      ...(postMediaAudioSrt ? { postMediaAudioSrt } : {}),
+      revealQuestionAfterMedia,
     };
   }
 
@@ -269,6 +350,9 @@ export function resolveQuestionMediaPresentation(
       orientation,
       autoRotate,
       autoPlayAfterAudio,
+      hasPostMediaAudio,
+      ...(postMediaAudioSrt ? { postMediaAudioSrt } : {}),
+      revealQuestionAfterMedia,
     };
   }
 
@@ -284,5 +368,8 @@ export function resolveQuestionMediaPresentation(
     orientation,
     autoRotate,
     autoPlayAfterAudio,
+    hasPostMediaAudio,
+    ...(postMediaAudioSrt ? { postMediaAudioSrt } : {}),
+    revealQuestionAfterMedia,
   };
 }

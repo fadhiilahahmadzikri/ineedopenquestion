@@ -203,9 +203,9 @@ export function AdminArchiveConsole({
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem render={<Link href={PAGE_ROUTES.ADMIN_WEBHOOKS} />}>
+            <DropdownMenuItem render={<Link href={PAGE_ROUTES.ADMIN_CONNECTORS} />}>
               <BellRingIcon aria-hidden="true" />
-              {hasEnabledDestination ? 'Saluran Webhook' : 'Hubungkan Saluran Webhook'}
+              {hasEnabledDestination ? 'Konektor Backup & STT' : 'Hubungkan Saluran Backup'}
             </DropdownMenuItem>
             {isPlatformAdmin ? (
               <DropdownMenuItem render={<Link href={PAGE_ROUTES.ADMIN_SYSTEM} />}>
@@ -264,14 +264,14 @@ export function AdminArchiveConsole({
             </Button>
           ) : !hasEnabledDestination ? (
             <Button
-              render={<Link href={PAGE_ROUTES.ADMIN_WEBHOOKS} />}
+              render={<Link href={PAGE_ROUTES.ADMIN_CONNECTORS} />}
               nativeButton={false}
               variant="outline"
               size="default"
               className="max-md:min-h-11"
             >
               <BellRingIcon data-icon="inline-start" aria-hidden="true" />
-              Hubungkan Saluran Webhook
+              Hubungkan Saluran Backup
             </Button>
           ) : undefined
         }

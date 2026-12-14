@@ -6,7 +6,7 @@ import {
   executePreparedGoogleDriveAudioUpload,
   prepareQuestionAudioGoogleDriveUploadUseCase,
 } from '@/features/archive-audio/server';
-import { HTTP_HEADERS, QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { HTTP_HEADERS, QUESTION_AUDIO_CONFIG, QUESTION_NODE_ID_MAX } from '@/shared/config';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import { formatFirstZodErrorId } from '@/shared/model';
 import {
@@ -20,7 +20,7 @@ const uploadMetaSchema = z.object({
     .string()
     .trim()
     .min(1, 'ID pertanyaan wajib diisi.')
-    .max(64)
+    .max(QUESTION_NODE_ID_MAX)
     .regex(/^[a-zA-Z0-9_-]+$/, 'Format ID pertanyaan tidak valid.'),
   destinationId: z.uuid('Format ID konektor Google Drive tidak valid.').optional(),
   interviewId: z.uuid('Format ID wawancara tidak valid.').optional(),

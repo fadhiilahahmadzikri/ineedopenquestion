@@ -151,10 +151,10 @@ export async function adminGoogleDriveAuthHandler(request: NextRequest) {
       return buildPopupOAuthHtmlResponse({
         ok: false,
         message: started.error.message,
-        fallbackHref: returnTo ?? PAGE_ROUTES.ADMIN_WEBHOOKS,
+        fallbackHref: returnTo ?? PAGE_ROUTES.ADMIN_CONNECTORS,
       });
     }
-    return redirectToTarget(request, returnTo ?? PAGE_ROUTES.ADMIN_WEBHOOKS, {
+    return redirectToTarget(request, returnTo ?? PAGE_ROUTES.ADMIN_CONNECTORS, {
       ...(scopedRedirect ? { tenantId: tenantRes.value } : {}),
       gdrive: 'error',
       reason: started.error.message,
@@ -193,9 +193,9 @@ export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
       ? buildPopupOAuthHtmlResponse({
           ok: false,
           message: reasonMsg,
-          fallbackHref: PAGE_ROUTES.ADMIN_WEBHOOKS,
+          fallbackHref: PAGE_ROUTES.ADMIN_CONNECTORS,
         })
-      : redirectToTarget(request, PAGE_ROUTES.ADMIN_WEBHOOKS, {
+      : redirectToTarget(request, PAGE_ROUTES.ADMIN_CONNECTORS, {
           gdrive: 'error',
           reason: reasonMsg,
         });
@@ -216,7 +216,7 @@ export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
   });
 
   const redirectBase =
-    (completed.ok ? completed.value.returnTo : undefined) ?? PAGE_ROUTES.ADMIN_WEBHOOKS;
+    (completed.ok ? completed.value.returnTo : undefined) ?? PAGE_ROUTES.ADMIN_CONNECTORS;
 
   let response: NextResponse;
   if (completed.ok && completed.value.popup) {
@@ -233,7 +233,7 @@ export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
     response = buildPopupOAuthHtmlResponse({
       ok: false,
       message: completed.error.message,
-      fallbackHref: PAGE_ROUTES.ADMIN_WEBHOOKS,
+      fallbackHref: PAGE_ROUTES.ADMIN_CONNECTORS,
     });
   } else if (completed.ok) {
     response = redirectToTarget(request, redirectBase, {
@@ -242,7 +242,7 @@ export async function adminGoogleDriveCallbackHandler(request: NextRequest) {
       name: completed.value.destinationName,
     });
   } else {
-    response = redirectToTarget(request, PAGE_ROUTES.ADMIN_WEBHOOKS, {
+    response = redirectToTarget(request, PAGE_ROUTES.ADMIN_CONNECTORS, {
       gdrive: 'error',
       reason: completed.error.message,
     });

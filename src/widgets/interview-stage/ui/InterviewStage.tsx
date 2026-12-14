@@ -32,6 +32,7 @@ import { StagePromptRecoveryControls } from './StagePromptRecoveryControls';
 
 export interface InterviewStageHandle {
   openAfterPromptAudio: () => void;
+  openAfterPostMediaAudio: () => void;
 }
 
 interface InterviewStageProps {
@@ -44,6 +45,9 @@ interface InterviewStageProps {
   outboxPendingCount: number;
   outboxFailedCount: number;
   outboxFirstFailedCode: string | null;
+  hasBridgingAudio?: boolean;
+  hasPostMediaAudio?: boolean;
+  activeAudioBeat?: 'bridging' | 'post_media';
   hasPromptAudio?: boolean;
   isPromptAudioPlaying?: boolean;
   isPromptAudioBlocked?: boolean;
@@ -51,6 +55,7 @@ interface InterviewStageProps {
   hasPromptAudioFinished?: boolean;
   promptAudioTimeSec?: number;
   promptAudioWords?: readonly TimedSrtWord[];
+  onStartPostMediaAudio?: () => void;
   onReplayPromptAudio?: () => void;
   onStopPromptAudio: () => void;
   onRetryOutbox: () => void;
@@ -70,6 +75,9 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       outboxPendingCount,
       outboxFailedCount,
       outboxFirstFailedCode,
+      hasBridgingAudio,
+      hasPostMediaAudio = false,
+      activeAudioBeat = 'bridging',
       hasPromptAudio = false,
       isPromptAudioPlaying = false,
       isPromptAudioBlocked = false,
@@ -77,6 +85,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       hasPromptAudioFinished = false,
       promptAudioTimeSec = 0,
       promptAudioWords,
+      onStartPostMediaAudio,
       onReplayPromptAudio,
       onStopPromptAudio,
       onRetryOutbox,
@@ -89,31 +98,6 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     const ghostStripRef = useRef<HTMLDivElement | null>(null);
     const [textDrawerOpen, setTextDrawerOpen] = useState(false);
     const [bypassedQuestionId, setBypassedQuestionId] = useState<string | null>(null);
-
-    const srtCues = useMemo(
-      () => (targetQuestion.promptAudioSrt ? parseSrtCues(targetQuestion.promptAudioSrt) : []),
-      [targetQuestion.promptAudioSrt],
-    );
-    const audioBypassed = bypassedQuestionId === targetQuestion.id;
-    const controlsUnlocked =
-      !hasPromptAudio ||
-      audioBypassed ||
-      (!isPromptAudioPlaying && (hasPromptAudioFinished || Boolean(existingAnswer)));
-    const hideCenterPrompt = hasPromptAudio && srtCues.length > 0;
-    const isAudiblePlaying = isPromptAudioPlaying && promptAudioTimeSec > 0;
-    const activeSrtBubble = useMemo(
-      () =>
-        hideCenterPrompt
-          ? buildGhostExternalBubble({
-              cues: srtCues,
-              currentTimeSec: promptAudioTimeSec,
-              irWords: promptAudioWords,
-              fallbackText: targetQuestion.prompt,
-              isPlaying: isAudiblePlaying,
-            })
-          : null,
-      [hideCenterPrompt, isAudiblePlaying, promptAudioTimeSec, promptAudioWords, srtCues, targetQuestion.prompt],
-    );
 
     const ctrl = useInterviewStageController({
       sessionId,
@@ -128,25 +112,103 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     });
 
     const promptMedia = useMemo(
-      () => resolveQuestionMediaPresentation(targetQuestion.promptMedia),
-      [targetQuestion.promptMedia],
+      () =>
+        resolveQuestionMediaPresentation(targetQuestion.promptMedia, {
+          publicInterviewSlug: definition.slug,
+          questionId: targetQuestion.id,
+        }),
+      [definition.slug, targetQuestion.id, targetQuestion.promptMedia],
     );
+
+    const resolvedHasBridgingAudio = hasBridgingAudio ?? hasPromptAudio;
+    const resolvedHasPostMediaAudio = Boolean(hasPostMediaAudio && promptMedia?.hasPostMediaAudio);
 
     const mediaGate = useStageMediaGate({
       questionId: targetQuestion.id,
       media: promptMedia,
-      hasPromptAudio,
+      hasBridgingAudio: resolvedHasBridgingAudio,
+      hasPostMediaAudio: resolvedHasPostMediaAudio,
       hasExistingAnswer: Boolean(existingAnswer),
       onStopPromptAudio,
+      onStartPostMediaAudio: () => onStartPostMediaAudio?.(),
       onProceedToAnswer: ctrl.openAfterPromptAudio,
     });
+
+    const bridgingSrtCues = useMemo(
+      () => (targetQuestion.promptAudioSrt ? parseSrtCues(targetQuestion.promptAudioSrt) : []),
+      [targetQuestion.promptAudioSrt],
+    );
+    const activeSrtCues = useMemo(() => {
+      if (activeAudioBeat === 'post_media') {
+        return promptMedia?.postMediaAudioSrt ? parseSrtCues(promptMedia.postMediaAudioSrt) : [];
+      }
+      return bridgingSrtCues;
+    }, [activeAudioBeat, bridgingSrtCues, promptMedia?.postMediaAudioSrt]);
+
+    const audioBypassed = bypassedQuestionId === targetQuestion.id;
+    const willAutoPlayMedia = Boolean(
+      promptMedia &&
+        !existingAnswer &&
+        !mediaGate.hasCompletedMedia &&
+        (resolvedHasBridgingAudio || promptMedia.autoPlayAfterAudio),
+    );
+    const awaitingMediaCompletion =
+      willAutoPlayMedia && (!resolvedHasBridgingAudio || hasPromptAudioFinished);
+    const awaitingPostMediaCompletion = Boolean(
+      resolvedHasPostMediaAudio &&
+        !existingAnswer &&
+        !audioBypassed &&
+        !mediaGate.hasCompletedPostMedia &&
+        (willAutoPlayMedia || mediaGate.hasCompletedMedia),
+    );
+
+    const controlsUnlocked =
+      audioBypassed ||
+      Boolean(existingAnswer) ||
+      (!mediaGate.isMediaModalOpen &&
+        !awaitingMediaCompletion &&
+        !awaitingPostMediaCompletion &&
+        (!hasPromptAudio || (!isPromptAudioPlaying && hasPromptAudioFinished)));
+
+    const shouldRevealQuestionAfterFlow = Boolean(
+      promptMedia &&
+        promptMedia.revealQuestionAfterMedia &&
+        (resolvedHasPostMediaAudio || targetQuestion.promptMedia?.revealQuestionAfterMedia === true),
+    );
+    const hideCenterQuestionCard =
+      !controlsUnlocked ||
+      (!shouldRevealQuestionAfterFlow && resolvedHasBridgingAudio && bridgingSrtCues.length > 0);
+    const showQuestionTextButton = hideCenterQuestionCard && controlsUnlocked && bridgingSrtCues.length > 0;
+    const hasActiveAudioSrt = hasPromptAudio && activeSrtCues.length > 0;
+    const isAudiblePlaying = isPromptAudioPlaying && promptAudioTimeSec > 0;
+    const activeSrtBubble = useMemo(
+      () =>
+        hasActiveAudioSrt
+          ? buildGhostExternalBubble({
+              cues: activeSrtCues,
+              currentTimeSec: promptAudioTimeSec,
+              irWords: promptAudioWords,
+              fallbackText: targetQuestion.prompt,
+              isPlaying: isAudiblePlaying,
+            })
+          : null,
+      [
+        activeSrtCues,
+        hasActiveAudioSrt,
+        isAudiblePlaying,
+        promptAudioTimeSec,
+        promptAudioWords,
+        targetQuestion.prompt,
+      ],
+    );
 
     useImperativeHandle(
       ref,
       () => ({
         openAfterPromptAudio: mediaGate.handleAfterAudio,
+        openAfterPostMediaAudio: mediaGate.handleAfterPostMediaAudio,
       }),
-      [mediaGate.handleAfterAudio],
+      [mediaGate.handleAfterAudio, mediaGate.handleAfterPostMediaAudio],
     );
 
     const savedPolarityLabel =
@@ -209,8 +271,8 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             anchorRef={ghostStripRef}
             decoyEnabled={!modalOrDrawerOpen && !isPromptAudioPlaying}
             wanderEnabled={!modalOrDrawerOpen && !isPromptAudioPlaying}
-            enableBubble={hideCenterPrompt && !modalOrDrawerOpen}
-            externalBubble={hideCenterPrompt ? activeSrtBubble : undefined}
+            enableBubble={hasActiveAudioSrt && !modalOrDrawerOpen}
+            externalBubble={hasActiveAudioSrt ? activeSrtBubble : undefined}
             voiceReactive={isAudiblePlaying}
             voiceLevel={0}
             elevatedOverlay={false}
@@ -228,7 +290,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           >
             <QuestionCard
               question={targetQuestion}
-              visuallyHidden={hideCenterPrompt || !controlsUnlocked}
+              visuallyHidden={hideCenterQuestionCard}
               skipLabel={controlsUnlocked ? t.skipQuestion : undefined}
               onSkip={ctrl.handleSkipOptional}
               disabled={ctrl.isDrawerOpen || !controlsUnlocked}
@@ -239,6 +301,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             locale={definition.locale}
             isOpenQuestion={targetQuestion.type === 'open'}
             openInputMode={ctrl.openInputMode}
+            audioBeat={activeAudioBeat}
             hasPromptAudio={hasPromptAudio}
             controlsUnlocked={controlsUnlocked}
             isPromptAudioPlaying={isPromptAudioPlaying}
@@ -248,7 +311,11 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             showPrimer={ctrl.showPrimer}
             blockedReason={ctrl.blockedReason}
             onReplayPromptAudio={onReplayPromptAudio}
-            onBypassPromptAudio={() => setBypassedQuestionId(targetQuestion.id)}
+            onBypassPromptAudio={() => {
+              setBypassedQuestionId(targetQuestion.id);
+              mediaGate.markMediaFlowBypassed();
+              ctrl.openAfterPromptAudio();
+            }}
             onAllowMic={() => void ctrl.recorder.allowMic()}
             onResetRecord={ctrl.recorder.resetRecord}
             onRetryMic={() => {
@@ -309,9 +376,9 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             </Alert>
           ) : null}
 
-          {(hideCenterPrompt && controlsUnlocked) || (promptMedia && controlsUnlocked) ? (
+          {(showQuestionTextButton) || (promptMedia && controlsUnlocked) ? (
             <div className="flex flex-wrap items-center justify-center gap-2">
-              {hideCenterPrompt ? (
+              {showQuestionTextButton ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -449,6 +516,8 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           locale={definition.locale}
           media={promptMedia}
           questionPrompt={targetQuestion.prompt}
+          hideQuestionTitle={shouldRevealQuestionAfterFlow && !controlsUnlocked}
+          hasFollowUpAudio={resolvedHasPostMediaAudio && !existingAnswer && !mediaGate.hasCompletedPostMedia}
           onComplete={mediaGate.handleCompleteMedia}
         />
       </>

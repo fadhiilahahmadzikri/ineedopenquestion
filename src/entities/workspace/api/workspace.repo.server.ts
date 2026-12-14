@@ -5,9 +5,12 @@ import {
   archiveBatches,
   archiveDestinations,
   getDb,
+  groqUsageLedger,
   interviews,
   interviewSessions,
   socialLinks,
+  sttConnectors,
+  tenantSttSettings,
   workspaces,
 } from '@/shared/lib/db';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
@@ -92,6 +95,29 @@ export async function syncWorkspaceAndClaimLegacy(input: {
           .update(socialLinks)
           .set({ tenantId: input.orgId })
           .where(eq(socialLinks.tenantId, LEGACY_WORKSPACE_ID));
+
+        await tx
+          .update(sttConnectors)
+          .set({ tenantId: input.orgId })
+          .where(eq(sttConnectors.tenantId, LEGACY_WORKSPACE_ID));
+
+        await tx
+          .update(groqUsageLedger)
+          .set({ tenantId: input.orgId })
+          .where(eq(groqUsageLedger.tenantId, LEGACY_WORKSPACE_ID));
+
+        const [targetSttSettings] = await tx
+          .select({ tenantId: tenantSttSettings.tenantId })
+          .from(tenantSttSettings)
+          .where(eq(tenantSttSettings.tenantId, input.orgId))
+          .limit(1);
+
+        if (!targetSttSettings) {
+          await tx
+            .update(tenantSttSettings)
+            .set({ tenantId: input.orgId })
+            .where(eq(tenantSttSettings.tenantId, LEGACY_WORKSPACE_ID));
+        }
 
         await tx.delete(workspaces).where(eq(workspaces.id, LEGACY_WORKSPACE_ID));
       }

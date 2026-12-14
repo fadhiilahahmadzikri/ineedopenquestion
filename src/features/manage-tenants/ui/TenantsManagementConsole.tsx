@@ -7,8 +7,8 @@ import {
   CheckCircle2Icon,
   ClipboardListIcon,
   MessageSquareTextIcon,
+  PlugIcon,
   SearchIcon,
-  WebhookIcon,
   XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -344,13 +344,13 @@ export function TenantsManagementConsole({
                       className="h-10 max-md:h-11 max-sm:flex-1"
                       render={
                         <Link
-                          href={`${PAGE_ROUTES.ADMIN_WEBHOOKS}?tenantId=${encodeURIComponent(item.id)}`}
+                          href={`${PAGE_ROUTES.ADMIN_CONNECTORS}?tenantId=${encodeURIComponent(item.id)}`}
                         />
                       }
                       nativeButton={false}
                     >
-                      <WebhookIcon data-icon="inline-start" />
-                      Webhook
+                      <PlugIcon data-icon="inline-start" />
+                      Konektor
                     </Button>
                     {isSuspended ? (
                       <Button

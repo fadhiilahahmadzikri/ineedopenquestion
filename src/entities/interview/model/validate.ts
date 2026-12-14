@@ -149,6 +149,18 @@ export function validateInterview(
           message: mediaRes.error.message,
         });
       }
+      if (q.promptMedia.postMediaAudioUrl) {
+        const postAudioRes = validateQuestionAudioUrl(q.promptMedia.postMediaAudioUrl);
+        if (!postAudioRes.ok) {
+          errors.push({
+            level: 'error',
+            rule: 'V8',
+            path: `questions[${idx}].promptMedia.postMediaAudioUrl`,
+            questionId: q.id,
+            message: postAudioRes.error.message,
+          });
+        }
+      }
     }
 
     // V7: binary warns if both choices lead to the exact same next target

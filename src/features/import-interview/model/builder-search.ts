@@ -144,13 +144,22 @@ export function buildInterviewBuilderSearchIndex(params: {
     const srtPlain = item.question.promptAudioSrt
       ? extractPlainTextFromSrt(item.question.promptAudioSrt)
       : '';
-    const hasSrt = Boolean(item.hasAudio && srtPlain);
+    const postMediaSrtPlain = item.question.promptMedia?.postMediaAudioSrt
+      ? extractPlainTextFromSrt(item.question.promptMedia.postMediaAudioSrt)
+      : '';
+    const hasPostMediaAudio = Boolean(
+      item.question.promptMedia?.url?.trim() &&
+        item.question.promptMedia?.postMediaAudioUrl?.trim(),
+    );
+    const hasSrt = Boolean(
+      (item.hasAudio && srtPlain) || (hasPostMediaAudio && postMediaSrtPlain),
+    );
     const mediaUrl = item.question.promptMedia?.url?.trim() ?? '';
     const metaParts = [
       `#${item.orderNumber}`,
       item.id,
       item.branchHint,
-      mediaUrl ? 'Media' : null,
+      hasPostMediaAudio ? 'Media + Penutup' : mediaUrl ? 'Media' : null,
       item.question.helper.trim() || null,
     ].filter(Boolean);
 
@@ -167,15 +176,17 @@ export function buildInterviewBuilderSearchIndex(params: {
         subtitle: metaParts.join(' · '),
         badgeLabel: item.typeLabel,
         disabled: item.disabled,
-        hasAudio: item.hasAudio,
+        hasAudio: item.hasAudio || hasPostMediaAudio,
         hasSrt,
       },
       [
         item.question.helper,
         item.branchHint ?? '',
         srtPlain,
+        postMediaSrtPlain,
         mediaUrl ? `media video gambar lampiran ${mediaUrl}` : '',
-        item.hasAudio ? 'audio suara' : 'tanpa audio',
+        hasPostMediaAudio ? 'audio recording penutup media padding akhir' : '',
+        item.hasAudio || hasPostMediaAudio ? 'audio suara' : 'tanpa audio',
         hasSrt ? 'srt subtitle transkrip' : '',
         item.disabled ? 'nonaktif' : 'aktif',
       ],

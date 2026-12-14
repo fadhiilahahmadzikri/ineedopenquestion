@@ -8,6 +8,7 @@ export interface AnswerTranscriptionJobRow {
   answerId: string;
   sessionId: string;
   interviewId: string;
+  tenantId: string;
   locale: string;
   questionId: string;
   transcriptStatus: TranscriptStatus;
@@ -28,6 +29,7 @@ export async function findAnswerForTranscription(
     answerId: answers.id,
     sessionId: answers.sessionId,
     interviewId: interviewSessions.interviewId,
+    tenantId: interviews.tenantId,
     locale: interviewSessions.locale,
     questionId: answers.questionId,
     transcriptStatus: answers.transcriptStatus,
@@ -37,26 +39,18 @@ export async function findAnswerForTranscription(
     audioArchivedAt: answers.audioArchivedAt,
     supersededAt: answers.supersededAt,
   };
-  const [row] = tenantId
-    ? await db
-        .select(baseSelect)
-        .from(answers)
-        .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-        .where(
-          and(
-            eq(answers.id, answerId),
-            eq(answers.sessionId, sessionId),
-            eq(interviews.tenantId, tenantId),
-          ),
-        )
-        .limit(1)
-    : await db
-        .select(baseSelect)
-        .from(answers)
-        .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
-        .where(and(eq(answers.id, answerId), eq(answers.sessionId, sessionId)))
-        .limit(1);
+  const whereConditions = [eq(answers.id, answerId), eq(answers.sessionId, sessionId)];
+  if (tenantId) {
+    whereConditions.push(eq(interviews.tenantId, tenantId));
+  }
+
+  const [row] = await db
+    .select(baseSelect)
+    .from(answers)
+    .innerJoin(interviewSessions, eq(answers.sessionId, interviewSessions.id))
+    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+    .where(and(...whereConditions))
+    .limit(1);
 
   return row ?? null;
 }

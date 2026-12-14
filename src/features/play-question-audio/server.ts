@@ -18,3 +18,7 @@ export {
   type GenerateQuestionAudioSrtInput,
   type GenerateQuestionAudioSrtOutput,
 } from './api/question-audio.server';
+export {
+  streamAdminMediaPreviewUseCase,
+  streamPublicQuestionMediaUseCase,
+} from './api/question-media-stream.server';

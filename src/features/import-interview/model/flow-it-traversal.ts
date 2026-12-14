@@ -19,6 +19,8 @@ export type FlowItPhase =
   | 'idle'
   | 'loading_audio'
   | 'playing_audio'
+  | 'loading_post_media_audio'
+  | 'playing_post_media_audio'
   | 'playing_media'
   | 'holding'
   | 'awaiting_branch'
@@ -26,6 +28,18 @@ export type FlowItPhase =
   | 'completed';
 export type FlowItActivePhase = Exclude<FlowItPhase, 'idle' | 'paused'>;
 export type BranchFlickerPolarity = 'positive' | 'negative' | null;
+
+export function isFlowItLoadingAudioPhase(phase: FlowItPhase | null | undefined): boolean {
+  return phase === 'loading_audio' || phase === 'loading_post_media_audio';
+}
+
+export function isFlowItPlayingAudioPhase(phase: FlowItPhase | null | undefined): boolean {
+  return phase === 'playing_audio' || phase === 'playing_post_media_audio';
+}
+
+export function isFlowItAudioPhase(phase: FlowItPhase | null | undefined): boolean {
+  return isFlowItLoadingAudioPhase(phase) || isFlowItPlayingAudioPhase(phase);
+}
 
 export interface FlowItState {
   phase: FlowItPhase;
@@ -106,6 +120,14 @@ export function resolveExpectedQuestionAudioSrc(question: BuilderQuestion): stri
   return valid.ok ? API_ROUTES.ADMIN_QUESTION_AUDIO_PREVIEW(valid.value) : null;
 }
 
+export function resolveExpectedPostMediaAudioSrc(question: BuilderQuestion): string | null {
+  if (!hasQuestionPromptMedia(question)) return null;
+  const trimmed = question.promptMedia?.postMediaAudioUrl?.trim() ?? '';
+  if (!trimmed) return null;
+  const valid = validateQuestionAudioUrl(trimmed);
+  return valid.ok ? API_ROUTES.ADMIN_QUESTION_AUDIO_PREVIEW(valid.value) : null;
+}
+
 /**
  * Resolves the next active flowchart node while skipping consecutive disabled questions
  * identically to production runtime progression.
@@ -174,6 +196,24 @@ export function scheduleFlowItBranchFlicker(params: {
     );
   }, totalAlternations * FLOWCHART_SIMULATION_CONFIG.BRANCH_FLICKER_STEP_MS);
   flickerTimersRef.current.push(settleTid);
+}
+
+export function clearTimeoutArrayRef(ref: RefObject<number[]>): void {
+  for (const tid of ref.current) {
+    window.clearTimeout(tid);
+  }
+  ref.current = [];
+}
+
+export function clearTimedHoldRefs(
+  timerRef: RefObject<number | null>,
+  deadlineRef: RefObject<number | null>,
+): void {
+  if (timerRef.current !== null) {
+    window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+  }
+  deadlineRef.current = null;
 }
 
 export function withVisitedFlowItEntries(

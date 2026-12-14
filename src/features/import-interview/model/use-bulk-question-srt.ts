@@ -11,7 +11,10 @@ import {
   type QuestionSrtFreshnessResult,
 } from '../api/interview.client';
 import type { BuilderQuestion } from './builder';
-import { buildQuestionSrtUpdatePatch } from './builder-srt-provenance';
+import {
+  applyTrackSrtToQuestion,
+  collectBulkAudioSrtTracks,
+} from './builder-srt-provenance';
 import {
   classifyClientBulkSrtError,
   isAbortLikeError,
@@ -73,26 +76,21 @@ export function useBulkQuestionSrt({
     onQuestionsChangeRef.current = onQuestionsChange;
   });
 
-  const audioQuestions = useMemo(
-    () => questions.filter((q) => Boolean(q.promptAudioUrl.trim())),
-    [questions],
+  const audioTracks = useMemo(() => collectBulkAudioSrtTracks(questions), [questions]);
+  const audioQuestions = useMemo(() => {
+    const withAudio = new Set(audioTracks.map((track) => track.baseQuestionId));
+    return questions.filter((q) => withAudio.has(q.id));
+  }, [audioTracks, questions]);
+  const missingSrtTracks = useMemo(
+    () => audioTracks.filter((track) => !track.hasSrt),
+    [audioTracks],
   );
-  const missingSrtQuestions = useMemo(
-    () => audioQuestions.filter((q) => !q.promptAudioSrt?.trim()),
-    [audioQuestions],
-  );
-
-  const questionNumberById = useMemo(() => {
-    const map = new Map<string, number>();
-    questions.forEach((q, idx) => map.set(q.id, idx + 1));
-    return map;
-  }, [questions]);
 
   const scanSmartChanges = useCallback(async (): Promise<Record<
     string,
     QuestionSrtFreshnessResult
   > | null> => {
-    const candidates = questionsRef.current.filter((q) => Boolean(q.promptAudioUrl.trim()));
+    const candidates = collectBulkAudioSrtTracks(questionsRef.current);
     if (candidates.length === 0) {
       setSmartScanResults({});
       setSmartScanError(null);
@@ -102,15 +100,13 @@ export function useBulkQuestionSrt({
     setSmartScanLoading(true);
     setSmartScanError(null);
     try {
-      const payload = candidates.slice(0, BULK_SRT_CONFIG.SMART_CHECK_MAX_ITEMS).map((q) => ({
-        questionId: q.id,
-        promptAudioUrl: q.promptAudioUrl.trim(),
-        hasSrt: Boolean(q.promptAudioSrt?.trim()),
-        ...(q.promptAudioSrtSourceUrl ? { promptAudioSrtSourceUrl: q.promptAudioSrtSourceUrl } : {}),
-        ...(q.promptAudioSrtAudioSha256
-          ? { promptAudioSrtAudioSha256: q.promptAudioSrtAudioSha256 }
-          : {}),
-        ...(q.promptAudioSrtMeta ? { promptAudioSrtMeta: q.promptAudioSrtMeta } : {}),
+      const payload = candidates.slice(0, BULK_SRT_CONFIG.SMART_CHECK_MAX_ITEMS).map((track) => ({
+        questionId: track.targetId,
+        promptAudioUrl: track.audioUrl,
+        hasSrt: track.hasSrt,
+        ...(track.sourceUrl ? { promptAudioSrtSourceUrl: track.sourceUrl } : {}),
+        ...(track.audioSha256 ? { promptAudioSrtAudioSha256: track.audioSha256 } : {}),
+        ...(track.srtMeta ? { promptAudioSrtMeta: track.srtMeta } : {}),
       }));
       const res = await checkQuestionAudioSrtFreshnessClient(payload);
       const map: Record<string, QuestionSrtFreshnessResult> = {};
@@ -137,15 +133,15 @@ export function useBulkQuestionSrt({
       if (bulkRunning) return;
 
       const scope: BulkSrtScope = options?.scope ?? 'all';
-      const currentAudio = questionsRef.current.filter((q) => Boolean(q.promptAudioUrl.trim()));
-      if (currentAudio.length === 0) return;
+      const currentTracks = collectBulkAudioSrtTracks(questionsRef.current);
+      if (currentTracks.length === 0) return;
 
-      let targets = currentAudio;
+      let targets = currentTracks;
       let skippedCount = 0;
 
       if (scope === 'selected') {
         const wanted = new Set(options?.targetIds ?? []);
-        targets = currentAudio.filter((q) => wanted.has(q.id));
+        targets = currentTracks.filter((track) => wanted.has(track.baseQuestionId));
         if (targets.length === 0) return;
       } else if (scope === 'smart_changed') {
         const freshMap = await scanSmartChanges();
@@ -153,10 +149,12 @@ export function useBulkQuestionSrt({
           toast.error('Pemeriksaan audio pintar gagal dijalankan. Silakan coba lagi.');
           return;
         }
-        targets = currentAudio.filter((q) => freshMap[q.id]?.needsRegen ?? !q.promptAudioSrt?.trim());
-        skippedCount = currentAudio.length - targets.length;
+        targets = currentTracks.filter(
+          (track) => freshMap[track.targetId]?.needsRegen ?? !track.hasSrt,
+        );
+        skippedCount = currentTracks.length - targets.length;
         if (targets.length === 0) {
-          const msg = `Semua ${currentAudio.length} audio sudah memiliki SRT yang sinkron.`;
+          const msg = `Semua ${currentTracks.length} audio sudah memiliki SRT yang sinkron.`;
           setBulkSummary(msg);
           setStoppedResult({
             reason: 'completed',
@@ -187,12 +185,12 @@ export function useBulkQuestionSrt({
         total: targets.length,
         okCount: 0,
         failCount: 0,
-        currentQuestionNumber: questionNumberById.get(targets[0]?.id ?? '') ?? null,
-        currentQuestionPrompt: targets[0]?.prompt ?? '',
+        currentQuestionNumber: targets[0]?.questionNumber ?? null,
+        currentQuestionPrompt: targets[0]?.displayPrompt ?? '',
       });
       setBulkStatusById((prev) => {
         const next = { ...prev };
-        for (const item of targets) next[item.id] = 'idle';
+        for (const item of targets) next[item.baseQuestionId] = 'idle';
         return next;
       });
 
@@ -212,7 +210,7 @@ export function useBulkQuestionSrt({
         }
         const target = targets[i];
         if (!target) continue;
-        const qNumber = questionNumberById.get(target.id) ?? i + 1;
+        const qNumber = target.questionNumber;
 
         setBulkProgress({
           done: i,
@@ -220,9 +218,9 @@ export function useBulkQuestionSrt({
           okCount,
           failCount,
           currentQuestionNumber: qNumber,
-          currentQuestionPrompt: target.prompt,
+          currentQuestionPrompt: target.displayPrompt,
         });
-        setBulkStatusById((prev) => ({ ...prev, [target.id]: 'processing' }));
+        setBulkStatusById((prev) => ({ ...prev, [target.baseQuestionId]: 'processing' }));
 
         if (i > 0 && !prevWasCacheHit) {
           try {
@@ -233,22 +231,22 @@ export function useBulkQuestionSrt({
           }
         }
 
-        const validUrl = validateQuestionAudioUrl(target.promptAudioUrl.trim());
+        const validUrl = validateQuestionAudioUrl(target.audioUrl);
         if (!validUrl.ok) {
           failCount += 1;
           itemErrors.push({
-            questionId: target.id,
+            questionId: target.targetId,
             questionNumber: qNumber,
             message: validUrl.error.message,
           });
-          setBulkStatusById((prev) => ({ ...prev, [target.id]: 'error' }));
+          setBulkStatusById((prev) => ({ ...prev, [target.baseQuestionId]: 'error' }));
           setBulkProgress({
             done: i + 1,
             total: targets.length,
             okCount,
             failCount,
             currentQuestionNumber: qNumber,
-            currentQuestionPrompt: target.prompt,
+            currentQuestionPrompt: target.displayPrompt,
           });
           continue;
         }
@@ -272,32 +270,33 @@ export function useBulkQuestionSrt({
               {
                 promptAudioUrl: validUrl.value,
                 locale,
-                promptHint: target.prompt.trim() || undefined,
+                promptHint: target.promptHint || undefined,
                 interviewId,
-                questionId: target.id,
+                questionId: target.targetId,
               },
               abortController.signal,
             );
             prevWasCacheHit = Boolean(res.cacheHit);
             working = working.map((q) =>
-              q.id === target.id
-                ? {
-                    ...q,
-                    ...buildQuestionSrtUpdatePatch({
-                      srt: res.srt,
-                      cacheKey: res.cacheKey,
-                      sourceUrl: res.sourceUrl ?? validUrl.value,
-                      audioSha256: res.audioSha256,
-                      srtMeta: res.srtMeta,
-                    }),
-                  }
+              q.id === target.baseQuestionId
+                ? applyTrackSrtToQuestion(q, target.isPostMedia, {
+                    srt: res.srt,
+                    cacheKey: res.cacheKey,
+                    sourceUrl: res.sourceUrl ?? validUrl.value,
+                    audioSha256: res.audioSha256,
+                    srtMeta: res.srtMeta,
+                  })
                 : q,
             );
             onQuestionsChangeRef.current(working);
             okCount += 1;
             itemSucceeded = true;
             setRateLimitWait(null);
-            setBulkStatusById((prev) => ({ ...prev, [target.id]: 'done' }));
+            setBulkStatusById((prev) => ({
+              ...prev,
+              [target.baseQuestionId]:
+                prev[target.baseQuestionId] === 'error' ? 'error' : 'done',
+            }));
             break;
           } catch (error) {
             if (isAbortLikeError(error) || cancelRef.current) {
@@ -317,12 +316,12 @@ export function useBulkQuestionSrt({
                   ? `Dihentikan di Pertanyaan #${qNumber} karena kuota API Groq habis. ${okCount} SRT yang sudah berhasil tetap tersimpan, ${remainingCount} sisanya dibiarkan belum diproses.`
                   : `Dihentikan di Pertanyaan #${qNumber} karena autentikasi/konfigurasi API tidak valid. ${okCount} SRT sebelumnya tetap tersimpan.`;
               itemErrors.push({
-                questionId: target.id,
+                questionId: target.targetId,
                 questionNumber: qNumber,
                 message: classified.message,
               });
               failCount += 1;
-              setBulkStatusById((prev) => ({ ...prev, [target.id]: 'error' }));
+              setBulkStatusById((prev) => ({ ...prev, [target.baseQuestionId]: 'error' }));
               haltedQueue = true;
               break;
             }
@@ -337,7 +336,7 @@ export function useBulkQuestionSrt({
                     break;
                   }
                   setRateLimitWait({
-                    questionId: target.id,
+                    questionId: target.targetId,
                     questionNumber: qNumber,
                     attempt,
                     maxAttempts: BULK_SRT_CONFIG.MAX_RATE_LIMIT_RETRIES_PER_ITEM,
@@ -362,23 +361,23 @@ export function useBulkQuestionSrt({
               stoppedAtQuestionNumber = qNumber;
               stopMessageOverride = `Dihentikan di Pertanyaan #${qNumber} setelah ${BULK_SRT_CONFIG.MAX_RATE_LIMIT_RETRIES_PER_ITEM} kali jeda rate limit. ${okCount} SRT tersimpan, ${remainingCount} sisanya belum diproses.`;
               itemErrors.push({
-                questionId: target.id,
+                questionId: target.targetId,
                 questionNumber: qNumber,
                 message: classified.message,
               });
               failCount += 1;
-              setBulkStatusById((prev) => ({ ...prev, [target.id]: 'error' }));
+              setBulkStatusById((prev) => ({ ...prev, [target.baseQuestionId]: 'error' }));
               haltedQueue = true;
               break;
             }
 
             failCount += 1;
             itemErrors.push({
-              questionId: target.id,
+              questionId: target.targetId,
               questionNumber: qNumber,
               message: classified.message,
             });
-            setBulkStatusById((prev) => ({ ...prev, [target.id]: 'error' }));
+            setBulkStatusById((prev) => ({ ...prev, [target.baseQuestionId]: 'error' }));
             break;
           }
         }
@@ -389,7 +388,7 @@ export function useBulkQuestionSrt({
           okCount,
           failCount,
           currentQuestionNumber: qNumber,
-          currentQuestionPrompt: target.prompt,
+          currentQuestionPrompt: target.displayPrompt,
         });
 
         if (haltedQueue) {
@@ -431,7 +430,7 @@ export function useBulkQuestionSrt({
         toast.warning(finalMessage);
       }
     },
-    [bulkRunning, interviewId, locale, questionNumberById, scanSmartChanges],
+    [bulkRunning, interviewId, locale, scanSmartChanges],
   );
 
   const cancelBulkSrt = useCallback(() => {
@@ -448,8 +447,8 @@ export function useBulkQuestionSrt({
 
   return {
     audioQuestions,
-    audioCount: audioQuestions.length,
-    missingSrtCount: missingSrtQuestions.length,
+    audioCount: audioTracks.length,
+    missingSrtCount: missingSrtTracks.length,
     bulkStatusById,
     bulkRunning,
     bulkProgress,

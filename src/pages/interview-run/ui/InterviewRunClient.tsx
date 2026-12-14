@@ -6,6 +6,7 @@ import type { ActiveAnswerRecord } from '@/entities/answer';
 import {
   computeProgress,
   deriveFlow,
+  makePostMediaAudioId,
   resolveSelfieConfig,
   type ActiveAnswer,
   type InterviewDefinition,
@@ -60,6 +61,7 @@ export function InterviewRunClient({
   const selfieConfig = useMemo(() => resolveSelfieConfig(definition), [definition]);
   const [answers, setAnswers] = useState<ActiveAnswerRecord[]>(initialAnswers);
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  const [postMediaAudioQuestionId, setPostMediaAudioQuestionId] = useState<string | null>(null);
   const [hasSelfie, setHasSelfie] = useState(initialHasSelfie);
   const [skippedSelfie, setSkippedSelfie] = useState(false);
   const [selfieVersion, setSelfieVersion] = useState(0);
@@ -143,16 +145,37 @@ export function InterviewRunClient({
     ? (answers.find((a) => a.questionId === targetQuestion.id) ?? null)
     : null;
 
-  const activeAudioSrc =
+  const bridgingAudioSrc =
     !isOnIntro && targetQuestion && targetQuestion.type !== 'end'
       ? (questionAudioMap[targetQuestion.id] ?? null)
       : null;
+  const postMediaNodeId = makePostMediaAudioId(activeQuestionId);
+  const postMediaAudioSrc =
+    !isOnIntro && targetQuestion && targetQuestion.type !== 'end'
+      ? (questionAudioMap[postMediaNodeId] ?? null)
+      : null;
+  const activeAudioBeat: 'bridging' | 'post_media' =
+    !isOnIntro &&
+    targetQuestion &&
+    targetQuestion.type !== 'end' &&
+    postMediaAudioSrc &&
+    postMediaAudioQuestionId === targetQuestion.id
+      ? 'post_media'
+      : 'bridging';
+  const activeAudioSrc =
+    activeAudioBeat === 'post_media' ? postMediaAudioSrc : bridgingAudioSrc;
+  const activeAudioTrackQuestionId =
+    activeAudioBeat === 'post_media' ? postMediaNodeId : activeQuestionId;
 
   const promptAudio = usePromptAudio({
     src: activeAudioSrc,
-    questionId: activeQuestionId,
+    questionId: activeAudioTrackQuestionId,
     autoPlay: existingAnswer === null,
     onAutoEnded: () => {
+      if (activeAudioBeat === 'post_media') {
+        stageRef.current?.openAfterPostMediaAudio();
+        return;
+      }
       stageRef.current?.openAfterPromptAudio();
     },
   });
@@ -276,12 +299,14 @@ export function InterviewRunClient({
   const handleGoBack = useCallback(() => {
     if (!previousQuestionId) return;
     promptAudio.stopAudio();
+    setPostMediaAudioQuestionId(null);
     setEditingQuestionId(previousQuestionId);
   }, [previousQuestionId, promptAudio]);
 
   const handleSelectQuestion = useCallback(
     (questionId: string) => {
       promptAudio.stopAudio();
+      setPostMediaAudioQuestionId(null);
       if (questionId === flow.currentId && !flow.complete) {
         setEditingQuestionId(null);
       } else {
@@ -298,6 +323,7 @@ export function InterviewRunClient({
         record,
       ];
       setAnswers(updated);
+      setPostMediaAudioQuestionId(null);
       setEditingQuestionId(null);
 
       if (!definition.settings.review.finalReview) {
@@ -407,7 +433,10 @@ export function InterviewRunClient({
         isPromptAudioBlocked={promptAudio.playbackBlocked}
         onGoBack={handleGoBack}
         onSelectQuestion={handleSelectQuestion}
-        onReturnToLatest={() => setEditingQuestionId(null)}
+        onReturnToLatest={() => {
+          setPostMediaAudioQuestionId(null);
+          setEditingQuestionId(null);
+        }}
         onTogglePromptAudio={promptAudio.toggleOrReplay}
       />
 
@@ -422,18 +451,25 @@ export function InterviewRunClient({
         outboxPendingCount={outbox.pendingCount}
         outboxFailedCount={outbox.failedCount}
         outboxFirstFailedCode={outbox.firstFailedCode}
+        hasBridgingAudio={Boolean(bridgingAudioSrc)}
+        hasPostMediaAudio={Boolean(postMediaAudioSrc)}
+        activeAudioBeat={activeAudioBeat}
         hasPromptAudio={promptAudio.hasAudio}
         isPromptAudioPlaying={promptAudio.isPlaying}
         isPromptAudioBlocked={promptAudio.playbackBlocked}
         promptAudioLoadFailed={promptAudio.loadFailed}
         hasPromptAudioFinished={promptAudio.hasCompletedOnce}
         promptAudioTimeSec={promptAudio.currentTimeSec}
-        promptAudioWords={questionAudioWordsMap[targetQuestion.id]}
+        promptAudioWords={questionAudioWordsMap[activeAudioTrackQuestionId]}
+        onStartPostMediaAudio={() => setPostMediaAudioQuestionId(targetQuestion.id)}
         onReplayPromptAudio={promptAudio.replayAudio}
         onStopPromptAudio={promptAudio.stopAudio}
         onRetryOutbox={outbox.retry}
         onCommitAnswer={handleCommitAnswer}
-        onCancelEdit={() => setEditingQuestionId(null)}
+        onCancelEdit={() => {
+          setPostMediaAudioQuestionId(null);
+          setEditingQuestionId(null);
+        }}
       />
     </div>
   );

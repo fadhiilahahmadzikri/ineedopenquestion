@@ -117,7 +117,13 @@ export function QuestionRowEditor({
     promptError || audioError || nextError || helperError || maxSecondsError || hasBranchError,
   );
   const hasAudio = Boolean(q.promptAudioUrl.trim());
-  const hasSrt = Boolean(hasAudio && q.promptAudioSrt?.trim());
+  const hasPostMediaAudio = Boolean(
+    q.promptMedia?.url?.trim() && q.promptMedia?.postMediaAudioUrl?.trim(),
+  );
+  const hasSrt = Boolean(
+    (hasAudio && q.promptAudioSrt?.trim()) ||
+      (hasPostMediaAudio && q.promptMedia?.postMediaAudioSrt?.trim()),
+  );
   const hasMedia = Boolean(q.promptMedia?.url?.trim());
 
   const shelterTone =
@@ -239,9 +245,18 @@ export function QuestionRowEditor({
                 </Badge>
               ) : null}
               {hasMedia ? (
-                <Badge variant="squircleSky" title="Media pendamping tersedia">
+                <Badge
+                  variant="squircleSky"
+                  title={
+                    hasPostMediaAudio
+                      ? 'Media pendamping + audio penutup tersedia'
+                      : 'Media pendamping tersedia'
+                  }
+                >
                   <FilmIcon aria-hidden="true" />
-                  <span className="sr-only md:not-sr-only">Media</span>
+                  <span className="sr-only md:not-sr-only">
+                    {hasPostMediaAudio ? 'Media + Penutup' : 'Media'}
+                  </span>
                 </Badge>
               ) : null}
               {hasRowError ? <Badge variant="squircleDestructive">Perlu perbaikan</Badge> : null}

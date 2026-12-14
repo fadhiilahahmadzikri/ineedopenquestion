@@ -22,6 +22,7 @@ import {
   listRespondentPreviewsByInterviewIds,
   type InterviewRespondentPreview,
 } from './interview-session-previews.server';
+import { parsePostMediaAudioId } from '../model/media-node';
 import {
   interviewSchema,
   type InterviewDefinition,
@@ -456,8 +457,29 @@ export async function saveQuestionAudioSrt(
       return ok({ saved: true });
     }
 
+    const parsedNodeId = parsePostMediaAudioId(questionId);
     let matched = false;
     const updatedQuestions = parsed.data.questions.map((q) => {
+      if (parsedNodeId.isPostMedia) {
+        if (q.id === parsedNodeId.questionId && q.type !== 'end' && q.promptMedia) {
+          matched = true;
+          return {
+            ...q,
+            promptMedia: {
+              ...q.promptMedia,
+              postMediaAudioSrt: srt,
+              ...(cacheKey ? { postMediaAudioCacheKey: cacheKey } : {}),
+              ...(provenance?.sourceUrl ? { postMediaAudioSrtSourceUrl: provenance.sourceUrl } : {}),
+              ...(provenance?.audioSha256
+                ? { postMediaAudioSrtAudioSha256: provenance.audioSha256 }
+                : {}),
+              ...(provenance?.meta ? { postMediaAudioSrtMeta: provenance.meta } : {}),
+            },
+          };
+        }
+        return q;
+      }
+
       if (q.id === questionId) {
         matched = true;
         return {

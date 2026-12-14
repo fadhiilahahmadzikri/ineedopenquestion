@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { GlobeIcon } from 'lucide-react';
-import { ARCHIVE_BRAND_LOGOS } from '@/shared/config';
+import { CONNECTOR_BRAND_LOGOS } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 
 export type ArchiveDestinationPlatform =
@@ -11,8 +11,10 @@ export type ArchiveDestinationPlatform =
   | 'generic_webhook'
   | 'google_drive';
 
+export type ConnectorBrandPlatform = ArchiveDestinationPlatform | 'groq';
+
 interface ArchivePlatformLogoProps {
-  platform: ArchiveDestinationPlatform;
+  platform: ConnectorBrandPlatform;
   dimmed?: boolean;
   size?: 'sm' | 'md';
   className?: string;
@@ -24,8 +26,8 @@ const SIZE_CLASSES: Record<'sm' | 'md', string> = {
 };
 
 /**
- * Shared brand SVG artwork badge for Discord Webhook, Telegram Bot, Google Drive,
- * and generic HTTP Webhook destinations across Admin and Archive modules.
+ * Shared brand SVG artwork badge for backup destinations and Groq STT connectors
+ * across Admin and Connectors modules.
  */
 export function ArchivePlatformLogo({
   platform,
@@ -33,7 +35,7 @@ export function ArchivePlatformLogo({
   size = 'md',
   className,
 }: ArchivePlatformLogoProps) {
-  const logoSrc = platform === 'generic_webhook' ? null : ARCHIVE_BRAND_LOGOS[platform];
+  const logoSrc = platform === 'generic_webhook' ? null : CONNECTOR_BRAND_LOGOS[platform];
 
   return (
     <div

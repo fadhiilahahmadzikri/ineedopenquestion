@@ -1,18 +1,20 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MaskedSttConnector, TenantSttConnectorsOverview } from '@/shared/lib/stt';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
 const requireAdminServerMock = vi.fn();
 const listWorkspacesBasicMock = vi.fn();
 const listWorkspacesWithStatsMock = vi.fn();
 const getArchiveOverviewUseCaseMock = vi.fn();
+const getSttConnectorsOverviewUseCaseMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  usePathname: () => '/admin/webhooks',
+  usePathname: () => '/admin/connectors',
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -27,6 +29,10 @@ vi.mock('@/entities/workspace/server', () => ({
 
 vi.mock('@/features/archive-audio/server', () => ({
   getArchiveOverviewUseCase: (...args: unknown[]) => getArchiveOverviewUseCaseMock(...args),
+}));
+
+vi.mock('@/shared/lib/stt/index.server', () => ({
+  listTenantSttOverview: (...args: unknown[]) => getSttConnectorsOverviewUseCaseMock(...args),
 }));
 
 vi.mock('@/entities/session', async (importOriginal) => {
@@ -44,9 +50,9 @@ vi.mock('@/widgets/admin-shell', () => ({
 }));
 
 import { WebhookBackupProvider } from '@/features/archive-audio';
-import { AdminWebhooksPage } from './AdminWebhooksPage';
+import { AdminConnectorsPage } from './AdminConnectorsPage';
 
-function makeOverview(destinations: Array<{ id: string; name: string }> = []) {
+function makeBackupOverview(destinations: Array<{ id: string; name: string }> = []) {
   return {
     stats: {
       storedFileCount: 0,
@@ -96,12 +102,44 @@ function makeOverview(destinations: Array<{ id: string; name: string }> = []) {
   };
 }
 
-describe('AdminWebhooksPage Master Admin Bento & tenant isolation', () => {
+function makeConnector(id: string, name: string): MaskedSttConnector {
+  return {
+    id,
+    tenantId: 'org_alpha',
+    provider: 'groq',
+    name,
+    maskedKey: `gsk_••••${id.slice(-4)}`,
+    isEnabled: true,
+    priority: 0,
+    health: 'ready',
+    cooldownUntil: null,
+    quotaExhaustedUntil: null,
+    invalidKeyReason: null,
+    lastErrorMessage: null,
+    lastUsedAt: null,
+    usageCount: 3,
+    createdAt: '2026-12-07T00:00:00.000Z',
+    updatedAt: '2026-12-07T00:00:00.000Z',
+  };
+}
+
+function makeSttOverview(connectors: MaskedSttConnector[]): TenantSttConnectorsOverview {
+  return {
+    tenantId: 'org_alpha',
+    roundRobinEnabled: false,
+    showRoundRobinToggle: connectors.length >= 2,
+    connections: connectors,
+    activeCount: connectors.filter((c) => c.isEnabled).length,
+    healthyCount: connectors.filter((c) => c.health === 'ready').length,
+  };
+}
+
+describe('AdminConnectorsPage Bento directory, tenant isolation & conditional Round Robin', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('intercepts Master Admin with Bento tenant directory when tenantId is omitted', async () => {
+  it('intercepts Master Admin with Bento directory when tenantId is omitted', async () => {
     requireAdminServerMock.mockResolvedValue({
       ok: true,
       value: {
@@ -132,21 +170,19 @@ describe('AdminWebhooksPage Master Admin Bento & tenant isolation', () => {
       },
     ]);
 
-    const ui = await AdminWebhooksPage({ searchParams: Promise.resolve({}) });
+    const ui = await AdminConnectorsPage({ searchParams: Promise.resolve({}) });
     render(<TooltipProvider>{ui}</TooltipProvider>);
 
-    expect(
-      screen.getByRole('heading', { name: 'Pilih Tenant: Integrasi Webhook' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Kelola Integrasi Webhook' })).toHaveAttribute(
+    expect(screen.getByRole('heading', { name: 'Pilih Tenant: Konektor' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kelola Konektor' })).toHaveAttribute(
       'href',
-      '/admin/webhooks?tenantId=org_lex',
+      '/admin/connectors?tenantId=org_lex',
     );
     expect(getArchiveOverviewUseCaseMock).not.toHaveBeenCalled();
+    expect(getSttConnectorsOverviewUseCaseMock).not.toHaveBeenCalled();
   });
 
-  it('loads target tenant webhooks and renders MasterScopedHeader when ?tenantId= is provided', async () => {
+  it('hides Round Robin switch when only one Groq key exists and shows Backup + Transkrip sections', async () => {
     requireAdminServerMock.mockResolvedValue({
       ok: true,
       value: {
@@ -161,10 +197,13 @@ describe('AdminWebhooksPage Master Admin Bento & tenant isolation', () => {
       { id: 'org_lex', name: "Lexguard's Organization", slug: 'lexguard', status: 'active' },
     ]);
     getArchiveOverviewUseCaseMock.mockResolvedValue(
-      makeOverview([{ id: 'dest-1', name: 'Backup' }]),
+      makeBackupOverview([{ id: 'dest-1', name: 'Discord Riset' }]),
+    );
+    getSttConnectorsOverviewUseCaseMock.mockResolvedValue(
+      makeSttOverview([makeConnector('conn-1111', 'Groq Utama')]),
     );
 
-    const ui = await AdminWebhooksPage({ searchParams: Promise.resolve({ tenantId: 'org_lex' }) });
+    const ui = await AdminConnectorsPage({ searchParams: Promise.resolve({ tenantId: 'org_lex' }) });
     render(
       <TooltipProvider>
         <WebhookBackupProvider>{ui}</WebhookBackupProvider>
@@ -172,17 +211,17 @@ describe('AdminWebhooksPage Master Admin Bento & tenant isolation', () => {
     );
 
     expect(getArchiveOverviewUseCaseMock).toHaveBeenCalledWith('org_lex', 'org_lex');
+    expect(getSttConnectorsOverviewUseCaseMock).toHaveBeenCalledWith('org_lex');
+    expect(screen.getByRole('heading', { name: "Lexguard's Organization" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Backup' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Transkrip' })).toBeInTheDocument();
+    expect(screen.getByText('Groq Utama')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: "Lexguard's Organization" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pilih Tenant Lain' })).toHaveAttribute(
-      'href',
-      '/admin/webhooks',
-    );
-    expect(screen.getByText('Backup')).toBeInTheDocument();
+      screen.queryByRole('switch', { name: 'Aktifkan rotasi Round Robin untuk API key Groq' }),
+    ).not.toBeInTheDocument();
   });
 
-  it('locks regular Tenant Admin to their own tenantId even if ?tenantId= tampering is supplied', async () => {
+  it('locks regular Tenant Admin to own tenantId and reveals Round Robin toggle when 2+ Groq keys exist', async () => {
     requireAdminServerMock.mockResolvedValue({
       ok: true,
       value: {
@@ -193,9 +232,15 @@ describe('AdminWebhooksPage Master Admin Bento & tenant isolation', () => {
         isMasterAdmin: false,
       },
     });
-    getArchiveOverviewUseCaseMock.mockResolvedValue(makeOverview([]));
+    getArchiveOverviewUseCaseMock.mockResolvedValue(makeBackupOverview([]));
+    getSttConnectorsOverviewUseCaseMock.mockResolvedValue(
+      makeSttOverview([
+        makeConnector('conn-1111', 'Groq Key #1'),
+        makeConnector('conn-2222', 'Groq Key #2'),
+      ]),
+    );
 
-    const ui = await AdminWebhooksPage({
+    const ui = await AdminConnectorsPage({
       searchParams: Promise.resolve({ tenantId: 'org_lex' }),
     });
     render(
@@ -205,7 +250,11 @@ describe('AdminWebhooksPage Master Admin Bento & tenant isolation', () => {
     );
 
     expect(getArchiveOverviewUseCaseMock).toHaveBeenCalledWith('org_alpha', 'org_alpha');
-    expect(screen.getByRole('heading', { name: 'Integrasi Webhook' })).toBeInTheDocument();
+    expect(getSttConnectorsOverviewUseCaseMock).toHaveBeenCalledWith('org_alpha');
+    expect(screen.getByRole('heading', { name: 'Konektor' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', { name: 'Aktifkan rotasi Round Robin untuk API key Groq' }),
+    ).toBeInTheDocument();
     expect(listWorkspacesWithStatsMock).not.toHaveBeenCalled();
   });
 });

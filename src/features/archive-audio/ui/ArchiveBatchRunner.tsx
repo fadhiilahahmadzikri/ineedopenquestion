@@ -178,7 +178,7 @@ export function ArchiveBatchRunner({
           {q.selectedInterviewId !== ALL_INTERVIEWS_VALUE && q.effectiveSelectedDestIds.length === 0 ? (
             <p className="pt-1 text-xs text-muted-foreground">
               Belum ada saluran yang otomatis terhubung ke wawancara ini. Centang saluran tujuan
-              di atas atau atur tautannya di Integrasi Webhook.
+              di atas atau atur tautannya di menu Konektor (bagian Backup).
             </p>
           ) : null}
         </div>

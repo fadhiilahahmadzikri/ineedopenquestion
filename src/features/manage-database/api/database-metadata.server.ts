@@ -26,6 +26,8 @@ const ALLOWED_TABLE_POLICIES: Record<string, AllowedTablePolicy> = {
   groq_budget_state: { readOnly: false, supportsStorageCleanup: false },
   groq_transcription_cache: { readOnly: false, supportsStorageCleanup: false },
   storage_settings: { readOnly: false, supportsStorageCleanup: false },
+  stt_connectors: { readOnly: false, supportsStorageCleanup: false },
+  tenant_stt_settings: { readOnly: false, supportsStorageCleanup: false },
   workspaces: { readOnly: false, supportsStorageCleanup: false },
   social_links: { readOnly: false, supportsStorageCleanup: false },
   keepalive: { readOnly: false, supportsStorageCleanup: false },

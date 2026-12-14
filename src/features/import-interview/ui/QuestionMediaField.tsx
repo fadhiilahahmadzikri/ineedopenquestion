@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { EyeIcon, EyeOffIcon, FilmIcon, LinkIcon, XIcon } from 'lucide-react';
 import {
+  makePostMediaAudioId,
   resolveQuestionMediaPresentation,
   validateQuestionMediaUrl,
 } from '@/entities/interview';
@@ -29,29 +30,47 @@ import {
   SelectValue,
 } from '@/shared/ui/select';
 import { SettingToggleRow } from '@/shared/ui/topper-setting-rows';
+import { QuestionAudioField } from './QuestionAudioField';
 
 interface QuestionMediaFieldProps {
+  interviewId?: string;
+  locale?: 'id-ID' | 'en-US';
   questionId: string;
   questionPrompt: string;
   value?: PromptMediaConfig;
   error?: string;
+  postMediaAudioError?: string;
   onChange: (next: PromptMediaConfig | undefined) => void;
   onBlur?: () => void;
+  onPostMediaAudioBlur?: () => void;
 }
 
 /**
  * Link-only media attachment control for questions (Google Drive share links, YouTube/Vimeo,
- * direct HTTPS video/image URLs) with landscape auto-rotate and inline preview toggle.
+ * direct HTTPS video/image URLs) with landscape auto-rotate, inline preview, and conditional
+ * post-media closing audio ("padding akhir") configuration.
  */
 export function QuestionMediaField({
+  interviewId,
+  locale = 'id-ID',
   questionId,
   questionPrompt,
   value,
   error,
+  postMediaAudioError,
   onChange,
   onBlur,
+  onPostMediaAudioBlur,
 }: QuestionMediaFieldProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [prevQuestionId, setPrevQuestionId] = useState(questionId);
+  const hasStoredPostAudio = Boolean(value?.postMediaAudioUrl?.trim());
+  const [postAudioExpanded, setPostAudioExpanded] = useState(hasStoredPostAudio);
+
+  if (questionId !== prevQuestionId) {
+    setPrevQuestionId(questionId);
+    setPostAudioExpanded(hasStoredPostAudio);
+  }
 
   const rawUrl = value?.url ?? '';
   const trimmedUrl = rawUrl.trim();
@@ -61,11 +80,14 @@ export function QuestionMediaField({
   const autoRotate = value?.autoRotate ?? PROMPT_MEDIA_DEFAULTS.AUTO_ROTATE;
   const autoPlayAfterAudio =
     value?.autoPlayAfterAudio ?? PROMPT_MEDIA_DEFAULTS.AUTO_PLAY_AFTER_AUDIO;
+  const revealQuestionAfterMedia =
+    value?.revealQuestionAfterMedia ?? PROMPT_MEDIA_DEFAULTS.REVEAL_QUESTION_AFTER_MEDIA;
+  const showPostMediaAudio = postAudioExpanded || hasStoredPostAudio;
 
   const urlValidation = trimmedUrl ? validateQuestionMediaUrl(trimmedUrl) : null;
   const resolvedError =
     error ?? (urlValidation && !urlValidation.ok ? urlValidation.error.message : undefined);
-  const previewSpec = resolveQuestionMediaPresentation(value);
+  const previewSpec = resolveQuestionMediaPresentation(value, { adminPreview: true });
 
   const patchValue = (partial: Partial<PromptMediaConfig>) => {
     const nextUrl = partial.url !== undefined ? partial.url : rawUrl;
@@ -74,13 +96,27 @@ export function QuestionMediaField({
       onChange(undefined);
       return;
     }
-    onChange({
+
+    const nextConfig: PromptMediaConfig = {
+      ...(value ?? { url: nextUrl }),
+      ...partial,
       url: nextUrl,
       kind: partial.kind ?? kind,
       orientation: partial.orientation ?? orientation,
       autoRotate: partial.autoRotate ?? autoRotate,
       autoPlayAfterAudio: partial.autoPlayAfterAudio ?? autoPlayAfterAudio,
-    });
+    };
+
+    if (partial.postMediaAudioUrl !== undefined && !partial.postMediaAudioUrl.trim()) {
+      delete nextConfig.postMediaAudioUrl;
+      delete nextConfig.postMediaAudioSrt;
+      delete nextConfig.postMediaAudioCacheKey;
+      delete nextConfig.postMediaAudioSrtSourceUrl;
+      delete nextConfig.postMediaAudioSrtAudioSha256;
+      delete nextConfig.postMediaAudioSrtMeta;
+    }
+
+    onChange(nextConfig);
   };
 
   return (
@@ -212,6 +248,74 @@ export function QuestionMediaField({
             ariaLabel="Aktifkan putar otomatis media setelah audio pertanyaan"
             onCheckedChange={(checked) => patchValue({ autoPlayAfterAudio: checked })}
           />
+
+          <SettingToggleRow
+            title="Tambahkan Audio / Recording Penutup Setelah Media"
+            description="Maskot membacakan audio ini setelah gambar ditutup atau video selesai, baru kemudian pertanyaan dan laci jawaban muncul."
+            checked={showPostMediaAudio}
+            ariaLabel="Tambahkan audio atau rekaman penutup setelah media selesai"
+            onCheckedChange={(checked) => {
+              setPostAudioExpanded(checked);
+              if (!checked) {
+                patchValue({ postMediaAudioUrl: '' });
+              }
+            }}
+          />
+
+          {showPostMediaAudio ? (
+            <div className="space-y-3 rounded-lg border border-border/70 bg-background/60 p-3">
+              <QuestionAudioField
+                interviewId={interviewId}
+                locale={locale}
+                questionId={makePostMediaAudioId(questionId)}
+                questionPrompt={questionPrompt}
+                label="Audio / Recording Penutup Setelah Media"
+                value={value?.postMediaAudioUrl ?? ''}
+                srtValue={value?.postMediaAudioSrt ?? ''}
+                cacheKeyValue={value?.postMediaAudioCacheKey ?? ''}
+                error={postMediaAudioError}
+                onChange={(nextPostUrl) => {
+                  const changed =
+                    nextPostUrl.trim() !== (value?.postMediaAudioUrl?.trim() ?? '');
+                  patchValue({
+                    postMediaAudioUrl: nextPostUrl,
+                    ...(changed
+                      ? {
+                          postMediaAudioSrt: undefined,
+                          postMediaAudioCacheKey: undefined,
+                          postMediaAudioSrtSourceUrl: undefined,
+                          postMediaAudioSrtAudioSha256: undefined,
+                          postMediaAudioSrtMeta: undefined,
+                        }
+                      : {}),
+                  });
+                }}
+                onSrtGenerated={(next) =>
+                  patchValue({
+                    postMediaAudioSrt: next.srt,
+                    ...(next.cacheKey ? { postMediaAudioCacheKey: next.cacheKey } : {}),
+                    ...(next.sourceUrl ? { postMediaAudioSrtSourceUrl: next.sourceUrl } : {}),
+                    ...(next.audioSha256
+                      ? { postMediaAudioSrtAudioSha256: next.audioSha256 }
+                      : {}),
+                    ...(next.srtMeta ? { postMediaAudioSrtMeta: next.srtMeta } : {}),
+                  })
+                }
+                onSrtChange={(nextSrt) => patchValue({ postMediaAudioSrt: nextSrt })}
+                onBlur={onPostMediaAudioBlur}
+              />
+
+              <SettingToggleRow
+                title="Munculkan Teks Pertanyaan Setelah Media & Penutup Selesai"
+                description="Menyembunyikan teks pertanyaan di tengah layar selama media dan audio penutup berjalan agar pertanyaan tidak bocor lebih awal."
+                checked={revealQuestionAfterMedia}
+                ariaLabel="Munculkan teks pertanyaan setelah media dan audio penutup selesai"
+                onCheckedChange={(checked) =>
+                  patchValue({ revealQuestionAfterMedia: checked })
+                }
+              />
+            </div>
+          ) : null}
 
           {previewOpen && previewSpec ? (
             <div className="aspect-video w-full overflow-hidden rounded-lg border border-border/80 bg-black">

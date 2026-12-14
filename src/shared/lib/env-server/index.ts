@@ -15,7 +15,7 @@ const serverEnvSchema = z.object({
   APP_ORIGIN: z.url(),
   SESSION_TOKEN_PEPPER: z.string().min(32),
   CRON_SECRET: z.string().min(16),
-  STT_PROVIDER: z.enum(['none', 'claude_ws', 'deepgram', 'openai']).default('none'),
+  STT_PROVIDER: z.enum(['none', 'groq', 'claude_ws', 'deepgram', 'openai']).default('none'),
   STT_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   GROQ_STT_MODEL: z.enum(['whisper-large-v3', 'whisper-large-v3-turbo']).default('whisper-large-v3'),

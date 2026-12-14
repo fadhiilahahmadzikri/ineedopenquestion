@@ -27,12 +27,16 @@ export type {
   IrSegmentMeta,
   IrWord,
   Manifest,
+  MaskedSttConnector,
   Ms,
   RawGroqChunkRecord,
   RenderCueMs,
   SeamReport,
   SilenceInterval,
   SrtRenderPreset,
+  SttConnectorHealth,
+  SttConnectorProviderId,
+  TenantSttConnectorsOverview,
   TimedSrtWord,
   TranscriptExportFormat,
 } from './groq-types';
@@ -42,3 +46,11 @@ export type {
   SrtGenerationOutput,
   SrtGenerationProvider,
 } from './srt-provider';
+export {
+  createSttConnectorSchema,
+  updateSttConnectorSchema,
+  updateTenantSttSettingsSchema,
+  type CreateSttConnectorInput,
+  type UpdateSttConnectorInput,
+  type UpdateTenantSttSettingsInput,
+} from './connectors-contracts';

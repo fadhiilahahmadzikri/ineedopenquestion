@@ -93,7 +93,7 @@ describe('MasterTenantBentoGrid', () => {
     expect(within(firstCard).getByText('Aktif')).toBeInTheDocument();
     expect(within(firstCard).getByText('42 (38 selesai)')).toBeInTheDocument();
     expect(within(firstCard).getByText('2.00 MB')).toBeInTheDocument();
-    expect(within(firstCard).getByText('2 webhook aktif')).toBeInTheDocument();
+    expect(within(firstCard).getByText('2 konektor backup aktif')).toBeInTheDocument();
     expect(
       within(firstCard).getByRole('link', { name: 'Buka Daftar Wawancara' }),
     ).toHaveAttribute('href', '/admin?tenantId=org_klinik');
@@ -128,21 +128,21 @@ describe('MasterTenantBentoGrid', () => {
     );
   });
 
-  it('renders webhooks mode labels and links cleanly to /admin/webhooks?tenantId=...', () => {
+  it('renders connectors mode labels and links cleanly to /admin/connectors?tenantId=...', () => {
     render(
       <MasterTenantBentoGrid
         tenants={makeTenants().slice(0, 1)}
-        mode="webhooks"
-        baseHref={PAGE_ROUTES.ADMIN_WEBHOOKS}
+        mode="connectors"
+        baseHref={PAGE_ROUTES.ADMIN_CONNECTORS}
         allowViewAll={false}
       />,
     );
 
     expect(screen.queryByRole('link', { name: 'Lihat Semua Tenant' })).not.toBeInTheDocument();
-    expect(screen.getByText('Saluran Webhook Terhubung')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Kelola Integrasi Webhook' })).toHaveAttribute(
+    expect(screen.getByText('Saluran Backup Terhubung')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kelola Konektor' })).toHaveAttribute(
       'href',
-      '/admin/webhooks?tenantId=org_klinik',
+      '/admin/connectors?tenantId=org_klinik',
     );
   });
 

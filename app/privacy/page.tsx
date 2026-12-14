@@ -232,7 +232,7 @@ export default function PrivacyPolicyPage() {
             >
               Google Account Third-Party Permissions
             </a>{' '}
-            atau menghapus kanal pada <code>/admin/webhooks</code> untuk langsung menghapus token
+            atau menghapus kanal pada <code>/admin/connectors</code> untuk langsung menghapus token
             terenkripsi.
           </li>
           <li>

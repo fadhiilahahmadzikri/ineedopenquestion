@@ -101,9 +101,26 @@ const AUDIO_EXT_MIME_MAP: Record<string, string> = {
   aac: 'audio/aac',
 };
 
-export function inferAudioContentType(
+const VIDEO_EXT_MIME_MAP: Record<string, string> = {
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  ogv: 'video/ogg',
+  mkv: 'video/x-matroska',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+};
+
+function inferContentTypeFromHeaders(
   rawContentType: string | null,
   contentDisposition: string | null,
+  extMap: Record<string, string>,
+  fallbackMime: string,
 ): string {
   const ct = rawContentType?.split(';')[0]?.trim().toLowerCase() ?? '';
   if (ct && ct !== 'application/octet-stream' && ct !== 'binary/octet-stream') {
@@ -118,10 +135,24 @@ export function inferAudioContentType(
     const dotIdx = filename.lastIndexOf('.');
     if (dotIdx !== -1) {
       const ext = filename.slice(dotIdx + 1);
-      const mapped = AUDIO_EXT_MIME_MAP[ext];
+      const mapped = extMap[ext];
       if (mapped) return mapped;
     }
   }
 
-  return 'audio/mpeg';
+  return fallbackMime;
+}
+
+export function inferAudioContentType(
+  rawContentType: string | null,
+  contentDisposition: string | null,
+): string {
+  return inferContentTypeFromHeaders(rawContentType, contentDisposition, AUDIO_EXT_MIME_MAP, 'audio/mpeg');
+}
+
+export function inferVideoMediaContentType(
+  rawContentType: string | null,
+  contentDisposition: string | null,
+): string {
+  return inferContentTypeFromHeaders(rawContentType, contentDisposition, VIDEO_EXT_MIME_MAP, 'video/mp4');
 }

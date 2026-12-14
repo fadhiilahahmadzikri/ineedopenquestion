@@ -85,6 +85,13 @@ export const branchSchema = z.object({
   next: qidSchema,
 });
 
+export const promptAudioSrtMetaSchema = z.strictObject({
+  etag: z.string().max(256).nullable().optional(),
+  lastModified: z.string().max(128).nullable().optional(),
+  contentLength: z.number().int().nonnegative().nullable().optional(),
+  checkedAt: z.string().max(64).optional(),
+});
+
 export const promptMediaKindSchema = z.enum(PROMPT_MEDIA_KINDS);
 export const promptMediaOrientationSchema = z.enum(PROMPT_MEDIA_ORIENTATIONS);
 export const promptMediaSchema = z.strictObject({
@@ -100,6 +107,33 @@ export const promptMediaSchema = z.strictObject({
   orientation: promptMediaOrientationSchema.optional(),
   autoRotate: z.boolean().optional(),
   autoPlayAfterAudio: z.boolean().optional(),
+  postMediaAudioUrl: z
+    .string()
+    .trim()
+    .url('URL audio penutup media harus berupa tautan yang valid.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX,
+      `URL audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX} karakter.`,
+    )
+    .optional(),
+  postMediaAudioSrt: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX,
+      `SRT audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_SRT_MAX} karakter.`,
+    )
+    .optional(),
+  postMediaAudioCacheKey: z
+    .string()
+    .max(
+      INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX,
+      `Kunci cache audio maksimal ${INTERVIEW_FIELD_LIMITS.AUDIO_CACHE_KEY_MAX} karakter.`,
+    )
+    .optional(),
+  postMediaAudioSrtSourceUrl: z.string().max(INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX).optional(),
+  postMediaAudioSrtAudioSha256: z.string().max(128).optional(),
+  postMediaAudioSrtMeta: promptAudioSrtMetaSchema.optional(),
+  revealQuestionAfterMedia: z.boolean().optional(),
 });
 
 const baseQuestionFields = {
@@ -145,14 +179,7 @@ const baseQuestionFields = {
     .max(INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX)
     .optional(),
   promptAudioSrtAudioSha256: z.string().max(128).optional(),
-  promptAudioSrtMeta: z
-    .strictObject({
-      etag: z.string().max(256).nullable().optional(),
-      lastModified: z.string().max(128).nullable().optional(),
-      contentLength: z.number().int().nonnegative().nullable().optional(),
-      checkedAt: z.string().max(64).optional(),
-    })
-    .optional(),
+  promptAudioSrtMeta: promptAudioSrtMetaSchema.optional(),
   disabled: z.boolean().optional(),
   nodeColor: z
     .string()

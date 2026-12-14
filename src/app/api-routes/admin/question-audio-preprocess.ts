@@ -6,6 +6,7 @@ import { preprocessQuestionAudioUseCase } from '@/features/play-question-audio/s
 import {
   HTTP_HEADERS,
   QUESTION_AUDIO_CAPTURE_CONFIG,
+  QUESTION_NODE_ID_MAX,
   type QuestionAudioExportFormat,
 } from '@/shared/config';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
@@ -21,7 +22,7 @@ const preprocessMetaSchema = z.object({
     .string()
     .trim()
     .min(1, 'ID pertanyaan wajib diisi.')
-    .max(64)
+    .max(QUESTION_NODE_ID_MAX)
     .regex(/^[a-zA-Z0-9_-]+$/, 'Format ID pertanyaan tidak valid.'),
   interviewId: z.uuid('Format ID wawancara tidak valid.').optional(),
   format: z.enum(['mp3', 'wav', 'webm', 'm4a', 'ogg', 'flac']).default('mp3'),

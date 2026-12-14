@@ -37,7 +37,9 @@ export async function postAdminQuestionAudioSrtHandler(request: NextRequest) {
   if (!bodyRes.ok) return problemResponse(bodyRes.error, requestId);
 
   const tenantScope = admin.value.isMasterAdmin ? undefined : admin.value.tenantId;
-  const res = await generateQuestionAudioSrtUseCase(bodyRes.value, tenantScope);
+  const res = await generateQuestionAudioSrtUseCase(bodyRes.value, tenantScope, {
+    actorTenantId: admin.value.tenantId,
+  });
   if (!res.ok) return problemResponse(res.error, requestId);
 
   return NextResponse.json(res.value, {

@@ -240,12 +240,18 @@ export function QuestionEditorDialog({
 
                 <div {...buildModalFieldTargetDomProps('promptMediaUrl', activeHighlightKey)}>
                   <QuestionMediaField
+                    interviewId={interviewId}
+                    locale={locale}
                     questionId={q.id}
                     questionPrompt={q.prompt}
                     value={q.promptMedia}
                     error={mediaError}
+                    postMediaAudioError={getError?.(`questions.${idx}.promptMedia.postMediaAudioUrl`)}
                     onChange={(nextMedia) => onPatch({ promptMedia: nextMedia })}
                     onBlur={() => onTouchField?.(`questions.${idx}.promptMedia.url`)}
+                    onPostMediaAudioBlur={() =>
+                      onTouchField?.(`questions.${idx}.promptMedia.postMediaAudioUrl`)
+                    }
                   />
                 </div>
               </GroupedListItem>

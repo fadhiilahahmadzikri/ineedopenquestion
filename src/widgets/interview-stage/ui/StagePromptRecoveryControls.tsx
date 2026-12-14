@@ -15,6 +15,7 @@ interface StagePromptRecoveryControlsProps {
   locale: string;
   isOpenQuestion: boolean;
   openInputMode: OpenInputMode;
+  audioBeat?: 'bridging' | 'post_media';
   hasPromptAudio: boolean;
   controlsUnlocked: boolean;
   isPromptAudioPlaying: boolean;
@@ -39,6 +40,7 @@ export function StagePromptRecoveryControls({
   locale,
   isOpenQuestion,
   openInputMode,
+  audioBeat = 'bridging',
   hasPromptAudio,
   controlsUnlocked,
   isPromptAudioPlaying,
@@ -83,7 +85,7 @@ export function StagePromptRecoveryControls({
                   className="min-h-11 text-white/80 hover:bg-white/10 hover:text-white"
                   onClick={onBypassPromptAudio}
                 >
-                  {t.answerWithoutAudio}
+                  {audioBeat === 'post_media' ? t.skipPostMediaAudio : t.answerWithoutAudio}
                 </Button>
               </div>
             </>
@@ -95,7 +97,7 @@ export function StagePromptRecoveryControls({
               onClick={onReplayPromptAudio}
             >
               <Volume2Icon className="size-4" aria-hidden="true" />
-              {t.playQuestionAudio}
+              {audioBeat === 'post_media' ? t.playPostMediaAudio : t.playQuestionAudio}
             </Button>
           ) : null}
         </div>

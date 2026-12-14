@@ -1,12 +1,12 @@
 export {
   AdminArchiveSkeleton,
   AdminSentInvitationsSkeleton,
+  AdminConnectorsSkeleton,
   AdminSettingsSkeleton,
   AdminShellSkeleton,
   AdminSocialsSkeleton,
   AdminSystemSkeleton,
   AdminTenantsSkeleton,
-  AdminWebhooksSkeleton,
   AdminWorkspaceSkeleton,
   AuthCardSkeleton,
   SharedInvitationsSkeleton,

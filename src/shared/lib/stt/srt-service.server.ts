@@ -1,6 +1,5 @@
 import 'server-only';
 import { QUESTION_SRT_CONFIG } from '@/shared/config';
-import { getServerEnv } from '@/shared/lib/env-server';
 import { appError, ERROR_CODES, type AppError } from '@/shared/lib/errors';
 import { ok, err, type Result } from '@/shared/lib/result';
 import { getCachedGroqTranscription } from './groq-budget.server';
@@ -15,6 +14,7 @@ import {
 import type { SrtGenerationOutput } from './srt-provider';
 
 export interface GenerateSrtServiceInput {
+  tenantId?: string;
   audio: ArrayBuffer;
   mime: string;
   locale: string;
@@ -45,7 +45,7 @@ export async function generateSrtFromAudioService(
   );
 
   try {
-    const provider = new GroqSrtProvider(getServerEnv().GROQ_API_KEY);
+    const provider = new GroqSrtProvider({ tenantId: input.tenantId });
     return await provider.generateSrt({
       audio: input.audio,
       mime: input.mime,

@@ -8,8 +8,8 @@ import {
   ClipboardListIcon,
   HardDriveIcon,
   MessageSquareTextIcon,
+  PlugIcon,
   SearchIcon,
-  WebhookIcon,
 } from 'lucide-react';
 import type { WorkspaceSummary } from '@/entities/workspace';
 import { ADMIN_TABLE_DEFAULT_PAGE_SIZE, PAGE_ROUTES } from '@/shared/config';
@@ -37,7 +37,7 @@ import { Input } from '@/shared/ui/input';
 import { DataTablePagination } from '@/shared/ui/pagination';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
 
-export type MasterTenantBentoMode = 'interviews' | 'sessions' | 'webhooks';
+export type MasterTenantBentoMode = 'interviews' | 'sessions' | 'connectors';
 
 interface MasterTenantBentoGridProps {
   tenants: WorkspaceSummary[];
@@ -82,7 +82,7 @@ export function MasterTenantBentoGrid({
       ? 'Buka Daftar Wawancara'
       : mode === 'sessions'
         ? 'Lihat Jawaban Masuk'
-        : 'Kelola Integrasi Webhook';
+        : 'Kelola Konektor';
 
   return (
     <div className="flex flex-col gap-4">
@@ -260,9 +260,9 @@ export function MasterTenantBentoGrid({
                       <div className="rounded-xl border border-border/60 bg-surface-tray/65 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-medium text-muted-foreground">
-                            Saluran Webhook Terhubung
+                            Saluran Backup Terhubung
                           </span>
-                          <WebhookIcon
+                          <PlugIcon
                             className="size-3.5 text-muted-foreground"
                             aria-hidden="true"
                           />
@@ -312,7 +312,7 @@ export function MasterTenantBentoGrid({
 
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
-                        {mode === 'webhooks' ? (
+                        {mode === 'connectors' ? (
                           <>
                             <MessageSquareTextIcon className="size-3 shrink-0" aria-hidden="true" />
                             <span>
@@ -321,8 +321,8 @@ export function MasterTenantBentoGrid({
                           </>
                         ) : (
                           <>
-                            <WebhookIcon className="size-3 shrink-0" aria-hidden="true" />
-                            <span>{tenant.webhookCount} webhook aktif</span>
+                            <PlugIcon className="size-3 shrink-0" aria-hidden="true" />
+                            <span>{tenant.webhookCount} konektor backup aktif</span>
                           </>
                         )}
                       </span>

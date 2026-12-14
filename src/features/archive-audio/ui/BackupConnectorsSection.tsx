@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAdminLivePresence } from '@/entities/session';
 import { ApiHttpError } from '@/shared/api';
 import { Button } from '@/shared/ui/button';
+import { GroupedSection } from '@/shared/ui/grouped-list';
 import { fetchArchiveOverviewClient, type ArchiveOverviewData } from '../api/archive.client';
 import type { MaskedDestination } from '../model/types';
 import { useWebhookBackup } from '../model/webhook-backup-provider';
@@ -13,14 +14,12 @@ import { AddDestinationDialog } from './AddDestinationDialog';
 import { DestinationManager } from './DestinationManager';
 import { PostBackupCleanupDialog } from './PostBackupCleanupDialog';
 
-export function AdminWebhooksConsole({
+export function BackupConnectorsSection({
   initialOverview,
   scopedTenantId,
-  headerSlot,
 }: {
   initialOverview: ArchiveOverviewData;
   scopedTenantId?: string;
-  headerSlot?: ReactNode;
 }) {
   const { lastCompletedBackup, dismissLastCompletedBackup } = useWebhookBackup();
   const { subscribeDbChanges } = useAdminLivePresence();
@@ -34,7 +33,7 @@ export function AdminWebhooksConsole({
       setOverview(next);
     } catch (error) {
       toast.error(
-        error instanceof ApiHttpError ? error.message : 'Gagal memuat ulang daftar webhook.',
+        error instanceof ApiHttpError ? error.message : 'Gagal memuat ulang daftar saluran backup.',
       );
     }
   }, [scopedTenantId]);
@@ -78,11 +77,11 @@ export function AdminWebhooksConsole({
   const readyArchiveCount =
     overview.stats.unarchivedCompletedCount + overview.stats.unarchivedAbandonedCount;
   const totalUnarchivedCount = readyArchiveCount + overview.stats.unarchivedInProgressCount;
-  const headerSubtitle =
+  const sectionDescription =
     totalUnarchivedCount > 0
       ? `${totalUnarchivedCount} file siap di-backup.`
       : overview.destinations.length === 0
-        ? 'Belum ada saluran webhook terhubung.'
+        ? 'Belum ada saluran backup terhubung.'
         : 'Semua rekaman sudah ter-backup.';
 
   const editingLinkedInterviewIds = useMemo(() => {
@@ -97,47 +96,40 @@ export function AdminWebhooksConsole({
   const dialogOpen = addOpen || editingDestination !== null;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        {headerSlot ? (
-          <div className="min-w-0 flex-1 space-y-1">
-            {headerSlot}
-            <p className="text-sm text-muted-foreground">{headerSubtitle}</p>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            <h1 className="text-xl font-semibold tracking-tight">Integrasi Webhook</h1>
-            <p className="text-sm text-muted-foreground">{headerSubtitle}</p>
-          </div>
-        )}
-
-        <Button
-          type="button"
-          onClick={() => {
+    <>
+      <GroupedSection
+        title="Backup"
+        description={sectionDescription}
+        action={
+          <Button
+            type="button"
+            onClick={() => {
+              setEditingDestination(null);
+              setAddOpen(true);
+            }}
+            className="h-10 max-md:h-11 max-md:w-full"
+          >
+            <PlusIcon data-icon="inline-start" aria-hidden="true" />
+            Tambah Saluran
+          </Button>
+        }
+      >
+        <DestinationManager
+          embedded
+          destinations={overview.destinations}
+          interviewLinks={overview.interviewLinks}
+          pendingCounts={overview.pendingCounts}
+          onOpenAddModal={() => {
             setEditingDestination(null);
             setAddOpen(true);
           }}
-          className="h-10 max-md:h-11 max-md:w-full"
-        >
-          <PlusIcon data-icon="inline-start" aria-hidden="true" />
-          Tambah Saluran
-        </Button>
-      </div>
-
-      <DestinationManager
-        destinations={overview.destinations}
-        interviewLinks={overview.interviewLinks}
-        pendingCounts={overview.pendingCounts}
-        onOpenAddModal={() => {
-          setEditingDestination(null);
-          setAddOpen(true);
-        }}
-        onEditDestination={(dest) => {
-          setAddOpen(false);
-          setEditingDestination(dest);
-        }}
-        onRefresh={refreshOverview}
-      />
+          onEditDestination={(dest) => {
+            setAddOpen(false);
+            setEditingDestination(dest);
+          }}
+          onRefresh={refreshOverview}
+        />
+      </GroupedSection>
 
       <AddDestinationDialog
         open={dialogOpen}
@@ -159,6 +151,6 @@ export function AdminWebhooksConsole({
         onDismiss={dismissLastCompletedBackup}
         onCleaned={refreshOverview}
       />
-    </div>
+    </>
   );
 }

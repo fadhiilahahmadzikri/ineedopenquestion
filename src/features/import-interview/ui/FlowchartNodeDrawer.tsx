@@ -279,6 +279,8 @@ export function FlowchartNodeDrawer({
                 {needsMedia ? (
                   <GroupedListItem>
                     <QuestionMediaField
+                      interviewId={interviewId}
+                      locale={locale}
                       questionId={question.id}
                       questionPrompt={prompt}
                       value={mediaConfig}

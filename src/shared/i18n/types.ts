@@ -199,13 +199,18 @@ export interface TranslationDictionary {
   reviewSlowSttProceedNow: string;
   selfieNotFinalReminder: string;
   promptMediaTitle: string;
+  promptMediaWatchingTitle: string;
+  promptMediaCloseModal: string;
   promptMediaOpenReplay: string;
   promptMediaViewImage: string;
   promptMediaSkipAndAnswer: string;
   promptMediaDoneAndAnswer: string;
+  promptMediaContinue: string;
   promptMediaRotateLabel: string;
   promptMediaResetRotateLabel: string;
   promptMediaOpenExternal: string;
   promptMediaLandscapeHint: string;
+  playPostMediaAudio: string;
+  skipPostMediaAudio: string;
   errors: Record<string, string>;
 }

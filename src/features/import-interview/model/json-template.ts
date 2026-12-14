@@ -91,8 +91,8 @@ Gunakan panduan skema dan aturan di bawah ini saat menyusun definisi wawancara d
    - Opsional: \`helper\`, \`promptAudioUrl\`, \`promptMedia\`.
    - Format \`positive\` / \`negative\`: \`{ "label": "...", "next": "id_tujuan" }\`. Label dapat diisi bebas (mis. \`Ya\`/\`Tidak\`, \`Setuju\`/\`Tidak Setuju\`, \`Sudah pernah\`/\`Belum pernah\`).
 3. **Media Pendamping Pertanyaan (\`promptMedia\`, opsional di \`open\` & \`binary\`):**
-   - \`{ "url": "https://drive.google.com/file/d/.../view", "kind"?: "auto" | "video" | "image" | "embed", "orientation"?: "landscape" | "auto" | "portrait", "autoRotate"?: true, "autoPlayAfterAudio"?: true }\`.
-   - Ditampilkan fullscreen otomatis (mendukung auto-rotate landscape) setelah suara pertanyaan selesai, atau sebagai pratinjau inline di Mode Flowchart.
+   - \`{ "url": "https://drive.google.com/file/d/.../view", "kind"?: "auto" | "video" | "image" | "embed", "orientation"?: "landscape" | "auto" | "portrait", "autoRotate"?: true, "autoPlayAfterAudio"?: true, "postMediaAudioUrl"?: "https://...", "revealQuestionAfterMedia"?: true }\`.
+   - Ditampilkan fullscreen otomatis (mendukung auto-rotate landscape) setelah suara pengantar selesai, lalu diikuti audio penutup (\`postMediaAudioUrl\`) bila diisi sebelum pertanyaan & laci jawaban muncul.
 4. **Layar Penutup (\`"type": "end"\`):**
    - Wajib ada minimal 1 node penutup: \`{ "id": "selesai", "type": "end", "title": "...", "message": "..." }\`.
 

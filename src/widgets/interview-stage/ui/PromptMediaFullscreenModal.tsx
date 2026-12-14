@@ -13,6 +13,8 @@ interface PromptMediaFullscreenModalProps {
   locale: string;
   media: ResolvedPromptMedia | null;
   questionPrompt: string;
+  hideQuestionTitle?: boolean;
+  hasFollowUpAudio?: boolean;
   onComplete: () => void;
 }
 
@@ -32,9 +34,17 @@ export function PromptMediaFullscreenModal({
   locale,
   media,
   questionPrompt,
+  hideQuestionTitle = false,
+  hasFollowUpAudio = false,
   onComplete,
 }: PromptMediaFullscreenModalProps) {
   const t = useT(locale);
+  const resolvedHeaderTitle = hideQuestionTitle ? t.promptMediaWatchingTitle : questionPrompt;
+  const resolvedExitLabel = hasFollowUpAudio
+    ? t.promptMediaContinue
+    : media?.mode === 'video' || media?.mode === 'embed'
+      ? t.promptMediaSkipAndAnswer
+      : t.promptMediaDoneAndAnswer;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [cssRotated, setCssRotated] = useState(false);
 
@@ -109,7 +119,7 @@ export function PromptMediaFullscreenModal({
             {t.promptMediaTitle} · {media.providerLabel}
           </p>
           <h2 className="line-clamp-1 text-sm font-semibold text-white sm:text-base">
-            {questionPrompt}
+            {resolvedHeaderTitle}
           </h2>
         </div>
 
@@ -131,7 +141,7 @@ export function PromptMediaFullscreenModal({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={t.promptMediaDoneAndAnswer}
+            aria-label={t.promptMediaCloseModal}
             onClick={handleExit}
             className="min-h-11 min-w-11 rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white/20"
           >
@@ -151,7 +161,7 @@ export function PromptMediaFullscreenModal({
         >
           <PromptMediaPlayer
             media={media}
-            title={questionPrompt}
+            title={resolvedHeaderTitle}
             autoPlay
             controls
             openExternalLabel={t.promptMediaOpenExternal}
@@ -187,9 +197,7 @@ export function PromptMediaFullscreenModal({
           className="min-h-11 gap-2 rounded-xl bg-white px-5 font-semibold text-slate-950 hover:bg-slate-100"
         >
           <SkipForwardIcon className="size-4" aria-hidden="true" />
-          {media.mode === 'video' || media.mode === 'embed'
-            ? t.promptMediaSkipAndAnswer
-            : t.promptMediaDoneAndAnswer}
+          {resolvedExitLabel}
         </Button>
       </footer>
     </div>

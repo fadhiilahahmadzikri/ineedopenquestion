@@ -1,3 +1,5 @@
+import type { PromptAudioSrtMeta } from './archive-stages';
+
 export const PROMPT_MEDIA_KINDS = ['auto', 'video', 'image', 'embed'] as const;
 export type PromptMediaKind = (typeof PROMPT_MEDIA_KINDS)[number];
 
@@ -10,6 +12,13 @@ export interface PromptMediaConfig {
   orientation?: PromptMediaOrientation;
   autoRotate?: boolean;
   autoPlayAfterAudio?: boolean;
+  postMediaAudioUrl?: string;
+  postMediaAudioSrt?: string;
+  postMediaAudioCacheKey?: string;
+  postMediaAudioSrtSourceUrl?: string;
+  postMediaAudioSrtAudioSha256?: string;
+  postMediaAudioSrtMeta?: PromptAudioSrtMeta;
+  revealQuestionAfterMedia?: boolean;
 }
 
 export const PROMPT_MEDIA_LIMITS = {
@@ -25,6 +34,7 @@ export const PROMPT_MEDIA_DEFAULTS = {
   ORIENTATION: 'landscape' as PromptMediaOrientation,
   AUTO_ROTATE: true,
   AUTO_PLAY_AFTER_AUDIO: true,
+  REVEAL_QUESTION_AFTER_MEDIA: true,
 } as const;
 
 export const PROMPT_MEDIA_KIND_LABELS: Record<PromptMediaKind, string> = {

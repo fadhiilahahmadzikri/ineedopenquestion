@@ -24,6 +24,7 @@ import { Spinner } from '@/shared/ui/spinner';
 import { cn } from '@/shared/lib/utils';
 import type { QuestionSrtFreshnessResult } from '../api/interview.client';
 import type { BuilderQuestion } from '../model/builder';
+import { collectBulkAudioSrtTracks } from '../model/builder-srt-provenance';
 import type {
   BulkSrtExecutionResult,
   BulkSrtRateLimitWaitState,
@@ -111,6 +112,7 @@ export function BulkSrtOperationDialog({
     }
   }, [open, audioQuestions.length, bulkRunning, onScanSmart]);
 
+  const audioTracks = useMemo(() => collectBulkAudioSrtTracks(audioQuestions), [audioQuestions]);
   const audioIdSet = useMemo(
     () => new Set(audioQuestions.map((q) => q.id)),
     [audioQuestions],
@@ -119,6 +121,10 @@ export function BulkSrtOperationDialog({
     () => dialogSelectedIds.filter((id) => audioIdSet.has(id)),
     [audioIdSet, dialogSelectedIds],
   );
+  const effectiveSelectedTracks = useMemo(() => {
+    const selectedSet = new Set(effectiveSelectedAudioIds);
+    return audioTracks.filter((track) => selectedSet.has(track.baseQuestionId));
+  }, [audioTracks, effectiveSelectedAudioIds]);
 
   const smartSummary = useMemo(() => {
     let missing = 0;
@@ -128,8 +134,8 @@ export function BulkSrtOperationDialog({
     let failed = 0;
     let hasScan = false;
 
-    for (const q of audioQuestions) {
-      const res = smartScanResults[q.id];
+    for (const track of audioTracks) {
+      const res = smartScanResults[track.targetId];
       if (!res) continue;
       hasScan = true;
       if (res.status === 'missing_srt') missing += 1;
@@ -141,13 +147,13 @@ export function BulkSrtOperationDialog({
 
     const regenCount = hasScan ? missing + modified + unverified : missingSrtCount;
     return { hasScan, missing, modified, unverified, upToDate, failed, regenCount };
-  }, [audioQuestions, missingSrtCount, smartScanResults]);
+  }, [audioTracks, missingSrtCount, smartScanResults]);
 
   const targetCount =
     scope === 'all'
-      ? audioQuestions.length
+      ? audioTracks.length
       : scope === 'selected'
-        ? effectiveSelectedAudioIds.length
+        ? effectiveSelectedTracks.length
         : smartSummary.regenCount;
 
   function togglePickedAudio(questionId: string) {
@@ -191,9 +197,9 @@ export function BulkSrtOperationDialog({
                 const selected = scope === opt.value;
                 const badgeCount =
                   opt.value === 'all'
-                    ? audioQuestions.length
+                    ? audioTracks.length
                     : opt.value === 'selected'
-                      ? effectiveSelectedAudioIds.length
+                      ? effectiveSelectedTracks.length
                       : smartSummary.regenCount;
 
                 return (
@@ -217,7 +223,7 @@ export function BulkSrtOperationDialog({
                       </p>
                     </div>
                     <Badge variant={selected ? 'default' : 'secondary'} className="shrink-0 tabular-nums">
-                      {badgeCount} soal
+                      {badgeCount} audio
                     </Badge>
                   </button>
                 );
@@ -301,7 +307,13 @@ export function BulkSrtOperationDialog({
                 {audioQuestions.map((q) => {
                   const checked = dialogSelectedIds.includes(q.id);
                   const order = questionOrderById.get(q.id) ?? 0;
-                  const freshStatus = smartScanResults[q.id]?.status;
+                  const tracksForQ = audioTracks.filter((track) => track.baseQuestionId === q.id);
+                  const hasModified = tracksForQ.some((track) => {
+                    const status = smartScanResults[track.targetId]?.status;
+                    return status === 'audio_modified' || status === 'url_changed';
+                  });
+                  const hasMissingSrt = tracksForQ.some((track) => !track.hasSrt);
+                  const hasPostAudioTrack = tracksForQ.some((track) => track.isPostMedia);
                   return (
                     <label
                       key={q.id}
@@ -313,12 +325,13 @@ export function BulkSrtOperationDialog({
                       />
                       <span className="min-w-0 flex-1 truncate text-xs text-foreground">
                         #{order}. {q.prompt.trim() || '(Tanpa teks)'}
+                        {hasPostAudioTrack ? ' (+Penutup Media)' : ''}
                       </span>
-                      {freshStatus === 'audio_modified' || freshStatus === 'url_changed' ? (
+                      {hasModified ? (
                         <Badge variant="outline" className="shrink-0 text-[10px]">
                           Berubah
                         </Badge>
-                      ) : !q.promptAudioSrt?.trim() ? (
+                      ) : hasMissingSrt ? (
                         <Badge variant="secondary" className="shrink-0 text-[10px]">
                           Belum SRT
                         </Badge>

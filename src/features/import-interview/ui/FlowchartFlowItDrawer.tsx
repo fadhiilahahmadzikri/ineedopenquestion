@@ -10,7 +10,12 @@ import { GranularProcessingIndicator } from '@/shared/ui/granular-indicator';
 import { buildGhostExternalBubble, RetroGhostMascot } from '@/shared/ui/retro-ghost';
 import type { BuilderQuestion } from '../model/builder';
 import { useFlowItMediaFrame } from '../model/flow-it-spectrum-context';
-import type { FlowItState } from '../model/use-flowchart-flow-it';
+import {
+  isFlowItAudioPhase,
+  isFlowItLoadingAudioPhase,
+  isFlowItPlayingAudioPhase,
+  type FlowItState,
+} from '../model/flow-it-traversal';
 
 interface FlowchartFlowItDrawerProps {
   flowItState: FlowItState;
@@ -23,14 +28,18 @@ interface FlowchartFlowItDrawerProps {
 
 function FlowItMascotStage({
   isPlayingAudio,
+  isPostMediaBeat,
   activeQuestion,
 }: {
   isPlayingAudio: boolean;
+  isPostMediaBeat: boolean;
   activeQuestion: BuilderQuestion | null;
 }) {
   const ghostAnchorRef = useRef<HTMLDivElement | null>(null);
   const { currentTimeSec, voiceLevel } = useFlowItMediaFrame();
-  const srtRaw = activeQuestion?.promptAudioSrt ?? '';
+  const srtRaw = isPostMediaBeat
+    ? (activeQuestion?.promptMedia?.postMediaAudioSrt ?? '')
+    : (activeQuestion?.promptAudioSrt ?? '');
   const cues = useMemo(() => parseSrtCues(srtRaw), [srtRaw]);
   const externalBubble = useMemo(
     () =>
@@ -102,15 +111,16 @@ export function FlowchartFlowItDrawer({
   onStopFlowIt,
 }: FlowchartFlowItDrawerProps) {
   const isPaused = flowItState.phase === 'paused';
-  const isPausedAudio =
-    isPaused &&
-    (flowItState.pausedFromPhase === 'loading_audio' ||
-      flowItState.pausedFromPhase === 'playing_audio');
-  const isAudioOpen =
-    flowItState.phase === 'loading_audio' ||
-    flowItState.phase === 'playing_audio' ||
-    isPausedAudio;
-  const isLoadingAudio = flowItState.phase === 'loading_audio';
+  const isPausedAudio = isPaused && isFlowItAudioPhase(flowItState.pausedFromPhase);
+  const isAudioOpen = isFlowItAudioPhase(flowItState.phase) || isPausedAudio;
+  const isLoadingAudio = isFlowItLoadingAudioPhase(flowItState.phase);
+  const isPlayingAudio = isFlowItPlayingAudioPhase(flowItState.phase);
+  const isPostMediaBeat =
+    flowItState.phase === 'loading_post_media_audio' ||
+    flowItState.phase === 'playing_post_media_audio' ||
+    (isPaused &&
+      (flowItState.pausedFromPhase === 'loading_post_media_audio' ||
+        flowItState.pausedFromPhase === 'playing_post_media_audio'));
 
   return (
     <FloatingDrawer
@@ -122,7 +132,7 @@ export function FlowchartFlowItDrawer({
       contained
       showHandle
       showCloseButton={false}
-      title={flowItNodeLabel}
+      title={isPostMediaBeat ? `${flowItNodeLabel} · Penutup Media` : flowItNodeLabel}
       description={undefined}
       headerExtra={
         <div className="flex items-center gap-1">
@@ -158,7 +168,8 @@ export function FlowchartFlowItDrawer({
       contentClassName="bg-[#060911] p-3 text-slate-100 ring-white/10"
     >
       <FlowItMascotStage
-        isPlayingAudio={flowItState.phase === 'playing_audio'}
+        isPlayingAudio={isPlayingAudio}
+        isPostMediaBeat={isPostMediaBeat}
         activeQuestion={activeFlowQuestion}
       />
 

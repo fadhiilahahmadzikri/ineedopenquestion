@@ -105,12 +105,33 @@ export function collectQuestionFieldDetails(
   if (!areDiffValuesEqual(prev.promptMedia, curr.promptMedia)) {
     const prevUrl = prev.promptMedia?.url.trim() ?? '';
     const currUrl = curr.promptMedia?.url.trim() ?? '';
-    const summary = !prevUrl && currUrl
-      ? 'Media pendamping ditambahkan'
-      : prevUrl && !currUrl
-        ? 'Media pendamping dihapus'
-        : 'Media pendamping diperbarui';
-    pushField('promptMedia', 'Media pendamping', summary, 'promptMediaUrl');
+    const prevPostAudio = prev.promptMedia?.postMediaAudioUrl?.trim() ?? '';
+    const currPostAudio = curr.promptMedia?.postMediaAudioUrl?.trim() ?? '';
+    const prevPostSrt = prev.promptMedia?.postMediaAudioSrt?.trim() ?? '';
+    const currPostSrt = curr.promptMedia?.postMediaAudioSrt?.trim() ?? '';
+
+    if (prevUrl === currUrl && prevPostAudio !== currPostAudio) {
+      pushField(
+        'promptMediaPostAudio',
+        'Audio penutup media',
+        summarizeAudioUrlChange(prevPostAudio, currPostAudio),
+        'promptMediaUrl',
+      );
+    } else if (prevUrl === currUrl && prevPostSrt !== currPostSrt) {
+      pushField(
+        'promptMediaPostSrt',
+        'Subtitle SRT penutup media',
+        summarizeSrtChange(prevPostSrt, currPostSrt),
+        'promptMediaUrl',
+      );
+    } else {
+      const summary = !prevUrl && currUrl
+        ? 'Media pendamping ditambahkan'
+        : prevUrl && !currUrl
+          ? 'Media pendamping dihapus'
+          : 'Media pendamping diperbarui';
+      pushField('promptMedia', 'Media pendamping', summary, 'promptMediaUrl');
+    }
   }
   if (Boolean(prev.disabled) !== Boolean(curr.disabled)) {
     pushField(

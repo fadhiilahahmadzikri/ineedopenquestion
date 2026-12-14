@@ -149,18 +149,18 @@ export function AdminArchiveSkeleton() {
   );
 }
 
-export function AdminWebhooksSkeleton() {
+export function AdminConnectorsSkeleton() {
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Memuat integrasi webhook"
+      aria-label="Memuat konektor"
       className="mx-auto flex w-full max-w-6xl flex-col gap-6 pt-4 md:pt-6"
     >
-      <AdminPageHeaderSkeleton fullWidthMobileAction />
+      <AdminPageHeaderSkeleton />
       <GroupedSection>
         <GroupedList>
-          {Array.from({ length: 3 }).map((_, idx) => (
+          {Array.from({ length: 2 }).map((_, idx) => (
             <GroupedListItem
               key={idx}
               className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
@@ -178,6 +178,23 @@ export function AdminWebhooksSkeleton() {
               </div>
             </GroupedListItem>
           ))}
+        </GroupedList>
+      </GroupedSection>
+      <GroupedSection>
+        <GroupedList>
+          <GroupedListItem className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <Skeleton className="size-10 shrink-0 rounded-xl" />
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-3.5 w-56 max-w-full" />
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Skeleton className="h-9 w-24 rounded-xl max-md:h-11" />
+              <Skeleton className="size-9 rounded-xl max-md:size-11" />
+            </div>
+          </GroupedListItem>
         </GroupedList>
       </GroupedSection>
     </div>

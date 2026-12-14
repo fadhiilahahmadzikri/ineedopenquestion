@@ -156,8 +156,14 @@ export function decorateFlowchartNodes(
     const editLocked = isPlaying || isPreviewing;
     const nextDraggable = !actionsLocked;
     const nextDropTarget = dropTargetId === node.id;
-    const nextLoadingAudio = isFlowActive && flowItState.phase === 'loading_audio';
-    const nextPlayingAudio = isFlowActive && flowItState.phase === 'playing_audio';
+    const nextLoadingAudio =
+      isFlowActive &&
+      (flowItState.phase === 'loading_audio' ||
+        flowItState.phase === 'loading_post_media_audio');
+    const nextPlayingAudio =
+      isFlowActive &&
+      (flowItState.phase === 'playing_audio' ||
+        flowItState.phase === 'playing_post_media_audio');
     const nextPlayingMedia =
       isFlowActive &&
       (flowItState.phase === 'playing_media' ||

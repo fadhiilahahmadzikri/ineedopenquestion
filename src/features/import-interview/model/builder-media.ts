@@ -18,6 +18,46 @@ export function resolveQuestionPromptMediaField(
 }
 
 /**
+ * Merges incoming structural media attributes (e.g. from PUML or bulk link replacement)
+ * while preserving already recorded post-media Beat 3 audio assets and reveal policy.
+ */
+export function preservePostMediaAudioAssets(
+  nextMedia: Partial<PromptMediaConfig> | null | undefined,
+  existingMedia: Partial<PromptMediaConfig> | null | undefined,
+): PromptMediaConfig | undefined {
+  if (!nextMedia?.url?.trim()) return undefined;
+  const existingPostUrl = existingMedia?.postMediaAudioUrl?.trim();
+  const nextPostUrl = nextMedia.postMediaAudioUrl?.trim();
+  return normalizePromptMediaConfig({
+    ...nextMedia,
+    ...(!nextPostUrl && existingPostUrl
+      ? {
+          postMediaAudioUrl: existingPostUrl,
+          ...(existingMedia?.postMediaAudioSrt
+            ? { postMediaAudioSrt: existingMedia.postMediaAudioSrt }
+            : {}),
+          ...(existingMedia?.postMediaAudioCacheKey
+            ? { postMediaAudioCacheKey: existingMedia.postMediaAudioCacheKey }
+            : {}),
+          ...(existingMedia?.postMediaAudioSrtSourceUrl
+            ? { postMediaAudioSrtSourceUrl: existingMedia.postMediaAudioSrtSourceUrl }
+            : {}),
+          ...(existingMedia?.postMediaAudioSrtAudioSha256
+            ? { postMediaAudioSrtAudioSha256: existingMedia.postMediaAudioSrtAudioSha256 }
+            : {}),
+          ...(existingMedia?.postMediaAudioSrtMeta
+            ? { postMediaAudioSrtMeta: existingMedia.postMediaAudioSrtMeta }
+            : {}),
+        }
+      : {}),
+    ...(nextMedia.revealQuestionAfterMedia === undefined &&
+    existingMedia?.revealQuestionAfterMedia !== undefined
+      ? { revealQuestionAfterMedia: existingMedia.revealQuestionAfterMedia }
+      : {}),
+  });
+}
+
+/**
  * Maps a validated domain question into its editable builder draft item.
  */
 export function domainQuestionToBuilderItem(

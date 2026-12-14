@@ -1,10 +1,47 @@
-import type { AudioElementSpectrum } from '@/shared/lib/voice';
+import { AudioElementSpectrum } from '@/shared/lib/voice';
 
 export interface FlowItAudioRefs {
   audioRef: { current: HTMLAudioElement | null };
   audioSrcRef: { current: string | null };
   spectrumRef: { current: AudioElementSpectrum | null };
   clockRafRef: { current: number | null };
+}
+
+export function disposeFlowItAudioResources(
+  refs: FlowItAudioRefs,
+  onResetTime: () => void,
+): void {
+  stopFlowItClockLoop(refs.clockRafRef);
+  if (refs.spectrumRef.current) {
+    refs.spectrumRef.current.stop();
+    refs.spectrumRef.current = null;
+  }
+  if (refs.audioRef.current) {
+    disposeFlowItAudioElement(refs.audioRef.current);
+    refs.audioRef.current = null;
+  }
+  refs.audioSrcRef.current = null;
+  onResetTime();
+}
+
+export function prepareFlowItAudioInstance(
+  audioSrc: string | null,
+  refs: Pick<FlowItAudioRefs, 'audioRef' | 'audioSrcRef' | 'spectrumRef'>,
+): { audio: HTMLAudioElement; spectrum: AudioElementSpectrum } {
+  const reuseExisting = Boolean(audioSrc && refs.audioRef.current && refs.audioSrcRef.current === audioSrc);
+  if (!reuseExisting && refs.audioRef.current) {
+    disposeFlowItAudioElement(refs.audioRef.current);
+    refs.audioRef.current = null;
+  }
+  const audio = reuseExisting && refs.audioRef.current ? refs.audioRef.current : new Audio(audioSrc ?? '');
+  if (!reuseExisting) {
+    audio.crossOrigin = 'anonymous';
+    refs.audioRef.current = audio;
+    refs.audioSrcRef.current = audioSrc;
+  }
+  const spectrum = refs.spectrumRef.current ?? new AudioElementSpectrum();
+  refs.spectrumRef.current = spectrum;
+  return { audio, spectrum };
 }
 
 export function detachFlowItAudioHandlers(audio: HTMLAudioElement): void {
@@ -123,15 +160,68 @@ export function suspendActiveAudioOnPause(
   refs: Pick<FlowItAudioRefs, 'audioRef' | 'audioSrcRef'>,
   onResetTime: () => void,
 ): void {
-  if (phase === 'playing_audio' && refs.audioRef.current) {
+  if (
+    (phase === 'playing_audio' || phase === 'playing_post_media_audio') &&
+    refs.audioRef.current
+  ) {
     detachFlowItAudioHandlers(refs.audioRef.current);
     refs.audioRef.current.pause();
     return;
   }
-  if (phase === 'loading_audio' && refs.audioRef.current) {
+  if (
+    (phase === 'loading_audio' || phase === 'loading_post_media_audio') &&
+    refs.audioRef.current
+  ) {
     disposeFlowItAudioElement(refs.audioRef.current);
     refs.audioRef.current = null;
     refs.audioSrcRef.current = null;
     onResetTime();
   }
+}
+
+export function launchFlowItAudioBeat(params: {
+  audioSrc: string;
+  beat: 'bridging' | 'post_media';
+  mode: 'fresh' | 'resume_playing';
+  refs: FlowItAudioRefs;
+  isCurrentRun: () => boolean;
+  onTimeSec: (timeSec: number) => void;
+  onBars: (bars: number[]) => void;
+  onPhaseChange: (phase: 'loading_audio' | 'playing_audio' | 'loading_post_media_audio' | 'playing_post_media_audio') => void;
+  onAudioEnded: () => void;
+  onAudioError: (message: string) => void;
+}): void {
+  const {
+    audioSrc,
+    beat,
+    mode,
+    refs,
+    isCurrentRun,
+    onTimeSec,
+    onBars,
+    onPhaseChange,
+    onAudioEnded,
+    onAudioError,
+  } = params;
+  const loadingPhase = beat === 'post_media' ? 'loading_post_media_audio' : 'loading_audio';
+  const playingPhase = beat === 'post_media' ? 'playing_post_media_audio' : 'playing_audio';
+  const canReuse = mode === 'resume_playing' && refs.audioSrcRef.current === audioSrc;
+  const { audio, spectrum } = prepareFlowItAudioInstance(audioSrc, refs);
+
+  if (!canReuse) {
+    onBars([]);
+    onTimeSec(0);
+  }
+  onPhaseChange(canReuse ? playingPhase : loadingPhase);
+  attachFlowItAudioPlayback({
+    audio,
+    spectrum,
+    refs,
+    isCurrentRun,
+    onTimeSec,
+    onBars,
+    onAudioPlaying: () => onPhaseChange(playingPhase),
+    onAudioEnded,
+    onAudioError,
+  });
 }

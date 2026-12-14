@@ -142,3 +142,40 @@ export interface GroqBudgetOverview {
     createdAt: string;
   }>;
 }
+
+export type SttConnectorProviderId = 'groq';
+
+export type SttConnectorHealth =
+  | 'ready'
+  | 'disabled'
+  | 'cooldown'
+  | 'quota_exhausted'
+  | 'invalid_key';
+
+export interface MaskedSttConnector {
+  id: string;
+  tenantId: string;
+  provider: SttConnectorProviderId;
+  name: string;
+  maskedKey: string;
+  isEnabled: boolean;
+  priority: number;
+  health: SttConnectorHealth;
+  cooldownUntil: string | null;
+  quotaExhaustedUntil: string | null;
+  invalidKeyReason: string | null;
+  lastErrorMessage: string | null;
+  lastUsedAt: string | null;
+  usageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TenantSttConnectorsOverview {
+  tenantId: string;
+  roundRobinEnabled: boolean;
+  showRoundRobinToggle: boolean;
+  connections: MaskedSttConnector[];
+  activeCount: number;
+  healthyCount: number;
+}

@@ -275,6 +275,14 @@ export function applyPartialJsonPatchToDraft(
       if (!mediaRes.ok) {
         return err(`URL media untuk "${item.id}" tidak valid: ${mediaRes.error.message}`);
       }
+      if (item.promptMedia.postMediaAudioUrl?.trim()) {
+        const postAudioRes = validateQuestionAudioUrl(item.promptMedia.postMediaAudioUrl);
+        if (!postAudioRes.ok) {
+          return err(
+            `URL audio penutup media untuk "${item.id}" tidak valid: ${postAudioRes.error.message}`,
+          );
+        }
+      }
     }
     patchById.set(item.id, item);
   }

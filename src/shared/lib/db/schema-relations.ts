@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { emailOutbox, interviewShareAuditLogs } from './schema-sharing';
+import { groqUsageLedger, sttConnectors, tenantSttSettings } from './schema-connectors';
 import {
   answerDestinationBackups,
   answers,
@@ -10,6 +11,7 @@ import {
   interviewShares,
   interviews,
   sessionEvents,
+  workspaces,
 } from './schema-tables';
 
 export const interviewsRelations = relations(interviews, ({ many }) => ({
@@ -115,3 +117,29 @@ export const interviewArchiveDestinationsRelations = relations(
     }),
   }),
 );
+
+export const sttConnectorsRelations = relations(sttConnectors, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [sttConnectors.tenantId],
+    references: [workspaces.id],
+  }),
+  usageLogs: many(groqUsageLedger),
+}));
+
+export const tenantSttSettingsRelations = relations(tenantSttSettings, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [tenantSttSettings.tenantId],
+    references: [workspaces.id],
+  }),
+}));
+
+export const groqUsageLedgerRelations = relations(groqUsageLedger, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [groqUsageLedger.tenantId],
+    references: [workspaces.id],
+  }),
+  connector: one(sttConnectors, {
+    fields: [groqUsageLedger.connectorId],
+    references: [sttConnectors.id],
+  }),
+}));

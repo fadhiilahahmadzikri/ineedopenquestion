@@ -70,6 +70,7 @@ export function usePromptAudio({
     }
 
     const activeTrackKey = `${questionId}:${src}`;
+    let disposed = false;
 
     const el = new Audio(src);
     el.preload = 'auto';
@@ -157,6 +158,7 @@ export function usePromptAudio({
 
     if (autoPlay) {
       Promise.resolve(el.play()).catch(() => {
+        if (disposed) return;
         ambientAudioSource.clear(analyserRef.current);
         setIsPlaying(false);
         setPlaybackBlocked(true);
@@ -164,6 +166,7 @@ export function usePromptAudio({
     }
 
     return () => {
+      disposed = true;
       stopTimeTicker();
       el.removeEventListener('play', handlePlay);
       el.removeEventListener('playing', handlePlaying);

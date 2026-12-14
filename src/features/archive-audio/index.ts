@@ -1,5 +1,5 @@
 export { AdminArchiveConsole } from './ui/AdminArchiveConsole';
-export { AdminWebhooksConsole } from './ui/AdminWebhooksConsole';
+export { BackupConnectorsSection } from './ui/BackupConnectorsSection';
 export {
   purgeArchivedStorageClient,
   type AdminStorageConfigDto,

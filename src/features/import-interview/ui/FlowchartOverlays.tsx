@@ -116,7 +116,9 @@ export function FlowchartOverlays({
   const isPausedAudio =
     isPaused &&
     (flowItState.pausedFromPhase === 'loading_audio' ||
-      flowItState.pausedFromPhase === 'playing_audio');
+      flowItState.pausedFromPhase === 'playing_audio' ||
+      flowItState.pausedFromPhase === 'loading_post_media_audio' ||
+      flowItState.pausedFromPhase === 'playing_post_media_audio');
   const isAwaitingBranch = flowItState.phase === 'awaiting_branch';
   const showPausedNonAudioBanner = isPaused && !isPausedAudio;
   const pickerHex =

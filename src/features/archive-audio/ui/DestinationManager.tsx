@@ -32,6 +32,7 @@ interface DestinationManagerProps {
   destinations: MaskedDestination[];
   interviewLinks?: ArchiveOverviewData['interviewLinks'];
   pendingCounts?: ArchiveOverviewData['pendingCounts'];
+  embedded?: boolean;
   onOpenAddModal: () => void;
   onEditDestination?: (destination: MaskedDestination) => void;
   onRefresh: () => Promise<void>;
@@ -41,6 +42,7 @@ export function DestinationManager({
   destinations,
   interviewLinks = [],
   pendingCounts = {},
+  embedded = false,
   onOpenAddModal,
   onEditDestination,
   onRefresh,
@@ -103,67 +105,90 @@ export function DestinationManager({
   });
 
   if (destinations.length === 0) {
+    const emptyCard = (
+      <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
+        <Empty className={embedded ? 'py-10' : 'py-12'}>
+          <EmptyHeader>
+            <EmptyMedia variant="emblem" />
+            <EmptyTitle>Belum ada saluran terhubung</EmptyTitle>
+            <EmptyDescription>
+              Sambungkan Discord, Bot Telegram, Google Drive, atau Webhook HTTP agar arsip rekaman
+              terkirim aman.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              className="max-md:min-h-11"
+              onClick={onOpenAddModal}
+            >
+              <PlusIcon data-icon="inline-start" aria-hidden="true" />
+              Tambah Saluran Pertama
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </div>
+    );
+
+    return embedded ? emptyCard : <TableCard>{emptyCard}</TableCard>;
+  }
+
+  const listNode = (
+    <GroupedList className={embedded ? undefined : 'rounded-none bg-transparent p-0 ring-0 shadow-none'}>
+      {pagination.visibleItems.map((dest) => {
+        const linkedInterviewIds = interviewLinks
+          .filter((link) => link.destinationId === dest.id && link.isActive)
+          .map((link) => link.interviewId);
+
+        return (
+          <DestinationRow
+            key={dest.id}
+            destination={dest}
+            backupJob={jobsByDestinationId[dest.id] ?? null}
+            busy={busyId === dest.id}
+            onEdit={onEditDestination ? () => onEditDestination(dest) : undefined}
+            onToggleEnabled={(enabled) => void handleToggle(dest, enabled)}
+            onTest={() => handleTest(dest)}
+            onBackup={() =>
+              startDestinationBackup({
+                destinationId: dest.id,
+                destinationName: dest.name,
+                linkedInterviewIds,
+                initialPendingFiles: pendingCounts[dest.id]?.files ?? 0,
+              })
+            }
+            onCancelBackup={() => cancelDestinationBackup(dest.id)}
+            onDelete={() => void handleDelete(dest)}
+          />
+        );
+      })}
+    </GroupedList>
+  );
+
+  if (embedded) {
     return (
-      <TableCard>
-        <div className="rounded-xl bg-card ring-1 ring-border/75 shadow-[var(--shadow-clerk-card)]">
-          <Empty className="py-12">
-            <EmptyHeader>
-              <EmptyMedia variant="emblem" />
-              <EmptyTitle>Belum ada saluran terhubung</EmptyTitle>
-              <EmptyDescription>
-                Sambungkan Discord, Bot Telegram, atau Webhook HTTP agar arsip rekaman terkirim
-                otomatis.
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button
-                type="button"
-                variant="outline"
-                size="default"
-                className="max-md:min-h-11"
-                onClick={onOpenAddModal}
-              >
-                <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                Tambah Saluran Pertama
-              </Button>
-            </EmptyContent>
-          </Empty>
-        </div>
-      </TableCard>
+      <>
+        {listNode}
+        {destinations.length > ADMIN_TABLE_DEFAULT_PAGE_SIZE ? (
+          <DataTablePagination
+            variant="inline"
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalCount={pagination.totalCount}
+            totalPages={pagination.totalPages}
+            itemLabel="saluran"
+            onPageChange={pagination.setPage}
+          />
+        ) : null}
+      </>
     );
   }
 
   return (
     <TableCard>
-      <GroupedList className="rounded-none bg-transparent p-0 ring-0 shadow-none">
-        {pagination.visibleItems.map((dest) => {
-          const linkedInterviewIds = interviewLinks
-            .filter((link) => link.destinationId === dest.id && link.isActive)
-            .map((link) => link.interviewId);
-
-          return (
-            <DestinationRow
-              key={dest.id}
-              destination={dest}
-              backupJob={jobsByDestinationId[dest.id] ?? null}
-              busy={busyId === dest.id}
-              onEdit={onEditDestination ? () => onEditDestination(dest) : undefined}
-              onToggleEnabled={(enabled) => void handleToggle(dest, enabled)}
-              onTest={() => handleTest(dest)}
-              onBackup={() =>
-                startDestinationBackup({
-                  destinationId: dest.id,
-                  destinationName: dest.name,
-                  linkedInterviewIds,
-                  initialPendingFiles: pendingCounts[dest.id]?.files ?? 0,
-                })
-              }
-              onCancelBackup={() => cancelDestinationBackup(dest.id)}
-              onDelete={() => void handleDelete(dest)}
-            />
-          );
-        })}
-      </GroupedList>
+      {listNode}
       <DataTablePagination
         page={pagination.page}
         pageSize={pagination.pageSize}

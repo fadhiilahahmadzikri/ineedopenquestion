@@ -5,6 +5,7 @@ import {
 import type { PromptMediaConfig, PromptMediaKind, PromptMediaOrientation } from '@/shared/config';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { BuilderQuestion } from './builder';
+import { preservePostMediaAudioAssets } from './builder-media';
 
 export type BulkMediaScope = 'all' | 'selected';
 
@@ -40,7 +41,7 @@ export function applySingleMediaLinkToQuestions(params: {
     return err(valid.error.message);
   }
 
-  const config: PromptMediaConfig = normalizePromptMediaConfig({
+  const baseConfig: PromptMediaConfig = normalizePromptMediaConfig({
     url: valid.value,
     kind: options.kind,
     orientation: options.orientation,
@@ -52,7 +53,10 @@ export function applySingleMediaLinkToQuestions(params: {
   const nextQuestions = questions.map((q) => {
     if (!targetSet.has(q.id)) return q;
     updatedCount += 1;
-    return { ...q, promptMedia: config };
+    return {
+      ...q,
+      promptMedia: preservePostMediaAudioAssets(baseConfig, q.promptMedia) ?? baseConfig,
+    };
   });
 
   return ok({ nextQuestions, updatedCount });
@@ -129,7 +133,11 @@ export function applyBatchMediaLinesToQuestions(params: {
 
   const nextQuestions = questions.map((q) => {
     const nextMedia = updates.get(q.id);
-    return nextMedia ? { ...q, promptMedia: nextMedia } : q;
+    if (!nextMedia) return q;
+    return {
+      ...q,
+      promptMedia: preservePostMediaAudioAssets(nextMedia, q.promptMedia) ?? nextMedia,
+    };
   });
 
   return ok({ nextQuestions, updatedCount: updates.size });

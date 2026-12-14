@@ -12,6 +12,7 @@ export const PAGE_ROUTES = {
   ADMIN_INTERVIEW_NEW_FLOWCHART: '/admin/interviews/new?mode=flowchart',
   ADMIN_SESSIONS: '/admin/sessions',
   ADMIN_SOCIALS: '/admin/socials',
+  ADMIN_CONNECTORS: '/admin/connectors',
   ADMIN_WEBHOOKS: '/admin/webhooks',
   ADMIN_ARCHIVE: '/admin/archive',
   ADMIN_SYSTEM: '/admin/system',
@@ -106,6 +107,12 @@ export const API_ROUTES = {
   ADMIN_ARCHIVE_PURGE_SESSIONS: '/api/admin/archive/purge-sessions',
   ADMIN_ARCHIVE_GDRIVE_AUTH: '/api/admin/archive/google-drive/auth',
   ADMIN_ARCHIVE_GDRIVE_CALLBACK: '/api/admin/archive/google-drive/callback',
+  ADMIN_STT_CONNECTORS: '/api/admin/stt-connectors',
+  ADMIN_STT_CONNECTOR: (connectorId: string) =>
+    `/api/admin/stt-connectors/${encodeURIComponent(connectorId)}`,
+  ADMIN_STT_CONNECTOR_TEST: (connectorId: string) =>
+    `/api/admin/stt-connectors/${encodeURIComponent(connectorId)}/test`,
+  ADMIN_STT_CONNECTOR_SETTINGS: '/api/admin/stt-connectors/settings',
   ADMIN_SYSTEM_STATUS: '/api/admin/system/status',
   ADMIN_TENANTS: '/api/admin/tenants',
   ADMIN_TENANT_STATUS: (tenantId: string) => `/api/admin/tenants/${encodeURIComponent(tenantId)}`,
@@ -119,6 +126,10 @@ export const API_ROUTES = {
     `/api/media/question-audio?slug=${encodeURIComponent(slug)}&questionId=${encodeURIComponent(questionId)}`,
   ADMIN_QUESTION_AUDIO_PREVIEW: (url: string) =>
     `/api/admin/media/question-audio?url=${encodeURIComponent(url)}`,
+  PUBLIC_QUESTION_MEDIA: (slug: string, questionId: string) =>
+    `/api/media/question-media?slug=${encodeURIComponent(slug)}&questionId=${encodeURIComponent(questionId)}`,
+  ADMIN_QUESTION_MEDIA_PREVIEW: (url: string) =>
+    `/api/admin/media/question-media/preview?url=${encodeURIComponent(url)}`,
   ADMIN_QUESTION_AUDIO_SRT: '/api/admin/media/question-audio/srt',
   ADMIN_QUESTION_AUDIO_SRT_CHECK: '/api/admin/media/question-audio/srt-check',
   ADMIN_QUESTION_AUDIO_PREPROCESS: '/api/admin/media/question-audio/preprocess',

@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   ActivityIcon,
-  BellRingIcon,
   Building2Icon,
   ClipboardListIcon,
   HardDriveIcon,
   KeyboardIcon,
   MessageSquareTextIcon,
+  PlugIcon,
   SendIcon,
 } from 'lucide-react';
 import type { PlatformRole } from '@/features/admin-auth';
@@ -61,10 +61,12 @@ const NAV_ITEMS = [
     isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_ARCHIVE),
   },
   {
-    label: 'Integrasi Webhook',
-    href: PAGE_ROUTES.ADMIN_WEBHOOKS,
-    icon: BellRingIcon,
-    isActive: (pathname: string) => pathname.startsWith(PAGE_ROUTES.ADMIN_WEBHOOKS),
+    label: 'Konektor',
+    href: PAGE_ROUTES.ADMIN_CONNECTORS,
+    icon: PlugIcon,
+    isActive: (pathname: string) =>
+      pathname.startsWith(PAGE_ROUTES.ADMIN_CONNECTORS) ||
+      pathname.startsWith(PAGE_ROUTES.ADMIN_WEBHOOKS),
   },
 ] as const;
 

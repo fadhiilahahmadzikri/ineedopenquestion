@@ -8,6 +8,7 @@ export {
   buildGoogleDriveShareViewUrl,
   extractGoogleDriveFileId,
   inferAudioContentType,
+  inferVideoMediaContentType,
   isGoogleDriveHost,
   resolveBackendQuestionAudioSrc,
   validateQuestionAudioUrl,
@@ -16,6 +17,7 @@ export {
   normalizePromptMediaConfig,
   resolveQuestionMediaPresentation,
   validateQuestionMediaUrl,
+  type ResolveQuestionMediaContext,
   type ResolvedPromptMedia,
   type ResolvedPromptMediaMode,
 } from './lib/question-media';
@@ -30,6 +32,8 @@ export {
   type Polarity,
 } from './model/flow';
 export {
+  makePostMediaAudioId,
+  parsePostMediaAudioId,
   resolveInterviewMediaNode,
   type ResolvedInterviewMediaNode,
 } from './model/media-node';
@@ -72,6 +76,7 @@ export {
   openAnswerInputModeSchema,
   openQuestionSchema,
   openingGreetingSchema,
+  promptAudioSrtMetaSchema,
   promptMediaKindSchema,
   promptMediaOrientationSchema,
   promptMediaSchema,

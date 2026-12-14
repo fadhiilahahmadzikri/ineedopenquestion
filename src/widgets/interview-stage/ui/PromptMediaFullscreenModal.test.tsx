@@ -16,6 +16,8 @@ const LANDSCAPE_MEDIA: ResolvedPromptMedia = {
   orientation: 'landscape',
   autoRotate: true,
   autoPlayAfterAudio: true,
+  hasPostMediaAudio: false,
+  revealQuestionAfterMedia: true,
 };
 
 describe('PromptMediaFullscreenModal', () => {
@@ -72,5 +74,36 @@ describe('PromptMediaFullscreenModal', () => {
       />,
     );
     expect(unlockSpy).toHaveBeenCalled();
+  });
+
+  it('allows immediate close for images, hides spoiling question title when requested, and shows follow-up button copy', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+
+    render(
+      <PromptMediaFullscreenModal
+        open
+        locale="id-ID"
+        media={{
+          ...LANDSCAPE_MEDIA,
+          mode: 'image',
+          src: 'https://cdn.example.com/poster.png',
+          providerLabel: 'Gambar Langsung',
+          orientation: 'auto',
+          autoRotate: false,
+          hasPostMediaAudio: true,
+        }}
+        questionPrompt="Pertanyaan rahasia setelah media"
+        hideQuestionTitle
+        hasFollowUpAudio
+        onComplete={onComplete}
+      />,
+    );
+
+    expect(screen.queryByText('Pertanyaan rahasia setelah media')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Perhatikan Media Berikut' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tutup & Dengarkan Penjelasan' }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 });

@@ -70,13 +70,13 @@ export function InterviewDestinationsSection({
               </EmptyHeader>
               <EmptyContent>
                 <Link
-                  href={PAGE_ROUTES.ADMIN_WEBHOOKS}
+                  href={PAGE_ROUTES.ADMIN_CONNECTORS}
                   className={cn(
                     buttonVariants({ variant: 'outline', size: 'default' }),
                     'max-md:min-h-11',
                   )}
                 >
-                  Kelola Integrasi Webhook
+                  Kelola Konektor
                 </Link>
               </EmptyContent>
             </Empty>
