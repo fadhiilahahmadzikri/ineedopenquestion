@@ -6,6 +6,7 @@ import {
 } from '@/features/customize-background';
 import {
   APP_PUBLIC_INFO,
+  QR_BRAND_PNG_PATH,
   QR_STUDIO_LIMITS,
   type DashboardDitherConfig,
   type QrStudioConfig,
@@ -15,7 +16,7 @@ import { FluidWaveRenderer, ambientAudioSource } from '@/shared/lib/voice';
 import { paintStyledQrToCanvas } from '@/shared/ui/styled-qr';
 import { resolveEffectiveQrDitherConfig } from './resolve-qr-backdrop';
 
-const GHOST_MASCOT_PNG_PATH = '/images/ghost-mascot.png';
+const GHOST_MASCOT_PNG_PATH = QR_BRAND_PNG_PATH;
 
 export interface ExportInterviewQrPngOptions {
   url: string;
@@ -138,7 +139,7 @@ export async function exportInterviewQrPng({
       ? loadCanvasImage(GHOST_MASCOT_PNG_PATH)
       : Promise.resolve(null),
     qrConfig.logoMode === 'brand'
-      ? loadCanvasImage(APP_PUBLIC_INFO.BRAND_ICON_PATH)
+      ? loadCanvasImage(QR_BRAND_PNG_PATH)
       : Promise.resolve(null),
   ]);
 
@@ -151,37 +152,25 @@ export async function exportInterviewQrPng({
     ctx.shadowBlur = 28;
     ctx.drawImage(mascotImg, mascotX, cursorY, mascotSize, mascotSize);
     ctx.restore();
-    cursorY += mascotSize + 24;
+    cursorY += mascotSize + 30;
   } else {
-    cursorY += 36;
+    cursorY += 42;
   }
 
   if (qrConfig.showTitle) {
-    const boxX = 88;
-    const boxW = width - boxX * 2;
+    const textMaxWidth = width - 160;
     ctx.save();
-    ctx.font = '600 42px system-ui, -apple-system, sans-serif';
-    const lines = wrapCenteredLines(ctx, interviewTitle, boxW - 72, 2);
-    const boxH = lines.length * 54 + 52;
-
-    ctx.fillStyle = 'rgba(10, 16, 30, 0.72)';
-    ctx.beginPath();
-    ctx.roundRect(boxX, cursorY, boxW, boxH, 28);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
+    ctx.font = '600 48px system-ui, -apple-system, sans-serif';
+    const lines = wrapCenteredLines(ctx, interviewTitle, textMaxWidth, 2);
     ctx.fillStyle = '#F8FAFC';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     lines.forEach((line, idx) => {
-      const textY = cursorY + 26 + 27 + idx * 54;
+      const textY = cursorY + 30 + idx * 58;
       ctx.fillText(line, width / 2, textY);
     });
     ctx.restore();
-    cursorY += boxH + 44;
+    cursorY += lines.length * 58 + 44;
   }
 
   const qrSize = 780;

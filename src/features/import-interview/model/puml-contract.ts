@@ -1,4 +1,4 @@
-import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
+import { INTERVIEW_FIELD_LIMITS, type PromptMediaConfig } from '@/entities/interview';
 
 export type InterviewImportCodeFormat = 'json' | 'puml';
 
@@ -24,6 +24,11 @@ export const PUML_META_KEYS = {
   OPTIONAL: 'optional',
   MAX: 'max',
   DISABLED: 'disabled',
+  MEDIA: 'media',
+  MEDIA_KIND: 'mediaKind',
+  MEDIA_ORIENT: 'mediaOrient',
+  MEDIA_ROTATE: 'mediaRotate',
+  MEDIA_AUTOPLAY: 'mediaAutoPlay',
 } as const;
 
 export const PUML_FORBIDDEN_LINE_PATTERNS: ReadonlyArray<{
@@ -55,6 +60,7 @@ export interface PumlParsedOpenQuestion {
   prompt: string;
   helper: string;
   disabled: boolean;
+  promptMedia?: PromptMediaConfig;
   optional: boolean;
   maxAnswerSeconds?: number;
   next: string;
@@ -66,6 +72,7 @@ export interface PumlParsedBinaryQuestion {
   prompt: string;
   helper: string;
   disabled: boolean;
+  promptMedia?: PromptMediaConfig;
   positiveLabel: string;
   positiveNext: string;
   negativeLabel: string;

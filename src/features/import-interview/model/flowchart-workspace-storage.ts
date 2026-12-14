@@ -96,6 +96,7 @@ export function computeDraftFingerprint(draft: InterviewBuilderDraft): string {
       disabled: Boolean(q.disabled),
       nodeColor: q.nodeColor ?? null,
       nodeShape: q.nodeShape ?? null,
+      promptMedia: q.promptMedia ?? null,
       ...(q.type === 'open'
         ? {
             next: q.next,

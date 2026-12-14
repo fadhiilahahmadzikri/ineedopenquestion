@@ -31,6 +31,7 @@ import type { QuestionModalFieldKey } from '../model/builder-unsaved-diff';
 import { buildModalFieldTargetDomProps } from '../lib/builder-search-dom';
 import { DecisionBranchEditor } from './DecisionBranchEditor';
 import { QuestionAudioField } from './QuestionAudioField';
+import { QuestionMediaField } from './QuestionMediaField';
 import { QuestionPromptSyncOffer } from './QuestionPromptSyncOffer';
 
 interface QuestionEditorDialogProps {
@@ -126,6 +127,7 @@ export function QuestionEditorDialog({
 
   const promptError = getError?.(`questions.${idx}.prompt`);
   const audioError = getError?.(`questions.${idx}.promptAudioUrl`);
+  const mediaError = getError?.(`questions.${idx}.promptMedia.url`);
   const nextError = getError?.(`questions.${idx}.next`);
   const helperError = getError?.(`questions.${idx}.helper`);
   const maxSecondsError = getError?.(`questions.${idx}.maxAnswerSeconds`);
@@ -233,6 +235,17 @@ export function QuestionEditorDialog({
                       onTouchField?.(`questions.${idx}.prompt`);
                     }}
                     onBlur={() => onTouchField?.(`questions.${idx}.promptAudioUrl`)}
+                  />
+                </div>
+
+                <div {...buildModalFieldTargetDomProps('promptMediaUrl', activeHighlightKey)}>
+                  <QuestionMediaField
+                    questionId={q.id}
+                    questionPrompt={q.prompt}
+                    value={q.promptMedia}
+                    error={mediaError}
+                    onChange={(nextMedia) => onPatch({ promptMedia: nextMedia })}
+                    onBlur={() => onTouchField?.(`questions.${idx}.promptMedia.url`)}
                   />
                 </div>
               </GroupedListItem>

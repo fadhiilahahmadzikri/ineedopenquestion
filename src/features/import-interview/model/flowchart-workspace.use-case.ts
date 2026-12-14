@@ -1,4 +1,9 @@
-import type { FlowchartNodeShape, FlowchartOrientation } from '@/entities/interview';
+import {
+  normalizePromptMediaConfig,
+  type FlowchartNodeShape,
+  type FlowchartOrientation,
+  type PromptMediaConfig,
+} from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import type { FlowchartNodeViewMode } from '@/shared/hotkeys';
 import {
@@ -28,6 +33,7 @@ export interface CreateVisualNodeInput {
   promptAudioUrl?: string;
   promptAudioSrt?: string;
   promptAudioCacheKey?: string;
+  promptMedia?: PromptMediaConfig | null;
   positiveLabel?: string;
   negativeLabel?: string;
   skepticismEnabled?: boolean;
@@ -152,6 +158,10 @@ export class UpdateVisualNodeUseCase {
     if (idx < 0) return current;
     const target = current.draft.questions[idx]!;
     const audioUrl = input.needsAudio ? (input.promptAudioUrl?.trim() ?? '') : '';
+    const nextMedia =
+      input.promptMedia !== undefined
+        ? normalizePromptMediaConfig(input.promptMedia)
+        : normalizePromptMediaConfig(target.promptMedia);
 
     const updatedQuestion: BuilderQuestion =
       input.mode === 'open'
@@ -168,6 +178,7 @@ export class UpdateVisualNodeUseCase {
             ...(target.disabled ? { disabled: true } : {}),
             ...(target.nodeColor ? { nodeColor: target.nodeColor } : {}),
             ...(target.nodeShape ? { nodeShape: target.nodeShape } : {}),
+            ...(nextMedia ? { promptMedia: nextMedia } : {}),
             optional: target.type === 'open' ? target.optional : false,
             ...((input.skepticismEnabled !== undefined
               ? input.skepticismEnabled
@@ -193,6 +204,7 @@ export class UpdateVisualNodeUseCase {
             ...(target.disabled ? { disabled: true } : {}),
             ...(target.nodeColor ? { nodeColor: target.nodeColor } : {}),
             ...(target.nodeShape ? { nodeShape: target.nodeShape } : {}),
+            ...(nextMedia ? { promptMedia: nextMedia } : {}),
             positiveLabel: input.positiveLabel?.trim() || 'Ya',
             positiveNext: target.type === 'binary' ? target.positiveNext : target.next,
             negativeLabel: input.negativeLabel?.trim() || 'Tidak',

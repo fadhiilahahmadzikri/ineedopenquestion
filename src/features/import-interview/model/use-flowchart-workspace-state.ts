@@ -399,6 +399,7 @@ export function useFlowchartWorkspaceState({
     onDeleteQuestion: handleDeleteQuestion,
     onOpenColorPicker: handleOpenColorPicker,
     onToggleFlowIt: handleToggleFlowItFromStart,
+    onCompleteFlowMedia: flowIt.completeMediaStep,
     onHoverBranch: setBranchHoverEdgeId,
     onChooseBranch: chooseBranch,
     onStartTargetPull: edgeUx.startEdgeTargetPull,

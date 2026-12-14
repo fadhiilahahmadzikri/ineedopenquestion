@@ -163,8 +163,8 @@ export function paintStyledQrToCanvas(
   if (logoEnabled && model.cutout && options.logoImage) {
     const cx = originX + model.cutout.centerModules * unit;
     const cy = originY + model.cutout.centerModules * unit;
-    const badgeRadius = model.cutout.radiusModules * unit * 0.84;
-    const logoSize = badgeRadius * 1.48;
+    const badgeRadius = model.cutout.radiusModules * unit * 0.9;
+    const logoSize = badgeRadius * 1.65;
 
     ctx.save();
     ctx.fillStyle = QR_STUDIO_LIMITS.FLAME_FLUID_BASE_HEX;

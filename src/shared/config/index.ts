@@ -184,6 +184,7 @@ export {
 export {
   DEFAULT_QR_STUDIO_CONFIG,
   QR_BACKGROUND_TYPES,
+  QR_BRAND_PNG_PATH,
   QR_DITHER_SOURCES,
   QR_DOT_COLOR_MODES,
   QR_DOT_STYLES,
@@ -204,3 +205,14 @@ export {
   type QrStudioConfig,
   type QrStudioPreset,
 } from './qr-studio';
+export {
+  PROMPT_MEDIA_DEFAULTS,
+  PROMPT_MEDIA_KIND_LABELS,
+  PROMPT_MEDIA_KINDS,
+  PROMPT_MEDIA_LIMITS,
+  PROMPT_MEDIA_ORIENTATION_LABELS,
+  PROMPT_MEDIA_ORIENTATIONS,
+  type PromptMediaConfig,
+  type PromptMediaKind,
+  type PromptMediaOrientation,
+} from './question-media';

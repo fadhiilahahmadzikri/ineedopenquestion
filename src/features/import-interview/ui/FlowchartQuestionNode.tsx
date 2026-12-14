@@ -2,7 +2,8 @@
 
 import { memo, useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { PaletteIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { PaletteIcon, PencilIcon, Trash2Icon, VideoIcon } from 'lucide-react';
+import { resolveQuestionMediaPresentation } from '@/entities/interview';
 import { FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { AudioWaveform } from '@/shared/ui/audio-waveform';
@@ -23,6 +24,7 @@ import {
 import { useFlowItSpectrum } from '../model/flow-it-spectrum-context';
 import type { FlowchartQuestionNode } from '../model/interview-flowchart';
 import { FlowchartBoundaryNodeCard } from './FlowchartBoundaryNode';
+import { FlowchartNodeInlineMedia } from './FlowchartNodeInlineMedia';
 
 function NodeCardInlineSpectrum() {
   const levels = useFlowItSpectrum();
@@ -71,6 +73,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     isFlowVisited,
     isFlowLoadingAudio,
     isFlowPlayingAudio,
+    isFlowPlayingMedia,
     isSessionEdited,
     isBranchDimmed,
     isBranchHighlighted,
@@ -80,6 +83,7 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     onEditQuestion,
     onDeleteQuestion,
     onOpenColorPicker,
+    onCompleteFlowMedia,
   } = data;
   const highlightWidth = rawHighlightWidth ?? FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_DEFAULT_PX;
   const isVertical = orientation === 'vertical';
@@ -90,6 +94,8 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
   const isBinary = question.type === 'binary';
   const hasAudio = Boolean(question.promptAudioUrl.trim());
   const hasSrt = Boolean(question.promptAudioSrt?.trim());
+  const promptMedia = resolveQuestionMediaPresentation(question.promptMedia);
+  const isShowingInlineMedia = Boolean(isFlowPlayingMedia && promptMedia);
   const nodeShape = resolveEffectiveNodeShape(question.nodeShape);
   const canDelete = totalQuestions > 1;
   const [tooltipOpen, setTooltipOpen] = useState(false);
@@ -128,7 +134,8 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
     >
       <div
         className={cn(
-          'group/fnode relative w-[224px] transition-opacity',
+          'group/fnode relative transition-[width,opacity] duration-300 ease-out',
+          isShowingInlineMedia ? 'w-[320px]' : 'w-[224px]',
           visuallyDimmed && 'pointer-events-none opacity-30 grayscale',
         )}
       >
@@ -153,11 +160,13 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
               data-testid={`flowchart-node-${question.id}`}
               data-shape={nodeShape}
               data-view-mode={isSimpleView ? 'simple' : 'standard'}
+              data-flow-morph={isShowingInlineMedia ? 'media' : undefined}
               data-session-edited={isSessionEdited ? 'true' : undefined}
               data-highlight-width={highlightTone ? highlightWidth : undefined}
               style={highlightStyle}
               className={cn(
-                'relative w-[224px] rounded-xl bg-surface-tray p-1 ring-1 transition-[box-shadow,opacity]',
+                'relative rounded-xl bg-surface-tray p-1 ring-1 transition-[width,box-shadow,opacity] duration-300 ease-out',
+                isShowingInlineMedia ? 'w-[320px]' : 'w-[224px]',
                 isDiffHighlighted && 'oq-diff-flicker-node',
                 !highlightTone &&
                   'ring-border/80 shadow-[var(--shadow-clerk-tray)] hover:ring-sky-400/40',
@@ -176,10 +185,10 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
           <div
             style={cardStyle}
             className={cn(
-              'relative flex overflow-hidden rounded-[9px] border border-border/75 bg-card shadow-[var(--shadow-clerk-card)] transition-colors',
+              'relative flex flex-col overflow-hidden rounded-[9px] border border-border/75 bg-card shadow-[var(--shadow-clerk-card)] transition-all duration-300',
               isSimpleView
-                ? 'min-h-[54px] items-center px-3 py-2.5'
-                : 'min-h-[68px] items-center gap-2.5 px-2.5 py-2',
+                ? 'min-h-[54px] justify-center px-3 py-2.5'
+                : 'min-h-[68px] justify-center px-2.5 py-2',
               isFlowLoadingAudio && 'skeleton-shimmer',
             )}
           >
@@ -193,42 +202,51 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
                 <span className="sr-only">Diubah pada sesi ini</span>
               </>
             ) : null}
-            {isSimpleView ? (
-              <div className="relative z-[1] min-w-0 flex-1 space-y-1.5">
-                <p className="whitespace-pre-wrap break-words text-[11.5px] leading-relaxed font-medium text-foreground">
-                  {fullPromptText}
-                </p>
-                {isFlowLoadingAudio ? (
-                  <NodeCardAudioProcessingIndicator />
-                ) : isFlowPlayingAudio ? (
-                  <NodeCardInlineSpectrum />
-                ) : null}
-              </div>
-            ) : (
-              <>
-                <SkeuomorphicShelter size="sm" tone={shelterTone} style={shelterStyle} className="relative z-[1]">
-                  {orderNumber}
-                </SkeuomorphicShelter>
-
-                <div className="relative z-[1] min-w-0 flex-1">
-                  <p className="line-clamp-2 text-[11px] leading-snug font-medium text-foreground">
-                    {promptPreview}
+            <div className={cn('relative z-[1] flex w-full items-center', !isSimpleView && 'gap-2.5')}>
+              {isSimpleView ? (
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="whitespace-pre-wrap break-words text-[11.5px] leading-relaxed font-medium text-foreground">
+                    {fullPromptText}
                   </p>
-                  <div className="mt-1 flex items-center justify-between gap-1">
-                    {isFlowLoadingAudio ? (
-                      <NodeCardAudioProcessingIndicator />
-                    ) : isFlowPlayingAudio ? (
-                      <NodeCardInlineSpectrum />
-                    ) : (
-                      <p
-                        className={cn(
-                          'truncate text-[10px]',
-                          isDetached ? 'font-medium text-rose-700 dark:text-rose-400' : 'text-muted-foreground',
-                        )}
-                      >
-                        {subStatusLabel}
-                      </p>
-                    )}
+                  {isFlowLoadingAudio ? (
+                    <NodeCardAudioProcessingIndicator />
+                  ) : isFlowPlayingAudio ? (
+                    <NodeCardInlineSpectrum />
+                  ) : null}
+                </div>
+              ) : (
+                <>
+                  <SkeuomorphicShelter size="sm" tone={shelterTone} style={shelterStyle} className="relative z-[1]">
+                    {orderNumber}
+                  </SkeuomorphicShelter>
+
+                  <div className="relative z-[1] min-w-0 flex-1">
+                    <p className="line-clamp-2 text-[11px] leading-snug font-medium text-foreground">
+                      {promptPreview}
+                    </p>
+                    <div className="mt-1 flex items-center justify-between gap-1">
+                      {isFlowLoadingAudio ? (
+                        <NodeCardAudioProcessingIndicator />
+                      ) : isFlowPlayingAudio ? (
+                        <NodeCardInlineSpectrum />
+                      ) : (
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <p
+                            className={cn(
+                              'truncate text-[10px]',
+                              isDetached ? 'font-medium text-rose-700 dark:text-rose-400' : 'text-muted-foreground',
+                            )}
+                          >
+                            {subStatusLabel}
+                          </p>
+                          {promptMedia ? (
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-sky-500/15 px-1 py-0.5 text-[9px] font-medium text-sky-400">
+                              <VideoIcon className="size-2.5" aria-hidden="true" />
+                              Media
+                            </span>
+                          ) : null}
+                        </div>
+                      )}
 
                     {onOpenColorPicker || onEditQuestion || onDeleteQuestion ? (
                       <div
@@ -298,10 +316,22 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
                         ) : null}
                       </div>
                     ) : null}
+                    </div>
                   </div>
-                </div>
-              </>
-            )}
+                </>
+              )}
+            </div>
+
+            {isShowingInlineMedia && promptMedia ? (
+              <FlowchartNodeInlineMedia
+                questionId={question.id}
+                questionPrompt={question.prompt}
+                media={promptMedia}
+                isBinary={isBinary}
+                isPaused={!onCompleteFlowMedia}
+                onComplete={onCompleteFlowMedia}
+              />
+            ) : null}
           </div>
 
           {isBinary ? (
@@ -384,6 +414,11 @@ const FlowchartQuestionNodeCard = memo(function FlowchartQuestionNodeCard({
               }
             >
               {hasSrt ? 'Ada SRT' : 'Tanpa SRT'}
+            </Badge>
+          ) : null}
+          {promptMedia ? (
+            <Badge className="bg-sky-400/20 text-sky-200 dark:bg-sky-600/15 dark:text-sky-900">
+              Media: {promptMedia.providerLabel}
             </Badge>
           ) : null}
         </div>

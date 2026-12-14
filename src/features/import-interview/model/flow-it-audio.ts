@@ -117,3 +117,21 @@ export function attachFlowItAudioPlayback(params: {
     });
   }
 }
+
+export function suspendActiveAudioOnPause(
+  phase: string,
+  refs: Pick<FlowItAudioRefs, 'audioRef' | 'audioSrcRef'>,
+  onResetTime: () => void,
+): void {
+  if (phase === 'playing_audio' && refs.audioRef.current) {
+    detachFlowItAudioHandlers(refs.audioRef.current);
+    refs.audioRef.current.pause();
+    return;
+  }
+  if (phase === 'loading_audio' && refs.audioRef.current) {
+    disposeFlowItAudioElement(refs.audioRef.current);
+    refs.audioRef.current = null;
+    refs.audioSrcRef.current = null;
+    onResetTime();
+  }
+}

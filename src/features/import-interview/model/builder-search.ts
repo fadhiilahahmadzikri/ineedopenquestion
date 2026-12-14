@@ -145,10 +145,12 @@ export function buildInterviewBuilderSearchIndex(params: {
       ? extractPlainTextFromSrt(item.question.promptAudioSrt)
       : '';
     const hasSrt = Boolean(item.hasAudio && srtPlain);
+    const mediaUrl = item.question.promptMedia?.url?.trim() ?? '';
     const metaParts = [
       `#${item.orderNumber}`,
       item.id,
       item.branchHint,
+      mediaUrl ? 'Media' : null,
       item.question.helper.trim() || null,
     ].filter(Boolean);
 
@@ -172,6 +174,7 @@ export function buildInterviewBuilderSearchIndex(params: {
         item.question.helper,
         item.branchHint ?? '',
         srtPlain,
+        mediaUrl ? `media video gambar lampiran ${mediaUrl}` : '',
         item.hasAudio ? 'audio suara' : 'tanpa audio',
         hasSrt ? 'srt subtitle transkrip' : '',
         item.disabled ? 'nonaktif' : 'aktif',

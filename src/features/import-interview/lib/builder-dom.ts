@@ -37,6 +37,7 @@ export function summarizeBuilderQuestionMetrics(
     selectedInactiveCount: selectedQuestions.filter((q) => Boolean(q.disabled)).length,
     activeQuestionCount: questions.filter((q) => !q.disabled).length,
     questionsWithAudioCount: questions.filter((q) => q.promptAudioUrl.trim()).length,
+    questionsWithMediaCount: questions.filter((q) => Boolean(q.promptMedia?.url?.trim())).length,
     questionsWithSrtCount: questions.filter(
       (q) => q.promptAudioUrl.trim() && q.promptAudioSrt?.trim(),
     ).length,

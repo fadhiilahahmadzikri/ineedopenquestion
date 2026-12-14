@@ -461,4 +461,62 @@ describe('useFlowchartFlowIt', () => {
     expect(result.current.state.currentNodeId).toBe('p1');
     expect(result.current.state.visitedNodeIds.has('__start__')).toBe(true);
   });
+
+  it('transitions into inline morphing playing_media phase without rotation when question has promptMedia and advances on completeMediaStep', () => {
+    const draft = createEmptyBuilderDraft();
+    draft.startId = 'p1';
+    draft.questions = [
+      {
+        id: 'p1',
+        type: 'open',
+        prompt: 'Bagaimana pendapatmu tentang video berikut?',
+        helper: '',
+        promptAudioUrl: '',
+        promptMedia: {
+          url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view',
+          orientation: 'landscape',
+          autoRotate: true,
+        },
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: 'p2',
+      },
+      {
+        id: 'p2',
+        type: 'open',
+        prompt: 'Pertanyaan akhir',
+        helper: '',
+        promptAudioUrl: '',
+        optional: false,
+        maxAnswerSeconds: 60,
+        next: END_NODE_ID,
+      },
+    ];
+
+    const { result } = renderHook(() => useFlowchartFlowIt({ draft }));
+
+    act(() => {
+      result.current.startFlowIt();
+    });
+
+    expect(result.current.state.phase).toBe('playing_media');
+    expect(result.current.state.currentNodeId).toBe('p1');
+
+    act(() => {
+      result.current.pauseFlowIt();
+    });
+    expect(result.current.state.phase).toBe('paused');
+    expect(result.current.state.pausedFromPhase).toBe('playing_media');
+
+    act(() => {
+      result.current.resumeFlowIt();
+    });
+    expect(result.current.state.phase).toBe('playing_media');
+
+    act(() => {
+      result.current.completeMediaStep('p1');
+    });
+    expect(result.current.state.currentNodeId).toBe('p2');
+    expect(result.current.state.phase).toBe('holding');
+  });
 });

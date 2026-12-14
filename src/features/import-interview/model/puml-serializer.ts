@@ -68,6 +68,23 @@ export function draftToPuml(draft: InterviewBuilderDraft): string {
     if (question.disabled) {
       metaSegments.push(`${PUML_META_KEYS.DISABLED}=true`);
     }
+    if (question.promptMedia?.url?.trim()) {
+      metaSegments.push(
+        `${PUML_META_KEYS.MEDIA}=${escapeMetaValue(question.promptMedia.url.trim())}`,
+      );
+      if (question.promptMedia.kind && question.promptMedia.kind !== 'auto') {
+        metaSegments.push(`${PUML_META_KEYS.MEDIA_KIND}=${question.promptMedia.kind}`);
+      }
+      if (question.promptMedia.orientation && question.promptMedia.orientation !== 'landscape') {
+        metaSegments.push(`${PUML_META_KEYS.MEDIA_ORIENT}=${question.promptMedia.orientation}`);
+      }
+      if (question.promptMedia.autoRotate === false) {
+        metaSegments.push(`${PUML_META_KEYS.MEDIA_ROTATE}=false`);
+      }
+      if (question.promptMedia.autoPlayAfterAudio === false) {
+        metaSegments.push(`${PUML_META_KEYS.MEDIA_AUTOPLAY}=false`);
+      }
+    }
     if (metaSegments.length > 0) {
       lines.push(`${question.id} : ${metaSegments.join(' | ')}`);
     }
@@ -119,7 +136,7 @@ export function buildPumlAiPromptEn(draft: InterviewBuilderDraft): string {
     `   - Prompt text: ${PUML_FIELD_BOUNDS_DOC.PROMPT_MIN}..${PUML_FIELD_BOUNDS_DOC.PROMPT_MAX} chars (escape quotes as \\" and line breaks as \\n).`,
     `   - Question count: minimum 1 question, maximum ${PUML_FIELD_BOUNDS_DOC.QUESTIONS_MAX} questions.`,
     '   - Optional metadata line immediately under/referencing a node:',
-    '       <id> : helper=<text> | optional=true | max=<seconds>s | disabled=true',
+    '       <id> : helper=<text> | optional=true | max=<seconds>s | disabled=true | media=<https_url> | mediaKind=auto|video|image|embed | mediaOrient=landscape|auto|portrait | mediaRotate=true|false | mediaAutoPlay=true|false',
     `     Constraints: helper max ${PUML_FIELD_BOUNDS_DOC.HELPER_MAX} chars; optional and max ONLY apply to <<open>> nodes (max integer ${PUML_FIELD_BOUNDS_DOC.MAX_ANSWER_SECONDS_MIN}..${PUML_FIELD_BOUNDS_DOC.MAX_ANSWER_SECONDS_MAX}s).`,
     '',
     '3. EDGES & DAG GRAPH RULES:',

@@ -93,6 +93,7 @@ interface QuestionListToolbarProps {
   onClearSelection: () => void;
   onBulkSetDisabled: (disabled: boolean) => void;
   onOpenBulkSrtSelected?: () => void;
+  onOpenBulkMediaSelected?: () => void;
 }
 
 export function QuestionListToolbar({
@@ -106,6 +107,7 @@ export function QuestionListToolbar({
   onClearSelection,
   onBulkSetDisabled,
   onOpenBulkSrtSelected,
+  onOpenBulkMediaSelected,
 }: QuestionListToolbarProps) {
   return (
     <BulkSelectionTopper
@@ -149,6 +151,17 @@ export function QuestionListToolbar({
           className="h-10 w-full max-md:h-11 sm:w-auto"
         >
           Buat Ulang SRT ({selectedAudioCount})
+        </Button>
+      ) : null}
+      {selectedCount > 0 && onOpenBulkMediaSelected ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="default"
+          onClick={onOpenBulkMediaSelected}
+          className="h-10 w-full max-md:h-11 sm:w-auto"
+        >
+          Atur Link Media ({selectedCount})
         </Button>
       ) : null}
     </BulkSelectionTopper>

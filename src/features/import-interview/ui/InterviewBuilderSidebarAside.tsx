@@ -1,6 +1,6 @@
 'use client';
 
-import { FileSlidersIcon, SparklesIcon, SquareIcon, WorkflowIcon } from 'lucide-react';
+import { FileSlidersIcon, FilmIcon, SparklesIcon, SquareIcon, WorkflowIcon } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Card, CardTitle } from '@/shared/ui/card';
 import { Spinner } from '@/shared/ui/spinner';
@@ -15,11 +15,13 @@ interface InterviewBuilderSidebarAsideProps extends InterviewPublishCardBodyProp
   onOpenJsonModal: () => void;
   onOpenFlowchart?: () => void;
   audioCount?: number;
+  mediaCount?: number;
   missingSrtCount?: number;
   bulkSrtRunning?: boolean;
   bulkSrtProgress?: { done: number; total: number } | null;
   bulkSrtSummary?: string | null;
   onOpenBulkSrtDialog?: () => void;
+  onOpenBulkMediaDialog?: () => void;
   onCancelBulkSrt?: () => void;
 }
 
@@ -32,11 +34,13 @@ export function InterviewBuilderSidebarAside({
   onOpenJsonModal,
   onOpenFlowchart,
   audioCount = 0,
+  mediaCount = 0,
   missingSrtCount = 0,
   bulkSrtRunning = false,
   bulkSrtProgress = null,
   bulkSrtSummary = null,
   onOpenBulkSrtDialog,
+  onOpenBulkMediaDialog,
   onCancelBulkSrt,
   ...publishProps
 }: InterviewBuilderSidebarAsideProps) {
@@ -107,6 +111,18 @@ export function InterviewBuilderSidebarAside({
               {srtButtonLabel}
             </Button>
           )}
+          {onOpenBulkMediaDialog ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full justify-start gap-2"
+              onClick={onOpenBulkMediaDialog}
+            >
+              <FilmIcon className="size-4" aria-hidden="true" />
+              Atur Link Media Massal ({mediaCount})
+            </Button>
+          ) : null}
           {bulkSrtSummary ? (
             <p className="pt-0.5 text-xs leading-relaxed text-muted-foreground" role="status">
               {bulkSrtSummary}

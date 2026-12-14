@@ -13,6 +13,7 @@ import {
   type BuilderQuestion,
   type InterviewBuilderDraft,
 } from './builder';
+import { resolveQuestionPromptMediaField } from './builder-media';
 import { extractSrtProvenance } from './builder-srt-provenance';
 import {
   PUML_MILESTONE_TITLES,
@@ -65,6 +66,7 @@ function mergeParsedQuestion(
       : {}),
     ...(existing?.promptAudioSrt ? extractSrtProvenance(existing) : {}),
     ...(existing?.nodeColor ? { nodeColor: existing.nodeColor } : {}),
+    ...resolveQuestionPromptMediaField(parsedQ.promptMedia),
   };
 
   const base =
@@ -102,6 +104,9 @@ function detectChangedFields(
   if (prev.type !== next.type) changed.push('Tipe');
   if (prev.prompt !== next.prompt) changed.push('Teks pertanyaan');
   if (prev.helper !== next.helper) changed.push('Helper');
+  if (JSON.stringify(prev.promptMedia ?? null) !== JSON.stringify(next.promptMedia ?? null)) {
+    changed.push('Media pendamping');
+  }
   if (Boolean(prev.disabled) !== Boolean(next.disabled)) changed.push('Status aktif');
 
   if (prev.type === 'open' && next.type === 'open') {

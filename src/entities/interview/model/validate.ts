@@ -2,6 +2,7 @@ import type { $ZodIssue } from 'zod/v4/core';
 import { formatZodIssueId } from '@/shared/model';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { validateQuestionAudioUrl } from '../lib/question-audio';
+import { validateQuestionMediaUrl } from '../lib/question-media';
 import { resolveActiveCursor } from './flow';
 import { interviewSchema, type InterviewDefinition, type Question } from './schema';
 
@@ -133,6 +134,19 @@ export function validateInterview(
           path: `questions[${idx}].promptAudioUrl`,
           questionId: q.id,
           message: audioRes.error.message,
+        });
+      }
+    }
+
+    if ('promptMedia' in q && q.promptMedia) {
+      const mediaRes = validateQuestionMediaUrl(q.promptMedia.url);
+      if (!mediaRes.ok) {
+        errors.push({
+          level: 'error',
+          rule: 'V8',
+          path: `questions[${idx}].promptMedia.url`,
+          questionId: q.id,
+          message: mediaRes.error.message,
         });
       }
     }

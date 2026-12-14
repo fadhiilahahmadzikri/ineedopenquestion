@@ -134,5 +134,35 @@ p1 --> [*] : Tidak perlu label
     expect(prompt).toContain('Keep existing question <id>s unchanged');
     expect(prompt).toContain('@startuml');
     expect(prompt).toContain('@enduml');
+    expect(prompt).toContain('media=<https_url>');
+  });
+
+  it('round-trips promptMedia Drive links and landscape rotation attributes cleanly through PUML', () => {
+    const draft = createEmptyBuilderDraft();
+    draft.questions[0]!.promptMedia = {
+      url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view',
+      kind: 'embed',
+      orientation: 'portrait',
+      autoRotate: false,
+      autoPlayAfterAudio: false,
+    };
+
+    const puml = draftToPuml(draft);
+    expect(puml).toContain('media=https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view');
+    expect(puml).toContain('mediaKind=embed');
+    expect(puml).toContain('mediaOrient=portrait');
+    expect(puml).toContain('mediaRotate=false');
+    expect(puml).toContain('mediaAutoPlay=false');
+
+    const parsed = parsePumlStrict(puml);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.questions[0]?.promptMedia).toEqual({
+      url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view',
+      kind: 'embed',
+      orientation: 'portrait',
+      autoRotate: false,
+      autoPlayAfterAudio: false,
+    });
   });
 });

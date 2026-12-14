@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { ArrowUpRightIcon } from 'lucide-react';
 import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -38,14 +39,12 @@ export function CreateOwnInterviewPrompt({
       <Button
         render={<Link href={PAGE_ROUTES.ADMIN_INTERVIEW_NEW} />}
         nativeButton={false}
-        variant="ghost"
+        variant="default"
         size="lg"
-        className={cn(
-          'h-11 w-full rounded-xl text-slate-100 hover:bg-white/[0.08] hover:text-white',
-          className,
-        )}
+        className={cn('h-12 w-full rounded-xl shadow-sm', className)}
       >
         {t.createOwnInterviewCta}
+        <ArrowUpRightIcon data-icon="inline-end" className="size-4" aria-hidden="true" />
       </Button>
     );
   }
@@ -61,15 +60,13 @@ export function CreateOwnInterviewPrompt({
     <>
       <Button
         type="button"
-        variant="ghost"
+        variant="default"
         size="lg"
-        className={cn(
-          'h-11 w-full rounded-xl text-slate-100 hover:bg-white/[0.08] hover:text-white',
-          className,
-        )}
+        className={cn('h-12 w-full rounded-xl shadow-sm', className)}
         onClick={() => setDrawerOpen(true)}
       >
         {t.createOwnInterviewCta}
+        <ArrowUpRightIcon data-icon="inline-end" className="size-4" aria-hidden="true" />
       </Button>
 
       <Drawer

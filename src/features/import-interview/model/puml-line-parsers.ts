@@ -1,4 +1,14 @@
-import { INTERVIEW_FIELD_LIMITS, INTERVIEW_QID_REGEX } from '@/entities/interview';
+import {
+  INTERVIEW_FIELD_LIMITS,
+  INTERVIEW_QID_REGEX,
+  validateQuestionMediaUrl,
+} from '@/entities/interview';
+import {
+  PROMPT_MEDIA_KINDS,
+  PROMPT_MEDIA_ORIENTATIONS,
+  type PromptMediaKind,
+  type PromptMediaOrientation,
+} from '@/shared/config';
 import { END_NODE_ID } from './builder';
 import {
   PUML_KEYWORDS,
@@ -20,6 +30,11 @@ export interface RawMetaSpec {
   optional?: boolean;
   maxAnswerSeconds?: number;
   disabled?: boolean;
+  mediaUrl?: string;
+  mediaKind?: PromptMediaKind;
+  mediaOrientation?: PromptMediaOrientation;
+  mediaRotate?: boolean;
+  mediaAutoPlay?: boolean;
 }
 
 export interface RawArrow {
@@ -212,10 +227,11 @@ export function parseMetaLine(
       continue;
     }
 
-    const key = segment.slice(0, eqIdx).trim().toLowerCase();
+    const rawKey = segment.slice(0, eqIdx).trim();
+    const keyLower = rawKey.toLowerCase();
     const rawVal = segment.slice(eqIdx + 1).trim();
 
-    if (key === PUML_META_KEYS.HELPER) {
+    if (keyLower === PUML_META_KEYS.HELPER) {
       const helperText = unescapePumlString(rawVal, true).trim();
       if (helperText.length > INTERVIEW_FIELD_LIMITS.HELPER_MAX) {
         errors.push({
@@ -229,7 +245,7 @@ export function parseMetaLine(
       continue;
     }
 
-    if (key === PUML_META_KEYS.OPTIONAL) {
+    if (keyLower === PUML_META_KEYS.OPTIONAL) {
       if (rawVal !== 'true' && rawVal !== 'false') {
         errors.push({
           line: lineNo,
@@ -242,7 +258,7 @@ export function parseMetaLine(
       continue;
     }
 
-    if (key === PUML_META_KEYS.DISABLED) {
+    if (keyLower === PUML_META_KEYS.DISABLED) {
       if (rawVal !== 'true' && rawVal !== 'false') {
         errors.push({
           line: lineNo,
@@ -255,7 +271,7 @@ export function parseMetaLine(
       continue;
     }
 
-    if (key === PUML_META_KEYS.MAX) {
+    if (keyLower === PUML_META_KEYS.MAX) {
       const numMatch = /^(\d+)s?$/.exec(rawVal);
       if (!numMatch) {
         errors.push({
@@ -281,10 +297,77 @@ export function parseMetaLine(
       continue;
     }
 
+    if (keyLower === PUML_META_KEYS.MEDIA) {
+      const mediaUrl = unescapePumlString(rawVal, true).trim();
+      const mediaRes = validateQuestionMediaUrl(mediaUrl);
+      if (!mediaRes.ok) {
+        errors.push({
+          line: lineNo,
+          gate: 'nodes_and_attributes',
+          message: `Baris ${lineNo}: URL media pada "${id}" tidak valid (${mediaRes.error.message}).`,
+        });
+      } else {
+        spec.mediaUrl = mediaRes.value;
+      }
+      continue;
+    }
+
+    if (keyLower === PUML_META_KEYS.MEDIA_KIND.toLowerCase()) {
+      if (!PROMPT_MEDIA_KINDS.includes(rawVal as PromptMediaKind)) {
+        errors.push({
+          line: lineNo,
+          gate: 'nodes_and_attributes',
+          message: `Baris ${lineNo}: Atribut mediaKind pada "${id}" harus salah satu dari: ${PROMPT_MEDIA_KINDS.join(', ')}.`,
+        });
+      } else {
+        spec.mediaKind = rawVal as PromptMediaKind;
+      }
+      continue;
+    }
+
+    if (keyLower === PUML_META_KEYS.MEDIA_ORIENT.toLowerCase()) {
+      if (!PROMPT_MEDIA_ORIENTATIONS.includes(rawVal as PromptMediaOrientation)) {
+        errors.push({
+          line: lineNo,
+          gate: 'nodes_and_attributes',
+          message: `Baris ${lineNo}: Atribut mediaOrient pada "${id}" harus salah satu dari: ${PROMPT_MEDIA_ORIENTATIONS.join(', ')}.`,
+        });
+      } else {
+        spec.mediaOrientation = rawVal as PromptMediaOrientation;
+      }
+      continue;
+    }
+
+    if (keyLower === PUML_META_KEYS.MEDIA_ROTATE.toLowerCase()) {
+      if (rawVal !== 'true' && rawVal !== 'false') {
+        errors.push({
+          line: lineNo,
+          gate: 'nodes_and_attributes',
+          message: `Baris ${lineNo}: Atribut mediaRotate pada "${id}" harus bernilai true atau false.`,
+        });
+      } else {
+        spec.mediaRotate = rawVal === 'true';
+      }
+      continue;
+    }
+
+    if (keyLower === PUML_META_KEYS.MEDIA_AUTOPLAY.toLowerCase()) {
+      if (rawVal !== 'true' && rawVal !== 'false') {
+        errors.push({
+          line: lineNo,
+          gate: 'nodes_and_attributes',
+          message: `Baris ${lineNo}: Atribut mediaAutoPlay pada "${id}" harus bernilai true atau false.`,
+        });
+      } else {
+        spec.mediaAutoPlay = rawVal === 'true';
+      }
+      continue;
+    }
+
     errors.push({
       line: lineNo,
       gate: 'nodes_and_attributes',
-      message: `Baris ${lineNo}: Atribut "${key}" tidak didukung. Gunakan helper, optional, max, atau disabled.`,
+      message: `Baris ${lineNo}: Atribut "${rawKey}" tidak didukung. Gunakan helper, optional, max, disabled, media, mediaKind, mediaOrient, mediaRotate, atau mediaAutoPlay.`,
     });
   }
 

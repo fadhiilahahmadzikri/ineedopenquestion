@@ -15,6 +15,7 @@ import type { BuilderSectionTab } from '../ui/InterviewStepperTabs';
 export type QuestionModalFieldKey =
   | 'prompt'
   | 'promptAudioUrl'
+  | 'promptMediaUrl'
   | 'next'
   | 'positiveLabel'
   | 'positiveNext'

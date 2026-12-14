@@ -216,6 +216,15 @@ export const enDictionary: TranslationDictionary = {
   reviewSlowSttProceedNow: 'Continue now',
   selfieNotFinalReminder:
     'One final step remains after this. Remember to press Submit Answers on the confirmation screen.',
+  promptMediaTitle: 'Question Reference Media',
+  promptMediaOpenReplay: 'Replay Media',
+  promptMediaViewImage: 'View Attachment Image',
+  promptMediaSkipAndAnswer: 'Skip & Answer Now',
+  promptMediaDoneAndAnswer: 'Close & Answer',
+  promptMediaRotateLabel: 'Rotate 90°',
+  promptMediaResetRotateLabel: 'Reset View',
+  promptMediaOpenExternal: 'Open Original Link',
+  promptMediaLandscapeHint: 'Landscape fullscreen activates automatically when supported.',
   errors: {
     interview_not_found: 'Interview not found or not published.',
     consent_required: 'Consent is required before starting.',

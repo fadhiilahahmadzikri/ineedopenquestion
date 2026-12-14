@@ -52,7 +52,11 @@ describe('InterviewQrPosterCard & QrStudioWorkspace', () => {
     expect(svg).not.toBeNull();
     expect(svg?.querySelectorAll('circle').length).toBeGreaterThan(20);
     expect(container.querySelector('[data-qr-ecc="H"]')).not.toBeNull();
-    expect(container.querySelector('img[alt]')).not.toBeNull();
+    const brandImg = container.querySelector('img[alt]');
+    expect(brandImg).not.toBeNull();
+    expect(brandImg).toHaveAttribute('src', '/images/ghost-mascot.png');
+    expect(container.querySelector('[data-qr-variant="page"]')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Wawancara Pasien Rawat Jalan' })).toBeInTheDocument();
   });
 
   it('switches poster backdrop cleanly to OKLCH Dithering mode when configured', () => {

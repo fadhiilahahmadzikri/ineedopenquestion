@@ -2,7 +2,11 @@ import { z } from 'zod';
 import {
   FLOWCHART_SIMULATION_CONFIG,
   OPEN_INPUT_MODE_VALUES,
+  PROMPT_MEDIA_KINDS,
+  PROMPT_MEDIA_LIMITS,
+  PROMPT_MEDIA_ORIENTATIONS,
   type OpenInputMode,
+  type PromptMediaConfig,
 } from '@/shared/config';
 
 export const INTERVIEW_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -30,6 +34,7 @@ export const INTERVIEW_FIELD_LIMITS = {
   PROMPT_MAX: 1000,
   HELPER_MAX: 500,
   AUDIO_URL_MAX: 1500,
+  MEDIA_URL_MAX: PROMPT_MEDIA_LIMITS.URL_MAX,
   AUDIO_SRT_MAX: 25_000,
   AUDIO_CACHE_KEY_MAX: 128,
   BRANCH_LABEL_MIN: 1,
@@ -78,6 +83,23 @@ export const branchSchema = z.object({
       `Label pilihan maksimal ${INTERVIEW_FIELD_LIMITS.BRANCH_LABEL_MAX} karakter.`,
     ),
   next: qidSchema,
+});
+
+export const promptMediaKindSchema = z.enum(PROMPT_MEDIA_KINDS);
+export const promptMediaOrientationSchema = z.enum(PROMPT_MEDIA_ORIENTATIONS);
+export const promptMediaSchema = z.strictObject({
+  url: z
+    .string()
+    .trim()
+    .url('URL media harus berupa tautan yang valid.')
+    .max(
+      INTERVIEW_FIELD_LIMITS.MEDIA_URL_MAX,
+      `URL media maksimal ${INTERVIEW_FIELD_LIMITS.MEDIA_URL_MAX} karakter.`,
+    ),
+  kind: promptMediaKindSchema.optional(),
+  orientation: promptMediaOrientationSchema.optional(),
+  autoRotate: z.boolean().optional(),
+  autoPlayAfterAudio: z.boolean().optional(),
 });
 
 const baseQuestionFields = {
@@ -137,6 +159,7 @@ const baseQuestionFields = {
     .regex(QUESTION_NODE_COLOR_REGEX, 'Warna node harus format hex #RRGGBB.')
     .optional(),
   nodeShape: flowchartNodeShapeSchema.optional(),
+  promptMedia: promptMediaSchema.optional(),
 };
 
 export const openQuestionSchema = z.strictObject({
@@ -454,6 +477,7 @@ export const interviewSchema = z.strictObject({
 export type BinaryQuestion = z.infer<typeof binaryQuestionSchema>;
 export type Question = z.infer<typeof questionSchema>;
 export type InterviewDefinition = z.infer<typeof interviewSchema>;
+export type { PromptMediaConfig };
 
 export function resolveSkepticismMode(
   definition: Pick<InterviewDefinition, 'settings'>,

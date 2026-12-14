@@ -102,6 +102,16 @@ export function collectQuestionFieldDetails(
       'promptAudioUrl',
     );
   }
+  if (!areDiffValuesEqual(prev.promptMedia, curr.promptMedia)) {
+    const prevUrl = prev.promptMedia?.url.trim() ?? '';
+    const currUrl = curr.promptMedia?.url.trim() ?? '';
+    const summary = !prevUrl && currUrl
+      ? 'Media pendamping ditambahkan'
+      : prevUrl && !currUrl
+        ? 'Media pendamping dihapus'
+        : 'Media pendamping diperbarui';
+    pushField('promptMedia', 'Media pendamping', summary, 'promptMediaUrl');
+  }
   if (Boolean(prev.disabled) !== Boolean(curr.disabled)) {
     pushField(
       'disabled',

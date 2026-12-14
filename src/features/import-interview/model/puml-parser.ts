@@ -1,4 +1,4 @@
-import { INTERVIEW_FIELD_LIMITS } from '@/entities/interview';
+import { INTERVIEW_FIELD_LIMITS, normalizePromptMediaConfig } from '@/entities/interview';
 import { err, ok, type Result } from '@/shared/lib/result';
 import { END_NODE_ID } from './builder';
 import {
@@ -198,6 +198,19 @@ export function parsePumlStrict(
         message: `Baris ${entry.line}: Atribut optional/max hanya berlaku untuk pertanyaan <<open>>, bukan <<binary>> "${id}".`,
       });
     }
+    if (
+      !entry.spec.mediaUrl &&
+      (entry.spec.mediaKind !== undefined ||
+        entry.spec.mediaOrientation !== undefined ||
+        entry.spec.mediaRotate !== undefined ||
+        entry.spec.mediaAutoPlay !== undefined)
+    ) {
+      errors.push({
+        line: entry.line,
+        gate: 'nodes_and_attributes',
+        message: `Baris ${entry.line}: Atribut mediaKind/mediaOrient/mediaRotate/mediaAutoPlay pada "${id}" memerlukan media=<url>.`,
+      });
+    }
   }
 
   const startArrows = arrows.filter((a) => a.source === PUML_KEYWORDS.TERMINAL_NODE);
@@ -261,6 +274,15 @@ export function parsePumlStrict(
   for (const decl of states) {
     const meta = metaById.get(decl.id)?.spec ?? {};
     const out = outgoingById.get(decl.id) ?? [];
+    const promptMedia = meta.mediaUrl
+      ? normalizePromptMediaConfig({
+          url: meta.mediaUrl,
+          kind: meta.mediaKind,
+          orientation: meta.mediaOrientation,
+          autoRotate: meta.mediaRotate,
+          autoPlayAfterAudio: meta.mediaAutoPlay,
+        })
+      : undefined;
 
     if (decl.stereotype === PUML_STEREOTYPES.OPEN) {
       if (out.length !== 1) {
@@ -286,6 +308,7 @@ export function parsePumlStrict(
         prompt: decl.prompt,
         helper: meta.helper ?? '',
         disabled: Boolean(meta.disabled),
+        ...(promptMedia ? { promptMedia } : {}),
         optional: Boolean(meta.optional),
         ...(meta.maxAnswerSeconds !== undefined ? { maxAnswerSeconds: meta.maxAnswerSeconds } : {}),
         next: edge.target === PUML_KEYWORDS.TERMINAL_NODE ? END_NODE_ID : edge.target,
@@ -318,6 +341,7 @@ export function parsePumlStrict(
       prompt: decl.prompt,
       helper: meta.helper ?? '',
       disabled: Boolean(meta.disabled),
+      ...(promptMedia ? { promptMedia } : {}),
       positiveLabel: firstEdge.label,
       positiveNext:
         firstEdge.target === PUML_KEYWORDS.TERMINAL_NODE ? END_NODE_ID : firstEdge.target,

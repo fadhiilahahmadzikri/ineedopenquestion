@@ -67,4 +67,57 @@ describe('selective JSON export and partial patch engine', () => {
     const emptyPatch = applyPartialJsonPatchToDraft(draft, '[{"id": "unknown"}]');
     expect(emptyPatch.ok).toBe(false);
   });
+
+  it('exports and applies promptMedia patches selectively including clearing with null', () => {
+    const draft = createEmptyBuilderDraft();
+    draft.questions[0]!.promptMedia = {
+      url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view',
+      kind: 'auto',
+      orientation: 'landscape',
+      autoRotate: true,
+      autoPlayAfterAudio: true,
+    };
+
+    const exported = buildSelectiveInterviewJsonExport(draft, ['promptMedia']);
+    expect(exported).toEqual({
+      patchVersion: 1,
+      questions: [
+        {
+          id: 'p1',
+          promptMedia: {
+            url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view',
+            kind: 'auto',
+            orientation: 'landscape',
+            autoRotate: true,
+            autoPlayAfterAudio: true,
+          },
+        },
+        {
+          id: 'p2',
+          promptMedia: null,
+        },
+      ],
+    });
+
+    const cleared = applyPartialJsonPatchToDraft(
+      draft,
+      JSON.stringify([
+        { id: 'p1', promptMedia: null },
+        {
+          id: 'p2',
+          promptMedia: {
+            url: 'https://cdn.example.com/clip.mp4',
+            orientation: 'landscape',
+            autoRotate: true,
+          },
+        },
+      ]),
+    );
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.value.nextDraft.questions[0]?.promptMedia).toBeUndefined();
+    expect(cleared.value.nextDraft.questions[1]?.promptMedia?.url).toBe(
+      'https://cdn.example.com/clip.mp4',
+    );
+  });
 });

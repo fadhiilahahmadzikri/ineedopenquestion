@@ -7,6 +7,7 @@ export {
   resolveAdminWriteTenantId,
   resolveIsLegacyWorkspaceOwner,
   resolveIsPlatformAdmin,
+  resolveOptionalAdminViewerServer,
   type AuthenticatedAdmin,
   type PlatformRole,
 } from './api/require-admin.server';

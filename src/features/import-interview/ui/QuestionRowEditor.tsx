@@ -5,6 +5,7 @@ import {
   CaptionsIcon,
   CheckCircle2Icon,
   CopyIcon,
+  FilmIcon,
   GitBranchIcon,
   MoreVerticalIcon,
   PencilIcon,
@@ -117,6 +118,7 @@ export function QuestionRowEditor({
   );
   const hasAudio = Boolean(q.promptAudioUrl.trim());
   const hasSrt = Boolean(hasAudio && q.promptAudioSrt?.trim());
+  const hasMedia = Boolean(q.promptMedia?.url?.trim());
 
   const shelterTone =
     bulkStatus === 'done'
@@ -234,6 +236,12 @@ export function QuestionRowEditor({
                 <Badge variant="squircleEmerald" title="Transkrip SRT tersedia">
                   <CaptionsIcon aria-hidden="true" />
                   <span className="sr-only md:not-sr-only">SRT</span>
+                </Badge>
+              ) : null}
+              {hasMedia ? (
+                <Badge variant="squircleSky" title="Media pendamping tersedia">
+                  <FilmIcon aria-hidden="true" />
+                  <span className="sr-only md:not-sr-only">Media</span>
                 </Badge>
               ) : null}
               {hasRowError ? <Badge variant="squircleDestructive">Perlu perbaikan</Badge> : null}

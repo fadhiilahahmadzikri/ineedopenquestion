@@ -1,5 +1,10 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { advanceDisabledQuestion, type Question, validateQuestionAudioUrl } from '@/entities/interview';
+import {
+  advanceDisabledQuestion,
+  resolveQuestionMediaPresentation,
+  type Question,
+  validateQuestionAudioUrl,
+} from '@/entities/interview';
 import { API_ROUTES, FLOWCHART_SIMULATION_CONFIG } from '@/shared/config';
 import {
   builderDraftToDefinition,
@@ -14,6 +19,7 @@ export type FlowItPhase =
   | 'idle'
   | 'loading_audio'
   | 'playing_audio'
+  | 'playing_media'
   | 'holding'
   | 'awaiting_branch'
   | 'paused'
@@ -87,6 +93,10 @@ export function resolveFlowItStartSeed(
     visitedNodeIds: new Set<string>([FLOWCHART_START_NODE_ID]),
     visitedEdgeKeys: new Set<string>([makeFlowEdgeKey(FLOWCHART_START_NODE_ID, 'start', targetId)]),
   };
+}
+
+export function hasQuestionPromptMedia(question: BuilderQuestion): boolean {
+  return resolveQuestionMediaPresentation(question.promptMedia) !== null;
 }
 
 export function resolveExpectedQuestionAudioSrc(question: BuilderQuestion): string | null {

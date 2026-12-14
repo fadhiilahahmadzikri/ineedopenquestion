@@ -57,6 +57,7 @@ interface QuestionListEditorProps {
   onSelectedIdsChange?: (nextIds: string[]) => void;
   onBulkSetDisabled?: (disabled: boolean) => void;
   onOpenBulkSrtSelected?: () => void;
+  onOpenBulkMediaSelected?: () => void;
   onChange: (next: BuilderQuestion[]) => void;
   getError?: (path: string) => string | undefined;
   onTouchField?: (path: string) => void;
@@ -86,6 +87,7 @@ export function QuestionListEditor({
   onSelectedIdsChange,
   onBulkSetDisabled,
   onOpenBulkSrtSelected,
+  onOpenBulkMediaSelected,
   onChange,
   getError,
   onTouchField,
@@ -298,6 +300,7 @@ export function QuestionListEditor({
         onClearSelection={clearSelection}
         onBulkSetDisabled={applyBulkActiveChange}
         onOpenBulkSrtSelected={onOpenBulkSrtSelected}
+        onOpenBulkMediaSelected={onOpenBulkMediaSelected}
       />
 
       <HoldDistortionStage>

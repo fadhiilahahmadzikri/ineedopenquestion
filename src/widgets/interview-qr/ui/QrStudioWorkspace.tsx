@@ -110,6 +110,7 @@ export function QrStudioWorkspace({
         <BentoWorkspaceCanvas className="items-center justify-center overflow-y-auto p-4 sm:p-6">
           <div className="w-full max-w-[340px]">
             <InterviewQrPosterCard
+              variant="preview"
               interviewTitle="Survei Pengalaman Pasien Rawat Jalan"
               slug="contoh-wawancara"
               qrConfig={draft}

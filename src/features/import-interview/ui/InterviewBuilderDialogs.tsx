@@ -22,8 +22,10 @@ import {
 import { Spinner } from '@/shared/ui/spinner';
 import type { BuilderQuestion, InterviewBuilderDraft } from '../model/builder';
 import type { BulkSrtScope } from '../model/bulk-srt-utils';
+import type { BulkMediaScope } from '../model/bulk-media-utils';
 import type { useBuilderUnsavedGuard } from '../model/use-builder-unsaved-guard';
 import type { useBulkQuestionSrt } from '../model/use-bulk-question-srt';
+import { BulkMediaOperationDialog } from './BulkMediaOperationDialog';
 import { BulkSrtOperationDialog } from './BulkSrtOperationDialog';
 import { InterviewFlowchartDialog } from './InterviewFlowchartDialog';
 import { JsonDropzoneImporter } from './JsonDropzoneImporter';
@@ -47,6 +49,10 @@ interface InterviewBuilderDialogsProps {
   bulkSrtOpen: boolean;
   bulkSrtInitialScope: BulkSrtScope;
   onBulkSrtOpenChange: (open: boolean) => void;
+  bulkMediaOpen: boolean;
+  bulkMediaInitialScope: BulkMediaScope;
+  onBulkMediaOpenChange: (open: boolean) => void;
+  onApplyBulkMediaQuestions: (nextQuestions: BuilderQuestion[]) => void;
   selectedQuestionIds: readonly string[];
   bulkSrt: ReturnType<typeof useBulkQuestionSrt>;
   leaveGuard: ReturnType<typeof useBuilderUnsavedGuard>;
@@ -81,6 +87,10 @@ export function InterviewBuilderDialogs({
   bulkSrtOpen,
   bulkSrtInitialScope,
   onBulkSrtOpenChange,
+  bulkMediaOpen,
+  bulkMediaInitialScope,
+  onBulkMediaOpenChange,
+  onApplyBulkMediaQuestions,
   selectedQuestionIds,
   bulkSrt,
   leaveGuard,
@@ -179,6 +189,17 @@ export function InterviewBuilderDialogs({
         onStartBulkSrt={bulkSrt.runBulkSrt}
         onCancelBulkSrt={bulkSrt.cancelBulkSrt}
       />
+
+      {bulkMediaOpen ? (
+        <BulkMediaOperationDialog
+          open={bulkMediaOpen}
+          initialScope={bulkMediaInitialScope}
+          onOpenChange={onBulkMediaOpenChange}
+          questions={draft.questions}
+          selectedQuestionIds={selectedQuestionIds}
+          onApplyQuestions={onApplyBulkMediaQuestions}
+        />
+      ) : null}
 
       <AlertDialog
         open={leaveGuard.leavePromptOpen}

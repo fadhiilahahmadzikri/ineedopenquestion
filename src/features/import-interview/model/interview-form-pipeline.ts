@@ -5,9 +5,11 @@ import {
   INTERVIEW_SLUG_REGEX,
   QUESTION_NODE_COLOR_REGEX,
   openAnswerInputModeSchema,
+  promptMediaSchema,
   skepticismModeSchema,
   validateInterview,
   validateQuestionAudioUrl,
+  validateQuestionMediaUrl,
 } from '@/entities/interview';
 import { createZodValidationPipeline, type ExtraValidationIssue } from '@/shared/model';
 import { builderDraftToDefinition, type InterviewBuilderDraft } from './builder';
@@ -34,6 +36,19 @@ const audioUrlFieldSchema = z
       });
     }
   });
+
+const promptMediaDraftSchema = promptMediaSchema
+  .superRefine((val, ctx) => {
+    const res = validateQuestionMediaUrl(val.url);
+    if (!res.ok) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['url'],
+        message: res.error.message,
+      });
+    }
+  })
+  .optional();
 
 const srtProvenanceDraftFields = {
   promptAudioSrtSourceUrl: z.string().trim().max(INTERVIEW_FIELD_LIMITS.AUDIO_URL_MAX).optional(),
@@ -87,6 +102,7 @@ const openQuestionDraftSchema = z.object({
     .trim()
     .regex(QUESTION_NODE_COLOR_REGEX, 'Warna node harus format hex #RRGGBB.')
     .optional(),
+  promptMedia: promptMediaDraftSchema,
   optional: z.boolean(),
   skepticismEnabled: z.boolean().optional(),
   maxAnswerSeconds: z
@@ -142,6 +158,7 @@ const binaryQuestionDraftSchema = z.object({
     .trim()
     .regex(QUESTION_NODE_COLOR_REGEX, 'Warna node harus format hex #RRGGBB.')
     .optional(),
+  promptMedia: promptMediaDraftSchema,
   positiveLabel: z
     .string()
     .trim()

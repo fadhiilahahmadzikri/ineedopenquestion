@@ -198,5 +198,14 @@ export interface TranslationDictionary {
   reviewSlowSttEscapeHint: string;
   reviewSlowSttProceedNow: string;
   selfieNotFinalReminder: string;
+  promptMediaTitle: string;
+  promptMediaOpenReplay: string;
+  promptMediaViewImage: string;
+  promptMediaSkipAndAnswer: string;
+  promptMediaDoneAndAnswer: string;
+  promptMediaRotateLabel: string;
+  promptMediaResetRotateLabel: string;
+  promptMediaOpenExternal: string;
+  promptMediaLandscapeHint: string;
   errors: Record<string, string>;
 }

@@ -4,9 +4,11 @@ export {
   type InterviewAccessTarget,
 } from './api/interview-access.server';
 export {
+  getAdminQrPreviewBySlug,
   getPublicInterviewSeoMetadataBySlug,
   listPublicInterviewSitemapEntries,
   listPublicPublishedInterviews,
+  type AdminQrPreviewTarget,
   type ListPublicInterviewsFilter,
   type PublicInterviewSeoMetadata,
   type PublicInterviewSitemapEntry,

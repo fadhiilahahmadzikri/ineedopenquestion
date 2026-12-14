@@ -11,12 +11,13 @@ import {
 } from './builder';
 import {
   attachFlowItAudioPlayback,
-  detachFlowItAudioHandlers,
   disposeFlowItAudioElement,
   stopFlowItClockLoop,
+  suspendActiveAudioOnPause,
 } from './flow-it-audio';
 import {
   INITIAL_FLOW_IT_STATE,
+  hasQuestionPromptMedia,
   makeFlowEdgeKey,
   resolveExpectedQuestionAudioSrc,
   resolveFlowItStartSeed,
@@ -48,6 +49,7 @@ export interface FlowchartFlowItController {
   resumeFlowIt: () => void;
   stopFlowIt: () => void;
   chooseBranch: (questionId: string, polarity: 'positive' | 'negative') => void;
+  completeMediaStep: (questionId: string) => void;
 }
 
 export function useFlowchartFlowIt({
@@ -179,8 +181,38 @@ export function useFlowchartFlowIt({
     [scheduleBranchFlicker],
   );
 
+  const enterPlayingMediaPhase = useCallback(
+    (question: BuilderQuestion, errorMessage: string | null) => {
+      setSpectrumBars([]);
+      setState((prev) => ({
+        ...prev,
+        phase: 'playing_media',
+        pausedFromPhase: null,
+        audioError: errorMessage,
+      }));
+      focusRef.current?.(question.id);
+    },
+    [],
+  );
+
+  const proceedAfterAudio = useCallback(
+    (question: BuilderQuestion, token: number, errorMessage: string | null) => {
+      if (runTokenRef.current !== token) return;
+      if (hasQuestionPromptMedia(question)) {
+        enterPlayingMediaPhase(question, errorMessage);
+        return;
+      }
+      completeQuestionStep(question, token);
+    },
+    [completeQuestionStep, enterPlayingMediaPhase],
+  );
+
   const startSilentStepHold = useCallback(
     (question: BuilderQuestion, token: number, errorMessage: string | null, durationMs?: number) => {
+      if (hasQuestionPromptMedia(question)) {
+        enterPlayingMediaPhase(question, errorMessage);
+        return;
+      }
       setSpectrumBars([]);
       setState((prev) => ({
         ...prev,
@@ -194,7 +226,7 @@ export function useFlowchartFlowIt({
         token,
       );
     },
-    [completeQuestionStep, scheduleTimedHold],
+    [completeQuestionStep, enterPlayingMediaPhase, scheduleTimedHold],
   );
 
   const wireQuestionAudio = useCallback(
@@ -211,11 +243,11 @@ export function useFlowchartFlowIt({
             prev.phase === 'loading_audio' ? { ...prev, phase: 'playing_audio' } : prev,
           );
         },
-        onAudioEnded: () => completeQuestionStep(question, token),
+        onAudioEnded: () => proceedAfterAudio(question, token, null),
         onAudioError: (message) => startSilentStepHold(question, token, message),
       });
     },
-    [completeQuestionStep, startSilentStepHold],
+    [proceedAfterAudio, startSilentStepHold],
   );
 
   const enterNode = useCallback(
@@ -341,15 +373,11 @@ export function useFlowchartFlowIt({
       clearHoldTimer();
     }
 
-    if (live.phase === 'playing_audio' && audioRef.current) {
-      detachFlowItAudioHandlers(audioRef.current);
-      audioRef.current.pause();
-    } else if (live.phase === 'loading_audio' && audioRef.current) {
-      disposeFlowItAudioElement(audioRef.current);
-      audioRef.current = null;
-      audioSrcRef.current = null;
-      setAudioCurrentTimeSec(0);
-    }
+    suspendActiveAudioOnPause(
+      live.phase,
+      { audioRef, audioSrcRef },
+      () => setAudioCurrentTimeSec(0),
+    );
 
     const pausedFrom = live.phase as FlowItActivePhase;
     setState((prev) => ({
@@ -425,6 +453,15 @@ export function useFlowchartFlowIt({
       return;
     }
 
+    if (resumedFrom === 'playing_media') {
+      if (!hasQuestionPromptMedia(question)) {
+        completeQuestionStep(question, token);
+        return;
+      }
+      setState((prev) => ({ ...prev, phase: 'playing_media', pausedFromPhase: null }));
+      return;
+    }
+
     if (resumedFrom === 'loading_audio') {
       enterNode(question.id, token);
       return;
@@ -442,6 +479,22 @@ export function useFlowchartFlowIt({
 
     enterNode(question.id, token);
   }, [completeQuestionStep, enterNode, scheduleBranchFlicker, scheduleTimedHold, startSilentStepHold, stopFlowIt, wireQuestionAudio]);
+
+  const completeMediaStep = useCallback(
+    (questionId: string) => {
+      const liveState = stateRef.current;
+      if (liveState.phase !== 'playing_media' || liveState.currentNodeId !== questionId) {
+        return;
+      }
+      const question = draftRef.current.questions.find((item) => item.id === questionId);
+      if (!question) {
+        stopFlowIt();
+        return;
+      }
+      completeQuestionStep(question, runTokenRef.current);
+    },
+    [completeQuestionStep, stopFlowIt],
+  );
 
   const chooseBranch = useCallback(
     (questionId: string, polarity: 'positive' | 'negative') => {
@@ -483,6 +536,6 @@ export function useFlowchartFlowIt({
 
   return {
     state, spectrumBars, mediaFrame, isActive, isPlaying, isPaused,
-    startFlowIt, pauseFlowIt, resumeFlowIt, stopFlowIt, chooseBranch,
+    startFlowIt, pauseFlowIt, resumeFlowIt, stopFlowIt, chooseBranch, completeMediaStep,
   };
 }

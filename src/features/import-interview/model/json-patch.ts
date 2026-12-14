@@ -1,7 +1,13 @@
 import { z } from 'zod';
-import { validateQuestionAudioUrl } from '@/entities/interview';
+import {
+  normalizePromptMediaConfig,
+  promptMediaSchema,
+  validateQuestionAudioUrl,
+  validateQuestionMediaUrl,
+} from '@/entities/interview';
 import { err, ok, type Result } from '@/shared/lib/result';
 import type { InterviewBuilderDraft } from './builder';
+import { resolveQuestionPromptMediaField } from './builder-media';
 import { clearQuestionSrtProvenancePatch } from './builder-srt-provenance';
 
 export type SelectiveExportFieldKey =
@@ -14,6 +20,7 @@ export type SelectiveExportFieldKey =
   | 'helper'
   | 'promptAudioUrl'
   | 'promptAudioSrt'
+  | 'promptMedia'
   | 'recordingOptions'
   | 'routing';
 
@@ -27,6 +34,7 @@ export const SELECTIVE_EXPORT_FIELD_LABELS: Record<SelectiveExportFieldKey, stri
   helper: 'Petunjuk pertanyaan',
   promptAudioUrl: 'Tautan audio pertanyaan',
   promptAudioSrt: 'Teks SRT pertanyaan',
+  promptMedia: 'Link media pendamping & auto-rotate',
   recordingOptions: 'Opsi rekam (opsional & batas detik)',
   routing: 'Label cabang & alur tujuan',
 };
@@ -37,6 +45,7 @@ const patchQuestionItemSchema = z.strictObject({
   helper: z.string().optional(),
   promptAudioUrl: z.string().optional(),
   promptAudioSrt: z.string().optional(),
+  promptMedia: promptMediaSchema.nullable().optional(),
   disabled: z.boolean().optional(),
   optional: z.boolean().optional(),
   skepticismEnabled: z.boolean().optional(),
@@ -80,6 +89,7 @@ const QUESTION_LEVEL_KEYS = new Set<SelectiveExportFieldKey>([
   'helper',
   'promptAudioUrl',
   'promptAudioSrt',
+  'promptMedia',
   'recordingOptions',
   'routing',
 ]);
@@ -115,6 +125,7 @@ export function buildSelectiveInterviewJsonExport(
         if (selected.has('helper')) entry.helper = q.helper;
         if (selected.has('promptAudioUrl')) entry.promptAudioUrl = q.promptAudioUrl;
         if (selected.has('promptAudioSrt')) entry.promptAudioSrt = q.promptAudioSrt ?? '';
+        if (selected.has('promptMedia')) entry.promptMedia = q.promptMedia ?? null;
         if (selected.has('recordingOptions') && q.type === 'open') {
           entry.optional = q.optional;
           if (q.skepticismEnabled !== undefined) {
@@ -259,6 +270,12 @@ export function applyPartialJsonPatchToDraft(
         return err(`URL audio untuk "${item.id}" tidak valid: ${audioRes.error.message}`);
       }
     }
+    if (item.promptMedia?.url) {
+      const mediaRes = validateQuestionMediaUrl(item.promptMedia.url);
+      if (!mediaRes.ok) {
+        return err(`URL media untuk "${item.id}" tidak valid: ${mediaRes.error.message}`);
+      }
+    }
     patchById.set(item.id, item);
   }
 
@@ -306,6 +323,12 @@ export function applyPartialJsonPatchToDraft(
       common.disabled = true;
     } else {
       delete common.disabled;
+    }
+    if (patch.promptMedia === null) {
+      delete common.promptMedia;
+    } else if (patch.promptMedia !== undefined) {
+      const normalizedMedia = normalizePromptMediaConfig(patch.promptMedia);
+      Object.assign(common, resolveQuestionPromptMediaField(normalizedMedia));
     }
 
     if (common.type === 'open') {

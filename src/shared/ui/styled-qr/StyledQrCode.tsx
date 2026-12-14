@@ -3,6 +3,7 @@
 import { useId, useMemo } from 'react';
 import {
   APP_PUBLIC_INFO,
+  QR_BRAND_PNG_PATH,
   QR_STUDIO_LIMITS,
   type QrEyeStyle,
   type QrStudioConfig,
@@ -98,7 +99,7 @@ export function StyledQrCode({ value, config, className }: StyledQrCodeProps) {
     config.dotColorMode === 'gradient' ? `url(#${gradientId})` : config.dotColor;
 
   const badgeDiameterPct = model.cutout
-    ? ((model.cutout.radiusModules * 2 * 0.84) / model.totalSize) * 100
+    ? ((model.cutout.radiusModules * 2 * 0.9) / model.totalSize) * 100
     : 0;
 
   return (
@@ -175,7 +176,7 @@ export function StyledQrCode({ value, config, className }: StyledQrCodeProps) {
 
       {logoEnabled && badgeDiameterPct > 0 ? (
         <div
-          className="pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-[#060911]/88 p-[5%] shadow-[0_6px_22px_rgba(6,9,17,0.75)] backdrop-blur-sm"
+          className="pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-[#060911]/88 p-[4%] shadow-[0_6px_22px_rgba(6,9,17,0.75)] backdrop-blur-sm"
           style={{
             width: `${badgeDiameterPct}%`,
             height: `${badgeDiameterPct}%`,
@@ -184,15 +185,15 @@ export function StyledQrCode({ value, config, className }: StyledQrCodeProps) {
           {config.logoMode === 'mascot' ? (
             <RetroGhostMiniAvatar
               fogColorHex={QR_STUDIO_LIMITS.FLAME_FLUID_BASE_HEX}
-              className="size-[86%]"
+              className="size-[88%]"
             />
           ) : (
             // Native <img> avoids extra image optimization hops inside dynamic client SVG wrappers
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={APP_PUBLIC_INFO.BRAND_ICON_PATH}
+              src={QR_BRAND_PNG_PATH}
               alt={APP_PUBLIC_INFO.APP_NAME}
-              className="size-[82%] rounded-xl object-contain"
+              className="size-[90%] object-contain drop-shadow-[0_2px_10px_rgba(255,255,255,0.22)]"
             />
           )}
         </div>

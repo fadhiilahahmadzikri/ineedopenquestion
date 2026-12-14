@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { CheckIcon, GitBranchIcon, MicIcon } from 'lucide-react';
-import type { SkepticismMode } from '@/entities/interview';
+import { normalizePromptMediaConfig, type PromptMediaConfig, type SkepticismMode } from '@/entities/interview';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -27,6 +27,7 @@ import {
 import type { CreateVisualNodeInput } from '../model/flowchart-workspace-actions';
 import { DecisionBranchEditor } from './DecisionBranchEditor';
 import { QuestionAudioField } from './QuestionAudioField';
+import { QuestionMediaField } from './QuestionMediaField';
 import { QuestionPromptSyncOffer } from './QuestionPromptSyncOffer';
 
 interface FlowchartNodeDrawerProps {
@@ -70,6 +71,12 @@ export function FlowchartNodeDrawer({
   const [audioCacheKey, setAudioCacheKey] = useState(
     () => question?.promptAudioCacheKey ?? '',
   );
+  const [needsMedia, setNeedsMedia] = useState(
+    () => Boolean(question?.promptMedia?.url.trim()),
+  );
+  const [mediaConfig, setMediaConfig] = useState<PromptMediaConfig | undefined>(
+    () => question?.promptMedia,
+  );
   const [positiveLabel, setPositiveLabel] = useState(() =>
     question?.type === 'binary' ? question.positiveLabel : 'Ya',
   );
@@ -109,6 +116,7 @@ export function FlowchartNodeDrawer({
             promptAudioCacheKey: audioCacheKey,
           }
         : {}),
+      promptMedia: needsMedia ? (normalizePromptMediaConfig(mediaConfig) ?? null) : null,
       ...(mode === 'open' && skepticismMode === 'per_question'
         ? { skepticismEnabled }
         : {}),
@@ -256,6 +264,25 @@ export function FlowchartNodeDrawer({
                         setPrompt(nextPrompt);
                         setPromptError(null);
                       }}
+                    />
+                  </GroupedListItem>
+                ) : null}
+
+                <SettingToggleRow
+                  title="Lampirkan Media Pendamping?"
+                  description="Tampilkan video Google Drive atau gambar setelah pertanyaan ini."
+                  checked={needsMedia}
+                  ariaLabel="Aktifkan media pendamping pertanyaan"
+                  onCheckedChange={setNeedsMedia}
+                />
+
+                {needsMedia ? (
+                  <GroupedListItem>
+                    <QuestionMediaField
+                      questionId={question.id}
+                      questionPrompt={prompt}
+                      value={mediaConfig}
+                      onChange={setMediaConfig}
                     />
                   </GroupedListItem>
                 ) : null}

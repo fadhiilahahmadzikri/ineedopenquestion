@@ -9,6 +9,7 @@ import {
   FileJsonIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
+  FilmIcon,
   SparklesIcon,
 } from 'lucide-react';
 import { triggerBlobDownload } from '@/shared/lib/utils';
@@ -30,6 +31,7 @@ import { createEmptyBuilderDraft, type InterviewBuilderDraft } from '../model/bu
 import {
   buildAudioPatchTemplate,
   buildFormatGuideMarkdown,
+  buildMediaPatchTemplate,
   buildStarterJsonTemplate,
   buildTextPatchTemplate,
 } from '../model/json-template';
@@ -119,6 +121,23 @@ function useTemplateActionDescriptors(
         downloadTextFile(
           'template-patch-audio.json',
           JSON.stringify(buildAudioPatchTemplate(), null, 2),
+          'application/json',
+        ),
+    },
+    {
+      key: 'media-patch',
+      label: 'Template Patch Media (.json)',
+      description: 'Sisipkan tautan Google Drive video/gambar & auto-rotate per ID',
+      icon: (
+        <FilmIcon
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      ),
+      onSelect: () =>
+        downloadTextFile(
+          'template-patch-media.json',
+          JSON.stringify(buildMediaPatchTemplate(), null, 2),
           'application/json',
         ),
     },

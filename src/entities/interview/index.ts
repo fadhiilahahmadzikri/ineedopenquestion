@@ -13,6 +13,13 @@ export {
   validateQuestionAudioUrl,
 } from './lib/question-audio';
 export {
+  normalizePromptMediaConfig,
+  resolveQuestionMediaPresentation,
+  validateQuestionMediaUrl,
+  type ResolvedPromptMedia,
+  type ResolvedPromptMediaMode,
+} from './lib/question-media';
+export {
   advanceDisabledQuestion,
   deriveFlow,
   isQuestionSkepticismActive,
@@ -65,6 +72,9 @@ export {
   openAnswerInputModeSchema,
   openQuestionSchema,
   openingGreetingSchema,
+  promptMediaKindSchema,
+  promptMediaOrientationSchema,
+  promptMediaSchema,
   qidSchema,
   questionSchema,
   resolveOpenInputMode,
@@ -83,6 +93,7 @@ export {
   type FlowchartOrientation,
   type InterviewDefinition,
   type OpenAnswerInputMode,
+  type PromptMediaConfig,
   type Question,
   type ResolvedSelfieConfig,
   type SelfieAspectRatio,

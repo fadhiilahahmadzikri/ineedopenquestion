@@ -78,50 +78,54 @@ export function RespondentCompletionDock({
 
   return (
     <>
+      <div aria-hidden="true" className="h-28 shrink-0" />
+
       <div
         data-slot="respondent-completion-dock"
-        className="sticky bottom-0 z-20 -mx-4 mt-auto space-y-2.5 border-t border-border/80 bg-background/95 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20"
       >
-        {isProcessing ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex items-start justify-between gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-xs"
-          >
-            <div className="flex min-w-0 flex-1 items-start gap-2.5">
-              <Spinner className="mt-0.5 size-4 shrink-0 text-amber-500" />
-              <div className="min-w-0 space-y-0.5">
-                <p className="font-semibold text-foreground">{t.reviewStillProcessingTitle}</p>
-                <p className="text-muted-foreground">
-                  {t.reviewStillProcessingBody(effectiveUploadPending, pendingTranscriptCount)}
-                </p>
-              </div>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9 shrink-0 px-2.5 text-xs underline underline-offset-2"
-              onClick={() => {
-                setDrawerOpen(true);
-              }}
+        <div className="pointer-events-auto mx-auto w-full max-w-md space-y-2.5 bg-transparent px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {isProcessing ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start justify-between gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3 py-2.5 text-xs backdrop-blur-md"
             >
-              {t.reviewOpenStatus}
-            </Button>
-          </div>
-        ) : transcriptWaitTimedOut && pendingTranscriptCount > 0 ? (
-          <div
-            role="status"
-            className="flex items-start gap-2 rounded-xl border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground"
-          >
-            <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <p>{t.reviewSlowSttEscapeHint}</p>
-          </div>
-        ) : null}
+              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                <Spinner className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-foreground">{t.reviewStillProcessingTitle}</p>
+                  <p className="text-muted-foreground">
+                    {t.reviewStillProcessingBody(effectiveUploadPending, pendingTranscriptCount)}
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 shrink-0 px-2.5 text-xs underline underline-offset-2"
+                onClick={() => {
+                  setDrawerOpen(true);
+                }}
+              >
+                {t.reviewOpenStatus}
+              </Button>
+            </div>
+          ) : transcriptWaitTimedOut && pendingTranscriptCount > 0 ? (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-xs text-muted-foreground backdrop-blur-md"
+            >
+              <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <p>{t.reviewSlowSttEscapeHint}</p>
+            </div>
+          ) : null}
 
-        <div className="flex flex-col gap-2">
-          {renderAction(actionDisabled)}
-          {secondaryAction}
+          <div className="flex flex-col gap-2">
+            {renderAction(actionDisabled)}
+            {secondaryAction}
+          </div>
         </div>
       </div>
 

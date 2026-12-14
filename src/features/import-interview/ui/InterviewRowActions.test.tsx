@@ -214,9 +214,8 @@ describe('InterviewRowActions', () => {
     });
   });
 
-  it('invokes QR dialog launcher from row action menu when supplied', async () => {
+  it('renders QR Wawancara menuitem as direct link to standalone QR page', async () => {
     const user = userEvent.setup();
-    const onOpenQrDialog = vi.fn();
 
     render(
       <TooltipProvider>
@@ -226,13 +225,13 @@ describe('InterviewRowActions', () => {
           title="Survei Pasien"
           status="published"
           sessionCount={0}
-          onOpenQrDialog={onOpenQrDialog}
         />
       </TooltipProvider>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Menu aksi Survei Pasien' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'QR Wawancara' }));
-    expect(onOpenQrDialog).toHaveBeenCalledTimes(1);
+    const qrItem = await screen.findByRole('menuitem', { name: 'QR Wawancara' });
+    expect(qrItem).toHaveAttribute('href', '/i/survei-pasien/qr');
+    expect(qrItem).toHaveAttribute('target', '_blank');
   });
 });

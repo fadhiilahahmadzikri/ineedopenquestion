@@ -193,3 +193,43 @@ export async function listPublicInterviewSitemapEntries(
     updatedAt: row.updatedAt.toISOString(),
   }));
 }
+
+export interface AdminQrPreviewTarget {
+  id: string;
+  slug: string;
+  title: string;
+  status: 'draft' | 'published' | 'archived';
+  visibility: 'public' | 'private';
+}
+
+/**
+ * Fetches minimal interview metadata so authenticated workspace admins can preview
+ * the fullscreen consent QR poster even before publishing or setting public visibility.
+ */
+export async function getAdminQrPreviewBySlug(
+  slug: string,
+  tenantScope?: string,
+): Promise<AdminQrPreviewTarget | null> {
+  const normalizedSlug = slug.trim();
+  if (!normalizedSlug) return null;
+
+  const db = getDb();
+  const conds = [eq(interviews.slug, normalizedSlug)];
+  if (tenantScope) {
+    conds.push(eq(interviews.tenantId, tenantScope));
+  }
+
+  const [row] = await db
+    .select({
+      id: interviews.id,
+      slug: interviews.slug,
+      title: interviews.title,
+      status: interviews.status,
+      visibility: interviews.visibility,
+    })
+    .from(interviews)
+    .where(and(...conds))
+    .limit(1);
+
+  return row ?? null;
+}

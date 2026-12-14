@@ -2,6 +2,7 @@ import {
   estimateInterviewMinutes,
   validateInterview,
   validateQuestionAudioUrl,
+  validateQuestionMediaUrl,
 } from '@/entities/interview';
 import {
   builderDraftToDefinition,
@@ -62,6 +63,12 @@ export function validateBuilderDraftHuman(draft: InterviewBuilderDraft): string 
       const audioRes = validateQuestionAudioUrl(q.promptAudioUrl);
       if (!audioRes.ok) {
         return `Link audio pertanyaan ke-${i + 1} tidak valid (${audioRes.error.message}).`;
+      }
+    }
+    if (q.promptMedia?.url.trim()) {
+      const mediaRes = validateQuestionMediaUrl(q.promptMedia.url);
+      if (!mediaRes.ok) {
+        return `Link media pertanyaan ke-${i + 1} tidak valid (${mediaRes.error.message}).`;
       }
     }
   }

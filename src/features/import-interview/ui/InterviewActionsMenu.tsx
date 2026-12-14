@@ -45,7 +45,6 @@ interface InterviewActionsMenuProps {
   isEditMode?: boolean;
   onOpenFlowchart?: () => void;
   onOpenShareDialog?: () => void;
-  onOpenQrDialog?: () => void;
   onSelectAllSessions?: () => void;
   trigger?: ReactElement;
 }
@@ -61,13 +60,11 @@ export function InterviewActionsMenu({
   isEditMode = false,
   onOpenFlowchart,
   onOpenShareDialog,
-  onOpenQrDialog,
   onSelectAllSessions,
   trigger,
 }: InterviewActionsMenuProps) {
   const flowchartCoordinator = useOptionalFlowchartCoordinator();
   const handleOpenFlowchart = onOpenFlowchart ?? flowchartCoordinator?.openFlowchart;
-  const handleOpenQr = onOpenQrDialog ?? flowchartCoordinator?.openQr;
   const {
     busy,
     backingUp,
@@ -169,12 +166,19 @@ export function InterviewActionsMenu({
             </DropdownMenuItem>
           ) : null}
 
-          {handleOpenQr ? (
-            <DropdownMenuItem onClick={handleOpenQr}>
-              <QrCodeIcon aria-hidden="true" />
-              QR Wawancara
-            </DropdownMenuItem>
-          ) : null}
+          <DropdownMenuItem
+            render={
+              <Link
+                href={PAGE_ROUTES.INTERVIEW_QR(slug)}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+            nativeButton={false}
+          >
+            <QrCodeIcon aria-hidden="true" />
+            QR Wawancara
+          </DropdownMenuItem>
 
           <DropdownMenuItem
             disabled={copyLinkDisabled}

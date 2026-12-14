@@ -88,9 +88,12 @@ Gunakan panduan skema dan aturan di bawah ini saat menyusun definisi wawancara d
 2. **Pertanyaan Pilihan Keputusan / Bercabang (\`"type": "binary"\`):**
    - Responden memilih langsung salah satu dari dua tombol pilihan di Drawer (tanpa merekam suara dan tanpa deteksi kata kunci).
    - Wajib: \`id\`, \`type: "binary"\`, \`prompt\`, \`positive\`, \`negative\`.
-   - Opsional: \`helper\`, \`promptAudioUrl\`.
+   - Opsional: \`helper\`, \`promptAudioUrl\`, \`promptMedia\`.
    - Format \`positive\` / \`negative\`: \`{ "label": "...", "next": "id_tujuan" }\`. Label dapat diisi bebas (mis. \`Ya\`/\`Tidak\`, \`Setuju\`/\`Tidak Setuju\`, \`Sudah pernah\`/\`Belum pernah\`).
-3. **Layar Penutup (\`"type": "end"\`):**
+3. **Media Pendamping Pertanyaan (\`promptMedia\`, opsional di \`open\` & \`binary\`):**
+   - \`{ "url": "https://drive.google.com/file/d/.../view", "kind"?: "auto" | "video" | "image" | "embed", "orientation"?: "landscape" | "auto" | "portrait", "autoRotate"?: true, "autoPlayAfterAudio"?: true }\`.
+   - Ditampilkan fullscreen otomatis (mendukung auto-rotate landscape) setelah suara pertanyaan selesai, atau sebagai pratinjau inline di Mode Flowchart.
+4. **Layar Penutup (\`"type": "end"\`):**
    - Wajib ada minimal 1 node penutup: \`{ "id": "selesai", "type": "end", "title": "...", "message": "..." }\`.
 
 ## 3. Aturan Graf Alur (DAG)
@@ -125,6 +128,24 @@ export function buildAudioPatchTemplate() {
       {
         id: 'p2',
         promptAudioUrl: 'https://drive.google.com/file/d/CONTOH_FILE_ID_AUDIO_2/view',
+      },
+    ],
+  };
+}
+
+export function buildMediaPatchTemplate() {
+  return {
+    patchVersion: 1 as const,
+    questions: [
+      {
+        id: 'p1',
+        promptMedia: {
+          url: 'https://drive.google.com/file/d/CONTOH_FILE_ID_VIDEO/view',
+          kind: 'auto' as const,
+          orientation: 'landscape' as const,
+          autoRotate: true,
+          autoPlayAfterAudio: true,
+        },
       },
     ],
   };

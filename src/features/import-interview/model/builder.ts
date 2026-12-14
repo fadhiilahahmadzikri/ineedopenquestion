@@ -15,16 +15,18 @@ import {
   type FlowchartOrientation,
   type InterviewDefinition,
   type OpenAnswerInputMode,
+  type PromptMediaConfig,
   type Question,
   type SelfieAspectRatio,
   type SelfieMode,
   type SkepticismMode,
 } from '@/entities/interview';
-import { previewEstimatedMinutes, validateBuilderDraftHuman } from './builder-validation';
 import {
-  extractSrtProvenance,
-  type PromptAudioSrtProvenanceFields,
-} from './builder-srt-provenance';
+  builderItemToDomainQuestion,
+  domainQuestionToBuilderItem,
+} from './builder-media';
+import { previewEstimatedMinutes, validateBuilderDraftHuman } from './builder-validation';
+import { type PromptAudioSrtProvenanceFields } from './builder-srt-provenance';
 import {
   END_NODE_ID,
   collectSessionEditedQuestionIds,
@@ -62,6 +64,7 @@ export interface BuilderOpenQuestion extends PromptAudioSrtProvenanceFields {
   disabled?: boolean;
   nodeColor?: string;
   nodeShape?: FlowchartNodeShape;
+  promptMedia?: PromptMediaConfig;
   optional: boolean;
   skepticismEnabled?: boolean;
   maxAnswerSeconds: number;
@@ -79,6 +82,7 @@ export interface BuilderBinaryQuestion extends PromptAudioSrtProvenanceFields {
   disabled?: boolean;
   nodeColor?: string;
   nodeShape?: FlowchartNodeShape;
+  promptMedia?: PromptMediaConfig;
   positiveLabel: string;
   positiveNext: string;
   negativeLabel: string;
@@ -214,44 +218,9 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
   const endId = endNode?.id ?? END_NODE_ID;
   const nonEndQuestions = def.questions.filter((q) => q.type !== 'end');
 
-  const mapped: BuilderQuestion[] = nonEndQuestions.map((q) => {
-    if (q.type === 'open') {
-      return {
-        id: q.id,
-        type: 'open',
-        prompt: q.prompt,
-        helper: q.helper ?? '',
-        promptAudioUrl: q.promptAudioUrl ?? '',
-        ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
-        ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
-        ...(q.promptAudioSrt ? extractSrtProvenance(q) : {}),
-        ...(q.disabled ? { disabled: true } : {}),
-        ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
-        ...(q.nodeShape ? { nodeShape: q.nodeShape } : {}),
-        optional: Boolean(q.optional),
-        ...(q.skepticismEnabled ? { skepticismEnabled: true } : {}),
-        maxAnswerSeconds: q.maxAnswerSeconds ?? def.settings.maxAnswerSeconds,
-        next: q.next === endId ? END_NODE_ID : q.next,
-      };
-    }
-    return {
-      id: q.id,
-      type: 'binary',
-      prompt: q.prompt,
-      helper: q.helper ?? '',
-      promptAudioUrl: q.promptAudioUrl ?? '',
-      ...(q.promptAudioSrt ? { promptAudioSrt: q.promptAudioSrt } : {}),
-      ...(q.promptAudioCacheKey ? { promptAudioCacheKey: q.promptAudioCacheKey } : {}),
-      ...(q.promptAudioSrt ? extractSrtProvenance(q) : {}),
-      ...(q.disabled ? { disabled: true } : {}),
-      ...(q.nodeColor ? { nodeColor: q.nodeColor } : {}),
-      ...(q.nodeShape ? { nodeShape: q.nodeShape } : {}),
-      positiveLabel: q.positive.label,
-      positiveNext: q.positive.next === endId ? END_NODE_ID : q.positive.next,
-      negativeLabel: q.negative.label,
-      negativeNext: q.negative.next === endId ? END_NODE_ID : q.negative.next,
-    };
-  });
+  const mapped: BuilderQuestion[] = nonEndQuestions.map((q) =>
+    domainQuestionToBuilderItem(q, def.settings.maxAnswerSeconds, endId, END_NODE_ID),
+  );
 
   const flowchartEdgeColors = normalizeFlowchartEdgeColors(def.settings.flowchart?.edgeColors);
   const flowchartOrientation = def.settings.flowchart?.orientation;
@@ -333,56 +302,9 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
     return target;
   };
 
-  const questions: Question[] = draft.questions.map((q) => {
-    const audioTrimmed = q.promptAudioUrl.trim();
-    const srtTrimmed = q.promptAudioSrt?.trim() ?? '';
-    const cacheKeyTrimmed = q.promptAudioCacheKey?.trim() ?? '';
-    const nodeColorTrimmed = q.nodeColor?.trim();
-    const nodeShape = q.nodeShape;
-    if (q.type === 'open') {
-      return {
-        id: q.id,
-        type: 'open',
-        prompt: q.prompt.trim(),
-        ...(q.helper.trim() ? { helper: q.helper.trim() } : {}),
-        ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
-        ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
-        ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
-        ...(audioTrimmed && srtTrimmed ? extractSrtProvenance(q) : {}),
-        ...(q.disabled ? { disabled: true } : {}),
-        ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
-        ...(nodeShape ? { nodeShape } : {}),
-        ...(q.optional ? { optional: true } : {}),
-        ...(q.skepticismEnabled ? { skepticismEnabled: true } : {}),
-        ...(q.maxAnswerSeconds !== draft.defaultMaxAnswerSeconds
-          ? { maxAnswerSeconds: q.maxAnswerSeconds }
-          : {}),
-        next: mapTarget(q.next),
-      };
-    }
-
-    return {
-      id: q.id,
-      type: 'binary',
-      prompt: q.prompt.trim(),
-      ...(q.helper.trim() ? { helper: q.helper.trim() } : {}),
-      ...(audioTrimmed ? { promptAudioUrl: audioTrimmed } : {}),
-      ...(audioTrimmed && srtTrimmed ? { promptAudioSrt: srtTrimmed } : {}),
-      ...(audioTrimmed && cacheKeyTrimmed ? { promptAudioCacheKey: cacheKeyTrimmed } : {}),
-      ...(audioTrimmed && srtTrimmed ? extractSrtProvenance(q) : {}),
-      ...(q.disabled ? { disabled: true } : {}),
-      ...(nodeColorTrimmed ? { nodeColor: nodeColorTrimmed } : {}),
-      ...(nodeShape ? { nodeShape } : {}),
-      positive: {
-        label: q.positiveLabel.trim() || 'Ya',
-        next: mapTarget(q.positiveNext),
-      },
-      negative: {
-        label: q.negativeLabel.trim() || 'Tidak',
-        next: mapTarget(q.negativeNext),
-      },
-    };
-  });
+  const questions: Question[] = draft.questions.map((q) =>
+    builderItemToDomainQuestion(q, draft, mapTarget),
+  );
 
   const endAudioTrimmed = draft.endAudioUrl.trim();
   const endSrtTrimmed = draft.endAudioSrt?.trim() ?? '';

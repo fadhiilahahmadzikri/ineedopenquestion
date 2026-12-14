@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   BanIcon,
   CopyIcon,
@@ -10,7 +11,7 @@ import {
   QrCodeIcon,
   RefreshCwIcon,
 } from 'lucide-react';
-import { SHARE_LIMITS, type InterviewVisibility } from '@/shared/config';
+import { PAGE_ROUTES, SHARE_LIMITS, type InterviewVisibility } from '@/shared/config';
 import { formatInterviewVisibilityLabel } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
@@ -48,7 +49,6 @@ interface ShareInterviewDialogProps {
   interviewTitle: string;
   slug: string;
   initialVisibility: InterviewVisibility;
-  onOpenQrDialog?: () => void;
 }
 
 export function ShareInterviewDialog({
@@ -58,7 +58,6 @@ export function ShareInterviewDialog({
   interviewTitle,
   slug,
   initialVisibility,
-  onOpenQrDialog,
 }: ShareInterviewDialogProps) {
   const {
     loading,
@@ -411,20 +410,22 @@ export function ShareInterviewDialog({
                 <CopyIcon aria-hidden="true" />
                 Salin Tautan Narasumber
               </Button>
-              {onOpenQrDialog ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    handleDialogOpenChange(false);
-                    onOpenQrDialog();
-                  }}
-                >
-                  <QrCodeIcon aria-hidden="true" />
-                  QR Wawancara
-                </Button>
-              ) : null}
+              <Button
+                render={
+                  <Link
+                    href={PAGE_ROUTES.INTERVIEW_QR(slug)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+                nativeButton={false}
+                variant="outline"
+                size="sm"
+                onClick={() => handleDialogOpenChange(false)}
+              >
+                <QrCodeIcon aria-hidden="true" />
+                QR Wawancara
+              </Button>
             </div>
             <Button
               type="button"

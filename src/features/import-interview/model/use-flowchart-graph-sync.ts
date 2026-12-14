@@ -99,6 +99,7 @@ interface UseFlowchartDecoratedGraphSyncParams {
   onDeleteQuestion: (questionId: string) => void;
   onOpenColorPicker: (questionId: string) => void;
   onToggleFlowIt: () => void;
+  onCompleteFlowMedia?: (questionId: string) => void;
   onHoverBranch: (edgeId: string | null) => void;
   onChooseBranch: (questionId: string, polarity: 'positive' | 'negative') => void;
   onStartTargetPull: (edgeId: string, clientX: number, clientY: number) => void;
@@ -138,6 +139,7 @@ export function useFlowchartDecoratedGraphSync({
   onDeleteQuestion,
   onOpenColorPicker,
   onToggleFlowIt,
+  onCompleteFlowMedia,
   onHoverBranch,
   onChooseBranch,
   onStartTargetPull,
@@ -181,6 +183,7 @@ export function useFlowchartDecoratedGraphSync({
       onDeleteQuestion,
       onOpenColorPicker,
       onToggleFlowIt,
+      onCompleteFlowMedia,
     }),
     [
       branchIsolation?.activeNodeIds,
@@ -192,6 +195,7 @@ export function useFlowchartDecoratedGraphSync({
       isPlaying,
       isPreviewing,
       nodeViewMode,
+      onCompleteFlowMedia,
       onDeleteQuestion,
       onEditQuestion,
       onOpenColorPicker,

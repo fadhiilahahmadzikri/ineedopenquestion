@@ -231,3 +231,16 @@ export const requireMasterAdminServer = cache(
     return adminRes;
   },
 );
+
+/**
+ * Returns the authenticated admin viewer when Clerk session is active,
+ * or `null` for anonymous respondents without throwing.
+ */
+export async function resolveOptionalAdminViewerServer(): Promise<AuthenticatedAdmin | null> {
+  try {
+    const adminRes = await requireAdminServer();
+    return adminRes.ok ? adminRes.value : null;
+  } catch {
+    return null;
+  }
+}

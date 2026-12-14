@@ -20,6 +20,7 @@ import { useSessionEditedQuestions } from '../model/use-session-edited-questions
 import { interviewBuilderPipeline } from '../model/interview-form-pipeline';
 import { useBulkQuestionSrt } from '../model/use-bulk-question-srt';
 import { useBuilderUnsavedGuard } from '../model/use-builder-unsaved-guard';
+import type { BulkMediaScope } from '../model/bulk-media-utils';
 import type { BulkSrtScope } from '../model/bulk-srt-utils';
 import { BuilderSessionProviders } from './BuilderSessionProviders';
 import { InterviewAdvancedSettingsCard } from './InterviewAdvancedSettingsCard';
@@ -85,6 +86,8 @@ export function InterviewBuilderForm({
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
   const [bulkSrtOpen, setBulkSrtOpen] = useState(false);
   const [bulkSrtScope, setBulkSrtScope] = useState<BulkSrtScope>('smart_changed');
+  const [bulkMediaOpen, setBulkMediaOpen] = useState(false);
+  const [bulkMediaScope, setBulkMediaScope] = useState<BulkMediaScope>('all');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const pendingDrawerRevealRef = useRef(false);
   const revealQuestionHandlerRef = useRef<((questionId: string) => void) | null>(null);
@@ -123,7 +126,7 @@ export function InterviewBuilderForm({
   const { unsavedChangesReport, unsavedChangesCount, modalJumpTarget, clearModalJumpTarget, jumpToDiffTarget } = diffNavigation;
   const {
     selectedSet, selectedQuestions, selectedActiveCount, selectedInactiveCount,
-    activeQuestionCount, questionsWithAudioCount, questionsWithSrtCount,
+    activeQuestionCount, questionsWithAudioCount, questionsWithMediaCount, questionsWithSrtCount,
   } = summarizeBuilderQuestionMetrics(draft.questions, selectedQuestionIds);
   const bulkSrt = useBulkQuestionSrt({
     interviewId,
@@ -334,6 +337,10 @@ export function InterviewBuilderForm({
                   setBulkSrtScope('selected');
                   setBulkSrtOpen(true);
                 }}
+                onOpenBulkMediaSelected={() => {
+                  setBulkMediaScope('selected');
+                  setBulkMediaOpen(true);
+                }}
                 onChange={(nextQuestions) => updateDraft({ questions: nextQuestions })}
                 getError={validation.getError}
                 onTouchField={validation.touch}
@@ -401,6 +408,7 @@ export function InterviewBuilderForm({
               onOpenJsonModal={() => setJsonModalOpen(true)}
               onOpenFlowchart={() => setFlowchartOpen(true)}
               audioCount={bulkSrt.audioCount}
+              mediaCount={questionsWithMediaCount}
               missingSrtCount={bulkSrt.missingSrtCount}
               bulkSrtRunning={bulkSrt.bulkRunning}
               bulkSrtProgress={bulkSrt.bulkProgress}
@@ -408,6 +416,10 @@ export function InterviewBuilderForm({
               onOpenBulkSrtDialog={() => {
                 setBulkSrtScope('smart_changed');
                 setBulkSrtOpen(true);
+              }}
+              onOpenBulkMediaDialog={() => {
+                setBulkMediaScope('all');
+                setBulkMediaOpen(true);
               }}
               onCancelBulkSrt={bulkSrt.cancelBulkSrt}
               {...publishControlsProps}
@@ -462,6 +474,12 @@ export function InterviewBuilderForm({
         bulkSrtOpen={bulkSrtOpen}
         bulkSrtInitialScope={bulkSrtScope}
         onBulkSrtOpenChange={setBulkSrtOpen}
+        bulkMediaOpen={bulkMediaOpen}
+        bulkMediaInitialScope={bulkMediaScope}
+        onBulkMediaOpenChange={setBulkMediaOpen}
+        onApplyBulkMediaQuestions={(nextQuestions) => {
+          updateDraft({ questions: nextQuestions }); notifyCompactDrawerOnChange(true);
+        }}
         selectedQuestionIds={selectedQuestionIds}
         bulkSrt={bulkSrt}
         leaveGuard={leaveGuard}
@@ -483,12 +501,7 @@ export function InterviewBuilderForm({
       <InterviewBuilderSearchDrawer
         search={builderSearch}
         hotkeyEnabled={
-          !flowchartOpen &&
-          !jsonModalOpen &&
-          !discardDialogOpen &&
-          !pendingDefinition &&
-          !bulkSrtOpen &&
-          !leaveGuard.leavePromptOpen
+          !flowchartOpen && !jsonModalOpen && !discardDialogOpen && !pendingDefinition && !bulkSrtOpen && !bulkMediaOpen && !leaveGuard.leavePromptOpen
         }
       />
     </BuilderSessionProviders>

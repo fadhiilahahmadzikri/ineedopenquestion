@@ -48,6 +48,8 @@ export interface QrStudioConfig {
   errorCorrectionLevel: QrErrorCorrectionLevel;
 }
 
+export const QR_BRAND_PNG_PATH = '/images/ghost-mascot.png';
+
 export const QR_STUDIO_LIMITS = {
   MIN_FLUID_SMOKE: 0.55,
   MAX_FLUID_SMOKE: 1.48,
@@ -56,8 +58,8 @@ export const QR_STUDIO_LIMITS = {
   MAX_DITHER_OPACITY: 1.0,
   DEFAULT_DITHER_OPACITY: 0.85,
   MIN_LOGO_SCALE_PCT: 16,
-  MAX_LOGO_SCALE_PCT: 26,
-  DEFAULT_LOGO_SCALE_PCT: 22,
+  MAX_LOGO_SCALE_PCT: 28,
+  DEFAULT_LOGO_SCALE_PCT: 26,
   MIN_CONTRAST_RATIO: 4.5,
   CHANGE_EVENT: 'oq:qr-studio-change',
   SYNC_CHANNEL_NAME: 'oq:qr-studio-sync',

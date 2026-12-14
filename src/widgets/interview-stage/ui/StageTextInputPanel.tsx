@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MicIcon, SendHorizontalIcon } from 'lucide-react';
 import { TEXT_ANSWER_MAX_LENGTH } from '@/shared/config';
 import { useT } from '@/shared/i18n';
@@ -31,7 +31,27 @@ export function StageTextInputPanel({
 }: StageTextInputPanelProps) {
   const t = useT(locale);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const trimmedLength = value.trim().length;
+
+  useEffect(() => {
+    const focusInput = () => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      const endPos = el.value.length;
+      if (typeof el.setSelectionRange === 'function') {
+        el.setSelectionRange(endPos, endPos);
+      }
+    };
+
+    const rafId = requestAnimationFrame(focusInput);
+    const retryTimer = window.setTimeout(focusInput, 140);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(retryTimer);
+    };
+  }, []);
 
   function handleSubmit() {
     if (!trimmedLength) {
@@ -54,7 +74,9 @@ export function StageTextInputPanel({
       </div>
 
       <Textarea
+        ref={textareaRef}
         id="stage-text-answer-input"
+        autoFocus
         rows={4}
         maxLength={TEXT_ANSWER_MAX_LENGTH}
         value={value}

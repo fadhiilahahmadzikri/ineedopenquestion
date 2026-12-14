@@ -75,7 +75,10 @@ describe('InterviewCompleteClient thank-you stage', () => {
     const leaveHint = screen.getByText('Anda sekarang dapat menutup atau meninggalkan halaman ini.');
     expect(leaveHint).toBeInTheDocument();
     expect(shell).not.toContainElement(leaveHint);
-    expect(screen.getByRole('button', { name: 'Buat wawancara mu sendiri' })).toBeInTheDocument();
+    const createOwnButton = screen.getByRole('button', { name: 'Buat wawancara mu sendiri' });
+    expect(createOwnButton).toBeInTheDocument();
+    expect(createOwnButton).toHaveClass('bg-primary');
+    expect(createOwnButton.querySelector('svg')).not.toBeNull();
 
     const footerTray = container.querySelector('[data-slot="complete-modal-footer"]');
     expect(footerTray).toBeInTheDocument();

@@ -5,18 +5,17 @@ import {
   FileTextIcon,
   KeyboardIcon,
   MessageSquareTextIcon,
-  RotateCcwIcon,
-  Volume2Icon,
+  PlayCircleIcon,
 } from 'lucide-react';
 import { isPreviouslyAnsweredRecord, type ActiveAnswerRecord } from '@/entities/answer';
-import type { ActiveAnswer, InterviewDefinition, Question } from '@/entities/interview';
-import { QuestionCard } from '@/entities/question';
 import {
-  MicButton,
-  PermissionDenied,
-  PermissionPrimer,
-  UnsupportedBrowser,
-} from '@/features/record-answer';
+  resolveQuestionMediaPresentation,
+  type ActiveAnswer,
+  type InterviewDefinition,
+  type Question,
+} from '@/entities/interview';
+import { QuestionCard } from '@/entities/question';
+import { MicButton } from '@/features/record-answer';
 import { useT } from '@/shared/i18n';
 import { parseSrtCues, type TimedSrtWord } from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
@@ -24,9 +23,12 @@ import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { RetroGhostMascot, buildGhostExternalBubble } from '@/shared/ui/retro-ghost';
 import { useInterviewStageController } from '../model/use-interview-stage-controller';
+import { useStageMediaGate } from '../model/use-stage-media-gate';
+import { PromptMediaFullscreenModal } from './PromptMediaFullscreenModal';
 import { QuestionTextDrawer } from './QuestionTextDrawer';
 import { SavedAnswerPreviewCard } from './SavedAnswerPreviewCard';
 import { StageDrawerOverlays } from './StageDrawerOverlays';
+import { StagePromptRecoveryControls } from './StagePromptRecoveryControls';
 
 export interface InterviewStageHandle {
   openAfterPromptAudio: () => void;
@@ -125,12 +127,26 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       onCancelEdit,
     });
 
+    const promptMedia = useMemo(
+      () => resolveQuestionMediaPresentation(targetQuestion.promptMedia),
+      [targetQuestion.promptMedia],
+    );
+
+    const mediaGate = useStageMediaGate({
+      questionId: targetQuestion.id,
+      media: promptMedia,
+      hasPromptAudio,
+      hasExistingAnswer: Boolean(existingAnswer),
+      onStopPromptAudio,
+      onProceedToAnswer: ctrl.openAfterPromptAudio,
+    });
+
     useImperativeHandle(
       ref,
       () => ({
-        openAfterPromptAudio: ctrl.openAfterPromptAudio,
+        openAfterPromptAudio: mediaGate.handleAfterAudio,
       }),
-      [ctrl.openAfterPromptAudio],
+      [mediaGate.handleAfterAudio],
     );
 
     const savedPolarityLabel =
@@ -176,7 +192,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
         : null;
 
     const hasSavedPreview = Boolean(existingAnswer && !ctrl.isDrawerOpen);
-    const modalOrDrawerOpen = ctrl.isDrawerOpen || textDrawerOpen;
+    const modalOrDrawerOpen = ctrl.isDrawerOpen || textDrawerOpen || mediaGate.isMediaModalOpen;
 
     return (
       <>
@@ -219,48 +235,31 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             />
           </div>
 
-          {hasPromptAudio && !controlsUnlocked && !isPromptAudioPlaying && !ctrl.isDrawerOpen ? (
-            <div className="flex flex-col items-center gap-2 text-center">
-              {promptAudioLoadFailed ? (
-                <>
-                  <p className="max-w-xs text-xs text-amber-300/90">{t.audioLoadErrorHint}</p>
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {onReplayPromptAudio ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 gap-2 border-white/20 bg-white/5 text-white hover:bg-white/10"
-                        onClick={onReplayPromptAudio}
-                      >
-                        <RotateCcwIcon className="size-4" aria-hidden="true" />
-                        {t.retryAudio}
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="min-h-11 text-white/80 hover:bg-white/10 hover:text-white"
-                      onClick={() => setBypassedQuestionId(targetQuestion.id)}
-                    >
-                      {t.answerWithoutAudio}
-                    </Button>
-                  </div>
-                </>
-              ) : isPromptAudioBlocked && onReplayPromptAudio ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  className="min-h-12 gap-2 rounded-full bg-white px-5 text-slate-950 hover:bg-white/90"
-                  onClick={onReplayPromptAudio}
-                >
-                  <Volume2Icon className="size-4" aria-hidden="true" />
-                  {t.playQuestionAudio}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+          <StagePromptRecoveryControls
+            locale={definition.locale}
+            isOpenQuestion={targetQuestion.type === 'open'}
+            openInputMode={ctrl.openInputMode}
+            hasPromptAudio={hasPromptAudio}
+            controlsUnlocked={controlsUnlocked}
+            isPromptAudioPlaying={isPromptAudioPlaying}
+            isDrawerOpen={ctrl.isDrawerOpen}
+            promptAudioLoadFailed={promptAudioLoadFailed}
+            isPromptAudioBlocked={isPromptAudioBlocked}
+            showPrimer={ctrl.showPrimer}
+            blockedReason={ctrl.blockedReason}
+            onReplayPromptAudio={onReplayPromptAudio}
+            onBypassPromptAudio={() => setBypassedQuestionId(targetQuestion.id)}
+            onAllowMic={() => void ctrl.recorder.allowMic()}
+            onResetRecord={ctrl.recorder.resetRecord}
+            onRetryMic={() => {
+              ctrl.recorder.resetRecord();
+              void ctrl.recorder.tapMic();
+            }}
+            onChooseTextInput={() => {
+              ctrl.recorder.resetRecord();
+              ctrl.chooseTextInput();
+            }}
+          />
 
           {hasSavedPreview && existingAnswer ? (
             <SavedAnswerPreviewCard
@@ -283,57 +282,6 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             >
               {t.cancel}
             </button>
-          ) : null}
-
-          {targetQuestion.type === 'open' && ctrl.showPrimer ? (
-            <PermissionPrimer
-              locale={definition.locale}
-              onAllow={() => void ctrl.recorder.allowMic()}
-              onCancel={ctrl.recorder.resetRecord}
-            />
-          ) : targetQuestion.type === 'open' && ctrl.blockedReason === 'in-app' ? (
-            <div className="flex w-full max-w-md flex-col items-center gap-3">
-              <UnsupportedBrowser locale={definition.locale} />
-              {ctrl.openInputMode === 'per_question' ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 rounded-xl border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]"
-                  onClick={() => {
-                    ctrl.recorder.resetRecord();
-                    ctrl.chooseTextInput();
-                  }}
-                >
-                  <KeyboardIcon className="size-4" aria-hidden="true" />
-                  {t.inputChoiceTextLabel}
-                </Button>
-              ) : null}
-            </div>
-          ) : targetQuestion.type === 'open' && ctrl.blockedReason ? (
-            <div className="flex w-full max-w-md flex-col items-center gap-3">
-              <PermissionDenied
-                locale={definition.locale}
-                reason={ctrl.blockedReason}
-                onRetry={() => {
-                  ctrl.recorder.resetRecord();
-                  void ctrl.recorder.tapMic();
-                }}
-              />
-              {ctrl.openInputMode === 'per_question' ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 rounded-xl border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]"
-                  onClick={() => {
-                    ctrl.recorder.resetRecord();
-                    ctrl.chooseTextInput();
-                  }}
-                >
-                  <KeyboardIcon className="size-4" aria-hidden="true" />
-                  {t.inputChoiceTextLabel}
-                </Button>
-              ) : null}
-            </div>
           ) : null}
         </main>
 
@@ -361,18 +309,35 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             </Alert>
           ) : null}
 
-          {hideCenterPrompt && controlsUnlocked ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="default"
-              className="min-h-11 gap-2 px-4 text-sm font-medium text-foreground/80 hover:bg-transparent hover:text-foreground"
-              disabled={ctrl.isDrawerOpen}
-              onClick={() => setTextDrawerOpen(true)}
-            >
-              <FileTextIcon className="size-4" aria-hidden="true" />
-              {t.viewQuestionText}
-            </Button>
+          {(hideCenterPrompt && controlsUnlocked) || (promptMedia && controlsUnlocked) ? (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {hideCenterPrompt ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="default"
+                  className="min-h-11 gap-2 px-4 text-sm font-medium text-foreground/80 hover:bg-transparent hover:text-foreground"
+                  disabled={ctrl.isDrawerOpen}
+                  onClick={() => setTextDrawerOpen(true)}
+                >
+                  <FileTextIcon className="size-4" aria-hidden="true" />
+                  {t.viewQuestionText}
+                </Button>
+              ) : null}
+              {promptMedia ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="min-h-11 gap-2 rounded-xl border-white/15 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/[0.12]"
+                  disabled={ctrl.isDrawerOpen}
+                  onClick={mediaGate.handleReplayMedia}
+                >
+                  <PlayCircleIcon className="size-4" aria-hidden="true" />
+                  {promptMedia.mode === 'image' ? t.promptMediaViewImage : t.promptMediaOpenReplay}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
 
           {!controlsUnlocked ? null : targetQuestion.type === 'binary' ? (
@@ -477,6 +442,14 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           helper={targetQuestion.helper}
           hasPromptAudio={hasPromptAudio}
           onReplayQuestion={onReplayPromptAudio}
+        />
+
+        <PromptMediaFullscreenModal
+          open={mediaGate.isMediaModalOpen}
+          locale={definition.locale}
+          media={promptMedia}
+          questionPrompt={targetQuestion.prompt}
+          onComplete={mediaGate.handleCompleteMedia}
         />
       </>
     );

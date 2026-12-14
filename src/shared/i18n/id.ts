@@ -219,6 +219,15 @@ export const idDictionary: TranslationDictionary = {
   reviewSlowSttProceedNow: 'Lanjutkan sekarang',
   selfieNotFinalReminder:
     'Ini belum selesai sepenuhnya. Setelah selfie, jangan lupa tekan tombol Kirim Jawaban di langkah terakhir.',
+  promptMediaTitle: 'Media Pendamping Pertanyaan',
+  promptMediaOpenReplay: 'Putar Ulang Media',
+  promptMediaViewImage: 'Lihat Gambar Lampiran',
+  promptMediaSkipAndAnswer: 'Lewati & Langsung Jawab',
+  promptMediaDoneAndAnswer: 'Tutup & Lanjut Jawab',
+  promptMediaRotateLabel: 'Putar 90°',
+  promptMediaResetRotateLabel: 'Normal',
+  promptMediaOpenExternal: 'Buka Tautan Asli',
+  promptMediaLandscapeHint: 'Layar penuh landscape aktif otomatis jika didukung perangkat.',
   errors: {
     interview_not_found: 'Wawancara tidak ditemukan atau belum dipublikasikan.',
     consent_required: 'Persetujuan diperlukan sebelum memulai wawancara.',

@@ -46,7 +46,6 @@ interface InterviewRowActionsProps {
   redirectAfterDelete?: boolean;
   triggerVariant?: 'icon' | 'folder-key';
   onOpenShareDialog?: () => void;
-  onOpenQrDialog?: () => void;
 }
 
 export function InterviewRowActions({
@@ -63,7 +62,6 @@ export function InterviewRowActions({
   redirectAfterDelete = false,
   triggerVariant = 'icon',
   onOpenShareDialog,
-  onOpenQrDialog,
 }: InterviewRowActionsProps) {
   const {
     busy,
@@ -174,12 +172,19 @@ export function InterviewRowActions({
             </DropdownMenuItem>
           ) : null}
 
-          {onOpenQrDialog ? (
-            <DropdownMenuItem onClick={onOpenQrDialog}>
-              <QrCodeIcon aria-hidden="true" />
-              QR Wawancara
-            </DropdownMenuItem>
-          ) : null}
+          <DropdownMenuItem
+            render={
+              <Link
+                href={PAGE_ROUTES.INTERVIEW_QR(slug)}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+            nativeButton={false}
+          >
+            <QrCodeIcon aria-hidden="true" />
+            QR Wawancara
+          </DropdownMenuItem>
 
           {showCopyLink ? (
             <DropdownMenuItem

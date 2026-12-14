@@ -5,7 +5,7 @@ import { RespondentCompletionDock } from './RespondentCompletionDock';
 
 describe('RespondentCompletionDock', () => {
   it('blocks completion while transcripts are pending, keeps stay-on-page status visible, and unlocks once ready', () => {
-    const { rerender } = render(
+    const { rerender, container } = render(
       <RespondentCompletionDock
         locale="id-ID"
         pendingUploadCount={0}
@@ -17,6 +17,11 @@ describe('RespondentCompletionDock', () => {
         )}
       />,
     );
+
+    const dock = container.querySelector('[data-slot="respondent-completion-dock"]');
+    expect(dock).toHaveClass('fixed', 'inset-x-0', 'bottom-0');
+    expect(dock?.innerHTML).toContain('bg-transparent');
+    expect(dock?.innerHTML).not.toContain('bg-background/95');
 
     expect(screen.getByRole('button', { name: 'Selesaikan Wawancara' })).toBeDisabled();
     expect(

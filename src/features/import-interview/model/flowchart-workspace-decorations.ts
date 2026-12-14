@@ -54,6 +54,7 @@ export function decorateFlowchartNodes(
     onDeleteQuestion: (questionId: string) => void;
     onOpenColorPicker: (questionId: string) => void;
     onToggleFlowIt: () => void;
+    onCompleteFlowMedia?: (questionId: string) => void;
   },
 ): FlowchartNode[] {
   const {
@@ -72,6 +73,7 @@ export function decorateFlowchartNodes(
     onDeleteQuestion,
     onOpenColorPicker,
     onToggleFlowIt,
+    onCompleteFlowMedia,
   } = options;
 
   const isFlowSessionActive = isPlaying || isPaused;
@@ -156,6 +158,12 @@ export function decorateFlowchartNodes(
     const nextDropTarget = dropTargetId === node.id;
     const nextLoadingAudio = isFlowActive && flowItState.phase === 'loading_audio';
     const nextPlayingAudio = isFlowActive && flowItState.phase === 'playing_audio';
+    const nextPlayingMedia =
+      isFlowActive &&
+      (flowItState.phase === 'playing_media' ||
+        (isPaused && flowItState.pausedFromPhase === 'playing_media'));
+    const nextCompleteFlowMedia =
+      nextPlayingMedia && !isPaused ? onCompleteFlowMedia : undefined;
     const nextSessionEdited = Boolean(sessionEditedNodeIds?.has(node.id));
     const nextEdit = editLocked ? undefined : onEditQuestion;
     const nextDelete = actionsLocked ? undefined : onDeleteQuestion;
@@ -169,6 +177,8 @@ export function decorateFlowchartNodes(
       node.data.isFlowVisited === isFlowVisited &&
       node.data.isFlowLoadingAudio === nextLoadingAudio &&
       node.data.isFlowPlayingAudio === nextPlayingAudio &&
+      node.data.isFlowPlayingMedia === nextPlayingMedia &&
+      node.data.onCompleteFlowMedia === nextCompleteFlowMedia &&
       node.data.isSessionEdited === nextSessionEdited &&
       node.data.isFlowDimmed === isFlowDimmed &&
       node.data.isBranchDimmed === isBranchDimmed &&
@@ -195,6 +205,8 @@ export function decorateFlowchartNodes(
         isFlowVisited,
         isFlowLoadingAudio: nextLoadingAudio,
         isFlowPlayingAudio: nextPlayingAudio,
+        isFlowPlayingMedia: nextPlayingMedia,
+        onCompleteFlowMedia: nextCompleteFlowMedia,
         isSessionEdited: nextSessionEdited,
         isFlowDimmed,
         isBranchDimmed,

@@ -168,4 +168,24 @@ describe('InterviewActionsMenu', () => {
       );
     });
   });
+
+  it('renders QR Wawancara item pointing directly to standalone QR page in new tab', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <InterviewActionsMenu
+          interviewId="11111111-1111-4111-8111-111111111111"
+          slug="apa-aja"
+          title="Survei Pasien"
+          status="published"
+          sessionCount={0}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi wawancara' }));
+    const qrItem = await screen.findByRole('menuitem', { name: 'QR Wawancara' });
+    expect(qrItem).toHaveAttribute('href', '/i/apa-aja/qr');
+    expect(qrItem).toHaveAttribute('target', '_blank');
+  });
 });
