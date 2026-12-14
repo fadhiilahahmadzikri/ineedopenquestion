@@ -10,6 +10,14 @@ const pushMock = vi.fn();
 const replaceMock = vi.fn();
 const usePromptAudioSpy = vi.fn();
 
+const mockAudioState = {
+  isPlaying: false,
+  playbackBlocked: false,
+  loadFailed: false,
+  hasCompletedOnce: true,
+  currentTimeSec: 0,
+};
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock, replace: replaceMock }),
 }));
@@ -27,11 +35,11 @@ vi.mock('@/features/play-question-audio', () => ({
     usePromptAudioSpy(opts);
     return {
       hasAudio: Boolean(opts.src),
-      isPlaying: false,
-      playbackBlocked: false,
-      loadFailed: false,
-      hasCompletedOnce: false,
-      currentTimeSec: 0,
+      isPlaying: mockAudioState.isPlaying,
+      playbackBlocked: mockAudioState.playbackBlocked,
+      loadFailed: mockAudioState.loadFailed,
+      hasCompletedOnce: Boolean(opts.src) && mockAudioState.hasCompletedOnce,
+      currentTimeSec: mockAudioState.currentTimeSec,
       toggleOrReplay: vi.fn(),
       replayAudio: vi.fn(),
       stopAudio: vi.fn(),
@@ -88,13 +96,21 @@ describe('OpeningGreetingStep & InterviewRunClient pre-question flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
+    mockAudioState.isPlaying = false;
+    mockAudioState.playbackBlocked = false;
+    mockAudioState.loadFailed = false;
+    mockAudioState.hasCompletedOnce = true;
+    mockAudioState.currentTimeSec = 0;
   });
 
-  it('renders opening title, message, replay control, and transitions on continue button click', async () => {
+  it('hides Stop and Continue controls while opening audio is still playing, then reveals Continue when speech finishes', async () => {
     const user = userEvent.setup();
     const onContinue = vi.fn();
 
-    render(
+    mockAudioState.isPlaying = true;
+    mockAudioState.hasCompletedOnce = false;
+
+    const { rerender } = render(
       <OpeningGreetingStep
         locale="id-ID"
         title="Sambutan Khusus"
@@ -105,8 +121,41 @@ describe('OpeningGreetingStep & InterviewRunClient pre-question flow', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Sambutan Khusus' })).toBeInTheDocument();
-    expect(screen.getByText('Halo semua, silakan simak pengantar ini.')).toBeInTheDocument();
+    expect(screen.getByText('Mendengarkan sambutan pembuka...')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hentikan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lanjut ke Pertanyaan #1' })).not.toBeInTheDocument();
+
+    mockAudioState.isPlaying = false;
+    mockAudioState.hasCompletedOnce = true;
+
+    rerender(
+      <OpeningGreetingStep
+        locale="id-ID"
+        title="Sambutan Khusus"
+        message="Halo semua, silakan simak pengantar ini."
+        openingAudioSrc="/api/media/question-audio?slug=uji&questionId=__opening__"
+        onContinue={onContinue}
+      />,
+    );
+
     expect(screen.getByRole('button', { name: 'Putar Ulang' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke Pertanyaan #1' }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows continuing immediately when opening has no audio file or audio failed to load', async () => {
+    const user = userEvent.setup();
+    const onContinue = vi.fn();
+
+    render(
+      <OpeningGreetingStep
+        locale="id-ID"
+        title="Sambutan Teks"
+        message="Silakan membaca pengantar singkat ini."
+        openingAudioSrc={null}
+        onContinue={onContinue}
+      />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Lanjut ke Pertanyaan #1' }));
     expect(onContinue).toHaveBeenCalledTimes(1);

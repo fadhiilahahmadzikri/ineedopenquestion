@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useRef } from 'react';
-import { ArrowRightIcon, RotateCcwIcon, SquareIcon, Volume2Icon } from 'lucide-react';
+import { ArrowRightIcon, RotateCcwIcon, Volume2Icon } from 'lucide-react';
 import { usePromptAudio } from '@/features/play-question-audio';
 import { OPENING_GREETING_ID } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { parseSrtCues, type TimedSrtWord } from '@/shared/lib/stt';
 import { Button } from '@/shared/ui/button';
 import { RetroGhostMascot, buildGhostExternalBubble } from '@/shared/ui/retro-ghost';
+import { Spinner } from '@/shared/ui/spinner';
 
 interface OpeningGreetingStepProps {
   locale: 'id-ID' | 'en-US';
@@ -71,6 +72,12 @@ export function OpeningGreetingStep({
       !promptAudio.loadFailed,
   );
 
+  const hasOpeningAudio = Boolean(openingAudioSrc);
+  const canContinue =
+    !hasOpeningAudio ||
+    promptAudio.loadFailed ||
+    (promptAudio.hasCompletedOnce && !promptAudio.isPlaying);
+
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-3 pb-6 text-center">
       <div
@@ -106,53 +113,74 @@ export function OpeningGreetingStep({
         ) : null}
       </div>
 
-      {openingAudioSrc ? (
+      {hasOpeningAudio ? (
         <div className="flex flex-col items-center gap-2">
           {promptAudio.loadFailed ? (
-            <p className="max-w-xs text-xs text-amber-300/90">{t.audioLoadErrorHint}</p>
-          ) : promptAudio.playbackBlocked ? (
-            <p className="max-w-xs text-xs text-white/75">{t.openingAutoplayBlockedHint}</p>
-          ) : null}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={promptAudio.toggleOrReplay}
-            className="min-h-11 gap-2 rounded-full border-white/20 bg-white/10 px-4 text-white hover:bg-white/15 hover:text-white"
-          >
-            {promptAudio.isPlaying ? (
-              <>
-                <SquareIcon className="size-3.5" aria-hidden="true" />
-                {t.openingStopAudio}
-              </>
-            ) : promptAudio.playbackBlocked ? (
-              <>
+            <>
+              <p className="max-w-xs text-xs text-amber-300/90">{t.audioLoadErrorHint}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={promptAudio.replayAudio}
+                className="min-h-11 gap-2 rounded-full border-white/20 bg-white/10 px-4 text-white hover:bg-white/15 hover:text-white"
+              >
+                <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+                {t.retryAudio}
+              </Button>
+            </>
+          ) : !canContinue && promptAudio.playbackBlocked ? (
+            <>
+              <p className="max-w-xs text-xs text-white/75">{t.openingAutoplayBlockedHint}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={promptAudio.replayAudio}
+                className="min-h-11 gap-2 rounded-full border-white/20 bg-white/10 px-4 text-white hover:bg-white/15 hover:text-white"
+              >
                 <Volume2Icon className="size-4" aria-hidden="true" />
                 {t.openingPlayAudio}
-              </>
-            ) : (
-              <>
-                <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-                {t.openingReplayAudio}
-              </>
-            )}
-          </Button>
+              </Button>
+            </>
+          ) : !canContinue ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 text-xs font-medium text-white/80"
+            >
+              <Spinner className="size-3.5 text-white/80" />
+              <span>{t.openingListeningAudio}</span>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={promptAudio.replayAudio}
+              className="min-h-11 gap-2 rounded-full border-white/20 bg-white/10 px-4 text-white hover:bg-white/15 hover:text-white"
+            >
+              <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+              {t.openingReplayAudio}
+            </Button>
+          )}
         </div>
       ) : null}
 
-      <Button
-        type="button"
-        size="lg"
-        onClick={() => {
-          promptAudio.stopAudio();
-          onContinue();
-        }}
-        className="min-h-12 w-full max-w-xs gap-2 rounded-full bg-white px-6 text-slate-950 shadow-sm hover:bg-white/90"
-      >
-        {t.openingContinueLabel}
-        <ArrowRightIcon className="size-4" aria-hidden="true" />
-      </Button>
+      {canContinue ? (
+        <Button
+          type="button"
+          size="lg"
+          onClick={() => {
+            promptAudio.stopAudio();
+            onContinue();
+          }}
+          className="min-h-12 w-full max-w-xs gap-2 rounded-full bg-white px-6 text-slate-950 shadow-sm hover:bg-white/90 animate-in fade-in-0 slide-in-from-bottom-2 duration-300"
+        >
+          {t.openingContinueLabel}
+          <ArrowRightIcon className="size-4" aria-hidden="true" />
+        </Button>
+      ) : null}
     </main>
   );
 }
