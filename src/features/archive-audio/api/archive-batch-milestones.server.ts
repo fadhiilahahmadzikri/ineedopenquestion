@@ -146,7 +146,7 @@ function buildStaleTimeoutMessage(
   return `Pengiriman terhenti atau melebihi batas waktu sebelum checkpoint tahap tercatat (${elapsedMinutes} menit tanpa pembaruan). Rekaman audio tetap aman di storage.`;
 }
 
-function toBatchSummary(row: ArchiveBatchDbRow): ArchiveBatchSummary {
+export function toBatchSummary(row: ArchiveBatchDbRow): ArchiveBatchSummary {
   return {
     id: row.id,
     interviewId: row.interviewId,

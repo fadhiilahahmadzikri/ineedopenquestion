@@ -1,14 +1,16 @@
 'use client';
 
-import { useRef, useState } from 'react';
 import { ArchiveIcon, PlayIcon, SquareIcon } from 'lucide-react';
-import { toast } from 'sonner';
 import type { AudioStorageStats } from '@/entities/answer';
-import { ApiHttpError } from '@/shared/api';
 import { ARCHIVE_LIMITS } from '@/shared/config';
 import { formatArchivePlatformLabel } from '@/shared/i18n';
 import { cn, formatBytes } from '@/shared/lib/utils';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/shared/ui/accordion';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -23,19 +25,23 @@ import {
   SelectValue,
 } from '@/shared/ui/select';
 import { Spinner } from '@/shared/ui/spinner';
-import { runArchiveBatchClient, type ArchiveOverviewData } from '../api/archive.client';
-import { archiveBatchPipeline } from '../model/destination-schemas';
-import type { ArchiveBatchRunResult, MaskedDestination } from '../model/types';
+import type { ArchiveOverviewData } from '../api/archive.client';
+import {
+  ALL_INTERVIEWS_VALUE,
+  useArchiveBatchQueue,
+  type ArchiveBatchQueueController,
+} from '../model/use-archive-batch-queue';
+import type { ArchiveBatchSummary, MaskedDestination } from '../model/types';
 
 interface ArchiveBatchRunnerProps {
   stats: AudioStorageStats;
   interviews: ArchiveOverviewData['interviews'];
   destinations: MaskedDestination[];
   interviewLinks: ArchiveOverviewData['interviewLinks'];
-  onBatchFinished: () => Promise<void>;
+  onBatchFinished: () => Promise<ArchiveOverviewData | void | null>;
+  queue?: ArchiveBatchQueueController;
+  batches?: ArchiveBatchSummary[];
 }
-
-const ALL_INTERVIEWS_VALUE = '__all__';
 
 export function ArchiveBatchRunner({
   stats,
@@ -43,190 +49,42 @@ export function ArchiveBatchRunner({
   destinations,
   interviewLinks,
   onBatchFinished,
+  queue: externalQueue,
+  batches = [],
 }: ArchiveBatchRunnerProps) {
-  const enabledDestinations = destinations.filter(
-    (d) => d.isEnabled && d.credentialHealthy !== false,
-  );
-  const hasCompletedOrAbandoned =
-    stats.unarchivedCompletedCount > 0 || stats.unarchivedAbandonedCount > 0;
-  const defaultIncludeInProgress = !hasCompletedOrAbandoned && stats.unarchivedInProgressCount > 0;
+  const localQueue = useArchiveBatchQueue({
+    stats,
+    interviews,
+    destinations,
+    interviewLinks,
+    batches,
+    onRefreshOverview: async () => {
+      const res = await onBatchFinished();
+      return res ?? null;
+    },
+  });
 
-  const [selectedInterviewId, setSelectedInterviewId] = useState<string>(ALL_INTERVIEWS_VALUE);
-  const [selectedDestIds, setSelectedDestIds] = useState<string[]>(() =>
-    enabledDestinations.map((d) => d.id),
-  );
-  const [includeAbandoned, setIncludeAbandoned] = useState(false);
-  const [includeInProgress, setIncludeInProgress] = useState(defaultIncludeInProgress);
-  const [includeSuperseded, setIncludeSuperseded] = useState(true);
-  const [deleteAfterSend, setDeleteAfterSend] = useState(false);
-
-  const [running, setRunning] = useState(false);
-  const [autoRunning, setAutoRunning] = useState(false);
-  const stopRequestedRef = useRef(false);
-  const [pendingAutoLoop, setPendingAutoLoop] = useState<boolean | null>(null);
-  const [summary, setSummary] = useState<{
-    batchesRun: number;
-    archivedFiles: number;
-    deletedFiles: number;
-    freedBytes: number;
-    lastResult: ArchiveBatchRunResult;
-  } | null>(null);
-
-  function handleSelectMode(nextDeleteAfterSend: boolean) {
-    setDeleteAfterSend(nextDeleteAfterSend);
-    if (nextDeleteAfterSend) {
-      setIncludeInProgress(false);
-    } else if (!hasCompletedOrAbandoned && stats.unarchivedInProgressCount > 0) {
-      setIncludeInProgress(true);
-    }
-  }
-
-  function handleSelectInterview(nextId: string | null) {
-    if (!nextId) return;
-    setSelectedInterviewId(nextId);
-
-    if (nextId === ALL_INTERVIEWS_VALUE) {
-      setSelectedDestIds(enabledDestinations.map((d) => d.id));
-      return;
-    }
-
-    const linkedIds = new Set(
-      interviewLinks
-        .filter((link) => link.interviewId === nextId && link.isActive)
-        .map((link) => link.destinationId),
-    );
-    setSelectedDestIds(enabledDestinations.filter((d) => linkedIds.has(d.id)).map((d) => d.id));
-  }
-
-  function toggleDestinationId(id: string, checked: boolean) {
-    setSelectedDestIds((prev) =>
-      checked ? [...new Set([...prev, id])] : prev.filter((item) => item !== id),
-    );
-  }
-
-  const effectiveSelectedDestIds = selectedDestIds.filter((id) =>
-    enabledDestinations.some((d) => d.id === id),
-  );
-
-  const selectedInterviewLabel =
-    selectedInterviewId === ALL_INTERVIEWS_VALUE
-      ? 'Semua Wawancara'
-      : (interviews.find((item) => item.id === selectedInterviewId)?.title ?? 'Pilih wawancara');
-
-  function requestBatchExecution(autoLoop: boolean) {
-    const res = archiveBatchPipeline.validate({
-      ...(selectedInterviewId !== ALL_INTERVIEWS_VALUE
-        ? { interviewId: selectedInterviewId }
-        : {}),
-      destinationIds: effectiveSelectedDestIds,
-      includeAbandoned,
-      includeInProgress: !deleteAfterSend && includeInProgress,
-      includeSuperseded,
-      deleteAfterSend,
-    });
-    if (!res.ok) {
-      toast.error(res.firstError ?? 'Pilih minimal 1 saluran webhook yang aktif.');
-      return;
-    }
-    setPendingAutoLoop(autoLoop);
-  }
-
-  async function executeBatches(autoLoop: boolean) {
-    if (effectiveSelectedDestIds.length === 0) {
-      toast.error('Pilih minimal 1 saluran webhook yang aktif.');
-      return;
-    }
-
-    setPendingAutoLoop(null);
-    setRunning(true);
-    setAutoRunning(autoLoop);
-    stopRequestedRef.current = false;
-
-    let batchesRun = 0;
-    let archivedFiles = 0;
-    let deletedFiles = 0;
-    let freedBytes = 0;
-
-    try {
-      while (true) {
-        const effectiveIncludeInProgress = !deleteAfterSend && includeInProgress;
-        const res = await runArchiveBatchClient({
-          ...(selectedInterviewId !== ALL_INTERVIEWS_VALUE
-            ? { interviewId: selectedInterviewId }
-            : {}),
-          destinationIds: effectiveSelectedDestIds,
-          includeAbandoned,
-          includeInProgress: effectiveIncludeInProgress,
-          includeSuperseded,
-          deleteAfterSend,
-        });
-
-        batchesRun += 1;
-        archivedFiles += res.archivedCount;
-        deletedFiles += res.deletedCount;
-        freedBytes += res.freedBytes;
-
-        setSummary({
-          batchesRun,
-          archivedFiles,
-          deletedFiles,
-          freedBytes,
-          lastResult: res,
-        });
-
-        await onBatchFinished();
-
-        if (
-          !autoLoop ||
-          stopRequestedRef.current ||
-          res.remainingFiles === 0 ||
-          res.archivedCount === 0
-        ) {
-          break;
-        }
-      }
-      toast.success(
-        archivedFiles > 0
-          ? `${archivedFiles} file berhasil dikirim ke arsip.`
-          : 'Proses pemeriksaan arsip selesai.',
-      );
-    } catch (error) {
-      toast.error(
-        error instanceof ApiHttpError
-          ? error.message
-          : 'Pengiriman paket gagal. Rekaman yang belum terkirim tetap aman tersimpan.',
-      );
-      await onBatchFinished();
-    } finally {
-      setRunning(false);
-      setAutoRunning(false);
-    }
-  }
-
-  const hasCandidates =
-    stats.unarchivedCompletedCount > 0 ||
-    (includeAbandoned && stats.unarchivedAbandonedCount > 0) ||
-    (!deleteAfterSend && includeInProgress && stats.unarchivedInProgressCount > 0);
+  const q = externalQueue ?? localQueue;
 
   return (
     <div className="flex flex-col gap-4">
-      {summary ? (
+      {q.summary ? (
         <Alert>
           <AlertDescription>
-            {summary.deletedFiles > 0 ? (
+            {q.summary.deletedFiles > 0 ? (
               <>
-                Selesai {summary.batchesRun} paket: <strong>{summary.archivedFiles} file</strong>{' '}
-                diarsipkan ({summary.lastResult.partsSent} bagian ZIP),{' '}
-                <strong>{summary.deletedFiles} file</strong> dibersihkan (
-                {formatBytes(summary.freedBytes)} ruang dihemat). Tersisa{' '}
-                <strong>{summary.lastResult.remainingFiles} file</strong>.
+                Selesai {q.summary.batchesRun} paket: <strong>{q.summary.archivedFiles} file</strong>{' '}
+                diarsipkan ({q.summary.lastResult.partsSent} bagian ZIP),{' '}
+                <strong>{q.summary.deletedFiles} file</strong> dibersihkan (
+                {formatBytes(q.summary.freedBytes)} ruang dihemat). Tersisa{' '}
+                <strong>{q.summary.lastResult.remainingFiles} file</strong>.
               </>
             ) : (
               <>
-                Backup selesai ({summary.batchesRun} paket):{' '}
-                <strong>{summary.archivedFiles} file</strong> dikirim ({summary.lastResult.partsSent}{' '}
+                Backup selesai ({q.summary.batchesRun} paket):{' '}
+                <strong>{q.summary.archivedFiles} file</strong> dikirim ({q.summary.lastResult.partsSent}{' '}
                 bagian ZIP). File audio asli di web tetap tersimpan. Tersisa{' '}
-                <strong>{summary.lastResult.remainingFiles} file</strong> belum dikirim.
+                <strong>{q.summary.lastResult.remainingFiles} file</strong> belum dikirim.
               </>
             )}
           </AlertDescription>
@@ -238,18 +96,18 @@ export function ArchiveBatchRunner({
         <div className="grid gap-2 sm:grid-cols-2">
           <button
             type="button"
-            disabled={running}
-            onClick={() => handleSelectMode(false)}
+            disabled={q.running}
+            onClick={() => q.handleSelectMode(false)}
             className={cn(
               'min-h-11 cursor-pointer rounded-xl border p-3 text-left transition-colors',
-              !deleteAfterSend
+              !q.deleteAfterSend
                 ? 'border-primary bg-primary/5 ring-1 ring-primary'
                 : 'border-border bg-card hover:bg-muted/40',
             )}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">Backup Saja</span>
-              {!deleteAfterSend ? (
+              {!q.deleteAfterSend ? (
                 <Badge>Dipilih (Bawaan)</Badge>
               ) : (
                 <Badge variant="outline">Bawaan Aman</Badge>
@@ -263,18 +121,18 @@ export function ArchiveBatchRunner({
 
           <button
             type="button"
-            disabled={running}
-            onClick={() => handleSelectMode(true)}
+            disabled={q.running}
+            onClick={() => q.handleSelectMode(true)}
             className={cn(
               'min-h-11 cursor-pointer rounded-xl border p-3 text-left transition-colors',
-              deleteAfterSend
+              q.deleteAfterSend
                 ? 'border-primary bg-primary/5 ring-1 ring-primary'
                 : 'border-border bg-card hover:bg-muted/40',
             )}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">Arsip &amp; Bersihkan</span>
-              {deleteAfterSend ? <Badge>Dipilih</Badge> : null}
+              {q.deleteAfterSend ? <Badge>Dipilih</Badge> : null}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Kirim ZIP ke webhook, lalu hapus file audio asli dari object storage untuk menghemat
@@ -286,9 +144,9 @@ export function ArchiveBatchRunner({
 
       <Field>
         <FieldLabel>Pilih Wawancara</FieldLabel>
-        <Select value={selectedInterviewId} onValueChange={handleSelectInterview}>
+        <Select value={q.selectedInterviewId} onValueChange={q.handleSelectInterview}>
           <SelectTrigger className="w-full">
-            <SelectValue placeholder="Pilih wawancara">{selectedInterviewLabel}</SelectValue>
+            <SelectValue placeholder="Pilih wawancara">{q.selectedInterviewLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL_INTERVIEWS_VALUE}>Semua Wawancara</SelectItem>
@@ -304,12 +162,12 @@ export function ArchiveBatchRunner({
       <Field>
         <FieldLabel>Tujuan Pengiriman</FieldLabel>
         <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-          {enabledDestinations.map((dest) => (
+          {q.enabledDestinations.map((dest) => (
             <label key={dest.id} className="flex items-center gap-2 text-sm">
               <Checkbox
-                checked={effectiveSelectedDestIds.includes(dest.id)}
-                disabled={running}
-                onCheckedChange={(checked) => toggleDestinationId(dest.id, checked === true)}
+                checked={q.effectiveSelectedDestIds.includes(dest.id)}
+                disabled={q.running}
+                onCheckedChange={(checked) => q.toggleDestinationId(dest.id, checked === true)}
               />
               <span>{dest.name}</span>
               <span className="text-xs text-muted-foreground">
@@ -317,7 +175,7 @@ export function ArchiveBatchRunner({
               </span>
             </label>
           ))}
-          {selectedInterviewId !== ALL_INTERVIEWS_VALUE && effectiveSelectedDestIds.length === 0 ? (
+          {q.selectedInterviewId !== ALL_INTERVIEWS_VALUE && q.effectiveSelectedDestIds.length === 0 ? (
             <p className="pt-1 text-xs text-muted-foreground">
               Belum ada saluran yang otomatis terhubung ke wawancara ini. Centang saluran tujuan
               di atas atau atur tautannya di Integrasi Webhook.
@@ -326,12 +184,12 @@ export function ArchiveBatchRunner({
         </div>
       </Field>
 
-      {!deleteAfterSend && stats.unarchivedInProgressCount > 0 ? (
+      {!q.deleteAfterSend && stats.unarchivedInProgressCount > 0 ? (
         <label className="flex items-center gap-2.5 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-sm">
           <Checkbox
-            checked={includeInProgress}
-            disabled={running}
-            onCheckedChange={(c) => setIncludeInProgress(c === true)}
+            checked={q.includeInProgress}
+            disabled={q.running}
+            onCheckedChange={(c) => q.setIncludeInProgress(c === true)}
           />
           <span>
             Sertakan rekaman sesi belum selesai ({stats.unarchivedInProgressCount} file) untuk di-backup
@@ -348,23 +206,23 @@ export function ArchiveBatchRunner({
             <div className="flex flex-col gap-2.5 pt-2 text-sm">
               <label className="flex items-center gap-2.5">
                 <Checkbox
-                  checked={includeSuperseded}
-                  disabled={running}
-                  onCheckedChange={(c) => setIncludeSuperseded(c === true)}
+                  checked={q.includeSuperseded}
+                  disabled={q.running}
+                  onCheckedChange={(c) => q.setIncludeSuperseded(c === true)}
                 />
                 <span>Sertakan rekaman lama sebelum jawaban diubah</span>
               </label>
               <label className="flex items-center gap-2.5">
                 <Checkbox
-                  checked={includeAbandoned}
-                  disabled={running}
-                  onCheckedChange={(c) => setIncludeAbandoned(c === true)}
+                  checked={q.includeAbandoned}
+                  disabled={q.running}
+                  onCheckedChange={(c) => q.setIncludeAbandoned(c === true)}
                 />
                 <span>
                   Sertakan wawancara tidak dilanjutkan ({stats.unarchivedAbandonedCount} file)
                 </span>
               </label>
-              {deleteAfterSend && stats.unarchivedInProgressCount > 0 ? (
+              {q.deleteAfterSend && stats.unarchivedInProgressCount > 0 ? (
                 <p className="text-xs text-muted-foreground">
                   {stats.unarchivedInProgressCount} rekaman dari sesi sedang berlangsung dilindungi
                   dari penghapusan otomatis. Pilih mode Backup Saja bila ingin mengirimkannya.
@@ -384,15 +242,15 @@ export function ArchiveBatchRunner({
           type="button"
           size="sm"
           className="max-md:min-h-11"
-          disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
-          onClick={() => requestBatchExecution(false)}
+          disabled={q.running || !q.hasCandidates || q.effectiveSelectedDestIds.length === 0}
+          onClick={() => q.requestBatchExecution(false)}
         >
-          {running && !autoRunning ? (
+          {q.running && !q.autoRunning ? (
             <Spinner className="size-3.5" />
           ) : (
             <PlayIcon data-icon="inline-start" aria-hidden="true" />
           )}
-          {deleteAfterSend ? 'Arsipkan 1 Paket' : 'Kirim Backup (1 Paket)'}
+          {q.deleteAfterSend ? 'Arsipkan 1 Paket' : 'Kirim Backup (1 Paket)'}
         </Button>
 
         <Button
@@ -400,26 +258,24 @@ export function ArchiveBatchRunner({
           size="sm"
           variant="secondary"
           className="max-md:min-h-11"
-          disabled={running || !hasCandidates || effectiveSelectedDestIds.length === 0}
-          onClick={() => requestBatchExecution(true)}
+          disabled={q.running || !q.hasCandidates || q.effectiveSelectedDestIds.length === 0}
+          onClick={() => q.requestBatchExecution(true)}
         >
-          {autoRunning ? (
+          {q.autoRunning ? (
             <Spinner className="size-3.5" />
           ) : (
             <ArchiveIcon data-icon="inline-start" aria-hidden="true" />
           )}
-          {deleteAfterSend ? 'Arsipkan Semua Otomatis' : 'Kirim Semua Backup'}
+          {q.deleteAfterSend ? 'Arsipkan Semua Otomatis' : 'Kirim Semua Backup'}
         </Button>
 
-        {autoRunning ? (
+        {q.autoRunning ? (
           <Button
             type="button"
             variant="destructive"
             size="sm"
             className="max-md:min-h-11"
-            onClick={() => {
-              stopRequestedRef.current = true;
-            }}
+            onClick={q.requestStop}
           >
             <SquareIcon data-icon="inline-start" aria-hidden="true" />
             Hentikan
@@ -427,27 +283,34 @@ export function ArchiveBatchRunner({
         ) : null}
       </div>
 
+      {q.running ? (
+        <p className="text-xs text-muted-foreground">
+          Pengiriman berjalan di latar belakang. Anda boleh menutup jendela ini dan memantau
+          kemajuannya langsung pada Riwayat Pengiriman Arsip.
+        </p>
+      ) : null}
+
       <ConfirmActionDialog
-        open={pendingAutoLoop !== null}
+        open={q.pendingAutoLoop !== null}
         onOpenChange={(open) => {
-          if (!open) setPendingAutoLoop(null);
+          if (!open) q.setPendingAutoLoop(null);
         }}
         title={
-          deleteAfterSend
+          q.deleteAfterSend
             ? 'Kirim arsip dan hapus file di storage?'
             : 'Kirim paket backup sekarang?'
         }
         description={
-          deleteAfterSend
+          q.deleteAfterSend
             ? 'Paket ZIP akan dikirim ke saluran terpilih lalu rekaman audio sumber di object storage otomatis dibersihkan.'
             : 'Paket ZIP akan dikirim ke saluran terpilih sambil tetap menyimpan rekaman asli di object storage.'
         }
-        confirmLabel={pendingAutoLoop ? 'Jalankan Otomatis' : 'Kirim 1 Paket'}
-        variant={deleteAfterSend ? 'destructive' : 'default'}
-        pending={running}
+        confirmLabel={q.pendingAutoLoop ? 'Jalankan Otomatis' : 'Kirim 1 Paket'}
+        variant={q.deleteAfterSend ? 'destructive' : 'default'}
+        pending={q.running}
         onConfirm={() => {
-          if (pendingAutoLoop !== null) {
-            void executeBatches(pendingAutoLoop);
+          if (q.pendingAutoLoop !== null) {
+            void q.executeBatches(q.pendingAutoLoop);
           }
         }}
       />

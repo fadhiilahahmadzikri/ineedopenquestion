@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/shared/lib/utils';
 
 interface MilestoneTreeItemProps {
@@ -8,6 +8,7 @@ interface MilestoneTreeItemProps {
   isLast?: boolean;
   hasError?: boolean;
   className?: string;
+  style?: CSSProperties;
 }
 
 /**
@@ -21,10 +22,12 @@ export function MilestoneTreeItem({
   isLast = false,
   hasError = false,
   className,
+  style,
 }: MilestoneTreeItemProps) {
   return (
     <div
       data-slot="milestone-tree-item"
+      style={style}
       className={cn(
         'relative flex items-stretch gap-3.5 px-3.5 py-0 transition-colors sm:px-4',
         'hover:bg-accent/35',

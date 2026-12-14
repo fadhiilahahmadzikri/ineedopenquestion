@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import type { ArchiveOverviewData } from '../api/archive.client';
+import type { ArchiveBatchQueueController } from '../model/use-archive-batch-queue';
 import type { MaskedDestination } from '../model/types';
 import { ArchiveBatchRunner } from './ArchiveBatchRunner';
 
@@ -19,7 +20,8 @@ interface ArchiveBatchDialogProps {
   interviews: ArchiveOverviewData['interviews'];
   destinations: MaskedDestination[];
   interviewLinks: ArchiveOverviewData['interviewLinks'];
-  onBatchFinished: () => Promise<void>;
+  onBatchFinished: () => Promise<ArchiveOverviewData | void | null>;
+  queue?: ArchiveBatchQueueController;
 }
 
 export function ArchiveBatchDialog({
@@ -30,6 +32,7 @@ export function ArchiveBatchDialog({
   destinations,
   interviewLinks,
   onBatchFinished,
+  queue,
 }: ArchiveBatchDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -38,19 +41,19 @@ export function ArchiveBatchDialog({
           <DialogTitle>Kirim Backup atau Arsip Audio</DialogTitle>
           <DialogDescription>
             Pilih mode Backup Saja (audio tetap tersimpan di web) atau Arsip &amp; Bersihkan
-            (hapus dari storage setelah ZIP terkirim ke webhook).
+            (hapus dari storage setelah ZIP terkirim ke webhook). Pengiriman tetap berjalan di
+            latar belakang meski dialog ditutup.
           </DialogDescription>
         </DialogHeader>
 
-        {open ? (
-          <ArchiveBatchRunner
-            stats={stats}
-            interviews={interviews}
-            destinations={destinations}
-            interviewLinks={interviewLinks}
-            onBatchFinished={onBatchFinished}
-          />
-        ) : null}
+        <ArchiveBatchRunner
+          stats={stats}
+          interviews={interviews}
+          destinations={destinations}
+          interviewLinks={interviewLinks}
+          onBatchFinished={onBatchFinished}
+          queue={queue}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -1,7 +1,9 @@
 import 'server-only';
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import { TENANT_PERMISSIONS } from '@/entities/workspace';
 import {
+  executePreparedArchiveBatch,
+  prepareArchiveBatchRunUseCase,
   purgeAlreadyArchivedStorageUseCase,
   purgeArchiveMediaSchema,
   purgeBackedUpSessionsSchema,
@@ -11,6 +13,7 @@ import {
   runArchiveBatchSchema,
   runAudioArchiveBatchUseCase,
 } from '@/features/archive-audio/server';
+import { serverLogger } from '@/shared/lib/logger';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
 import {
   getRequestId,
@@ -34,6 +37,44 @@ export async function adminArchiveRunBatchHandler(request: NextRequest) {
     const ownerRes = await resolveDestinationsOwnerTenantId(parsed.value.destinationIds);
     if (!ownerRes.ok) return problemResponse(ownerRes.error, requestId);
     targetTenantId = ownerRes.value;
+  }
+
+  if (parsed.value.async) {
+    const prep = await prepareArchiveBatchRunUseCase(
+      targetTenantId,
+      admin.value.userId,
+      parsed.value,
+    );
+    if (!prep.ok) return problemResponse(prep.error, requestId);
+
+    const { batch, initialRunResult, prepared } = prep.value;
+    if (!prepared || !batch) {
+      return NextResponse.json({
+        queued: false,
+        batch: null,
+        runResult: initialRunResult,
+      });
+    }
+
+    after(async () => {
+      try {
+        await executePreparedArchiveBatch(prepared);
+      } catch (error) {
+        serverLogger.error('Unhandled error during background archive batch execution', {
+          batchId: batch.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+
+    return NextResponse.json(
+      {
+        queued: true,
+        batch,
+        runResult: initialRunResult,
+      },
+      { status: 202 },
+    );
   }
 
   const res = await runAudioArchiveBatchUseCase(

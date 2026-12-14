@@ -22,6 +22,9 @@ interface FlowchartCoordinatorContextValue {
   shareOpen: boolean;
   setShareOpen: (next: boolean) => void;
   openShare: () => void;
+  qrOpen: boolean;
+  setQrOpen: (next: boolean) => void;
+  openQr: () => void;
 }
 
 const FlowchartCoordinatorContext = createContext<FlowchartCoordinatorContextValue | null>(null);
@@ -40,6 +43,7 @@ export function InterviewFlowchartCoordinator({
   const [open, setOpen] = useState(defaultOpenFlowchart);
   const [importOpen, setImportOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const openFlowchart = useCallback(() => {
     setOpen(true);
@@ -53,6 +57,10 @@ export function InterviewFlowchartCoordinator({
     setShareOpen(true);
   }, []);
 
+  const openQr = useCallback(() => {
+    setQrOpen(true);
+  }, []);
+
   const value = useMemo(
     () => ({
       open,
@@ -64,8 +72,11 @@ export function InterviewFlowchartCoordinator({
       shareOpen,
       setShareOpen,
       openShare,
+      qrOpen,
+      setQrOpen,
+      openQr,
     }),
-    [importOpen, open, openFlowchart, openImport, openShare, shareOpen],
+    [importOpen, open, openFlowchart, openImport, openQr, openShare, qrOpen, shareOpen],
   );
 
   return (

@@ -7,6 +7,7 @@ import {
   LockIcon,
   MailPlusIcon,
   MoreVerticalIcon,
+  QrCodeIcon,
   RefreshCwIcon,
 } from 'lucide-react';
 import { SHARE_LIMITS, type InterviewVisibility } from '@/shared/config';
@@ -47,6 +48,7 @@ interface ShareInterviewDialogProps {
   interviewTitle: string;
   slug: string;
   initialVisibility: InterviewVisibility;
+  onOpenQrDialog?: () => void;
 }
 
 export function ShareInterviewDialog({
@@ -56,6 +58,7 @@ export function ShareInterviewDialog({
   interviewTitle,
   slug,
   initialVisibility,
+  onOpenQrDialog,
 }: ShareInterviewDialogProps) {
   const {
     loading,
@@ -392,21 +395,37 @@ export function ShareInterviewDialog({
           </div>
 
           <DialogFooter className="flex-col-reverse sm:flex-row sm:items-center sm:justify-between">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={copyLinkDisabled}
-              title={
-                copyLinkDisabled
-                  ? 'Tambahkan minimal satu penerima terlebih dahulu'
-                  : 'Salin tautan narasumber'
-              }
-              onClick={() => void handleCopyLink()}
-            >
-              <CopyIcon aria-hidden="true" />
-              Salin Tautan Narasumber
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={copyLinkDisabled}
+                title={
+                  copyLinkDisabled
+                    ? 'Tambahkan minimal satu penerima terlebih dahulu'
+                    : 'Salin tautan narasumber'
+                }
+                onClick={() => void handleCopyLink()}
+              >
+                <CopyIcon aria-hidden="true" />
+                Salin Tautan Narasumber
+              </Button>
+              {onOpenQrDialog ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    handleDialogOpenChange(false);
+                    onOpenQrDialog();
+                  }}
+                >
+                  <QrCodeIcon aria-hidden="true" />
+                  QR Wawancara
+                </Button>
+              ) : null}
+            </div>
             <Button
               type="button"
               variant="outline"

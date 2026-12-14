@@ -38,9 +38,14 @@ export {
   getDitherTextureById,
 } from './model/strategies';
 
+export {
+  renderDitherFieldToCanvas,
+  type RenderDitherCanvasOptions,
+} from './lib/canvas-dither-renderer';
 export { AdminSettingsConsole } from './ui/AdminSettingsConsole';
 export { DashboardDitherConfigProvider } from './ui/DashboardDitherConfigProvider';
 export { DashboardDitherLayer } from './ui/DashboardDitherLayer';
+export { DitherBackground } from './ui/DitherBackground';
 export { DitherSettingsRow } from './ui/DitherSettingsRow';
 export { DitherStudioDialog } from './ui/DitherStudioDialog';
 export { DitherStudioWorkspace } from './ui/DitherStudioWorkspace';

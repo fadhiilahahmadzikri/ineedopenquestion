@@ -1,6 +1,7 @@
 'use client';
 
 import { DitherSettingsRow } from '@/features/customize-background';
+import { QrSettingsRow } from '@/widgets/interview-qr';
 import { GroupedList, GroupedSection } from '@/shared/ui/grouped-list';
 import { MascotSettingsRow } from './MascotSettingsRow';
 
@@ -21,6 +22,7 @@ export function AdminSettingsAppearanceCard() {
         <GroupedList>
           <DitherSettingsRow />
           <MascotSettingsRow />
+          <QrSettingsRow />
         </GroupedList>
       </GroupedSection>
     </div>

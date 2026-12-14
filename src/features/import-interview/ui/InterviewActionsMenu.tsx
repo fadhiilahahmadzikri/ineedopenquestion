@@ -11,6 +11,7 @@ import {
   FileJsonIcon,
   MessageSquareTextIcon,
   MoreVerticalIcon,
+  QrCodeIcon,
   Share2Icon,
   SlidersHorizontalIcon,
   Trash2Icon,
@@ -44,6 +45,7 @@ interface InterviewActionsMenuProps {
   isEditMode?: boolean;
   onOpenFlowchart?: () => void;
   onOpenShareDialog?: () => void;
+  onOpenQrDialog?: () => void;
   onSelectAllSessions?: () => void;
   trigger?: ReactElement;
 }
@@ -59,11 +61,13 @@ export function InterviewActionsMenu({
   isEditMode = false,
   onOpenFlowchart,
   onOpenShareDialog,
+  onOpenQrDialog,
   onSelectAllSessions,
   trigger,
 }: InterviewActionsMenuProps) {
   const flowchartCoordinator = useOptionalFlowchartCoordinator();
   const handleOpenFlowchart = onOpenFlowchart ?? flowchartCoordinator?.openFlowchart;
+  const handleOpenQr = onOpenQrDialog ?? flowchartCoordinator?.openQr;
   const {
     busy,
     backingUp,
@@ -162,6 +166,13 @@ export function InterviewActionsMenu({
             <DropdownMenuItem onClick={onOpenShareDialog}>
               <Share2Icon aria-hidden="true" />
               Bagikan wawancara
+            </DropdownMenuItem>
+          ) : null}
+
+          {handleOpenQr ? (
+            <DropdownMenuItem onClick={handleOpenQr}>
+              <QrCodeIcon aria-hidden="true" />
+              QR Wawancara
             </DropdownMenuItem>
           ) : null}
 

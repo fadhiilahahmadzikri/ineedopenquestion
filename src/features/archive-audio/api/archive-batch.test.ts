@@ -151,8 +151,18 @@ vi.mock('@/shared/lib/db', () => ({
   },
   getDb: () => ({
     insert: () => ({
-      values: () => ({
-        returning: async () => [{ id: mockState.batchRowId }],
+      values: (values: Record<string, unknown>) => ({
+        returning: async () => [
+          {
+            id: mockState.batchRowId,
+            zipPartCount: 0,
+            deletedFromStorage: false,
+            errorMessage: null,
+            completedAt: null,
+            createdAt: new Date('2026-12-07T00:00:00.000Z'),
+            ...values,
+          },
+        ],
       }),
     }),
     update: () => ({

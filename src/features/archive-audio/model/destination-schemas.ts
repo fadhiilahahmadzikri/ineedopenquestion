@@ -224,6 +224,7 @@ export const runArchiveBatchSchema = z
     includeInProgress: z.boolean().default(false),
     includeSuperseded: z.boolean().default(false),
     deleteAfterSend: z.boolean().default(true),
+    async: z.boolean().optional(),
   })
   .refine((data) => !(data.includeInProgress && data.deleteAfterSend), {
     message: 'Sesi yang masih berlangsung tidak boleh dihapus dari penyimpanan.',

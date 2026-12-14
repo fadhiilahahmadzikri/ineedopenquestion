@@ -10,6 +10,7 @@ import {
   FileJsonIcon,
   MoreVerticalIcon,
   PencilIcon,
+  QrCodeIcon,
   Share2Icon,
   SlidersHorizontalIcon,
   Trash2Icon,
@@ -45,6 +46,7 @@ interface InterviewRowActionsProps {
   redirectAfterDelete?: boolean;
   triggerVariant?: 'icon' | 'folder-key';
   onOpenShareDialog?: () => void;
+  onOpenQrDialog?: () => void;
 }
 
 export function InterviewRowActions({
@@ -61,6 +63,7 @@ export function InterviewRowActions({
   redirectAfterDelete = false,
   triggerVariant = 'icon',
   onOpenShareDialog,
+  onOpenQrDialog,
 }: InterviewRowActionsProps) {
   const {
     busy,
@@ -168,6 +171,13 @@ export function InterviewRowActions({
             <DropdownMenuItem onClick={onOpenShareDialog}>
               <Share2Icon aria-hidden="true" />
               Bagikan wawancara
+            </DropdownMenuItem>
+          ) : null}
+
+          {onOpenQrDialog ? (
+            <DropdownMenuItem onClick={onOpenQrDialog}>
+              <QrCodeIcon aria-hidden="true" />
+              QR Wawancara
             </DropdownMenuItem>
           ) : null}
 

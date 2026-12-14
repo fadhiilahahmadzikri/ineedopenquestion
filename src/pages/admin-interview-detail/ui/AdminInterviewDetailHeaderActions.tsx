@@ -7,6 +7,7 @@ import {
   useOptionalFlowchartCoordinator,
 } from '@/features/import-interview';
 import { ShareInterviewDialog } from '@/features/share-interview';
+import { InterviewQrDialog } from '@/widgets/interview-qr';
 import type { InterviewVisibility } from '@/shared/config';
 import { useIsCompactBuilder } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
@@ -40,11 +41,25 @@ export function AdminInterviewDetailHeaderActions({
   snackBarLeading,
 }: AdminInterviewDetailHeaderActionsProps) {
   const [localShareOpen, setLocalShareOpen] = useState(false);
+  const [localQrOpen, setLocalQrOpen] = useState(false);
   const isCompactBuilder = useIsCompactBuilder();
   const coordinator = useOptionalFlowchartCoordinator();
   const shareOpen = coordinator ? coordinator.shareOpen : localShareOpen;
   const setShareOpen = coordinator ? coordinator.setShareOpen : setLocalShareOpen;
+  const qrOpen = coordinator ? coordinator.qrOpen : localQrOpen;
+  const setQrOpen = coordinator ? coordinator.setQrOpen : setLocalQrOpen;
   const hideCompactEditHeaderControls = layout === 'header' && isEditMode && isCompactBuilder;
+
+  const qrDialog = (
+    <InterviewQrDialog
+      open={qrOpen}
+      onOpenChange={setQrOpen}
+      slug={slug}
+      interviewTitle={title}
+      status={status}
+      visibility={visibility}
+    />
+  );
 
   const shareDialog = (
     <ShareInterviewDialog
@@ -54,11 +69,17 @@ export function AdminInterviewDetailHeaderActions({
       interviewTitle={title}
       slug={slug}
       initialVisibility={visibility}
+      onOpenQrDialog={() => setQrOpen(true)}
     />
   );
 
   if (hideCompactEditHeaderControls) {
-    return shareDialog;
+    return (
+      <>
+        {shareDialog}
+        {qrDialog}
+      </>
+    );
   }
 
   if (layout === 'snack-bar') {
@@ -76,6 +97,7 @@ export function AdminInterviewDetailHeaderActions({
           sessionCount={sessionCount}
           isEditMode={isEditMode}
           onOpenShareDialog={() => setShareOpen(true)}
+          onOpenQrDialog={() => setQrOpen(true)}
           onSelectAllSessions={onSelectAllSessions}
           trigger={
             <SnackBarAction variant="secondary" aria-label="Menu aksi wawancara">
@@ -85,6 +107,7 @@ export function AdminInterviewDetailHeaderActions({
         />
 
         {shareDialog}
+        {qrDialog}
       </>
     );
   }
@@ -102,11 +125,13 @@ export function AdminInterviewDetailHeaderActions({
           sessionCount={sessionCount}
           isEditMode={isEditMode}
           onOpenShareDialog={() => setShareOpen(true)}
+          onOpenQrDialog={() => setQrOpen(true)}
           onSelectAllSessions={onSelectAllSessions}
         />
       </div>
 
       {shareDialog}
+      {qrDialog}
     </>
   );
 }

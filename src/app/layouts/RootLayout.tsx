@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 import type { ReactNode } from 'react';
-import { getResolvedMascotConfigServer } from '@/entities/studio-appearance/server';
+import {
+  getResolvedMascotConfigServer,
+  getResolvedQrConfigServer,
+} from '@/entities/studio-appearance/server';
 import {
   APP_PUBLIC_INFO,
   buildPublicMetadata,
@@ -54,7 +57,10 @@ export const viewport: Viewport = {
 };
 
 export async function RootLayout({ children }: { children: ReactNode }) {
-  const initialMascotConfig = await getResolvedMascotConfigServer();
+  const [initialMascotConfig, initialQrConfig] = await Promise.all([
+    getResolvedMascotConfigServer(),
+    getResolvedQrConfigServer(),
+  ]);
 
   return (
     <ClerkProvider
@@ -71,7 +77,12 @@ export async function RootLayout({ children }: { children: ReactNode }) {
         suppressHydrationWarning
       >
         <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
-          <Providers initialMascotConfig={initialMascotConfig}>{children}</Providers>
+          <Providers
+            initialMascotConfig={initialMascotConfig}
+            initialQrConfig={initialQrConfig}
+          >
+            {children}
+          </Providers>
         </body>
       </html>
     </ClerkProvider>

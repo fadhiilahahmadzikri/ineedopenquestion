@@ -80,6 +80,7 @@ export const DITHER_TEXTURE_IDS = [
   'matrix-data-waterfall',
   'glitch-scan-tearing',
 ] as const;
+export type DitherTextureId = (typeof DITHER_TEXTURE_IDS)[number];
 
 export interface DashboardDitherConfig {
   enabled: boolean;

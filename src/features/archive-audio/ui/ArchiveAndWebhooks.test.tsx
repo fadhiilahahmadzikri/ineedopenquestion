@@ -578,4 +578,47 @@ describe('Archive and Webhooks refined UI', () => {
     expect(screen.getByText('50 rekaman diunduh')).toBeInTheDocument();
     expect(screen.getByText('Timeout pada tujuan arsip')).toBeInTheDocument();
   });
+
+  it('auto-expands sending batch accordions and applies staggered enter class on milestones', () => {
+    const { container } = render(
+      <ArchiveBatchHistory
+        batches={[
+          {
+            id: 'batch-sending-live',
+            interviewId: null,
+            destinationIds: ['d-1'],
+            status: 'sending',
+            fileCount: 5,
+            totalAudioBytes: 5120,
+            zipPartCount: 0,
+            deletedFromStorage: false,
+            currentStage: 'downloading_media',
+            errorMessage: null,
+            milestones: [
+              {
+                stage: 'selecting_candidates',
+                status: 'done',
+                startedAt: '2026-12-15T01:00:00.000Z',
+                finishedAt: '2026-12-15T01:00:01.000Z',
+                detail: '5 berkas dipilih',
+              },
+              {
+                stage: 'downloading_media',
+                status: 'in_progress',
+                startedAt: '2026-12-15T01:00:01.000Z',
+                finishedAt: null,
+                detail: 'Mengunduh 5 rekaman',
+              },
+            ],
+            createdAt: '2026-12-15T01:00:00.000Z',
+            completedAt: null,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('5 berkas dipilih')).toBeVisible();
+    expect(screen.getByText('Mengunduh 5 rekaman')).toBeVisible();
+    expect(container.querySelectorAll('.complete-morph-enter').length).toBeGreaterThanOrEqual(2);
+  });
 });

@@ -1,3 +1,17 @@
+const { afterMock } = vi.hoisted(() => ({
+  afterMock: vi.fn((callback: () => void | Promise<void>) => {
+    void callback();
+  }),
+}));
+
+vi.mock('next/server', async () => {
+  const actual = await vi.importActual<typeof import('next/server')>('next/server');
+  return {
+    ...actual,
+    after: afterMock,
+  };
+});
+
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok } from '@/shared/lib/result';
@@ -15,6 +29,8 @@ const deleteDestinationUseCaseMock = vi.fn();
 const testDestinationConnectionUseCaseMock = vi.fn();
 const resolveDestinationsOwnerTenantIdMock = vi.fn();
 const runAudioArchiveBatchUseCaseMock = vi.fn();
+const prepareArchiveBatchRunUseCaseMock = vi.fn();
+const executePreparedArchiveBatchMock = vi.fn();
 
 vi.mock('../_lib/handler', () => ({
   getRequestId: () => 'req_1',
@@ -56,6 +72,9 @@ vi.mock('@/features/archive-audio/server', () => ({
   resolveDestinationsOwnerTenantId: (...args: unknown[]) =>
     resolveDestinationsOwnerTenantIdMock(...args),
   runAudioArchiveBatchUseCase: (...args: unknown[]) => runAudioArchiveBatchUseCaseMock(...args),
+  prepareArchiveBatchRunUseCase: (...args: unknown[]) =>
+    prepareArchiveBatchRunUseCaseMock(...args),
+  executePreparedArchiveBatch: (...args: unknown[]) => executePreparedArchiveBatchMock(...args),
   purgeAlreadyArchivedStorageUseCase: vi.fn(),
   purgeBackedUpSessionsUseCase: vi.fn(),
   purgeProviderMediaCategoryUseCase: vi.fn(),
@@ -248,5 +267,62 @@ describe('Master Admin cross-tenant webhook archive API scoping', () => {
       'usr_master',
       expect.objectContaining({ destinationIds: ['22222222-2222-4222-8222-222222222222'] }),
     );
+  });
+
+  it('queues background archive batches via after() and responds 202 immediately when async is true', async () => {
+    requireTenantPermissionRouteMock.mockResolvedValue(
+      ok({ userId: 'usr_master', tenantId: 'org_master', isMasterAdmin: true }),
+    );
+    parseJsonBodyMock.mockResolvedValue(
+      ok({
+        destinationIds: ['22222222-2222-4222-8222-222222222222'],
+        deleteAfterSend: false,
+        async: true,
+      }),
+    );
+    resolveDestinationsOwnerTenantIdMock.mockResolvedValue(ok('org_lex'));
+    const preparedStub = { batchRow: { id: 'b-async-1' } };
+    prepareArchiveBatchRunUseCaseMock.mockResolvedValue(
+      ok({
+        batch: {
+          id: 'b-async-1',
+          interviewId: null,
+          destinationIds: ['22222222-2222-4222-8222-222222222222'],
+          status: 'sending',
+          fileCount: 3,
+          totalAudioBytes: 4096,
+          zipPartCount: 0,
+          deletedFromStorage: false,
+          errorMessage: null,
+          currentStage: 'selecting_candidates',
+          milestones: [],
+          createdAt: '2026-12-15T00:00:00.000Z',
+          completedAt: null,
+        },
+        initialRunResult: {
+          batchId: 'b-async-1',
+          archivedCount: 0,
+          deletedCount: 0,
+          freedBytes: 0,
+          partsSent: 0,
+          missingFromStorageCount: 0,
+          remainingFiles: 0,
+          remainingBytes: 0,
+        },
+        prepared: preparedStub,
+      }),
+    );
+    executePreparedArchiveBatchMock.mockResolvedValue(ok({ batchId: 'b-async-1' }));
+
+    const res = await adminArchiveRunBatchHandler(
+      new NextRequest('https://openquestion.my.id/api/admin/archive/batches', { method: 'POST' }),
+    );
+    const body = (await res.json()) as { queued: boolean; batch: { id: string; status: string } };
+
+    expect(res.status).toBe(202);
+    expect(body.queued).toBe(true);
+    expect(body.batch).toMatchObject({ id: 'b-async-1', status: 'sending' });
+    expect(afterMock).toHaveBeenCalledTimes(1);
+    expect(executePreparedArchiveBatchMock).toHaveBeenCalledWith(preparedStub);
   });
 });

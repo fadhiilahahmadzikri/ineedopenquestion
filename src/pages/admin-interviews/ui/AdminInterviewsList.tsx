@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { InterviewRespondentPreview } from '@/entities/interview/server';
 import { InterviewRowActions } from '@/features/import-interview';
 import { ShareInterviewDialog } from '@/features/share-interview';
+import { InterviewQrDialog } from '@/widgets/interview-qr';
 import {
   ADMIN_TABLE_DEFAULT_PAGE_SIZE,
   PAGE_ROUTES,
@@ -55,6 +56,7 @@ export function AdminInterviewsList({
   showTenantBadge?: boolean;
 }) {
   const [shareTarget, setShareTarget] = useState<AdminInterviewListRowItem | null>(null);
+  const [qrTarget, setQrTarget] = useState<AdminInterviewListRowItem | null>(null);
   const pagination = useClientPagination(interviews, {
     pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
   });
@@ -105,6 +107,7 @@ export function AdminInterviewsList({
                     showManageLink={false}
                     triggerVariant="folder-key"
                     onOpenShareDialog={() => setShareTarget(item)}
+                    onOpenQrDialog={() => setQrTarget(item)}
                   />
                 }
               />
@@ -132,6 +135,20 @@ export function AdminInterviewsList({
           interviewTitle={shareTarget.title}
           slug={shareTarget.slug}
           initialVisibility={shareTarget.visibility ?? 'public'}
+          onOpenQrDialog={() => setQrTarget(shareTarget)}
+        />
+      ) : null}
+
+      {qrTarget ? (
+        <InterviewQrDialog
+          open={Boolean(qrTarget)}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setQrTarget(null);
+          }}
+          slug={qrTarget.slug}
+          interviewTitle={qrTarget.title}
+          status={qrTarget.status}
+          visibility={qrTarget.visibility}
         />
       ) : null}
     </div>

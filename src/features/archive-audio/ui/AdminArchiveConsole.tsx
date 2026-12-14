@@ -35,6 +35,8 @@ import {
   type ArchiveOverviewData,
 } from '../api/archive.client';
 import { notifyStoragePurgeOutcome } from '../lib/purge-feedback';
+import { useArchiveBatchQueue } from '../model/use-archive-batch-queue';
+import type { ArchiveBatchSummary } from '../model/types';
 import { ArchiveBatchDialog } from './ArchiveBatchDialog';
 import { ArchiveBatchHistory } from './ArchiveBatchHistory';
 import { ArchiveMergeDialog } from './ArchiveMergeDialog';
@@ -75,7 +77,7 @@ export function AdminArchiveConsole({
   const [purgeSessionsModalOpen, setPurgeSessionsModalOpen] = useState(false);
   const [purging, setPurging] = useState(false);
 
-  const refreshOverview = useCallback(async () => {
+  const refreshOverview = useCallback(async (): Promise<ArchiveOverviewData | null> => {
     try {
       const [next, nextStorage] = await Promise.all([
         fetchArchiveOverviewClient(),
@@ -95,12 +97,31 @@ export function AdminArchiveConsole({
         setStorageConfig(nextStorage);
         setStorageError(null);
       }
+      return next;
     } catch (error) {
       toast.error(
         error instanceof ApiHttpError ? error.message : 'Gagal memuat ulang ringkasan arsip.',
       );
+      return null;
     }
   }, [isPlatformAdmin]);
+
+  const handleBatchQueued = useCallback((queuedBatch: ArchiveBatchSummary) => {
+    setOverview((prev) => ({
+      ...prev,
+      batches: [queuedBatch, ...prev.batches.filter((item) => item.id !== queuedBatch.id)],
+    }));
+  }, []);
+
+  const batchQueue = useArchiveBatchQueue({
+    stats: overview.stats,
+    interviews: overview.interviews,
+    destinations: overview.destinations,
+    interviewLinks: overview.interviewLinks,
+    batches: overview.batches,
+    onRefreshOverview: refreshOverview,
+    onBatchQueued: handleBatchQueued,
+  });
 
   useEffect(
     () => subscribeDbChanges(() => void refreshOverview()),
@@ -216,7 +237,13 @@ export function AdminArchiveConsole({
         onOpenPurgeSessions={() => setPurgeSessionsModalOpen(true)}
         renderQuotaGrid={
           renderQuotaSection
-            ? (gridProps) => renderQuotaSection({ ...gridProps, onRefresh: refreshOverview })
+            ? (gridProps) =>
+                renderQuotaSection({
+                  ...gridProps,
+                  onRefresh: async () => {
+                    await refreshOverview();
+                  },
+                })
             : undefined
         }
       />
@@ -258,13 +285,16 @@ export function AdminArchiveConsole({
         destinations={overview.destinations}
         interviewLinks={overview.interviewLinks}
         onBatchFinished={refreshOverview}
+        queue={batchQueue}
       />
 
       <PurgeBackedUpSessionsDialog
         open={purgeSessionsModalOpen}
         onOpenChange={setPurgeSessionsModalOpen}
         dbStats={overview.dbStats}
-        onPurged={refreshOverview}
+        onPurged={async () => {
+          await refreshOverview();
+        }}
       />
 
       <ArchiveMergeDialog open={mergeModalOpen} onOpenChange={setMergeModalOpen} />

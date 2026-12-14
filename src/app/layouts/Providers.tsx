@@ -1,7 +1,8 @@
 'use client';
 
 import { Suspense, type ReactNode } from 'react';
-import type { MascotStudioConfig } from '@/shared/config';
+import { StudioQrConfigProvider } from '@/entities/studio-appearance';
+import type { MascotStudioConfig, QrStudioConfig } from '@/shared/config';
 import {
   AppHotkeysProvider,
   useHotkeyCheatSheetControl,
@@ -33,20 +34,24 @@ function GlobalCheatSheetHost() {
 export function Providers({
   children,
   initialMascotConfig,
+  initialQrConfig,
 }: {
   children: ReactNode;
   initialMascotConfig?: MascotStudioConfig;
+  initialQrConfig?: QrStudioConfig;
 }) {
   return (
     <AppHotkeysProvider>
       <QueryProvider>
         <StudioMascotConfigProvider initialConfig={initialMascotConfig}>
-          <Suspense fallback={null}>
-            <NavigationProgressBar />
-          </Suspense>
-          {children}
-          <GlobalCheatSheetHost />
-          <ToasterProvider />
+          <StudioQrConfigProvider initialConfig={initialQrConfig}>
+            <Suspense fallback={null}>
+              <NavigationProgressBar />
+            </Suspense>
+            {children}
+            <GlobalCheatSheetHost />
+            <ToasterProvider />
+          </StudioQrConfigProvider>
         </StudioMascotConfigProvider>
       </QueryProvider>
     </AppHotkeysProvider>

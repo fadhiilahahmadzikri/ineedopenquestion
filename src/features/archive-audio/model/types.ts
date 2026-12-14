@@ -87,3 +87,9 @@ export interface ArchiveBatchRunResult {
   remainingFiles: number;
   remainingBytes: number;
 }
+
+export interface ArchiveBatchEnqueueResult {
+  queued: boolean;
+  batch: ArchiveBatchSummary | null;
+  runResult: ArchiveBatchRunResult;
+}

@@ -213,4 +213,26 @@ describe('InterviewRowActions', () => {
       });
     });
   });
+
+  it('invokes QR dialog launcher from row action menu when supplied', async () => {
+    const user = userEvent.setup();
+    const onOpenQrDialog = vi.fn();
+
+    render(
+      <TooltipProvider>
+        <InterviewRowActions
+          interviewId="11111111-1111-4111-8111-111111111111"
+          slug="survei-pasien"
+          title="Survei Pasien"
+          status="published"
+          sessionCount={0}
+          onOpenQrDialog={onOpenQrDialog}
+        />
+      </TooltipProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Menu aksi Survei Pasien' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'QR Wawancara' }));
+    expect(onOpenQrDialog).toHaveBeenCalledTimes(1);
+  });
 });

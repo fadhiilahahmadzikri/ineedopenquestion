@@ -1,6 +1,7 @@
 export const PAGE_ROUTES = {
   HOME: '/',
   INTERVIEW_LANDING: (slug: string) => `/i/${encodeURIComponent(slug)}`,
+  INTERVIEW_QR: (slug: string) => `/i/${encodeURIComponent(slug)}/qr`,
   INTERVIEW_RUN: (slug: string) => `/i/${encodeURIComponent(slug)}/run`,
   INTERVIEW_DONE: (slug: string) => `/i/${encodeURIComponent(slug)}/done`,
   ADMIN_HOME: '/admin',
@@ -57,6 +58,7 @@ export const API_ROUTES = {
   ADMIN_STORAGE_CONFIG: '/api/admin/storage/config',
   ADMIN_SETTINGS_MASCOT: '/api/admin/settings/mascot',
   ADMIN_SETTINGS_DITHER: '/api/admin/settings/dither',
+  ADMIN_SETTINGS_QR: '/api/admin/settings/qr',
   ADMIN_STORAGE_OBJECTS: (provider: string) =>
     `/api/admin/storage/objects?provider=${encodeURIComponent(provider)}`,
   ADMIN_STORAGE_OBJECT_CONTENT: (

@@ -29,7 +29,7 @@ import {
   removeObjectsAcrossProviders,
   type StorageObjectRef,
 } from '@/shared/api/server';
-import type { ArchiveBatchRunResult, ArchiveDestinationConfig } from '../model/types';
+import type { ArchiveBatchRunResult, ArchiveBatchSummary, ArchiveDestinationConfig } from '../model/types';
 import {
   buildArchiveZipPayloads,
   buildQuestionOrdinalMap,
@@ -41,6 +41,8 @@ import {
   failMilestonesAtStage,
   persistArchiveBatchStage,
   startMilestoneStage,
+  toBatchSummary,
+  type ArchiveBatchDbRow,
 } from './archive-batch-milestones.server';
 import { resolveRemainingCounts, resolveTargetInterviewIds } from './archive-batch-overview.server';
 import type { RunArchiveBatchInput } from './contracts';
@@ -140,12 +142,34 @@ export function groupSessionEvents(
   }));
 }
 
-export async function runAudioArchiveBatchUseCase(
+export interface PreparedArchiveBatch {
+  tenantId: string;
+  batchRow: ArchiveBatchDbRow;
+  selected: UnarchivedAudioCandidate[];
+  totalRawBytes: number;
+  initialMilestones: ArchiveBatchMilestone[];
+  enabledDestinations: DecryptedDestination[];
+  transports: Array<{ name: string; transport: ArchiveTransport }>;
+  maxPartBytes: number;
+  targetInterviewIds: string[] | undefined;
+  backupTargetDestinationId: string | undefined;
+  input: RunArchiveBatchInput;
+  deps: ArchiveBatchDeps;
+  batchStartedAtMs: number;
+}
+
+export interface PrepareArchiveBatchResult {
+  batch: ArchiveBatchSummary | null;
+  initialRunResult: ArchiveBatchRunResult;
+  prepared: PreparedArchiveBatch | null;
+}
+
+export async function prepareArchiveBatchRunUseCase(
   tenantId: string,
   adminUserId: string,
   input: RunArchiveBatchInput,
   deps: ArchiveBatchDeps = DEFAULT_ARCHIVE_DEPS,
-): Promise<Result<ArchiveBatchRunResult, AppError>> {
+): Promise<Result<PrepareArchiveBatchResult, AppError>> {
   if (input.includeInProgress && input.deleteAfterSend) {
     return err(
       appError(
@@ -199,14 +223,18 @@ export async function runAudioArchiveBatchUseCase(
       input,
     });
     return ok({
-      batchId: '',
-      archivedCount: 0,
-      deletedCount: 0,
-      freedBytes: 0,
-      partsSent: 0,
-      missingFromStorageCount: 0,
-      remainingFiles: remaining.remainingFiles,
-      remainingBytes: remaining.remainingBytes,
+      batch: null,
+      prepared: null,
+      initialRunResult: {
+        batchId: '',
+        archivedCount: 0,
+        deletedCount: 0,
+        freedBytes: 0,
+        partsSent: 0,
+        missingFromStorageCount: 0,
+        remainingFiles: remaining.remainingFiles,
+        remainingBytes: remaining.remainingBytes,
+      },
     });
   }
 
@@ -220,8 +248,7 @@ export async function runAudioArchiveBatchUseCase(
   const totalRawBytes = selected.reduce((sum, item) => sum + item.audioSizeBytes, 0);
   const db = getDb();
   const batchStartedAtMs = Date.now();
-  let activeStage: ArchiveStageKey = 'selecting_candidates';
-  let milestones: ArchiveBatchMilestone[] = startMilestoneStage(
+  const initialMilestones: ArchiveBatchMilestone[] = startMilestoneStage(
     [],
     'selecting_candidates',
     `${selected.length} berkas dipilih (${formatBytes(totalRawBytes)})`,
@@ -236,8 +263,8 @@ export async function runAudioArchiveBatchUseCase(
       status: 'sending',
       fileCount: selected.length,
       totalAudioBytes: totalRawBytes,
-      currentStage: activeStage,
-      milestones,
+      currentStage: 'selecting_candidates',
+      milestones: initialMilestones,
       createdBy: null,
       createdByClerkUserId: adminUserId,
     })
@@ -246,6 +273,59 @@ export async function runAudioArchiveBatchUseCase(
   if (!batchRow) {
     return err(appError(ERROR_CODES.INTERNAL_ERROR, 'Failed to initialize archive batch.', 500));
   }
+
+  const typedRow = batchRow as ArchiveBatchDbRow;
+  const remainingCount = Math.max(0, rawCandidates.length - selected.length);
+  return ok({
+    batch: toBatchSummary(typedRow),
+    initialRunResult: {
+      batchId: typedRow.id,
+      archivedCount: 0,
+      deletedCount: 0,
+      freedBytes: 0,
+      partsSent: 0,
+      missingFromStorageCount: 0,
+      remainingFiles: remainingCount,
+      remainingBytes: 0,
+    },
+    prepared: {
+      tenantId,
+      batchRow: typedRow,
+      selected,
+      totalRawBytes,
+      initialMilestones,
+      enabledDestinations,
+      transports,
+      maxPartBytes,
+      targetInterviewIds,
+      backupTargetDestinationId,
+      input,
+      deps,
+      batchStartedAtMs,
+    },
+  });
+}
+
+export async function executePreparedArchiveBatch(
+  prepared: PreparedArchiveBatch,
+): Promise<Result<ArchiveBatchRunResult, AppError>> {
+  const {
+    tenantId,
+    batchRow,
+    selected,
+    totalRawBytes,
+    enabledDestinations,
+    transports,
+    maxPartBytes,
+    targetInterviewIds,
+    backupTargetDestinationId,
+    input,
+    deps,
+    batchStartedAtMs,
+  } = prepared;
+  const db = getDb();
+  let activeStage: ArchiveStageKey = 'selecting_candidates';
+  let milestones = prepared.initialMilestones;
 
   const questionMetaMap = buildQuestionOrdinalMap(selected);
 
@@ -433,4 +513,18 @@ export async function runAudioArchiveBatchUseCase(
 
     return err(appError(ERROR_CODES.ARCHIVE_DELIVERY_FAILED, message, 502));
   }
+}
+
+export async function runAudioArchiveBatchUseCase(
+  tenantId: string,
+  adminUserId: string,
+  input: RunArchiveBatchInput,
+  deps: ArchiveBatchDeps = DEFAULT_ARCHIVE_DEPS,
+): Promise<Result<ArchiveBatchRunResult, AppError>> {
+  const prepRes = await prepareArchiveBatchRunUseCase(tenantId, adminUserId, input, deps);
+  if (!prepRes.ok) return prepRes;
+  if (!prepRes.value.prepared) {
+    return ok(prepRes.value.initialRunResult);
+  }
+  return executePreparedArchiveBatch(prepRes.value.prepared);
 }

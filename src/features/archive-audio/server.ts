@@ -1,7 +1,11 @@
 import 'server-only';
 export {
+  executePreparedArchiveBatch,
+  prepareArchiveBatchRunUseCase,
   runAudioArchiveBatchUseCase,
   type ArchiveBatchDeps,
+  type PrepareArchiveBatchResult,
+  type PreparedArchiveBatch,
 } from './api/archive-batch.server';
 export {
   getArchiveOverviewUseCase,

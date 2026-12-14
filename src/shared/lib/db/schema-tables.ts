@@ -489,6 +489,7 @@ export const studioAppearanceSettings = pgTable(
     id: smallint('id').primaryKey().default(1),
     mascotConfig: jsonb('mascot_config').$type<Record<string, unknown>>().notNull().default({}),
     ditherConfig: jsonb('dither_config').$type<Record<string, unknown>>().notNull().default({}),
+    qrConfig: jsonb('qr_config').$type<Record<string, unknown>>().notNull().default({}),
     updatedByClerkUserId: text('updated_by_clerk_user_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

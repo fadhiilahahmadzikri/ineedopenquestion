@@ -1,12 +1,13 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { AlertCircleIcon, CheckIcon, ClockIcon, LoaderCircleIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { AlertCircleIcon, ClockIcon } from 'lucide-react';
 import { ADMIN_TABLE_DEFAULT_PAGE_SIZE, type ArchiveBatchMilestone } from '@/shared/config';
 import { formatArchiveStageLabel, formatArchiveStatusLabel } from '@/shared/i18n';
 import { useClientPagination } from '@/shared/lib/hooks';
-import { formatBytes } from '@/shared/lib/utils';
+import { cn, formatBytes } from '@/shared/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/shared/ui/accordion';
+import { AnimatedSuccessCheck } from '@/shared/ui/animated-success-check';
 import { Badge } from '@/shared/ui/badge';
 import {
   Empty,
@@ -20,12 +21,13 @@ import { GroupedList, GroupedListItem, GroupedSection } from '@/shared/ui/groupe
 import { MilestoneTreeItem } from '@/shared/ui/milestone-tree';
 import { DataTablePagination } from '@/shared/ui/pagination';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { Spinner } from '@/shared/ui/spinner';
 import type { ArchiveBatchSummary } from '../model/types';
 
 function batchDotClass(status: ArchiveBatchSummary['status']): string {
   if (status === 'completed' || status === 'sent') return 'size-1.5 rounded-full bg-emerald-500';
   if (status === 'failed') return 'size-1.5 rounded-full bg-destructive';
-  return 'size-1.5 rounded-full bg-amber-400';
+  return 'size-1.5 animate-pulse rounded-full bg-amber-400';
 }
 
 function milestoneTone(
@@ -46,13 +48,13 @@ function milestoneStatusLabel(status: ArchiveBatchMilestone['status']): string {
 
 function MilestoneIcon({ status }: { status: ArchiveBatchMilestone['status'] }) {
   if (status === 'done') {
-    return <CheckIcon className="relative z-[1] size-3.5" aria-hidden="true" />;
+    return <AnimatedSuccessCheck size="sm" className="relative z-[1]" />;
   }
   if (status === 'failed') {
     return <AlertCircleIcon className="relative z-[1] size-3.5" aria-hidden="true" />;
   }
   if (status === 'in_progress') {
-    return <LoaderCircleIcon className="relative z-[1] size-3.5 animate-spin" aria-hidden="true" />;
+    return <Spinner className="relative z-[1] size-3.5" />;
   }
   return <ClockIcon className="relative z-[1] size-3.5" aria-hidden="true" />;
 }
@@ -83,6 +85,16 @@ export function ArchiveBatchHistory({
     pageSize: ADMIN_TABLE_DEFAULT_PAGE_SIZE,
   });
 
+  const sendingIds = batches.filter((b) => b.status === 'sending').map((b) => b.id);
+  const [seenSendingIds, setSeenSendingIds] = useState<string[]>(sendingIds);
+  const [openIds, setOpenIds] = useState<string[]>(sendingIds);
+
+  const unseenSendingIds = sendingIds.filter((id) => !seenSendingIds.includes(id));
+  if (unseenSendingIds.length > 0) {
+    setSeenSendingIds((prev) => [...prev, ...unseenSendingIds]);
+    setOpenIds((prev) => [...new Set([...prev, ...unseenSendingIds])]);
+  }
+
   if (batches.length === 0) {
     return (
       <GroupedSection title="Riwayat Pengiriman Arsip">
@@ -108,14 +120,25 @@ export function ArchiveBatchHistory({
   return (
     <GroupedSection title={`Riwayat Pengiriman Arsip (${batches.length})`}>
       <GroupedList>
-        <Accordion className="w-full">
+        <Accordion
+          multiple
+          value={openIds}
+          onValueChange={(nextValue) => setOpenIds(nextValue.map(String))}
+          className="w-full"
+        >
           {pagination.visibleItems.map((b) => {
             const milestones = b.milestones ?? [];
             const currentStageText = b.currentStage ? formatArchiveStageLabel(b.currentStage) : null;
+            const isSending = b.status === 'sending';
 
             return (
               <AccordionItem key={b.id} value={b.id} className="border-b-0">
-                <GroupedListItem className="px-4 py-0 sm:px-5 sm:py-0">
+                <GroupedListItem
+                  className={cn(
+                    'px-4 py-0 sm:px-5 sm:py-0',
+                    isSending && 'complete-morph-enter bg-amber-500/[0.04]',
+                  )}
+                >
                   <AccordionTrigger className="min-h-11 w-full cursor-pointer items-center gap-3 py-3 text-left hover:no-underline">
                     <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 space-y-0.5">
@@ -128,7 +151,10 @@ export function ArchiveBatchHistory({
                             {new Date(b.createdAt).toLocaleString('id-ID')}
                           </span>
                           {currentStageText ? (
-                            <Badge variant="outline" className="text-[11px]">
+                            <Badge
+                              variant={isSending ? 'secondary' : 'outline'}
+                              className={cn('text-[11px]', isSending && 'animate-pulse')}
+                            >
                               {currentStageText}
                             </Badge>
                           ) : null}
@@ -174,6 +200,8 @@ export function ArchiveBatchHistory({
                               isFirst={idx === 0}
                               isLast={idx === milestones.length - 1}
                               hasError={m.status === 'failed'}
+                              className="complete-morph-enter"
+                              style={{ animationDelay: `${idx * 65}ms` }}
                               shelter={
                                 <SkeuomorphicShelter size="sm" tone={milestoneTone(m.status)}>
                                   <MilestoneIcon status={m.status} />

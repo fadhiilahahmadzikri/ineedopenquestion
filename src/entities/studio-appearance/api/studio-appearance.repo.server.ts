@@ -6,6 +6,7 @@ const STUDIO_SINGLETON_ID = 1;
 export interface StudioAppearanceRowRecord {
   mascotConfig: Record<string, unknown>;
   ditherConfig: Record<string, unknown>;
+  qrConfig: Record<string, unknown>;
   updatedByClerkUserId: string | null;
   updatedAt: Date;
 }
@@ -16,6 +17,7 @@ export async function getStudioAppearanceRow(): Promise<StudioAppearanceRowRecor
     .select({
       mascotConfig: studioAppearanceSettings.mascotConfig,
       ditherConfig: studioAppearanceSettings.ditherConfig,
+      qrConfig: studioAppearanceSettings.qrConfig,
       updatedByClerkUserId: studioAppearanceSettings.updatedByClerkUserId,
       updatedAt: studioAppearanceSettings.updatedAt,
     })
@@ -80,6 +82,36 @@ export async function upsertStudioDitherConfigRow(input: {
     })
     .returning({
       ditherConfig: studioAppearanceSettings.ditherConfig,
+      updatedAt: studioAppearanceSettings.updatedAt,
+    });
+
+  return rows[0]!;
+}
+
+export async function upsertStudioQrConfigRow(input: {
+  qrConfig: Record<string, unknown>;
+  updatedByClerkUserId: string;
+}): Promise<{ qrConfig: Record<string, unknown>; updatedAt: Date }> {
+  const db = getDb();
+  const now = new Date();
+  const rows = await db
+    .insert(studioAppearanceSettings)
+    .values({
+      id: STUDIO_SINGLETON_ID,
+      qrConfig: input.qrConfig,
+      updatedByClerkUserId: input.updatedByClerkUserId,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: studioAppearanceSettings.id,
+      set: {
+        qrConfig: input.qrConfig,
+        updatedByClerkUserId: input.updatedByClerkUserId,
+        updatedAt: now,
+      },
+    })
+    .returning({
+      qrConfig: studioAppearanceSettings.qrConfig,
       updatedAt: studioAppearanceSettings.updatedAt,
     });
 

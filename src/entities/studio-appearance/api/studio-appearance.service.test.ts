@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_DASHBOARD_DITHER_CONFIG, DEFAULT_MASCOT_CONFIG } from '@/shared/config';
+import {
+  DEFAULT_DASHBOARD_DITHER_CONFIG,
+  DEFAULT_MASCOT_CONFIG,
+  DEFAULT_QR_STUDIO_CONFIG,
+} from '@/shared/config';
 
-const { mockGetRow, mockUpsertMascot, mockUpsertDither } = vi.hoisted(() => ({
+const { mockGetRow, mockUpsertMascot, mockUpsertDither, mockUpsertQr } = vi.hoisted(() => ({
   mockGetRow: vi.fn(),
   mockUpsertMascot: vi.fn(),
   mockUpsertDither: vi.fn(),
+  mockUpsertQr: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -12,13 +17,16 @@ vi.mock('./studio-appearance.repo.server', () => ({
   getStudioAppearanceRow: mockGetRow,
   upsertStudioMascotConfigRow: mockUpsertMascot,
   upsertStudioDitherConfigRow: mockUpsertDither,
+  upsertStudioQrConfigRow: mockUpsertQr,
 }));
 
 import {
   getDitherSettingsForAdminUseCase,
   getMascotSettingsForAdminUseCase,
+  getQrSettingsForAdminUseCase,
   updateDitherConfigUseCase,
   updateMascotConfigUseCase,
+  updateQrConfigUseCase,
 } from './studio-appearance.service.server';
 
 describe('studio-appearance service use cases', () => {
@@ -26,6 +34,7 @@ describe('studio-appearance service use cases', () => {
     mockGetRow.mockReset();
     mockUpsertMascot.mockReset();
     mockUpsertDither.mockReset();
+    mockUpsertQr.mockReset();
   });
 
   it('sanitizes and persists mascot settings in singleton storage row', async () => {
@@ -86,8 +95,34 @@ describe('studio-appearance service use cases', () => {
 
     const mascotRes = await getMascotSettingsForAdminUseCase();
     const ditherRes = await getDitherSettingsForAdminUseCase();
+    const qrRes = await getQrSettingsForAdminUseCase();
 
     expect(mascotRes.ok).toBe(false);
     expect(ditherRes.ok).toBe(false);
+    expect(qrRes.ok).toBe(false);
+  });
+
+  it('sanitizes and persists QR settings in singleton storage row', async () => {
+    const now = new Date('2026-12-15T01:00:00.000Z');
+    mockUpsertQr.mockResolvedValue({
+      qrConfig: { ...DEFAULT_QR_STUDIO_CONFIG, backgroundType: 'dither', dotStyle: 'dots' },
+      updatedAt: now,
+    });
+
+    const res = await updateQrConfigUseCase({
+      actorClerkUserId: 'user_admin_3',
+      config: { backgroundType: 'dither', dotStyle: 'dots', errorCorrectionLevel: 'M' },
+    });
+
+    expect(res.ok).toBe(true);
+    expect(mockUpsertQr).toHaveBeenCalledWith(
+      expect.objectContaining({
+        updatedByClerkUserId: 'user_admin_3',
+        qrConfig: expect.objectContaining({
+          backgroundType: 'dither',
+          errorCorrectionLevel: 'H',
+        }),
+      }),
+    );
   });
 });

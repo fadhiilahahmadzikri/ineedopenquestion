@@ -10,3 +10,12 @@ export {
   serializeMascotExportPayload,
   type MascotExportEnvelope,
 } from './model/mascot-config-codec';
+export {
+  qrConfigRecordSchema,
+  sanitizeQrConfig,
+} from './model/qr-config-codec';
+export {
+  StudioQrConfigProvider,
+  broadcastQrConfigChange,
+  useStudioQrConfig,
+} from './ui/StudioQrConfigProvider';

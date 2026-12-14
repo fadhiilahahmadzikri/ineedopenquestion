@@ -6,6 +6,7 @@ import {
   type ArchiveBatchMilestone,
 } from '@/shared/config';
 import type {
+  ArchiveBatchEnqueueResult,
   ArchiveBatchRunResult,
   ArchiveBatchSummary,
   DiscoveredTelegramChat,
@@ -166,6 +167,12 @@ const batchRunResultSchema: z.ZodType<ArchiveBatchRunResult> = z.object({
   remainingBytes: z.number(),
 });
 
+const batchEnqueueResultSchema: z.ZodType<ArchiveBatchEnqueueResult> = z.object({
+  queued: z.boolean(),
+  batch: batchSummarySchema.nullable(),
+  runResult: batchRunResultSchema,
+});
+
 const purgeResponseSchema = z.object({
   deletedCount: z.number(),
   deletedOrphanCount: z.number(),
@@ -290,6 +297,17 @@ export async function runArchiveBatchClient(
   return fetchJson(API_ROUTES.ADMIN_ARCHIVE_BATCHES, batchRunResultSchema, {
     method: 'POST',
     body: JSON.stringify(input),
+    ...(options?.signal ? { signal: options.signal } : {}),
+  });
+}
+
+export async function queueArchiveBatchClient(
+  input: RunArchiveBatchInput,
+  options?: { signal?: AbortSignal },
+): Promise<ArchiveBatchEnqueueResult> {
+  return fetchJson(API_ROUTES.ADMIN_ARCHIVE_BATCHES, batchEnqueueResultSchema, {
+    method: 'POST',
+    body: JSON.stringify({ ...input, async: true }),
     ...(options?.signal ? { signal: options.signal } : {}),
   });
 }
