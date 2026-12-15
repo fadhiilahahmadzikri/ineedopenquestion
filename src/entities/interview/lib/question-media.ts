@@ -1,6 +1,7 @@
 import {
   API_ROUTES,
   PROMPT_MEDIA_DEFAULTS,
+  PROMPT_MEDIA_EMBED_POLICY,
   PROMPT_MEDIA_LIMITS,
   type PromptMediaConfig,
   type PromptMediaKind,
@@ -263,8 +264,8 @@ export function resolveQuestionMediaPresentation(
 
   if (driveFileId) {
     const externalUrl = buildGoogleDriveShareViewUrl(driveFileId);
-    const thumbnailUrl = `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveFileId)}&sz=w1600`;
-    const previewEmbedUrl = `https://drive.google.com/file/d/${encodeURIComponent(driveFileId)}/preview`;
+    const thumbnailUrl = `${PROMPT_MEDIA_EMBED_POLICY.GOOGLE_DRIVE_THUMBNAIL_URL}?id=${encodeURIComponent(driveFileId)}&sz=w1600`;
+    const previewEmbedUrl = `${PROMPT_MEDIA_EMBED_POLICY.GOOGLE_DRIVE_FILE_BASE_URL}/${encodeURIComponent(driveFileId)}/preview`;
 
     const publicStreamSrc =
       context?.publicInterviewSlug && context?.questionId
@@ -318,13 +319,16 @@ export function resolveQuestionMediaPresentation(
     };
   }
 
-  if (youTubeId && mode !== 'image') {
+  if (youTubeId) {
+    const thumbnailUrl = `${PROMPT_MEDIA_EMBED_POLICY.YOUTUBE_THUMBNAIL_BASE_URL}/${encodeURIComponent(youTubeId)}/hqdefault.jpg`;
+    const embedUrl = `${PROMPT_MEDIA_EMBED_POLICY.YOUTUBE_EMBED_BASE_URL}/${encodeURIComponent(youTubeId)}?autoplay=1&rel=0&playsinline=1`;
+
     return {
       rawUrl,
-      mode: 'embed',
-      src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(youTubeId)}?autoplay=1&rel=0&playsinline=1`,
+      mode: mode === 'image' ? 'image' : 'embed',
+      src: mode === 'image' ? thumbnailUrl : embedUrl,
       externalUrl: url.toString(),
-      thumbnailUrl: `https://i.ytimg.com/vi/${encodeURIComponent(youTubeId)}/hqdefault.jpg`,
+      thumbnailUrl,
       driveFileId: null,
       providerLabel: 'YouTube',
       supportsEndedEvent: false,
@@ -341,7 +345,7 @@ export function resolveQuestionMediaPresentation(
     return {
       rawUrl,
       mode: 'embed',
-      src: `https://player.vimeo.com/video/${encodeURIComponent(vimeoId)}?autoplay=1`,
+      src: `${PROMPT_MEDIA_EMBED_POLICY.VIMEO_EMBED_BASE_URL}/${encodeURIComponent(vimeoId)}?autoplay=1`,
       externalUrl: url.toString(),
       thumbnailUrl: null,
       driveFileId: null,

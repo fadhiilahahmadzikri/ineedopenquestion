@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLinkIcon, Maximize2Icon, VolumeXIcon } from 'lucide-react';
+import { PROMPT_MEDIA_EMBED_POLICY } from '@/shared/config';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 
@@ -168,9 +169,9 @@ export function PromptMediaPlayer({
         key={embedSrc}
         src={embedSrc}
         title={title}
-        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+        allow={PROMPT_MEDIA_EMBED_POLICY.IFRAME_ALLOW}
         allowFullScreen
-        referrerPolicy="no-referrer"
+        referrerPolicy={PROMPT_MEDIA_EMBED_POLICY.REFERRER_POLICY}
         className="size-full border-0 bg-black"
       />
       {!compact ? (

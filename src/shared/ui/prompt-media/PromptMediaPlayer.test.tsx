@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PROMPT_MEDIA_EMBED_POLICY } from '@/shared/config';
 import { PromptMediaPlayer } from './PromptMediaPlayer';
 
 describe('PromptMediaPlayer video autoplay, mute fallback, and embed fallback', () => {
@@ -70,5 +71,30 @@ describe('PromptMediaPlayer video autoplay, mute fallback, and embed fallback', 
     fireEvent.error(videoEl!);
     const iframe = screen.getByTitle('Video Demo');
     expect(iframe).toHaveAttribute('src', 'https://drive.google.com/file/d/123/preview');
+  });
+
+  it('sets strict-origin-when-cross-origin referrerPolicy and YouTube embed allow permissions on embed iframes', () => {
+    render(
+      <PromptMediaPlayer
+        media={{
+          mode: 'embed',
+          src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1',
+          externalUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        }}
+        title="Video YouTube"
+      />,
+    );
+
+    const iframe = screen.getByTitle('Video YouTube');
+    expect(iframe).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1',
+    );
+    expect(iframe).toHaveAttribute('referrerpolicy', PROMPT_MEDIA_EMBED_POLICY.REFERRER_POLICY);
+    expect(iframe).toHaveAttribute('allow', PROMPT_MEDIA_EMBED_POLICY.IFRAME_ALLOW);
+    expect(screen.getByRole('button', { name: 'Buka Tautan Asli' })).toHaveAttribute(
+      'href',
+      'https://youtu.be/dQw4w9WgXcQ',
+    );
   });
 });

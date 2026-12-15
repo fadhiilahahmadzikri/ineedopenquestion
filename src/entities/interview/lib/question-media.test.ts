@@ -69,6 +69,34 @@ describe('question-media validator & presentation resolver', () => {
       providerLabel: 'YouTube',
     });
     expect(youtube?.src).toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ');
+
+    const youtubeNocookie = resolveQuestionMediaPresentation({
+      url: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    });
+    expect(youtubeNocookie).toMatchObject({
+      mode: 'embed',
+      providerLabel: 'YouTube',
+    });
+    expect(youtubeNocookie?.src).toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ');
+
+    const youtubeMusic = resolveQuestionMediaPresentation({
+      url: 'https://music.youtube.com/watch?v=dQw4w9WgXcQ',
+    });
+    expect(youtubeMusic).toMatchObject({
+      mode: 'embed',
+      providerLabel: 'YouTube',
+    });
+    expect(youtubeMusic?.src).toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ');
+
+    const youtubeAsImage = resolveQuestionMediaPresentation({
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      kind: 'image',
+    });
+    expect(youtubeAsImage).toMatchObject({
+      mode: 'image',
+      src: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+      providerLabel: 'YouTube',
+    });
   });
 
   it('normalizes post-media closing audio config, strips orphan SRT when audio removed, and parses composite IDs', () => {
