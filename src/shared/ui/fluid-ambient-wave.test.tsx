@@ -1,5 +1,7 @@
-import { act, render } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ambientAudioSource } from '@/shared/lib/voice';
 import { FluidAmbientWave } from './fluid-ambient-wave';
 
 function createMockWebglContext() {
@@ -86,16 +88,54 @@ describe('FluidAmbientWave', () => {
     vi.restoreAllMocks();
   });
 
-  it('reveals the soft radial mist fallback when WebGL is unavailable', () => {
+  it('reveals the animated CSS smoke fallback with reactive energy variables when WebGL is unavailable', () => {
+    vi.useFakeTimers();
     const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(ambientAudioSource, 'sample').mockReturnValue({
+      energy: 0.72,
+      rawEnergy: 0.68,
+      active: true,
+      bands: new Float32Array(15).fill(0.7),
+    });
 
-    const { container } = render(<FluidAmbientWave mode="contained" />);
+    const { container } = render(<FluidAmbientWave mode="contained" curveMode="bowl" />);
     const canvas = container.querySelector('canvas');
-    const fallback = container.querySelector('[data-slot="fluid-ambient-fallback"]');
+    const fallback = container.querySelector<HTMLElement>('[data-slot="fluid-ambient-fallback"]');
 
     expect(getContextSpy).toHaveBeenCalledWith('webgl', expect.objectContaining({ alpha: true }));
     expect(canvas).toHaveClass('hidden');
     expect(fallback).not.toHaveClass('hidden');
+    expect(fallback?.dataset.curveMode).toBe('bowl');
+    expect(fallback?.querySelector('.fluid-css-crest')).toBeInTheDocument();
+    expect(fallback?.querySelectorAll('.fluid-css-plume')).toHaveLength(3);
+
+    fireEvent.mouseMove(container, { clientX: 100 });
+    act(() => {
+      vi.advanceTimersByTime(120);
+    });
+
+    const energyVar = Number.parseFloat(fallback?.style.getPropertyValue('--flame-energy') || '0');
+    expect(energyVar).toBeGreaterThan(0);
+    vi.useRealTimers();
+  });
+
+  it('survives React StrictMode double-invocation cleanly without poisoning the WebGL canvas', () => {
+    const mockGl = createMockWebglContext();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((contextId: string) =>
+      contextId === 'webgl' ? mockGl.gl : null,
+    );
+
+    const { container } = render(
+      <StrictMode>
+        <FluidAmbientWave mode="fixed" />
+      </StrictMode>,
+    );
+
+    const canvas = container.querySelector('canvas');
+    const fallback = container.querySelector('[data-slot="fluid-ambient-fallback"]');
+    expect(canvas).not.toHaveClass('hidden');
+    expect(fallback).toHaveClass('hidden');
+    expect(mockGl.spies.loseContext).not.toHaveBeenCalled();
   });
 
   it('renders volumetric WebGL frames, handles context loss cleanly, and disposes GPU objects on unmount', () => {
@@ -124,7 +164,7 @@ describe('FluidAmbientWave', () => {
     expect(mockGl.spies.deleteProgram).toHaveBeenCalledTimes(1);
     expect(mockGl.spies.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(mockGl.spies.deleteTexture).toHaveBeenCalledTimes(1);
-    expect(mockGl.spies.loseContext).toHaveBeenCalledTimes(1);
+    expect(mockGl.spies.loseContext).not.toHaveBeenCalled();
   });
 
   it('recovers automatically on webglcontextrestored and remounts canvas on foreground visibility if still lost', () => {

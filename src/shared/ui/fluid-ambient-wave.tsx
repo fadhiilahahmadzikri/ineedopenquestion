@@ -42,6 +42,9 @@ export function FluidAmbientWave({
 
   useEffect(() => {
     curveModeRef.current = curveMode;
+    if (fallbackRef.current) {
+      fallbackRef.current.dataset.curveMode = curveMode;
+    }
   }, [curveMode]);
 
   useEffect(() => {
@@ -86,6 +89,7 @@ export function FluidAmbientWave({
     let recoveryTimerId: number | null = null;
     let lastTime = performance.now();
     let elapsed = 0;
+    let smoothedFallbackEnergy = 0;
     let isInViewport = true;
     let isPageVisible = typeof document === 'undefined' || !document.hidden;
     let contextLost = !initialized;
@@ -97,8 +101,32 @@ export function FluidAmbientWave({
       }
     };
 
+    const drawCssSmokeFallbackFrame = (now: number) => {
+      if (!fallbackEl) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      elapsed += dt;
+
+      const sample = ambientAudioSource.sample(FLUID_SOFT_SMOKE_CONFIG.LOBE_COUNT, elapsed);
+      const pointerBoost = pointerState.active ? 0.16 : 0;
+      const targetEnergy = Math.min(1, Math.max(sample.energy, sample.rawEnergy) + pointerBoost);
+      smoothedFallbackEnergy += (targetEnergy - smoothedFallbackEnergy) * Math.min(1, dt * 8);
+
+      const intensityScale = Math.max(0.6, Math.min(1.5, smokeIntensityRef.current));
+      const shiftPx = pointerState.active ? (pointerState.x - 0.5) * 38 : 0;
+      fallbackEl.style.setProperty(
+        '--flame-energy',
+        (smoothedFallbackEnergy * intensityScale).toFixed(3),
+      );
+      fallbackEl.style.setProperty('--flame-shift-x', `${shiftPx.toFixed(1)}px`);
+      fallbackEl.dataset.curveMode = curveModeRef.current;
+    };
+
     const drawFrame = (now: number) => {
-      if (contextLost) return;
+      if (contextLost) {
+        drawCssSmokeFallbackFrame(now);
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       elapsed += dt;
@@ -131,14 +159,16 @@ export function FluidAmbientWave({
     };
 
     const startLoop = () => {
-      if (animationId !== null || !isInViewport || !isPageVisible || contextLost) return;
-      lastTime = performance.now() - minFrameIntervalMs;
+      const targetIntervalMs = contextLost ? 42 : minFrameIntervalMs;
+      if (animationId !== null || !isInViewport || !isPageVisible) return;
+      lastTime = performance.now() - targetIntervalMs;
       const tick = (now: number) => {
-        if (!isInViewport || !isPageVisible || contextLost) {
+        if (!isInViewport || !isPageVisible) {
           animationId = null;
           return;
         }
-        if (now - lastTime >= minFrameIntervalMs) {
+        const frameInterval = contextLost ? 42 : minFrameIntervalMs;
+        if (now - lastTime >= frameInterval) {
           drawFrame(now);
         }
         animationId = requestAnimationFrame(tick);
@@ -170,12 +200,13 @@ export function FluidAmbientWave({
         recoveryTimerId === null &&
         recoveryAttemptRef.current < MAX_WEBGL_RECOVERY_ATTEMPTS
       ) {
+        const delayMs = 600 + recoveryAttemptRef.current * 800;
         recoveryTimerId = window.setTimeout(() => {
           recoveryTimerId = null;
           if (typeof document === 'undefined' || !document.hidden) {
             attemptRecovery(true);
           }
-        }, 600);
+        }, delayMs);
       }
     };
 
@@ -183,6 +214,8 @@ export function FluidAmbientWave({
       handleResize();
       startLoop();
     } else {
+      drawCssSmokeFallbackFrame(performance.now());
+      startLoop();
       scheduleForegroundRecovery();
     }
 
@@ -216,7 +249,9 @@ export function FluidAmbientWave({
         return;
       }
       if (contextLost) {
+        recoveryAttemptRef.current = 0;
         attemptRecovery(true);
+        startLoop();
         return;
       }
       if (isInViewport) {
@@ -227,7 +262,9 @@ export function FluidAmbientWave({
 
     const handlePageShow = () => {
       if (contextLost) {
+        recoveryAttemptRef.current = 0;
         attemptRecovery(true);
+        startLoop();
       }
     };
     window.addEventListener('pageshow', handlePageShow);
@@ -235,8 +272,9 @@ export function FluidAmbientWave({
     const unbindWebgl = bindWebglContextLifecycle(canvas, {
       onLost: () => {
         contextLost = true;
-        stopLoop();
         showFallback();
+        drawCssSmokeFallbackFrame(performance.now());
+        startLoop();
         scheduleForegroundRecovery();
       },
       onRestored: () => {
@@ -286,12 +324,15 @@ export function FluidAmbientWave({
       <div
         ref={fallbackRef}
         data-slot="fluid-ambient-fallback"
-        className="pointer-events-none absolute inset-0 hidden"
-        style={{
-          background:
-            'radial-gradient(ellipse 90% 62% at 50% 88%, rgba(140, 226, 255, 0.32) 0%, rgba(36, 91, 255, 0.36) 36%, rgba(9, 19, 74, 0.28) 68%, rgba(6, 9, 17, 0) 100%)',
-        }}
-      />
+        data-curve-mode={curveMode}
+        className="fluid-css-fallback pointer-events-none absolute inset-0 hidden overflow-hidden"
+      >
+        <div className="fluid-css-dome" />
+        <div className="fluid-css-crest" />
+        <div className="fluid-css-plume fluid-css-plume-a" />
+        <div className="fluid-css-plume fluid-css-plume-b" />
+        <div className="fluid-css-plume fluid-css-plume-c" />
+      </div>
     </div>
   );
 }

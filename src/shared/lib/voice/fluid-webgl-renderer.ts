@@ -3,7 +3,6 @@ import {
   createQuadWebglProgram,
   disposeQuadWebglProgram,
   isWebglContextLost,
-  releaseWebglContext,
 } from '@/shared/lib/utils';
 import type { FluidFrameUniforms } from './fluid-wave-physics';
 import {
@@ -193,7 +192,6 @@ export class FluidWebglRenderer {
       if (this.vertexShader) gl.deleteShader(this.vertexShader);
       if (this.fragmentShader) gl.deleteShader(this.fragmentShader);
     }
-    releaseWebglContext(gl);
     this.clearHandles();
     this.gl = null;
   }

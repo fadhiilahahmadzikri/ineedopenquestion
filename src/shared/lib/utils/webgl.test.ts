@@ -1,34 +1,42 @@
 import { describe, expect, it, vi } from 'vitest';
-import { releaseWebglContext } from './webgl';
+import { acquireWebglContext, disposeQuadWebglProgram, isWebglContextLost } from './webgl';
 
 describe('webgl utilities', () => {
-  it('invokes WEBGL_lose_context.loseContext() when context is still active', () => {
-    const loseContext = vi.fn();
-    const gl = {
-      isContextLost: vi.fn(() => false),
-      getExtension: vi.fn((name: string) =>
-        name === 'WEBGL_lose_context' ? { loseContext } : null,
-      ),
-    } as unknown as WebGLRenderingContext;
+  it('skips already-lost WebGL contexts when probing candidates', () => {
+    const lostGl = { isContextLost: vi.fn(() => true) } as unknown as WebGLRenderingContext;
+    const healthyGl = { isContextLost: vi.fn(() => false) } as unknown as WebGLRenderingContext;
+    const canvas = {
+      getContext: vi.fn((kind: string) => (kind === 'webgl' ? lostGl : healthyGl)),
+    } as unknown as HTMLCanvasElement;
 
-    releaseWebglContext(gl);
-    expect(gl.getExtension).toHaveBeenCalledWith('WEBGL_lose_context');
-    expect(loseContext).toHaveBeenCalledTimes(1);
+    const acquired = acquireWebglContext(canvas, ['webgl', 'experimental-webgl'], { alpha: true });
+    expect(isWebglContextLost(lostGl)).toBe(true);
+    expect(isWebglContextLost(healthyGl)).toBe(false);
+    expect(acquired).toBe(healthyGl);
   });
 
-  it('skips releasing when context is already lost or getExtension is unavailable', () => {
+  it('deletes GL buffer, program, and retained shaders in disposeQuadWebglProgram without forcing loseContext', () => {
+    const deleteBuffer = vi.fn();
+    const deleteProgram = vi.fn();
+    const deleteShader = vi.fn();
     const loseContext = vi.fn();
-    const lostGl = {
-      isContextLost: vi.fn(() => true),
-      getExtension: vi.fn(() => ({ loseContext })),
-    } as unknown as WebGLRenderingContext;
 
-    releaseWebglContext(lostGl);
-    expect(lostGl.getExtension).not.toHaveBeenCalled();
+    disposeQuadWebglProgram({
+      gl: {
+        deleteBuffer,
+        deleteProgram,
+        deleteShader,
+        getExtension: vi.fn(() => ({ loseContext })),
+      } as unknown as WebGLRenderingContext,
+      program: {} as WebGLProgram,
+      buffer: {} as WebGLBuffer,
+      vertexShader: {} as WebGLShader,
+      fragmentShader: {} as WebGLShader,
+    });
+
+    expect(deleteBuffer).toHaveBeenCalledTimes(1);
+    expect(deleteProgram).toHaveBeenCalledTimes(1);
+    expect(deleteShader).toHaveBeenCalledTimes(2);
     expect(loseContext).not.toHaveBeenCalled();
-
-    const minimalMock = {} as unknown as WebGLRenderingContext;
-    expect(() => releaseWebglContext(minimalMock)).not.toThrow();
-    expect(() => releaseWebglContext(null)).not.toThrow();
   });
 });

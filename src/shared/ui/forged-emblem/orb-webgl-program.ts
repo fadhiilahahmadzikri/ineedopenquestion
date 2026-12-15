@@ -2,7 +2,6 @@ import {
   acquireWebglContext,
   createQuadWebglProgram,
   disposeQuadWebglProgram,
-  releaseWebglContext,
 } from '@/shared/lib/utils';
 import { ORB_FRAGMENT_SHADER_SRC, ORB_VERTEX_SHADER_SRC } from './orb-shader';
 
@@ -79,5 +78,4 @@ export function disposeOrbWebgl(res: OrbWebglResources): void {
     vertexShader: null,
     fragmentShader: null,
   });
-  releaseWebglContext(res.gl);
 }
