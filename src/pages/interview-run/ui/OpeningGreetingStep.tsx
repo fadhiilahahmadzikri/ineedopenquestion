@@ -69,13 +69,15 @@ export function OpeningGreetingStep({
       !promptAudio.isPlaying &&
       !promptAudio.hasCompletedOnce &&
       !promptAudio.playbackBlocked &&
-      !promptAudio.loadFailed,
+      !promptAudio.loadFailed &&
+      !promptAudio.loadStalled,
   );
 
   const hasOpeningAudio = Boolean(openingAudioSrc);
   const canContinue =
     !hasOpeningAudio ||
     promptAudio.loadFailed ||
+    promptAudio.loadStalled ||
     (promptAudio.hasCompletedOnce && !promptAudio.isPlaying);
 
   return (
@@ -115,9 +117,11 @@ export function OpeningGreetingStep({
 
       {hasOpeningAudio ? (
         <div className="flex flex-col items-center gap-2">
-          {promptAudio.loadFailed ? (
+          {promptAudio.loadFailed || promptAudio.loadStalled ? (
             <>
-              <p className="max-w-xs text-xs text-amber-300/90">{t.audioLoadErrorHint}</p>
+              <p className="max-w-xs text-xs text-amber-300/90">
+                {promptAudio.loadFailed ? t.audioLoadErrorHint : t.audioLoadingStalledHint}
+              </p>
               <Button
                 type="button"
                 variant="outline"

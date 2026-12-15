@@ -1,6 +1,23 @@
 export const SESSION_STATUSES = ['in_progress', 'completed', 'abandoned', 'blocked'] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
+export const SESSION_QUESTION_STAGES = ['question', 'review', 'completed'] as const;
+export type SessionQuestionStage = (typeof SESSION_QUESTION_STAGES)[number];
+
+export interface SessionQuestionPosition {
+  currentQuestionStage: SessionQuestionStage;
+  currentQuestionNumber: number | null;
+  currentQuestionId: string | null;
+  currentQuestionPrompt: string | null;
+}
+
+export const COMPLETED_SESSION_POSITION: SessionQuestionPosition = {
+  currentQuestionStage: 'completed',
+  currentQuestionNumber: null,
+  currentQuestionId: null,
+  currentQuestionPrompt: null,
+};
+
 export const INTERVIEW_VISIBILITIES = ['public', 'private'] as const;
 export type InterviewVisibility = (typeof INTERVIEW_VISIBILITIES)[number];
 

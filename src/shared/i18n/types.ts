@@ -39,6 +39,7 @@ export interface TranslationDictionary {
   repeatQuestion: string;
   audioAutoplayBlockedHint: string;
   audioLoadErrorHint: string;
+  audioLoadingStalledHint: string;
   retryAudio: string;
   readyToSpeak: string;
   startSpeaking: string;

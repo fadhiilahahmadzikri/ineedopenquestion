@@ -48,6 +48,7 @@ describe('WebSocket session presence helpers', () => {
 
     expect(summary.liveKeys).toEqual(new Set(['k1', 'k2', 'k3']));
     expect(summary.liveCountByInterviewId).toEqual({ i1: 2, i2: 1 });
+    expect(summary.liveKeysByInterviewId).toEqual({ i1: ['k1', 'k2'], i2: ['k3'] });
   });
 
   it('tracks respondent presence via WebSocket on SUBSCRIBED with enabled=false and untracks on pagehide', () => {

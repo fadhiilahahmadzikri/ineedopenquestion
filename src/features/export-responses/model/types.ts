@@ -1,4 +1,5 @@
 import type { AnswerAttemptRecord } from '@/entities/answer';
+import type { SessionQuestionStage } from '@/shared/config';
 
 export interface SessionAnswerItem extends AnswerAttemptRecord {
   questionNumber: number;
@@ -30,6 +31,10 @@ export interface AdminSessionListItemDto {
   lastSeenAt: string;
   completedAt: string | null;
   activeAnswerCount: number;
+  currentQuestionStage: SessionQuestionStage;
+  currentQuestionNumber: number | null;
+  currentQuestionId: string | null;
+  currentQuestionPrompt: string | null;
 }
 
 export interface AdminSessionListResponse {

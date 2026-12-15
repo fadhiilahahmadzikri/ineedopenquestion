@@ -1,6 +1,7 @@
 import type { CSSProperties, RefObject } from 'react';
 import { cn } from '@/shared/lib/utils';
 import { DEFAULT_GHOST_SIZE, type RetroGhostPositioning, type RetroGhostSize } from './constants';
+import { EYE_FX_CANVAS_PX } from './ghost-eye-overlay-renderer';
 
 interface RetroGhostSpriteCanvasProps {
   wrapperRef: RefObject<HTMLDivElement | null>;
@@ -8,6 +9,7 @@ interface RetroGhostSpriteCanvasProps {
   fxCanvasRef: RefObject<HTMLCanvasElement | null>;
   blurCanvasRef: RefObject<HTMLCanvasElement | null>;
   eyeGlowCanvasRef: RefObject<HTMLCanvasElement | null>;
+  frontBatsCanvasRef?: RefObject<HTMLCanvasElement | null>;
   size?: RetroGhostSize;
   positioning?: RetroGhostPositioning;
   elevatedOverlay?: boolean;
@@ -20,6 +22,7 @@ export function RetroGhostSpriteCanvas({
   fxCanvasRef,
   blurCanvasRef,
   eyeGlowCanvasRef,
+  frontBatsCanvasRef,
   size,
   positioning = 'viewport',
   elevatedOverlay = false,
@@ -68,18 +71,30 @@ export function RetroGhostSpriteCanvas({
           className="h-full w-full"
           style={{ imageRendering: 'pixelated' }}
         />
+
+        {/* Eyes sit inside wrapperRef so body, mouth, and eyes share one CSS compositor transform. */}
+        <canvas
+          ref={eyeGlowCanvasRef}
+          data-slot="retro-ghost-eye-fx"
+          aria-hidden="true"
+          width={EYE_FX_CANVAS_PX}
+          height={EYE_FX_CANVAS_PX}
+          className="pointer-events-none absolute -inset-[25%] h-[150%] w-[150%]"
+        />
       </div>
 
-      <canvas
-        ref={eyeGlowCanvasRef}
-        data-slot="retro-ghost-eye-fx"
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none inset-0 h-full w-full',
-          posClass,
-          elevatedOverlay ? 'z-[56]' : 'z-[26]',
-        )}
-      />
+      {frontBatsCanvasRef ? (
+        <canvas
+          ref={frontBatsCanvasRef}
+          data-slot="retro-ghost-front-bats"
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none inset-0 h-full w-full',
+            posClass,
+            elevatedOverlay ? 'z-[56]' : 'z-[26]',
+          )}
+        />
+      ) : null}
     </>
   );
 }

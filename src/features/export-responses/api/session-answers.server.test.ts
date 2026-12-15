@@ -191,6 +191,10 @@ describe('serializeAdminSessionList', () => {
           lastSeenAt,
           completedAt: null,
           activeAnswerCount: 2,
+          currentQuestionStage: 'question',
+          currentQuestionNumber: 3,
+          currentQuestionId: 'q3',
+          currentQuestionPrompt: 'Bagaimana keluhan utama Anda?',
         },
       ],
     };
@@ -202,6 +206,10 @@ describe('serializeAdminSessionList', () => {
       startedAt: '2026-12-07T08:00:00.000Z',
       lastSeenAt: '2026-12-07T08:05:00.000Z',
       completedAt: null,
+      currentQuestionStage: 'question',
+      currentQuestionNumber: 3,
+      currentQuestionId: 'q3',
+      currentQuestionPrompt: 'Bagaimana keluhan utama Anda?',
     });
   });
 });

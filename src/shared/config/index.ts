@@ -41,7 +41,6 @@ export {
   SELFIE_BUCKET_NAME,
   SELFIE_MAX_BYTES,
   SELFIE_MAX_EDGE_PX,
-  QUESTION_AUDIO_CONFIG,
   QUESTION_SRT_CONFIG,
   GROQ_PIPELINE_CONFIG,
   RATE_LIMIT_WINDOWS,
@@ -70,18 +69,22 @@ export {
   REVIEW_POLL_INTERVAL_MS,
   STT_RETRY_BATCH_LIMIT,
   STT_TIMEOUT_MS,
+  LIVE_PRESENCE_CONFIG,
 } from './constants';
+export { QUESTION_AUDIO_CONFIG } from './question-audio';
 export { CLERK_DARK_APPEARANCE } from './clerk-appearance';
 export { buildPublicMetadata, type PublicMetadataOptions } from './seo';
 export { getClientEnv, isLiveSttEnabled, type ClientEnv } from './env.client';
 export { API_ROUTES, PAGE_ROUTES } from './routes';
 export {
+  COMPLETED_SESSION_POSITION,
   EMAIL_OUTBOX_KINDS,
   EMAIL_OUTBOX_STATUSES,
   INTERVIEW_SHARE_AUDIT_ACTIONS,
   INTERVIEW_SHARE_STATUSES,
   INTERVIEW_VISIBILITIES,
   OUTBOX_BACKOFF_MINUTES,
+  SESSION_QUESTION_STAGES,
   SESSION_STATUSES,
   SHARE_LIMITS,
   type EmailOutboxKind,
@@ -89,6 +92,8 @@ export {
   type InterviewShareAuditAction,
   type InterviewShareStatus,
   type InterviewVisibility,
+  type SessionQuestionPosition,
+  type SessionQuestionStage,
   type SessionStatus,
 } from './sharing';
 export {

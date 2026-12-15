@@ -8,6 +8,7 @@ import { serializeAdminSessionList } from '@/features/export-responses/server';
 import {
   ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
   ADMIN_SESSIONS_MAX_PAGE_SIZE,
+  LIVE_PRESENCE_CONFIG,
   SESSION_STATUSES,
 } from '@/shared/config';
 import { appError, ERROR_CODES } from '@/shared/lib/errors';
@@ -15,11 +16,27 @@ import { getRequestId, problemResponse, requireTenantPermissionRoute } from '../
 
 const DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const presenceKeysSchema = z
+  .string()
+  .trim()
+  .transform((raw) =>
+    raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean),
+  )
+  .pipe(
+    z
+      .array(z.string().regex(LIVE_PRESENCE_CONFIG.PRESENCE_KEY_RE))
+      .max(LIVE_PRESENCE_CONFIG.MAX_LOOKUP_KEYS),
+  );
+
 const querySchema = z.object({
   q: z.string().trim().max(200).optional(),
   status: z.enum(SESSION_STATUSES).optional(),
   interviewId: z.uuid().optional(),
   tenantId: z.string().trim().max(128).optional(),
+  presenceKeys: presenceKeysSchema.optional(),
   dateFrom: z.string().regex(DATE_PARAM_RE).optional(),
   dateTo: z.string().regex(DATE_PARAM_RE).optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -42,6 +59,7 @@ export async function adminListSessionsHandler(request: NextRequest) {
     status: sp.get('status') || undefined,
     interviewId: sp.get('interviewId') || undefined,
     tenantId: sp.get('tenantId') || undefined,
+    presenceKeys: sp.get('presenceKeys') || undefined,
     dateFrom: sp.get('dateFrom') || undefined,
     dateTo: sp.get('dateTo') || undefined,
     page: sp.get('page') || 1,
@@ -62,6 +80,7 @@ export async function adminListSessionsHandler(request: NextRequest) {
     query: parsed.data.q,
     status: parsed.data.status,
     interviewId: parsed.data.interviewId,
+    presenceKeys: parsed.data.presenceKeys,
     dateFrom: parsed.data.dateFrom,
     dateTo: parsed.data.dateTo,
     page: parsed.data.page,

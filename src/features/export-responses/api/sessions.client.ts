@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { API_ROUTES, INPUT_METHOD_VALUES } from '@/shared/config';
+import { API_ROUTES, INPUT_METHOD_VALUES, SESSION_QUESTION_STAGES } from '@/shared/config';
 import { fetchExportSessionsPageClient } from '@/entities/session';
 import { fetchJson, storageProviderSchema } from '@/shared/api';
 import type {
@@ -27,6 +27,10 @@ const adminSessionItemSchema = z.object({
   lastSeenAt: z.string(),
   completedAt: z.string().nullable(),
   activeAnswerCount: z.number(),
+  currentQuestionStage: z.enum(SESSION_QUESTION_STAGES),
+  currentQuestionNumber: z.number().int().positive().nullable(),
+  currentQuestionId: z.string().nullable(),
+  currentQuestionPrompt: z.string().nullable(),
 });
 
 const adminSessionListResponseSchema: z.ZodType<AdminSessionListResponse> = z.object({

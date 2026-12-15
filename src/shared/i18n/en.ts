@@ -39,6 +39,7 @@ export const enDictionary: TranslationDictionary = {
   repeatQuestion: 'Repeat Question',
   audioAutoplayBlockedHint: 'Autoplay was blocked. Tap below to hear the question audio.',
   audioLoadErrorHint: 'Question audio failed to load. Retry or answer directly.',
+  audioLoadingStalledHint: 'Question audio is taking longer to load. Retry or answer directly.',
   retryAudio: 'Retry Audio',
   readyToSpeak: 'Ready to record your answer',
   startSpeaking: 'Start Speaking',

@@ -30,20 +30,29 @@ vi.mock('@/entities/session', async (importOriginal) => {
   };
 });
 
+const useQuestionAudioPrewarmSpy = vi.fn();
+
 vi.mock('@/features/play-question-audio', () => ({
   usePromptAudio: (opts: { src: string | null | undefined; questionId: string }) => {
     usePromptAudioSpy(opts);
     return {
       hasAudio: Boolean(opts.src),
       isPlaying: mockAudioState.isPlaying,
+      isBuffering: false,
       playbackBlocked: mockAudioState.playbackBlocked,
       loadFailed: mockAudioState.loadFailed,
+      loadStalled: false,
       hasCompletedOnce: Boolean(opts.src) && mockAudioState.hasCompletedOnce,
       currentTimeSec: mockAudioState.currentTimeSec,
+      analyserRef: { current: null },
+      unlockAudio: vi.fn(),
       toggleOrReplay: vi.fn(),
       replayAudio: vi.fn(),
       stopAudio: vi.fn(),
     };
+  },
+  useQuestionAudioPrewarm: (opts: unknown) => {
+    useQuestionAudioPrewarmSpy(opts);
   },
 }));
 

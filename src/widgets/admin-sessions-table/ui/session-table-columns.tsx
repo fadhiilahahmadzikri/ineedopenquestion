@@ -10,13 +10,15 @@ import {
 } from '@tanstack/react-table';
 import { CheckSquareIcon, EyeIcon, Trash2Icon } from 'lucide-react';
 import { LiveSessionStatusBadge } from '@/entities/session';
-import { PAGE_ROUTES } from '@/shared/config';
+import { PAGE_ROUTES, type SessionQuestionStage } from '@/shared/config';
+import { formatSessionQuestionPositionLabel } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { ActionIconButton, ActionIconLink } from '@/shared/ui/action-icon-button';
 import { Badge } from '@/shared/ui/badge';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { RetroGhostMiniAvatar } from '@/shared/ui/retro-ghost';
 import { SkeuomorphicShelter } from '@/shared/ui/skeuomorphic-shelter';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 export interface AdminSessionRowItem {
   id: string;
@@ -30,6 +32,9 @@ export interface AdminSessionRowItem {
   respondentAge?: number | null;
   firstAnswerPreview: string | null;
   activeAnswerCount: number;
+  currentQuestionStage: SessionQuestionStage;
+  currentQuestionNumber: number | null;
+  currentQuestionPrompt: string | null;
   startedAt: Date | string;
 }
 
@@ -124,6 +129,10 @@ export function buildSessionTableColumns({
             s.respondentName && s.firstAnswerPreview ? `“${s.firstAnswerPreview}”` : null;
           const dateLabel = formatSessionDate(s.startedAt);
           const timeLabel = formatSessionTime(s.startedAt);
+          const positionLabel = formatSessionQuestionPositionLabel({
+            stage: s.currentQuestionStage,
+            questionNumber: s.currentQuestionNumber,
+          });
 
           return (
             <div className="flex w-full min-w-0 max-w-[min(17rem,62vw)] items-center gap-3.5 sm:max-w-72 md:max-w-80 lg:max-w-96">
@@ -163,7 +172,9 @@ export function buildSessionTableColumns({
                   </p>
                 ) : null}
                 <p className="truncate text-[11px] text-muted-foreground sm:hidden">
-                  {s.activeAnswerCount} jawaban · {dateLabel} {timeLabel}
+                  {positionLabel !== '-'
+                    ? `${s.activeAnswerCount} jawaban · ${positionLabel} · ${dateLabel} ${timeLabel}`
+                    : `${s.activeAnswerCount} jawaban · ${dateLabel} ${timeLabel}`}
                 </p>
               </div>
             </div>
@@ -219,6 +230,54 @@ export function buildSessionTableColumns({
         </div>
       ),
     }),
+    columnHelper.accessor(
+      (row) =>
+        row.currentQuestionStage === 'completed'
+          ? -1
+          : row.currentQuestionStage === 'review'
+            ? Number.MAX_SAFE_INTEGER
+            : (row.currentQuestionNumber ?? 0),
+      {
+        id: 'position',
+        header: 'Posisi',
+        cell: (info) => {
+          const row = info.row.original;
+          const label = formatSessionQuestionPositionLabel({
+            stage: row.currentQuestionStage,
+            questionNumber: row.currentQuestionNumber,
+          });
+
+          if (row.currentQuestionStage === 'completed' || label === '-') {
+            return <span className="text-xs text-muted-foreground tabular-nums">-</span>;
+          }
+
+          const tooltipText =
+            row.currentQuestionStage === 'review'
+              ? 'Semua pertanyaan pada alur telah dijawab, berhenti sebelum kirim akhir'
+              : row.currentQuestionPrompt
+                ? `#${row.currentQuestionNumber}: ${row.currentQuestionPrompt}`
+                : label;
+
+          return (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span
+                    tabIndex={0}
+                    className="inline-flex cursor-help items-center rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-xs font-medium text-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                }
+              >
+                {label}
+              </TooltipTrigger>
+              <TooltipContent side="top" className="max-w-xs leading-snug">
+                {tooltipText}
+              </TooltipContent>
+            </Tooltip>
+          );
+        },
+      },
+    ),
     columnHelper.accessor('activeAnswerCount', {
       id: 'answers',
       header: 'Jawaban',

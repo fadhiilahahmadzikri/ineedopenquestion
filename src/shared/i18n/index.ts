@@ -9,6 +9,7 @@ export {
   formatLocaleLabel,
   formatOutboxStatusLabel,
   formatPolarityLabel,
+  formatSessionQuestionPositionLabel,
   formatSessionStatusLabel,
   formatShareStatusLabel,
   formatSupersededReasonLabel,

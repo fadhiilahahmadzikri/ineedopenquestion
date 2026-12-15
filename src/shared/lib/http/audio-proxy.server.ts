@@ -5,6 +5,7 @@ import { err, ok, type Result } from '@/shared/lib/result';
 export interface ProxyRangeAudioOptions {
   rangeHeader: string | null;
   cacheControl: string;
+  allowPublicRangeCache?: boolean;
   maxBytes: number;
   fetchTimeoutMs: number;
   resolveContentType: (upstreamContentType: string | null, upstreamDisposition: string | null) => string;
@@ -37,11 +38,19 @@ export async function proxyRangeAudioStream(
 
   if (!upstream.ok && upstream.status !== 206) {
     void upstream.body?.cancel();
+    const mappedStatus =
+      upstream.status === 404
+        ? 404
+        : upstream.status === 429
+          ? 429
+          : upstream.status >= 500
+            ? 502
+            : 422;
     return err(
       appError(
         ERROR_CODES.AUDIO_UNACCESSIBLE,
         options.unaccessibleMessage ?? 'File audio tidak dapat diakses.',
-        upstream.status === 404 ? 404 : 422,
+        mappedStatus,
       ),
     );
   }
@@ -77,7 +86,12 @@ export async function proxyRangeAudioStream(
   );
   headers.set('Content-Type', normalizedType);
   headers.set('Accept-Ranges', upstream.headers.get('accept-ranges') ?? 'bytes');
-  headers.set('Cache-Control', upstream.status === 206 ? 'private, no-store' : options.cacheControl);
+  headers.set(
+    'Cache-Control',
+    upstream.status === 206 && !options.allowPublicRangeCache
+      ? 'private, no-store'
+      : options.cacheControl,
+  );
   if (options.contentDisposition) {
     headers.set('Content-Disposition', options.contentDisposition);
   }
@@ -189,7 +203,18 @@ export async function fetchExternalAudioBuffer(
   if (!res.ok) return res;
 
   const meta = parseRemoteAudioHeaders(res.value.headers);
-  const buffer = await res.value.arrayBuffer();
+  let buffer: ArrayBuffer;
+  try {
+    buffer = await res.value.arrayBuffer();
+  } catch {
+    return err(
+      appError(
+        ERROR_CODES.AUDIO_UNACCESSIBLE,
+        options.unaccessibleMessage ?? 'Koneksi terputus saat mengunduh audio.',
+        502,
+      ),
+    );
+  }
   if (buffer.byteLength > options.maxBytes) {
     return err(
       appError(

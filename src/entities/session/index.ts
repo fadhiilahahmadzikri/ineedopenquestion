@@ -44,6 +44,14 @@ export {
   isNonRetryableOutboxError,
   type KeyedStore,
 } from './lib/outbox-store';
+export {
+  fetchLiveInterviewSessionsClient,
+  type LiveInterviewSessionItem,
+} from './api/session-live.client';
+export {
+  extractRespondentInitials,
+  resolveSessionQuestionPosition,
+} from './lib/session-progress';
 export { useInterviewPresence } from './model/use-interview-presence';
 export type { SessionStatus } from './model/types';
 export {

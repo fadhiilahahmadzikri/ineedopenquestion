@@ -111,6 +111,7 @@ export function useRetroGhostEngine({
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const blurCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const eyeGlowCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const frontBatsCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const bubbleWrapRef = useRef<HTMLDivElement | null>(null);
   const tipOffsetRef = useRef<number | null>(null);
 
@@ -281,6 +282,7 @@ export function useRetroGhostEngine({
       fxCanvas: fxCanvasRef.current,
       blurCanvas: blurCanvasRef.current,
       eyeGlowCanvas: eyeGlowCanvasRef.current,
+      frontBatsCanvas: frontBatsCanvasRef.current,
       bubbleWrapRef,
       tipOffsetRef,
       anchorRef,
@@ -322,6 +324,7 @@ export function useRetroGhostEngine({
     fxCanvasRef,
     blurCanvasRef,
     eyeGlowCanvasRef,
+    frontBatsCanvasRef,
     bubbleWrapRef,
     tipOffsetRef,
     activeBubble,

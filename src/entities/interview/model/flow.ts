@@ -106,3 +106,57 @@ export function isQuestionSkepticismActive(
   if (mode === 'per_question') return Boolean(question.skepticismEnabled);
   return true;
 }
+
+/**
+ * Collects up to `maxCount` upcoming reachable question/end IDs in breadth-first order
+ * (skipping disabled nodes) so audio assets can be optimistically pre-fetched ahead of navigation.
+ */
+export function collectUpcomingQuestionIds(
+  def: InterviewDefinition,
+  fromQuestionId: string,
+  maxCount = 3,
+  includeStartNode = false,
+): string[] {
+  if (maxCount <= 0) return [];
+  const byId = new Map(def.questions.map((q) => [q.id, q] as const));
+  const queue: string[] = [];
+
+  if (includeStartNode) {
+    queue.push(def.start);
+  } else {
+    const origin = byId.get(fromQuestionId);
+    if (!origin || origin.type === 'end') return [];
+    if (origin.type === 'open') {
+      queue.push(origin.next);
+    } else {
+      queue.push(origin.positive.next, origin.negative.next);
+    }
+  }
+
+  const seen = new Set<string>([fromQuestionId]);
+  const upcoming: string[] = [];
+
+  while (queue.length > 0 && upcoming.length < maxCount) {
+    const rawTarget = queue.shift()!;
+    let resolvedId: string;
+    try {
+      resolvedId = resolveActiveCursor(byId, rawTarget);
+    } catch {
+      continue;
+    }
+    if (seen.has(resolvedId)) continue;
+    seen.add(resolvedId);
+
+    const node = byId.get(resolvedId);
+    if (!node) continue;
+    upcoming.push(resolvedId);
+
+    if (node.type === 'open') {
+      queue.push(node.next);
+    } else if (node.type === 'binary') {
+      queue.push(node.positive.next, node.negative.next);
+    }
+  }
+
+  return upcoming;
+}

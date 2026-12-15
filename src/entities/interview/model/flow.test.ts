@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import patientJourneyJson from '../../../../interviews/patient-journey.json';
-import { deriveFlow, isQuestionSkepticismActive, offPathAnswerIds } from './flow';
+import { collectUpcomingQuestionIds, deriveFlow, isQuestionSkepticismActive, offPathAnswerIds } from './flow';
 import { computeProgress, shortestRemaining, summarizeSessionBranchProgress } from './progress';
 import type { InterviewDefinition } from './schema';
 
@@ -169,5 +169,23 @@ describe('deriveFlow & progress engine', () => {
         2,
       ),
     ).toBe(false);
+  });
+
+  it('collects upcoming reachable question IDs in BFS order while skipping disabled and cyclic nodes', () => {
+    expect(collectUpcomingQuestionIds(def, '__opening__', 3, true)).toEqual(['p1', 'p2', 'p3']);
+    expect(collectUpcomingQuestionIds(def, 'p5', 3, false)).toEqual(['p6', 'p7', 'p9']);
+
+    const withDisabledP6AndCycle: InterviewDefinition = {
+      ...def,
+      questions: def.questions.map((q) => {
+        if (q.id === 'p6') return { ...q, disabled: true };
+        if (q.id === 'p9' && q.type === 'open') return { ...q, next: 'p5' };
+        return q;
+      }),
+    };
+    const upcoming = collectUpcomingQuestionIds(withDisabledP6AndCycle, 'p5', 4, false);
+    expect(upcoming).toEqual(['p9', 'p7', 'p8']);
+    expect(upcoming).not.toContain('p5');
+    expect(upcoming).not.toContain('p6');
   });
 });

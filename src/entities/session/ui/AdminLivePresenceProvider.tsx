@@ -18,6 +18,7 @@ import { REALTIME_CHANNELS } from '@/shared/config';
 export interface AdminLivePresenceContextValue {
   liveKeys: Set<string>;
   liveCountByInterviewId: Record<string, number>;
+  liveKeysByInterviewId: Record<string, string[]>;
   connected: boolean;
   subscribeDbChanges: (cb: () => void) => () => void;
 }
@@ -25,6 +26,7 @@ export interface AdminLivePresenceContextValue {
 const DEFAULT_VALUE: AdminLivePresenceContextValue = {
   liveKeys: new Set<string>(),
   liveCountByInterviewId: {},
+  liveKeysByInterviewId: {},
   connected: false,
   subscribeDbChanges: () => () => {},
 };
@@ -36,26 +38,36 @@ type PresenceMeta = { interviewId?: unknown };
 export function summarizePresenceState(state: Record<string, PresenceMeta[]>): {
   liveKeys: Set<string>;
   liveCountByInterviewId: Record<string, number>;
+  liveKeysByInterviewId: Record<string, string[]>;
 } {
   const liveKeys = new Set<string>();
-  const liveCountByInterviewId: Record<string, number> = {};
+  const keySetsByInterviewId = new Map<string, Set<string>>();
 
   for (const [key, metas] of Object.entries(state)) {
     if (!key || !Array.isArray(metas) || metas.length === 0) continue;
     liveKeys.add(key);
 
-    const uniqueInterviewIds = new Set<string>();
     for (const meta of metas) {
       if (typeof meta?.interviewId === 'string' && meta.interviewId.length > 0) {
-        uniqueInterviewIds.add(meta.interviewId);
+        let set = keySetsByInterviewId.get(meta.interviewId);
+        if (!set) {
+          set = new Set<string>();
+          keySetsByInterviewId.set(meta.interviewId, set);
+        }
+        set.add(key);
       }
-    }
-    for (const interviewId of uniqueInterviewIds) {
-      liveCountByInterviewId[interviewId] = (liveCountByInterviewId[interviewId] ?? 0) + 1;
     }
   }
 
-  return { liveKeys, liveCountByInterviewId };
+  const liveCountByInterviewId: Record<string, number> = {};
+  const liveKeysByInterviewId: Record<string, string[]> = {};
+  for (const [interviewId, keys] of keySetsByInterviewId.entries()) {
+    const sorted = [...keys].sort();
+    liveKeysByInterviewId[interviewId] = sorted;
+    liveCountByInterviewId[interviewId] = sorted.length;
+  }
+
+  return { liveKeys, liveCountByInterviewId, liveKeysByInterviewId };
 }
 
 export function AdminLivePresenceProvider({
@@ -79,6 +91,7 @@ export function AdminLivePresenceProvider({
   const [liveCountByInterviewId, setLiveCountByInterviewId] = useState<Record<string, number>>(
     {},
   );
+  const [liveKeysByInterviewId, setLiveKeysByInterviewId] = useState<Record<string, string[]>>({});
   const [connected, setConnected] = useState(false);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dbListenersRef = useRef<Set<() => void>>(new Set());
@@ -117,6 +130,7 @@ export function AdminLivePresenceProvider({
       const summary = summarizePresenceState(merged);
       setLiveKeys(summary.liveKeys);
       setLiveCountByInterviewId(summary.liveCountByInterviewId);
+      setLiveKeysByInterviewId(summary.liveKeysByInterviewId);
     };
 
     const scheduleRefresh = () => {
@@ -190,8 +204,14 @@ export function AdminLivePresenceProvider({
   }, [queryClient, router, subscribedTenantKey]);
 
   const value = useMemo<AdminLivePresenceContextValue>(
-    () => ({ liveKeys, liveCountByInterviewId, connected, subscribeDbChanges }),
-    [connected, liveCountByInterviewId, liveKeys, subscribeDbChanges],
+    () => ({
+      liveKeys,
+      liveCountByInterviewId,
+      liveKeysByInterviewId,
+      connected,
+      subscribeDbChanges,
+    }),
+    [connected, liveCountByInterviewId, liveKeys, liveKeysByInterviewId, subscribeDbChanges],
   );
 
   return (

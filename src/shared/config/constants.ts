@@ -214,27 +214,6 @@ export const PUBLIC_SOUND_ASSETS = {
   INTERVIEW_COMPLETE: '/sounds/success.wav',
 } as const;
 
-export const QUESTION_AUDIO_CONFIG = {
-  MAX_BYTES: 4 * 1024 * 1024, // 4 MiB Vercel streaming ceiling
-  FETCH_TIMEOUT_MS: 15_000,
-  VERIFY_DEBOUNCE_MS: 450,
-  CACHE_CONTROL: 'public, s-maxage=3600, stale-while-revalidate=86400',
-  GOOGLE_DRIVE_HOSTS: ['drive.google.com', 'docs.google.com', 'drive.usercontent.google.com'] as const,
-  GOOGLE_TTS_EMBED_URL:
-    'https://www.gstatic.com/cloud-site-ux/text_to_speech/text_to_speech.min.html' as const,
-  GOOGLE_TTS_EMBED_TITLE: 'Panel Google Cloud Text-to-Speech' as const,
-  GDRIVE_AUDIO_FOLDER: 'wawancara' as const,
-  GDRIVE_DEFAULT_CONNECTOR_FOLDER: 'open-question-backup' as const,
-  GDRIVE_DEFAULT_CONNECTOR_NAME: 'Google Drive Wawancara' as const,
-  GDRIVE_OAUTH_MESSAGE_TYPE: 'oq:gdrive-oauth-result' as const,
-  GDRIVE_ALLOWED_MIMES: [
-    ...ALLOWED_AUDIO_BASE_MIMES,
-    'audio/flac',
-    'audio/x-flac',
-  ] as const,
-  GDRIVE_ALLOWED_EXTENSIONS: ['.mp3', '.wav', '.m4a', '.ogg', '.webm', '.flac'] as const,
-} as const;
-
 export const QUESTION_SRT_CONFIG = {
   GROQ_API_URL: 'https://api.groq.com/openai/v1/audio/transcriptions' as const,
   MODEL: 'whisper-large-v3' as const,
@@ -478,4 +457,12 @@ export const QUESTION_NODE_ID_MAX = 96;
 export const BUILDER_SEARCH_CONFIG = {
   JUMP_HIGHLIGHT_DURATION_MS: 2600,
   MAX_SCROLL_ATTEMPTS: 14,
+} as const;
+
+export const LIVE_PRESENCE_CONFIG = {
+  MAX_VISIBLE_AVATARS: 5,
+  MAX_LOOKUP_KEYS: 100,
+  MAX_INITIALS: 2,
+  QUERY_STALE_MS: 30_000,
+  PRESENCE_KEY_RE: /^[0-9a-f]{24}$/i,
 } as const;

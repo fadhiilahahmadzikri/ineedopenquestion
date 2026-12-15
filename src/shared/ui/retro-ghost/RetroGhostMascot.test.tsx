@@ -19,7 +19,10 @@ describe('RetroGhostMascot', () => {
     expect(container.querySelectorAll('.retro-ghost-box')).toHaveLength(1);
     expect(container.querySelector('[data-slot="retro-ghost-fx"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="retro-ghost-blur"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-slot="retro-ghost-eye-fx"]')).toBeInTheDocument();
+    const eyeCanvas = container.querySelector('[data-slot="retro-ghost-eye-fx"]');
+    expect(eyeCanvas).toBeInTheDocument();
+    expect(sprite.contains(eyeCanvas)).toBe(true);
+    expect(container.querySelector('[data-slot="retro-ghost-front-bats"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="retro-ghost-anchor"]')).toBeInTheDocument();
     expect(container.querySelector('[data-ghost-ui="true"]')).toBeNull();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

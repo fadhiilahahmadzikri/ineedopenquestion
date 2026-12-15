@@ -21,6 +21,7 @@ interface StagePromptRecoveryControlsProps {
   isPromptAudioPlaying: boolean;
   isDrawerOpen: boolean;
   promptAudioLoadFailed: boolean;
+  promptAudioLoadStalled?: boolean;
   isPromptAudioBlocked: boolean;
   showPrimer: boolean;
   blockedReason: RecordErrorReason | null;
@@ -46,6 +47,7 @@ export function StagePromptRecoveryControls({
   isPromptAudioPlaying,
   isDrawerOpen,
   promptAudioLoadFailed,
+  promptAudioLoadStalled = false,
   isPromptAudioBlocked,
   showPrimer,
   blockedReason,
@@ -62,9 +64,11 @@ export function StagePromptRecoveryControls({
     <>
       {hasPromptAudio && !controlsUnlocked && !isPromptAudioPlaying && !isDrawerOpen ? (
         <div className="flex flex-col items-center gap-2 text-center">
-          {promptAudioLoadFailed ? (
+          {promptAudioLoadFailed || promptAudioLoadStalled ? (
             <>
-              <p className="max-w-xs text-xs text-amber-300/90">{t.audioLoadErrorHint}</p>
+              <p className="max-w-xs text-xs text-amber-300/90">
+                {promptAudioLoadFailed ? t.audioLoadErrorHint : t.audioLoadingStalledHint}
+              </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {onReplayPromptAudio ? (
                   <Button

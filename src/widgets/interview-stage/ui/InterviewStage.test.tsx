@@ -479,4 +479,49 @@ describe('InterviewStage background transcription and saved-answer flow', () => 
     await user.click(screen.getByRole('button', { name: 'Ulangi Pertanyaan' }));
     expect(onReplay).toHaveBeenCalledTimes(1);
   });
+
+  it('reveals retry and bypass controls when prompt audio stalls before completing', async () => {
+    const user = userEvent.setup();
+    const onReplay = vi.fn();
+
+    render(
+      <InterviewStage
+        sessionId="sess-stall"
+        definition={DEFINITION}
+        targetQuestion={{
+          id: 'q1',
+          type: 'open',
+          prompt: 'Bagaimana pelayanan kami?',
+          promptAudioUrl: 'https://drive.google.com/file/d/abc123/view',
+          next: 'end',
+        }}
+        activeForFlow={[]}
+        existingAnswer={null}
+        isEditing={false}
+        outboxPendingCount={0}
+        outboxFailedCount={0}
+        outboxFirstFailedCode={null}
+        hasPromptAudio
+        isPromptAudioPlaying={false}
+        hasPromptAudioFinished={false}
+        promptAudioLoadStalled
+        promptAudioTimeSec={0}
+        onReplayPromptAudio={onReplay}
+        onStopPromptAudio={vi.fn()}
+        onRetryOutbox={vi.fn()}
+        onCommitAnswer={vi.fn()}
+        onCancelEdit={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText('Audio pertanyaan lambat dimuat. Coba putar ulang atau langsung menjawab.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Coba Putar Lagi' }));
+    expect(onReplay).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Jawab Tanpa Audio' }));
+    expect(screen.queryByRole('button', { name: 'Jawab Tanpa Audio' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ketuk untuk menjawab', hidden: true })).toBeInTheDocument();
+  });
 });

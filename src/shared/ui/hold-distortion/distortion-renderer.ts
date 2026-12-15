@@ -5,6 +5,7 @@ import {
   createQuadWebglProgram,
   disposeQuadWebglProgram,
   isWebglContextLost,
+  releaseWebglContext,
 } from '@/shared/lib/utils';
 import {
   HOLD_DISTORTION_FRAGMENT_SHADER_SRC,
@@ -252,6 +253,7 @@ export class HoldDistortionRenderer {
         vertexShader: null,
         fragmentShader: null,
       });
+      releaseWebglContext(this.webgl.gl);
       this.webgl = null;
     }
     this.ctx2d = null;

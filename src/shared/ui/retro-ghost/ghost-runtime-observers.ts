@@ -21,10 +21,11 @@ export function resolveGhostRenderBubbleMeta(
 export function attachGhostVisibilityObservers(params: {
   positioning: RetroGhostPositioning;
   containerEl?: HTMLElement | null;
+  anchorEl?: HTMLElement | null;
   onVisibilityChange: (visible: boolean) => void;
   onContainerResize?: () => void;
 }): () => void {
-  const { positioning, containerEl, onVisibilityChange, onContainerResize } = params;
+  const { positioning, containerEl, anchorEl, onVisibilityChange, onContainerResize } = params;
   let inViewport = true;
   let pageVisible = typeof document === 'undefined' || !document.hidden;
 
@@ -54,10 +55,11 @@ export function attachGhostVisibilityObservers(params: {
   document.addEventListener('visibilitychange', handleVisibilityChange);
 
   const resizeObserver =
-    containerEl && onContainerResize && typeof ResizeObserver !== 'undefined'
+    onContainerResize && (containerEl || anchorEl) && typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(onContainerResize)
       : null;
   if (containerEl) resizeObserver?.observe(containerEl);
+  if (anchorEl) resizeObserver?.observe(anchorEl);
 
   return () => {
     intersectionObserver?.disconnect();

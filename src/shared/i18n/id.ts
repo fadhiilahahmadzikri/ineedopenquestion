@@ -39,6 +39,7 @@ export const idDictionary: TranslationDictionary = {
   repeatQuestion: 'Ulangi Pertanyaan',
   audioAutoplayBlockedHint: 'Peramban menahan putar otomatis. Ketuk untuk mendengar pertanyaan.',
   audioLoadErrorHint: 'Audio pertanyaan gagal dimuat. Coba lagi atau langsung menjawab.',
+  audioLoadingStalledHint: 'Audio pertanyaan lambat dimuat. Coba putar ulang atau langsung menjawab.',
   retryAudio: 'Coba Putar Lagi',
   readyToSpeak: 'Siap merekam jawaban',
   startSpeaking: 'Mulai Bicara',

@@ -15,10 +15,12 @@ vi.mock('@/entities/interview/server', () => ({
   saveQuestionAudioSrt: vi.fn(),
 }));
 
+import { clearQuestionAudioServerCaches } from './question-audio-cache.server';
 import { resolveQuestionAudioMap, streamPublicQuestionAudioUseCase } from './question-audio.server';
 
 describe('streamPublicQuestionAudioUseCase private access enforcement', () => {
   beforeEach(() => {
+    clearQuestionAudioServerCaches();
     vi.clearAllMocks();
   });
 

@@ -151,6 +151,17 @@ export function disposeQuadWebglProgram(
   if (fragmentShader) gl.deleteShader(fragmentShader);
 }
 
+/** Explicitly releases a WebGL context slot via WEBGL_lose_context during renderer disposal. */
+export function releaseWebglContext(
+  gl: WebGLRenderingContext | WebGL2RenderingContext | null | undefined,
+): void {
+  if (!gl || isWebglContextLost(gl) || typeof gl.getExtension !== 'function') return;
+  const ext = gl.getExtension('WEBGL_lose_context') as { loseContext?: () => void } | null;
+  if (ext && typeof ext.loseContext === 'function') {
+    ext.loseContext();
+  }
+}
+
 /**
  * Attaches paired `webglcontextlost` (with `preventDefault()` to allow browser recovery)
  * and `webglcontextrestored` listeners on a canvas and returns an idempotent unbinder.

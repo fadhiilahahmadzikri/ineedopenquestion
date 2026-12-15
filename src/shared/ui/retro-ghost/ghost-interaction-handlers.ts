@@ -184,6 +184,7 @@ export function attachGhostWindowListeners({
   window.addEventListener('touchend', handleTouchEnd, { passive: true });
   window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
   window.addEventListener('resize', handleResize);
+  window.visualViewport?.addEventListener('resize', handleResize, { passive: true });
   window.addEventListener('scroll', updateHomeAnchor, { passive: true });
 
   return () => {
@@ -196,6 +197,7 @@ export function attachGhostWindowListeners({
     window.removeEventListener('touchend', handleTouchEnd);
     window.removeEventListener('touchcancel', handleTouchEnd);
     window.removeEventListener('resize', handleResize);
+    window.visualViewport?.removeEventListener('resize', handleResize);
     window.removeEventListener('scroll', updateHomeAnchor);
   };
 }

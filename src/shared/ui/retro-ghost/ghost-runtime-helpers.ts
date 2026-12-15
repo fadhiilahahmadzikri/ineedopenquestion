@@ -1,4 +1,8 @@
-import type { MascotStudioConfig } from '@/shared/config';
+import {
+  MASCOT_HAND_POSES,
+  type MascotHandPose,
+  type MascotStudioConfig,
+} from '@/shared/config';
 import {
   FLUID_AMBIENT_LOBES,
   ambientAudioSource,
@@ -10,9 +14,20 @@ import {
   type BubbleVariant,
   type ExternalGhostBubble,
   type RetroBubbleMeta,
+  type RetroGhostCommand,
 } from './constants';
-import type { GhostKinematicState } from './ghost-behavior-state';
+import { spawnEtherealWake, type EtherealFxState } from './ethereal-fx-renderer';
+import {
+  triggerVanishWarp,
+  type GhostKinematicState,
+  type StepBehaviorEffects,
+  type StripBoundsBox,
+} from './ghost-behavior-stepper';
+import type { SmoothFaceSnapshot } from './ghost-eye-overlay-renderer';
+import { EYE_FX_CANVAS_PX } from './ghost-eye-overlay-renderer';
 import { resolveBubbleTailSide, type GhostFrameSpace } from './motion-helpers';
+import { clamp, lerp } from './palette';
+import type { RetroSoundEngine } from './sound-engine';
 import {
   sampleExternalSubtitleViseme,
   type GhostEmotion,
@@ -25,9 +40,10 @@ export function resizeGhostOverlayCanvases(params: {
   fxCanvas: HTMLCanvasElement | null;
   blurCanvas: HTMLCanvasElement | null;
   eyeGlowCanvas: HTMLCanvasElement | null;
-  eyeGlowCtx: CanvasRenderingContext2D | null;
+  frontBatsCanvas?: HTMLCanvasElement | null;
+  frontBatsCtx?: CanvasRenderingContext2D | null;
 }): void {
-  const { space, fxCanvas, blurCanvas, eyeGlowCanvas, eyeGlowCtx } = params;
+  const { space, fxCanvas, blurCanvas, eyeGlowCanvas, frontBatsCanvas, frontBatsCtx } = params;
   if (fxCanvas) {
     fxCanvas.width = Math.max(1, Math.floor(space.vw / FX_PIXEL_RATIO));
     fxCanvas.height = Math.max(1, Math.floor(space.vh / FX_PIXEL_RATIO));
@@ -37,11 +53,17 @@ export function resizeGhostOverlayCanvases(params: {
     blurCanvas.height = Math.max(1, Math.floor(space.vh / BLUR_PIXEL_RATIO));
   }
   if (eyeGlowCanvas) {
+    if (eyeGlowCanvas.width !== EYE_FX_CANVAS_PX || eyeGlowCanvas.height !== EYE_FX_CANVAS_PX) {
+      eyeGlowCanvas.width = EYE_FX_CANVAS_PX;
+      eyeGlowCanvas.height = EYE_FX_CANVAS_PX;
+    }
+  }
+  if (frontBatsCanvas) {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    eyeGlowCanvas.width = Math.max(1, Math.floor(space.vw * dpr));
-    eyeGlowCanvas.height = Math.max(1, Math.floor(space.vh * dpr));
-    if (eyeGlowCtx) {
-      eyeGlowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    frontBatsCanvas.width = Math.max(1, Math.floor(space.vw * dpr));
+    frontBatsCanvas.height = Math.max(1, Math.floor(space.vh * dpr));
+    if (frontBatsCtx) {
+      frontBatsCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
   }
 }
@@ -148,5 +170,132 @@ export function sampleAudioAndSubtitles(params: {
     formantViseme,
     extAnalyserEnergy,
     subtitleSample,
+  };
+}
+
+export function createDefaultSmoothFaceSnapshot(): SmoothFaceSnapshot {
+  return {
+    faceCenterX: 64,
+    faceCenterY: 42.4,
+    gazeYaw: 0,
+    gazePitch: 0,
+    blinkScaleY: 1,
+    faceOpacity: 1,
+    emotion: 'happy',
+  };
+}
+
+export function stepRuntimeVoiceInput(params: {
+  voiceReactive: boolean;
+  voiceLevel: number;
+  smoothedVoice: number;
+  isTyping: boolean;
+  dt: number;
+  elapsed: number;
+  externalBubble?: ExternalGhostBubble | null;
+  customAnalyser?: AnalyserNode | null;
+  analyserBins: Uint8Array | null;
+}): {
+  analyserBins: Uint8Array | null;
+  smoothedVoice: number;
+  formantViseme: MouthVisemeKey | null;
+  subtitleSample: TimedVisemeSample | null;
+  isTalkingOrTyping: boolean;
+} {
+  const audioSample = sampleAudioAndSubtitles({
+    voiceReactive: params.voiceReactive,
+    elapsed: params.elapsed,
+    externalBubble: params.externalBubble,
+    customAnalyser: params.customAnalyser,
+    analyserBins: params.analyserBins,
+  });
+
+  const targetVoice = clamp(
+    Math.max(
+      params.voiceLevel,
+      audioSample.ambientEnergy,
+      audioSample.extAnalyserEnergy,
+      audioSample.subtitleSample?.energy ?? 0,
+    ),
+    0,
+    1,
+  );
+  const smoothedVoice = lerp(
+    params.smoothedVoice,
+    targetVoice,
+    Math.min(1, params.dt * (targetVoice > params.smoothedVoice ? 6.5 : 3.2)),
+  );
+  const isSpeakingAudio =
+    audioSample.formantViseme !== null ||
+    Boolean(audioSample.subtitleSample?.isActive) ||
+    params.voiceLevel > 0.08;
+
+  return {
+    analyserBins: audioSample.analyserBins,
+    smoothedVoice,
+    formantViseme: audioSample.formantViseme,
+    subtitleSample: audioSample.subtitleSample,
+    isTalkingOrTyping: isSpeakingAudio || params.isTyping,
+  };
+}
+
+export function createGhostRuntimeEffects(params: {
+  soundEngine: RetroSoundEngine;
+  fxState: EtherealFxState;
+  getSoundEnabled: () => boolean;
+  getMistDensity: () => number;
+  onSpawnBubble: (variant?: BubbleVariant, explicitText?: string) => void;
+  onClearBubble: () => void;
+}): StepBehaviorEffects {
+  return {
+    onSpawnBubble: (variant) => params.onSpawnBubble(variant),
+    onClearBubble: params.onClearBubble,
+    onPlayZip: () => params.soundEngine.playZipDash(params.getSoundEnabled()),
+    onPlayBounce: (intensity = 1) =>
+      params.soundEngine.playJellyBounce(params.getSoundEnabled(), intensity),
+    onPlayPhase: (isReappear) =>
+      params.soundEngine.playGhostPhase(params.getSoundEnabled(), isReappear),
+    onSpawnSmoke: (originX, originY, dirX, dirY, depthScale, mode) =>
+      spawnEtherealWake({
+        fxState: params.fxState,
+        originX,
+        originY,
+        dirX,
+        dirY,
+        depthScale,
+        mode,
+        mistDensity: params.getMistDensity(),
+      }),
+  };
+}
+
+export function createGhostCommandHandler(params: {
+  state: GhostKinematicState;
+  soundEngine: RetroSoundEngine;
+  effects: StepBehaviorEffects;
+  getSoundEnabled: () => boolean;
+  getPose: () => MascotHandPose;
+  getSpaceSize: () => { vw: number; vh: number };
+  getStripBounds: () => StripBoundsBox | null;
+  spawnBubble: (variant: BubbleVariant, explicitText?: string) => void;
+  onConfigPatch?: (patch: Partial<MascotStudioConfig>) => void;
+}): (cmd: RetroGhostCommand) => void {
+  return (cmd) => {
+    params.soundEngine.markUserGesture();
+    if (cmd.type === 'say') {
+      params.spawnBubble('custom', cmd.text);
+      params.state.dynSquash.impulse(-0.55);
+    } else if (cmd.type === 'pose') {
+      const concretePoses = MASCOT_HAND_POSES.filter((p) => p !== 'auto');
+      const idx = concretePoses.indexOf(params.getPose() as (typeof concretePoses)[number]);
+      const nextPose: MascotHandPose =
+        cmd.pose ?? concretePoses[(Math.max(0, idx) + 1) % concretePoses.length]!;
+      params.onConfigPatch?.({ pose: nextPose });
+      params.state.dynSquash.impulse(0.65);
+      params.soundEngine.playJellyBounce(params.getSoundEnabled(), 1.1);
+    } else if (cmd.type === 'warp') {
+      const { vw, vh } = params.getSpaceSize();
+      triggerVanishWarp(params.state, vw, vh, params.effects, params.getStripBounds());
+    }
   };
 }

@@ -203,6 +203,7 @@ export function AdminSessionsTable({
                   const isSelect = colId === 'select';
                   const hiddenMobile =
                     colId === 'interview' ||
+                    colId === 'position' ||
                     colId === 'answers' ||
                     colId === 'startedDate' ||
                     colId === 'startedTime'
@@ -262,6 +263,7 @@ export function AdminSessionsTable({
                   const isSelect = colId === 'select';
                   const hiddenMobile =
                     colId === 'interview' ||
+                    colId === 'position' ||
                     colId === 'answers' ||
                     colId === 'startedDate' ||
                     colId === 'startedTime'
@@ -285,6 +287,7 @@ export function AdminSessionsTable({
                         colId === 'tenant' && 'max-w-40 overflow-hidden',
                         colId === 'interview' && 'max-w-48 overflow-hidden sm:max-w-56',
                         colId === 'status' ||
+                          colId === 'position' ||
                           colId === 'answers' ||
                           colId === 'startedDate' ||
                           colId === 'startedTime'

@@ -15,7 +15,7 @@ import {
   type AdminSessionsQueryParams,
 } from '@/features/export-responses';
 import { ApiHttpError } from '@/shared/api';
-import { EXPORT_CONFIG } from '@/shared/config';
+import { COMPLETED_SESSION_POSITION, EXPORT_CONFIG } from '@/shared/config';
 import { useDebouncedValue, useIsMobile } from '@/shared/lib/hooks';
 import { cn } from '@/shared/lib/utils';
 import { SyncIconButton } from '@/shared/ui/action-icon-button';
@@ -176,6 +176,7 @@ export function AdminSessionsView({
           respondentName: null,
           firstAnswerPreview: null,
           activeAnswerCount: 0,
+          ...COMPLETED_SESSION_POSITION,
           startedAt: new Date().toISOString(),
         },
     );

@@ -41,6 +41,10 @@ const INITIAL_DATA: AdminSessionListResponse = {
       lastSeenAt: '2026-12-07T08:05:00.000Z',
       completedAt: '2026-12-07T08:05:00.000Z',
       activeAnswerCount: 3,
+      currentQuestionStage: 'completed',
+      currentQuestionNumber: null,
+      currentQuestionId: null,
+      currentQuestionPrompt: null,
     },
   ],
 };

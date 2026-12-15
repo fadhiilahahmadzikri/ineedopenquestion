@@ -17,6 +17,9 @@ describe('AdminSessionsTable', () => {
               respondentAge: 29,
               firstAnswerPreview: 'Pelayanannya ramah dan cepat',
               activeAnswerCount: 4,
+              currentQuestionStage: 'completed',
+              currentQuestionNumber: null,
+              currentQuestionPrompt: null,
               startedAt: '2026-12-07T09:00:00.000Z',
             },
           ]}
@@ -34,6 +37,8 @@ describe('AdminSessionsTable', () => {
       '/admin/sessions/11111111-1111-4111-8111-111111111111',
     );
     expect(screen.getByText('Selesai')).toBeInTheDocument();
+    expect(screen.getByText('Posisi')).toBeInTheDocument();
+    expect(screen.getByText('-')).toBeInTheDocument();
     expect(screen.getByText('29 thn')).toBeInTheDocument();
     expect(screen.getByText('Survei Klinik')).toBeInTheDocument();
     expect(screen.getByText('4 pertanyaan')).toBeInTheDocument();
@@ -64,6 +69,9 @@ describe('AdminSessionsTable', () => {
               respondentName: 'Budi Santoso',
               firstAnswerPreview: 'Pelayanan cepat',
               activeAnswerCount: 4,
+              currentQuestionStage: 'completed',
+              currentQuestionNumber: null,
+              currentQuestionPrompt: null,
               startedAt: '2026-12-07T09:00:00.000Z',
             },
           ]}
@@ -94,10 +102,26 @@ describe('AdminSessionsTable', () => {
               respondentName: null,
               firstAnswerPreview: null,
               activeAnswerCount: 0,
+              currentQuestionStage: 'question',
+              currentQuestionNumber: 1,
+              currentQuestionPrompt: 'Apa kabar hari ini?',
               startedAt: '2026-12-07T09:00:00.000Z',
             },
+            {
+              id: '22222222-2222-4222-8222-222222222223',
+              presenceKey: 'offline-key-2',
+              interviewTitle: 'Survei Klinik',
+              status: 'abandoned',
+              respondentName: 'Siti',
+              firstAnswerPreview: null,
+              activeAnswerCount: 3,
+              currentQuestionStage: 'review',
+              currentQuestionNumber: null,
+              currentQuestionPrompt: null,
+              startedAt: '2026-12-07T09:05:00.000Z',
+            },
           ]}
-          totalCount={1}
+          totalCount={2}
           page={1}
           pageSize={20}
           totalPages={1}
@@ -108,6 +132,8 @@ describe('AdminSessionsTable', () => {
 
     expect(screen.getByText('Belum selesai')).toBeInTheDocument();
     expect(screen.getByText('Sesi belum berjawab')).toBeInTheDocument();
+    expect(screen.getByText('Pertanyaan 1')).toBeInTheDocument();
+    expect(screen.getByText('Tahap akhir')).toBeInTheDocument();
   });
 
   it('renders borderless text+icon Pilih Semua control inside the actions column header and mounts HoldDistortionTableStage', () => {
@@ -123,6 +149,9 @@ describe('AdminSessionsTable', () => {
               respondentName: 'Budi Santoso',
               firstAnswerPreview: 'Pelayanan cepat',
               activeAnswerCount: 4,
+              currentQuestionStage: 'completed',
+              currentQuestionNumber: null,
+              currentQuestionPrompt: null,
               startedAt: '2026-12-07T09:00:00.000Z',
             },
           ]}
@@ -162,6 +191,9 @@ describe('AdminSessionsTable', () => {
               respondentName: null,
               firstAnswerPreview: longAnswer,
               activeAnswerCount: 1,
+              currentQuestionStage: 'completed',
+              currentQuestionNumber: null,
+              currentQuestionPrompt: null,
               startedAt: '2026-12-07T09:00:00.000Z',
             },
           ]}

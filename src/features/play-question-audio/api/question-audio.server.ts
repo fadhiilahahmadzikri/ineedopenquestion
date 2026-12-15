@@ -27,6 +27,13 @@ import type { CanonicalTranscriptIr, TimedSrtWord } from '@/shared/lib/stt';
 import { generateSrtFromAudioService } from '@/shared/lib/stt/index.server';
 import { assertSafeExternalUrl } from '@/shared/lib/url/index.server';
 
+import {
+  buildCachedAudioRangeResponse,
+  getCachedPublicInterviewAudioDefinition,
+  getOrFetchCachedDriveAudio,
+  setCachedPublicInterviewAudioDefinition,
+} from './question-audio-cache.server';
+
 export const AUDIO_FETCH_MESSAGES = {
   unaccessibleMessage:
     'File audio tidak dapat diakses publik. Pastikan tautan berbagi terbuka untuk umum.',
@@ -105,15 +112,24 @@ export async function streamPublicQuestionAudioUseCase(
   questionId: string,
   rangeHeader: string | null,
 ): Promise<Result<Response, AppError>> {
-  const access = await resolveRespondentInterviewAccess(slug);
-  if (access.status === 'auth_required') {
-    return err(appError(ERROR_CODES.UNAUTHORIZED, 'Silakan masuk terlebih dahulu.', 401));
-  }
-  if (access.status === 'denied') {
-    return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Interview not found.', 404));
-  }
+  let definition = getCachedPublicInterviewAudioDefinition(slug);
+  let isPublic = Boolean(definition);
 
-  const definition = access.interview.definition;
+  if (!definition) {
+    const access = await resolveRespondentInterviewAccess(slug);
+    if (access.status === 'auth_required') {
+      return err(appError(ERROR_CODES.UNAUTHORIZED, 'Silakan masuk terlebih dahulu.', 401));
+    }
+    if (access.status === 'denied') {
+      return err(appError(ERROR_CODES.INTERVIEW_NOT_FOUND, 'Interview not found.', 404));
+    }
+
+    definition = access.interview.definition;
+    isPublic = access.status === 'public';
+    if (isPublic) {
+      setCachedPublicInterviewAudioDefinition(slug, definition);
+    }
+  }
 
   const mediaNode = resolveInterviewMediaNode(definition, questionId);
   if (!mediaNode || !mediaNode.promptAudioUrl) {
@@ -127,10 +143,17 @@ export async function streamPublicQuestionAudioUseCase(
     );
   }
 
-  return fetchAndStreamExternalAudio(
-    buildGoogleDriveDirectDownloadUrl(driveId),
-    rangeHeader,
-    QUESTION_AUDIO_CONFIG.CACHE_CONTROL,
+  const entryRes = await getOrFetchCachedDriveAudio(driveId, AUDIO_FETCH_MESSAGES);
+  if (!entryRes.ok) return entryRes;
+
+  return ok(
+    buildCachedAudioRangeResponse(
+      entryRes.value,
+      rangeHeader,
+      isPublic
+        ? QUESTION_AUDIO_CONFIG.CACHE_CONTROL
+        : QUESTION_AUDIO_CONFIG.PRIVATE_CACHE_CONTROL,
+    ),
   );
 }
 

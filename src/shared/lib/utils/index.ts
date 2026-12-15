@@ -104,6 +104,7 @@ export {
   createQuadWebglProgram,
   disposeQuadWebglProgram,
   isWebglContextLost,
+  releaseWebglContext,
   type CreateQuadWebglProgramOptions,
   type WebglContextId,
   type WebglContextLifecycleHandlers,

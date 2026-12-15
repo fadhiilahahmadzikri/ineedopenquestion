@@ -41,6 +41,7 @@ export interface UseInterviewStageControllerParams {
   existingAnswer: ActiveAnswerRecord | null;
   isEditing: boolean;
   onStopPromptAudio: () => void;
+  onUnlockPromptAudio?: () => void;
   onCommitAnswer: (record: ActiveAnswerRecord, droppedIds: Set<string>) => void;
   onCancelEdit: () => void;
 }
@@ -53,6 +54,7 @@ export function useInterviewStageController({
   existingAnswer,
   isEditing,
   onStopPromptAudio,
+  onUnlockPromptAudio,
   onCommitAnswer,
   onCancelEdit,
 }: UseInterviewStageControllerParams) {
@@ -307,6 +309,7 @@ export function useInterviewStageController({
   }
 
   function handleKeepConfirmed() {
+    onUnlockPromptAudio?.();
     if (draft) {
       void finalizeDraftWithBranchGuard(draft);
       return;
@@ -348,6 +351,7 @@ export function useInterviewStageController({
   function handleSubmitTextAnswer(rawText: string) {
     const trimmed = rawText.trim();
     if (!trimmed) return;
+    onUnlockPromptAudio?.();
     setTextDraft('');
     void finalizeDraftWithBranchGuard(
       createNonVoicePendingDraft({
@@ -412,6 +416,7 @@ export function useInterviewStageController({
   async function commitNonVoiceSkip(degradedReason: string | null) {
     if (targetQuestion.type !== 'open') return;
     if (degradedReason === null && !targetQuestion.optional) return;
+    onUnlockPromptAudio?.();
     onStopPromptAudio();
     setDraft(null);
     setReviewingSaved(false);
@@ -444,6 +449,7 @@ export function useInterviewStageController({
     },
     handleSelectBinaryChoice: (polarity: Polarity) => {
       if (targetQuestion.type !== 'binary') return;
+      onUnlockPromptAudio?.();
       onStopPromptAudio();
       void finalizeDraftWithBranchGuard(
         createNonVoicePendingDraft({

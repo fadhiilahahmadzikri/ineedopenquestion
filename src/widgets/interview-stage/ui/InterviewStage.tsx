@@ -7,7 +7,7 @@ import {
   MessageSquareTextIcon,
   PlayCircleIcon,
 } from 'lucide-react';
-import { isPreviouslyAnsweredRecord, type ActiveAnswerRecord } from '@/entities/answer';
+import type { ActiveAnswerRecord } from '@/entities/answer';
 import {
   resolveQuestionMediaPresentation,
   type ActiveAnswer,
@@ -22,6 +22,7 @@ import { cn } from '@/shared/lib/utils';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
 import { RetroGhostMascot, buildGhostExternalBubble } from '@/shared/ui/retro-ghost';
+import { buildStageConfirmOverlayProps } from '../model/answer-record-builder';
 import { useInterviewStageController } from '../model/use-interview-stage-controller';
 import { useStageMediaGate } from '../model/use-stage-media-gate';
 import { PromptMediaFullscreenModal } from './PromptMediaFullscreenModal';
@@ -52,12 +53,14 @@ interface InterviewStageProps {
   isPromptAudioPlaying?: boolean;
   isPromptAudioBlocked?: boolean;
   promptAudioLoadFailed?: boolean;
+  promptAudioLoadStalled?: boolean;
   hasPromptAudioFinished?: boolean;
   promptAudioTimeSec?: number;
   promptAudioWords?: readonly TimedSrtWord[];
   onStartPostMediaAudio?: () => void;
   onReplayPromptAudio?: () => void;
   onStopPromptAudio: () => void;
+  onUnlockPromptAudio?: () => void;
   onRetryOutbox: () => void;
   onCommitAnswer: (record: ActiveAnswerRecord, droppedIds: Set<string>) => void;
   onCancelEdit: () => void;
@@ -82,12 +85,14 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       isPromptAudioPlaying = false,
       isPromptAudioBlocked = false,
       promptAudioLoadFailed = false,
+      promptAudioLoadStalled = false,
       hasPromptAudioFinished = false,
       promptAudioTimeSec = 0,
       promptAudioWords,
       onStartPostMediaAudio,
       onReplayPromptAudio,
       onStopPromptAudio,
+      onUnlockPromptAudio,
       onRetryOutbox,
       onCommitAnswer,
       onCancelEdit,
@@ -107,6 +112,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       existingAnswer,
       isEditing,
       onStopPromptAudio,
+      onUnlockPromptAudio,
       onCommitAnswer,
       onCancelEdit,
     });
@@ -211,47 +217,15 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
       [mediaGate.handleAfterAudio, mediaGate.handleAfterPostMediaAudio],
     );
 
-    const savedPolarityLabel =
-      existingAnswer && targetQuestion.type === 'binary' && existingAnswer.polarity
-        ? targetQuestion[existingAnswer.polarity].label
-        : null;
-
-    const confirmTranscript = ctrl.draft
-      ? ctrl.draft.transcript
-      : ctrl.reviewingSaved && existingAnswer
-        ? existingAnswer.transcript
-        : null;
-    const confirmTranscriptStatus = ctrl.draft
-      ? ctrl.draft.transcriptStatus
-      : ctrl.reviewingSaved && existingAnswer
-        ? existingAnswer.transcriptStatus
-        : 'none';
-    const confirmEmptyTranscriptText =
-      ctrl.reviewingSaved && existingAnswer?.inputMethod === 'skip'
-        ? isPreviouslyAnsweredRecord(existingAnswer)
-          ? t.previouslyAnsweredNote
-          : t.skippedAnswerNote
-        : undefined;
-    const confirmPolarity = ctrl.draft
-      ? ctrl.draft.polarity
-      : ctrl.reviewingSaved && existingAnswer
-        ? existingAnswer.polarity
-        : null;
-    const confirmPolarityLabel = ctrl.draft
-      ? null
-      : ctrl.reviewingSaved
-        ? savedPolarityLabel
-        : null;
-    const confirmAudioSrc = ctrl.draft
-      ? ctrl.draftAudioSrc
-      : ctrl.reviewingSaved
-        ? ctrl.savedAudioSrc
-        : null;
-    const confirmAudioDurationMs = ctrl.draft
-      ? ctrl.draft.durationMs
-      : ctrl.reviewingSaved
-        ? (existingAnswer?.audioDurationMs ?? null)
-        : null;
+    const { savedPolarityLabel, confirmProps } = buildStageConfirmOverlayProps({
+      draft: ctrl.draft,
+      draftAudioSrc: ctrl.draftAudioSrc,
+      reviewingSaved: ctrl.reviewingSaved,
+      existingAnswer,
+      savedAudioSrc: ctrl.savedAudioSrc,
+      targetQuestion,
+      labels: t,
+    });
 
     const hasSavedPreview = Boolean(existingAnswer && !ctrl.isDrawerOpen);
     const modalOrDrawerOpen = ctrl.isDrawerOpen || textDrawerOpen || mediaGate.isMediaModalOpen;
@@ -307,6 +281,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             isPromptAudioPlaying={isPromptAudioPlaying}
             isDrawerOpen={ctrl.isDrawerOpen}
             promptAudioLoadFailed={promptAudioLoadFailed}
+            promptAudioLoadStalled={promptAudioLoadStalled}
             isPromptAudioBlocked={isPromptAudioBlocked}
             showPrimer={ctrl.showPrimer}
             blockedReason={ctrl.blockedReason}
@@ -414,6 +389,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
               className="mb-2 h-12 w-full max-w-xs rounded-xl bg-white text-slate-950 hover:bg-white/90"
               disabled={ctrl.isDrawerOpen}
               onClick={() => {
+                onUnlockPromptAudio?.();
                 if (existingAnswer) {
                   ctrl.openSavedAnswerReview();
                   return;
@@ -443,6 +419,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
               }
               disabled={ctrl.isDrawerOpen}
               onClick={() => {
+                onUnlockPromptAudio?.();
                 if (existingAnswer) {
                   ctrl.openSavedAnswerReview();
                   return;
@@ -479,16 +456,12 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           onChooseVoiceInput={ctrl.chooseVoiceInput}
           onChooseTextInput={ctrl.chooseTextInput}
           onSubmitTextAnswer={ctrl.handleSubmitTextAnswer}
-          confirmTitle={ctrl.draft ? undefined : ctrl.reviewingSaved ? t.savedAnswerTitle : undefined}
-          confirmTranscript={confirmTranscript}
-          confirmTranscriptStatus={confirmTranscriptStatus}
-          confirmEmptyTranscriptText={confirmEmptyTranscriptText}
-          confirmPolarity={confirmPolarity}
-          confirmPolarityLabel={confirmPolarityLabel}
-          confirmAudioSrc={confirmAudioSrc}
-          confirmAudioDurationMs={confirmAudioDurationMs}
+          {...confirmProps}
           branchDialogCount={ctrl.branchDialogCount}
-          onFinishRecording={() => void ctrl.recorder.finishAnswer()}
+          onFinishRecording={() => {
+            onUnlockPromptAudio?.();
+            void ctrl.recorder.finishAnswer();
+          }}
           onCancelRecording={ctrl.handleDismissDrawer}
           onStartFromReady={ctrl.startFromReady}
           onDismissReady={ctrl.handleDismissDrawer}

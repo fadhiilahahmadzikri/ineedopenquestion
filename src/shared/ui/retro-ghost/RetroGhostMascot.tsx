@@ -81,6 +81,7 @@ export function RetroGhostMascot({
         fxCanvasRef={engine.fxCanvasRef}
         blurCanvasRef={engine.blurCanvasRef}
         eyeGlowCanvasRef={engine.eyeGlowCanvasRef}
+        frontBatsCanvasRef={engine.frontBatsCanvasRef}
         size={size}
         positioning={positioning}
         elevatedOverlay={elevatedOverlay}

@@ -1,6 +1,36 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { usePromptAudio } from './use-prompt-audio';
+import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { usePromptAudio, type PromptAudioDiagnosticEvent } from './use-prompt-audio';
+
+function createMockHtmlAudio() {
+  const listeners = new Map<string, Set<() => void>>();
+  const instance = {
+    src: '',
+    preload: 'auto',
+    muted: false,
+    paused: false,
+    readyState: 4,
+    currentTime: 0,
+    load: vi.fn(),
+    addEventListener: vi.fn((event: string, cb: () => void) => {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event)!.add(cb);
+    }),
+    removeEventListener: vi.fn((event: string, cb: () => void) => {
+      listeners.get(event)?.delete(cb);
+    }),
+    play: vi.fn().mockResolvedValue(undefined),
+    pause: vi.fn(),
+  };
+  return {
+    instance: instance as unknown as HTMLAudioElement,
+    raw: instance,
+    emit(event: string) {
+      for (const cb of listeners.get(event) ?? []) cb();
+    },
+  };
+}
 
 describe('usePromptAudio', () => {
   afterEach(() => {
@@ -126,5 +156,62 @@ describe('usePromptAudio', () => {
     });
     expect(playSpy).toHaveBeenCalledTimes(2);
     expect(result.current.currentTimeSec).toBe(0);
+  });
+
+  it('reuses a single unlocked <audio> element across question transitions and handles stall + retry', async () => {
+    vi.useFakeTimers();
+    const audioMock = createMockHtmlAudio();
+    const audioCtorSpy = vi
+      .spyOn(window, 'Audio')
+      .mockImplementation(function MockAudio() {
+        return audioMock.instance;
+      });
+    const diagnostics: PromptAudioDiagnosticEvent[] = [];
+
+    const { result, rerender } = renderHook(
+      ({ src, questionId }: { src: string | null; questionId: string }) =>
+        usePromptAudio({
+          src,
+          questionId,
+          onAutoEnded: vi.fn(),
+          onDiagnostic: (event) => diagnostics.push(event),
+        }),
+      { initialProps: { src: null as string | null, questionId: '__opening__' } },
+    );
+
+    act(() => {
+      result.current.unlockAudio();
+    });
+    expect(audioCtorSpy).toHaveBeenCalledTimes(1);
+
+    rerender({ src: '/api/media/question-audio?slug=uji&questionId=q1', questionId: 'q1' });
+    rerender({ src: '/api/media/question-audio?slug=uji&questionId=q2', questionId: 'q2' });
+    expect(audioCtorSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      vi.advanceTimersByTime(QUESTION_AUDIO_CONFIG.CLIENT_STALL_UNLOCK_MS + 50);
+    });
+    expect(result.current.loadStalled).toBe(true);
+    expect(diagnostics.some((e) => e.type === 'audio.stall_detected' && e.questionId === 'q2')).toBe(
+      true,
+    );
+
+    // Exhaust client retries via repeated error events
+    for (let i = 0; i <= QUESTION_AUDIO_CONFIG.CLIENT_RETRY_DELAYS_MS.length; i += 1) {
+      act(() => {
+        audioMock.emit('error');
+      });
+      if (i < QUESTION_AUDIO_CONFIG.CLIENT_RETRY_DELAYS_MS.length) {
+        act(() => {
+          vi.advanceTimersByTime(QUESTION_AUDIO_CONFIG.CLIENT_RETRY_DELAYS_MS[i]! + 10);
+        });
+      }
+    }
+
+    expect(result.current.loadFailed).toBe(true);
+    expect(diagnostics.some((e) => e.type === 'audio.playback_error' && e.questionId === 'q2')).toBe(
+      true,
+    );
+    vi.useRealTimers();
   });
 });

@@ -23,6 +23,7 @@ export {
 } from './lib/question-media';
 export {
   advanceDisabledQuestion,
+  collectUpcomingQuestionIds,
   deriveFlow,
   isQuestionSkepticismActive,
   nextId,

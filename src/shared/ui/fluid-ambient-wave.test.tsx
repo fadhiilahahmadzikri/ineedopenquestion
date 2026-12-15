@@ -8,6 +8,7 @@ function createMockWebglContext() {
   const deleteBuffer = vi.fn();
   const deleteTexture = vi.fn();
   const drawArrays = vi.fn();
+  const loseContext = vi.fn();
 
   const gl = {
     VERTEX_SHADER: 0x8b31,
@@ -69,11 +70,14 @@ function createMockWebglContext() {
     clear: vi.fn(),
     viewport: vi.fn(),
     drawArrays,
+    getExtension: vi.fn((name: string) =>
+      name === 'WEBGL_lose_context' ? { loseContext } : null,
+    ),
   };
 
   return {
     gl: gl as unknown as WebGLRenderingContext,
-    spies: { deleteShader, deleteProgram, deleteBuffer, deleteTexture, drawArrays },
+    spies: { deleteShader, deleteProgram, deleteBuffer, deleteTexture, drawArrays, loseContext },
   };
 }
 
@@ -120,6 +124,7 @@ describe('FluidAmbientWave', () => {
     expect(mockGl.spies.deleteProgram).toHaveBeenCalledTimes(1);
     expect(mockGl.spies.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(mockGl.spies.deleteTexture).toHaveBeenCalledTimes(1);
+    expect(mockGl.spies.loseContext).toHaveBeenCalledTimes(1);
   });
 
   it('recovers automatically on webglcontextrestored and remounts canvas on foreground visibility if still lost', () => {

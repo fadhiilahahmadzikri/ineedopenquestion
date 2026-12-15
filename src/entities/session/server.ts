@@ -10,6 +10,11 @@ export {
   setSessionCookie,
 } from './api/cookie.server';
 export {
+  listSessionsForAdmin,
+  type AdminSessionListItem,
+  type AdminSessionListResult,
+} from './api/session-admin.repo.server';
+export {
   appendSessionEvents,
   createSessionRecord,
   deleteSessionRow,
@@ -20,10 +25,7 @@ export {
   listExportableSessionsByIds,
   listExportableSessionsPage,
   listInProgressSessionPresenceMap,
-  listSessionsForAdmin,
   markSessionCompleted,
-  type AdminSessionListItem,
-  type AdminSessionListResult,
   type ExportableSessionPageResult,
   type ExportableSessionRow,
   type SessionWithInterview,

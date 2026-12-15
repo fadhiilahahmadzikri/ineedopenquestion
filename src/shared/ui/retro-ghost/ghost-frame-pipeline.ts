@@ -4,7 +4,11 @@ import { drawOrbitingBats } from './aura-bats-renderer';
 import { DEFAULT_GHOST_SIZE, FX_PIXEL_RATIO, type RetroBubbleMeta, type RetroGhostSize } from './constants';
 import { updateAndDrawEtherealMist, type EtherealFxState } from './ethereal-fx-renderer';
 import type { GhostKinematicState, StepBehaviorResult } from './ghost-behavior-state';
-import { renderEyeGlowAndFrontBats, type SmoothFaceSnapshot } from './ghost-eye-overlay-renderer';
+import {
+  renderEyeGlowOverlay,
+  renderFrontBatsOverlay,
+  type SmoothFaceSnapshot,
+} from './ghost-eye-overlay-renderer';
 import { renderGhostPixelFrame } from './ghost-sprite-renderer';
 import { applyGhostDomTransforms, type GhostFrameSpace, type MotionBlurRingBuffer } from './motion-helpers';
 import { buildRetroGhostPalette, clamp, hexToRgb, type RgbColor } from './palette';
@@ -21,6 +25,9 @@ export function renderGhostFramePipeline(params: {
   eyeGlowCtx: CanvasRenderingContext2D | null;
   eyeGlowCanvas: HTMLCanvasElement | null;
   eyeGlowHadPixels: boolean;
+  frontBatsCtx: CanvasRenderingContext2D | null;
+  frontBatsCanvas: HTMLCanvasElement | null;
+  frontBatsHadPixels: boolean;
   tintCanvas: HTMLCanvasElement | null;
   tintCtx: CanvasRenderingContext2D | null;
   blurRing: MotionBlurRingBuffer;
@@ -43,7 +50,7 @@ export function renderGhostFramePipeline(params: {
   dt: number;
   elapsed: number;
   desiredVisemeKey: MouthVisemeKey;
-}): boolean {
+}): { eyeGlowHadPixels: boolean; frontBatsHadPixels: boolean } {
   const {
     ctx,
     imageData,
@@ -55,6 +62,9 @@ export function renderGhostFramePipeline(params: {
     eyeGlowCtx,
     eyeGlowCanvas,
     eyeGlowHadPixels,
+    frontBatsCtx,
+    frontBatsCanvas,
+    frontBatsHadPixels,
     tintCanvas,
     tintCtx,
     blurRing,
@@ -211,26 +221,39 @@ export function renderGhostFramePipeline(params: {
     }
   }
 
-  if (eyeGlowCtx && eyeGlowCanvas) {
-    return renderEyeGlowAndFrontBats({
-      eyeGlowCtx,
-      eyeGlowCanvas,
-      hadPixels: eyeGlowHadPixels,
-      smoothFace,
-      cfg: studio,
-      vanishAmount: step.vanishAmount,
-      darkBlend: step.darkBlend,
-      elapsed,
-      posX: state.posX,
-      posY: transformResult.renderY,
-      baseSizePx: spritePx,
-      tiltDeg: transformResult.tiltDeg,
-      scaleX: transformResult.scaleX,
-      scaleY: transformResult.scaleY,
-      depthScale,
-      clothMidX: step.clothMidX,
-    });
-  }
+  const nextEyeGlowHadPixels =
+    eyeGlowCtx && eyeGlowCanvas
+      ? renderEyeGlowOverlay({
+          eyeGlowCtx,
+          eyeGlowCanvas,
+          hadPixels: eyeGlowHadPixels,
+          smoothFace,
+          cfg: studio,
+          vanishAmount: step.vanishAmount,
+          elapsed,
+          clothMidX: step.clothMidX,
+        })
+      : eyeGlowHadPixels;
 
-  return eyeGlowHadPixels;
+  const nextFrontBatsHadPixels =
+    frontBatsCtx && frontBatsCanvas
+      ? renderFrontBatsOverlay({
+          frontBatsCtx,
+          frontBatsCanvas,
+          hadPixels: frontBatsHadPixels,
+          darkBlend: step.darkBlend,
+          vanishAmount: step.vanishAmount,
+          elapsed,
+          posX: state.posX,
+          posY: transformResult.renderY,
+          depthScale,
+          batCount: studio.batCount,
+          batSpeed: studio.batSpeed,
+        })
+      : frontBatsHadPixels;
+
+  return {
+    eyeGlowHadPixels: nextEyeGlowHadPixels,
+    frontBatsHadPixels: nextFrontBatsHadPixels,
+  };
 }

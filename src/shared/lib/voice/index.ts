@@ -15,7 +15,12 @@ export {
   extractWaveformPeaks,
   type DecodedAudioAnalysis,
 } from './audio-buffer-analyzer';
-export { AudioElementSpectrum, attachAudioElementAnalyser } from './audio-element-spectrum';
+export {
+  AudioElementSpectrum,
+  attachAudioElementAnalyser,
+  resetSharedMediaAudioContext,
+  resumeSharedMediaAudioContext,
+} from './audio-element-spectrum';
 export {
   computeTotalKeptDuration,
   createInitialRegionsState,

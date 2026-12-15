@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import {
@@ -14,9 +14,14 @@ import {
 import { useInterviewPresence } from '@/entities/session';
 import { useSelfieOutboxStatus } from '@/features/capture-selfie';
 import { completeSessionClient } from '@/features/complete-interview';
-import { usePromptAudio } from '@/features/play-question-audio';
+import {
+  usePromptAudio,
+  useQuestionAudioPrewarm,
+  type PromptAudioDiagnosticEvent,
+} from '@/features/play-question-audio';
 import {
   fetchSessionSnapshotAnswersClient,
+  sendSessionEventsBeacon,
   useOutboxStatus,
 } from '@/features/submit-answer';
 import { OPENING_GREETING_ID, PAGE_ROUTES, REVIEW_POLL_INTERVAL_MS } from '@/shared/config';
@@ -25,6 +30,7 @@ import type { TimedSrtWord } from '@/shared/lib/stt';
 import { staggeredToast } from '@/shared/lib/toast';
 import { InterviewHeader, type VisitedQuestionNavItem } from '@/widgets/interview-header';
 import { InterviewStage, type InterviewStageHandle } from '@/widgets/interview-stage';
+import { useOpeningDismissed } from '../model/use-opening-dismissed';
 import { InterviewPostReviewStage, type PostReviewStage } from './InterviewPostReviewStage';
 import { OpeningGreetingStep } from './OpeningGreetingStep';
 
@@ -40,9 +46,6 @@ interface InterviewRunClientProps {
   initialAnswers: ActiveAnswerRecord[];
   initialHasSelfie?: boolean;
 }
-
-const OPENING_DISMISSED_KEY_PREFIX = 'oq:opening_dismissed:';
-const OPENING_DISMISSED_EVENT = 'oq:opening_dismissed_change';
 
 export function InterviewRunClient({
   tenantId,
@@ -93,46 +96,15 @@ export function InterviewRunClient({
     [activeForFlow, definition],
   );
 
-  const subscribeOpeningDismissed = useCallback((onStoreChange: () => void) => {
-    if (typeof window === 'undefined') return () => {};
-    window.addEventListener(OPENING_DISMISSED_EVENT, onStoreChange);
-    window.addEventListener('storage', onStoreChange);
-    return () => {
-      window.removeEventListener(OPENING_DISMISSED_EVENT, onStoreChange);
-      window.removeEventListener('storage', onStoreChange);
-    };
-  }, []);
-
-  const storedIntroDismissed = useSyncExternalStore(
-    subscribeOpeningDismissed,
-    () => {
-      try {
-        return window.sessionStorage.getItem(`${OPENING_DISMISSED_KEY_PREFIX}${sessionId}`) === '1';
-      } catch {
-        return false;
-      }
-    },
-    () => false,
-  );
-
+  const opening = useOpeningDismissed(sessionId);
   const openingConfig = definition.settings.opening;
   const openingAudioSrc = questionAudioMap[OPENING_GREETING_ID] ?? null;
   const hasOpeningGreeting = Boolean(
     openingConfig?.enabled &&
       (openingConfig.message?.trim() || openingConfig.title?.trim() || openingAudioSrc),
   );
-  const introDismissed = answers.length > 0 || storedIntroDismissed;
+  const introDismissed = answers.length > 0 || opening.dismissed;
   const isOnIntro = hasOpeningGreeting && !introDismissed;
-
-  const handleDismissOpening = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.sessionStorage.setItem(`${OPENING_DISMISSED_KEY_PREFIX}${sessionId}`, '1');
-      window.dispatchEvent(new Event(OPENING_DISMISSED_EVENT));
-    } catch {
-      // Ignore storage access restrictions.
-    }
-  }, [sessionId]);
 
   const isOnReview = flow.complete && editingQuestionId === null;
   const targetQuestion = isOnReview
@@ -167,6 +139,21 @@ export function InterviewRunClient({
   const activeAudioTrackQuestionId =
     activeAudioBeat === 'post_media' ? postMediaNodeId : activeQuestionId;
 
+  const handleAudioDiagnostic = useCallback(
+    (event: PromptAudioDiagnosticEvent) => {
+      sendSessionEventsBeacon(sessionId, [
+        {
+          type: event.type,
+          payload: {
+            questionId: event.questionId,
+            retryAttempt: event.retryAttempt ?? 0,
+          },
+        },
+      ]);
+    },
+    [sessionId],
+  );
+
   const promptAudio = usePromptAudio({
     src: activeAudioSrc,
     questionId: activeAudioTrackQuestionId,
@@ -178,6 +165,20 @@ export function InterviewRunClient({
       }
       stageRef.current?.openAfterPromptAudio();
     },
+    onDiagnostic: handleAudioDiagnostic,
+  });
+
+  const handleDismissOpening = useCallback(() => {
+    promptAudio.unlockAudio();
+    opening.dismiss();
+  }, [opening, promptAudio]);
+
+  useQuestionAudioPrewarm({
+    enabled: !isOnReview,
+    definition,
+    questionAudioMap,
+    currentQuestionId: isOnIntro ? OPENING_GREETING_ID : activeQuestionId,
+    includeStartNode: isOnIntro,
   });
 
   const helperText =
@@ -458,12 +459,14 @@ export function InterviewRunClient({
         isPromptAudioPlaying={promptAudio.isPlaying}
         isPromptAudioBlocked={promptAudio.playbackBlocked}
         promptAudioLoadFailed={promptAudio.loadFailed}
+        promptAudioLoadStalled={promptAudio.loadStalled}
         hasPromptAudioFinished={promptAudio.hasCompletedOnce}
         promptAudioTimeSec={promptAudio.currentTimeSec}
         promptAudioWords={questionAudioWordsMap[activeAudioTrackQuestionId]}
         onStartPostMediaAudio={() => setPostMediaAudioQuestionId(targetQuestion.id)}
         onReplayPromptAudio={promptAudio.replayAudio}
         onStopPromptAudio={promptAudio.stopAudio}
+        onUnlockPromptAudio={promptAudio.unlockAudio}
         onRetryOutbox={outbox.retry}
         onCommitAnswer={handleCommitAnswer}
         onCancelEdit={() => {

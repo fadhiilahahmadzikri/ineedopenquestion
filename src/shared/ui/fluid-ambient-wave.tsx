@@ -75,12 +75,27 @@ export function FluidAmbientWave({
 
     const simulation = new FluidWaveSimulation(curveModeRef.current);
     const pointerState: FluidPointerState = { x: 0.5, active: false };
+    const isCoarsePointer =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+    const minFrameIntervalMs = isCoarsePointer ? 33 : 22;
+    const maxDpr = isCoarsePointer ? 1.25 : 1.5;
+
     let animationId: number | null = null;
+    let recoveryTimerId: number | null = null;
     let lastTime = performance.now();
     let elapsed = 0;
     let isInViewport = true;
     let isPageVisible = typeof document === 'undefined' || !document.hidden;
     let contextLost = !initialized;
+
+    const clearRecoveryTimer = () => {
+      if (recoveryTimerId !== null) {
+        window.clearTimeout(recoveryTimerId);
+        recoveryTimerId = null;
+      }
+    };
 
     const drawFrame = (now: number) => {
       if (contextLost) return;
@@ -102,7 +117,7 @@ export function FluidAmbientWave({
       const rect = canvas.getBoundingClientRect();
       const logicalW = rect.width || canvas.clientWidth || 800;
       const logicalH = rect.height || canvas.clientHeight || 260;
-      const dpr = typeof window !== 'undefined' ? Math.min(1.5, window.devicePixelRatio || 1) : 1;
+      const dpr = typeof window !== 'undefined' ? Math.min(maxDpr, window.devicePixelRatio || 1) : 1;
       renderer.resize(logicalW, logicalH, dpr);
       lastTime = performance.now();
       drawFrame(lastTime);
@@ -117,19 +132,22 @@ export function FluidAmbientWave({
 
     const startLoop = () => {
       if (animationId !== null || !isInViewport || !isPageVisible || contextLost) return;
-      lastTime = performance.now();
+      lastTime = performance.now() - minFrameIntervalMs;
       const tick = (now: number) => {
         if (!isInViewport || !isPageVisible || contextLost) {
           animationId = null;
           return;
         }
-        drawFrame(now);
+        if (now - lastTime >= minFrameIntervalMs) {
+          drawFrame(now);
+        }
         animationId = requestAnimationFrame(tick);
       };
       animationId = requestAnimationFrame(tick);
     };
 
     const attemptRecovery = (allowCanvasRemount: boolean) => {
+      clearRecoveryTimer();
       if (!contextLost) return;
       if (!renderer.isContextLost() && renderer.init()) {
         contextLost = false;
@@ -145,9 +163,27 @@ export function FluidAmbientWave({
       }
     };
 
+    const scheduleForegroundRecovery = () => {
+      if (
+        typeof document !== 'undefined' &&
+        !document.hidden &&
+        recoveryTimerId === null &&
+        recoveryAttemptRef.current < MAX_WEBGL_RECOVERY_ATTEMPTS
+      ) {
+        recoveryTimerId = window.setTimeout(() => {
+          recoveryTimerId = null;
+          if (typeof document === 'undefined' || !document.hidden) {
+            attemptRecovery(true);
+          }
+        }, 600);
+      }
+    };
+
     if (!contextLost) {
       handleResize();
       startLoop();
+    } else {
+      scheduleForegroundRecovery();
     }
 
     const resizeObserver =
@@ -175,6 +211,7 @@ export function FluidAmbientWave({
     const handleVisibilityChange = () => {
       isPageVisible = !document.hidden;
       if (!isPageVisible) {
+        clearRecoveryTimer();
         stopLoop();
         return;
       }
@@ -200,6 +237,7 @@ export function FluidAmbientWave({
         contextLost = true;
         stopLoop();
         showFallback();
+        scheduleForegroundRecovery();
       },
       onRestored: () => {
         attemptRecovery(false);
@@ -220,6 +258,7 @@ export function FluidAmbientWave({
     hoverHost?.addEventListener('mouseleave', handleMouseLeave, { passive: true });
 
     return () => {
+      clearRecoveryTimer();
       stopLoop();
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();

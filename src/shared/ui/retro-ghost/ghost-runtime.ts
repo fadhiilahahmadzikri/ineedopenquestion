@@ -1,10 +1,5 @@
 import type { MutableRefObject, RefObject } from 'react';
-import {
-  MASCOT_HAND_POSES,
-  type MascotHandPose,
-  type MascotStudioConfig,
-  type MascotVowel,
-} from '@/shared/config';
+import type { MascotStudioConfig, MascotVowel } from '@/shared/config';
 import {
   GRID_SIZE,
   type BubbleVariant,
@@ -15,21 +10,18 @@ import {
   type RetroGhostPositioning,
   type RetroGhostSize,
 } from './constants';
-import { createEtherealFxState, spawnEtherealWake } from './ethereal-fx-renderer';
-import {
-  createInitialGhostState,
-  stepGhostBehavior,
-  triggerVanishWarp,
-  type StepBehaviorEffects,
-} from './ghost-behavior-stepper';
-import type { SmoothFaceSnapshot } from './ghost-eye-overlay-renderer';
+import { createEtherealFxState } from './ethereal-fx-renderer';
+import { createInitialGhostState, stepGhostBehavior } from './ghost-behavior-stepper';
 import { renderGhostFramePipeline } from './ghost-frame-pipeline';
 import { attachGhostWindowListeners } from './ghost-interaction-handlers';
 import {
   buildRuntimeBubbleMeta,
+  createDefaultSmoothFaceSnapshot,
+  createGhostCommandHandler,
+  createGhostRuntimeEffects,
   pickNextBubbleMessage,
   resizeGhostOverlayCanvases,
-  sampleAudioAndSubtitles,
+  stepRuntimeVoiceInput,
 } from './ghost-runtime-helpers';
 import { attachGhostVisibilityObservers } from './ghost-runtime-observers';
 import {
@@ -40,7 +32,7 @@ import {
   measureStripBounds,
   resolveGhostFrameSpace,
 } from './motion-helpers';
-import { clamp, lerp } from './palette';
+import { lerp } from './palette';
 import type { RetroSoundEngine } from './sound-engine';
 import {
   resolveGhostMouthViseme,
@@ -79,6 +71,7 @@ export function mountGhostCanvasRuntime(params: {
   fxCanvas: HTMLCanvasElement | null;
   blurCanvas: HTMLCanvasElement | null;
   eyeGlowCanvas: HTMLCanvasElement | null;
+  frontBatsCanvas?: HTMLCanvasElement | null;
   bubbleWrapRef: RefObject<HTMLDivElement | null>;
   tipOffsetRef: MutableRefObject<number | null>;
   anchorRef: RefObject<HTMLElement | null>;
@@ -107,6 +100,7 @@ export function mountGhostCanvasRuntime(params: {
     fxCanvas,
     blurCanvas,
     eyeGlowCanvas,
+    frontBatsCanvas = null,
     bubbleWrapRef,
     tipOffsetRef,
     anchorRef,
@@ -136,9 +130,16 @@ export function mountGhostCanvasRuntime(params: {
   const fxCtx = fxCanvas ? fxCanvas.getContext('2d', { alpha: true }) : null;
   const blurCtx = blurCanvas ? blurCanvas.getContext('2d', { alpha: true }) : null;
   const eyeGlowCtx = eyeGlowCanvas ? eyeGlowCanvas.getContext('2d', { alpha: true }) : null;
+  const frontBatsCtx = frontBatsCanvas ? frontBatsCanvas.getContext('2d', { alpha: true }) : null;
   const { canvas: tintCanvas, ctx: tintCtx } = createOffscreenCanvasPair();
   const blurRing = createMotionBlurRingBuffer();
   const fxState = createEtherealFxState();
+
+  const isCoarsePointer =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  const minFrameIntervalMs = isCoarsePointer ? 33 : 22;
 
   let cachedSpace = resolveGhostFrameSpace(
     cfgRef.current.positioning === 'container' ? (containerRef?.current ?? null) : null,
@@ -152,7 +153,9 @@ export function mountGhostCanvasRuntime(params: {
 
   let lastOverlayVw = 0;
   let lastOverlayVh = 0;
+  let metricsDirty = true;
   const resizeOverlayCanvases = () => {
+    metricsDirty = true;
     const space = refreshCachedSpace();
     lastOverlayVw = space.vw;
     lastOverlayVh = space.vh;
@@ -161,7 +164,8 @@ export function mountGhostCanvasRuntime(params: {
       fxCanvas,
       blurCanvas,
       eyeGlowCanvas,
-      eyeGlowCtx,
+      frontBatsCanvas,
+      frontBatsCtx,
     });
   };
   resizeOverlayCanvases();
@@ -172,21 +176,21 @@ export function mountGhostCanvasRuntime(params: {
   const data = imageData.data;
 
   const currentRgb: [number, number, number] = [...cfgRef.current.targetRgb];
-  const smoothFace: SmoothFaceSnapshot = {
-    faceCenterX: 64,
-    faceCenterY: 42.4,
-    gazeYaw: 0,
-    gazePitch: 0,
-    blinkScaleY: 1,
-    faceOpacity: 1,
-    emotion: 'happy',
-  };
+  const smoothFace = createDefaultSmoothFaceSnapshot();
 
   let bubbleCounter = 0;
   let eyeGlowHadPixels = false;
+  let frontBatsHadPixels = false;
   let smoothedVoice = 0;
   let lastReportedViseme: MouthVisemeKey = 'CLOSED';
   let analyserBins: Uint8Array | null = null;
+  let cachedStripBounds =
+    confinementRef.current === 'strip'
+      ? measureStripBounds(anchorRef.current, state.anchorX, state.anchorY, 44, cachedSpace.originX, cachedSpace.originY)
+      : null;
+  let lastBoundsSyncMs = 0;
+  let cachedOverlayOpen = isOverlayDialogOpen();
+  let lastOverlayCheckMs = 0;
 
   const getStripBounds = () =>
     confinementRef.current === 'strip'
@@ -194,6 +198,7 @@ export function mountGhostCanvasRuntime(params: {
       : null;
 
   const updateHomeAnchor = () => {
+    metricsDirty = true;
     const space = refreshCachedSpace();
     const pt = measureHomeAnchor(anchorRef.current, space.vw, space.vh, space.originX, space.originY);
     state.anchorX = pt.x;
@@ -235,52 +240,34 @@ export function mountGhostCanvasRuntime(params: {
     state.bubbleTimer = 0;
   };
 
-  const effects: StepBehaviorEffects = {
-    onSpawnBubble: (variant) => spawnBubble(variant),
+  const effects = createGhostRuntimeEffects({
+    soundEngine,
+    fxState,
+    getSoundEnabled: () => soundEnabledRef.current,
+    getMistDensity: () => mistDensityRef.current,
+    onSpawnBubble: spawnBubble,
     onClearBubble: clearBubble,
-    onPlayZip: () => soundEngine.playZipDash(soundEnabledRef.current),
-    onPlayBounce: (intensity = 1) =>
-      soundEngine.playJellyBounce(soundEnabledRef.current, intensity),
-    onPlayPhase: (isReappear) => soundEngine.playGhostPhase(soundEnabledRef.current, isReappear),
-    onSpawnSmoke: (originX, originY, dirX, dirY, depthScale, mode) =>
-      spawnEtherealWake({
-        fxState,
-        originX,
-        originY,
-        dirX,
-        dirY,
-        depthScale,
-        mode,
-        mistDensity: mistDensityRef.current,
-      }),
-  };
+  });
 
   if (externalCommandRef) {
-    externalCommandRef.current = (cmd) => {
-      soundEngine.markUserGesture();
-      if (cmd.type === 'say') {
-        spawnBubble('custom', cmd.text);
-        state.dynSquash.impulse(-0.55);
-      } else if (cmd.type === 'pose') {
-        const concretePoses = MASCOT_HAND_POSES.filter((p) => p !== 'auto');
-        const curPose = cfgRef.current.studioConfig.pose;
-        const idx = concretePoses.indexOf(curPose as (typeof concretePoses)[number]);
-        const nextPose: MascotHandPose =
-          cmd.pose ?? concretePoses[(Math.max(0, idx) + 1) % concretePoses.length]!;
-        onConfigPatch?.({ pose: nextPose });
-        state.dynSquash.impulse(0.65);
-        soundEngine.playJellyBounce(soundEnabledRef.current, 1.1);
-      } else if (cmd.type === 'warp') {
-        triggerVanishWarp(state, cachedSpace.vw, cachedSpace.vh, effects, getStripBounds());
-      }
-    };
+    externalCommandRef.current = createGhostCommandHandler({
+      state,
+      soundEngine,
+      effects,
+      getSoundEnabled: () => soundEnabledRef.current,
+      getPose: () => cfgRef.current.studioConfig.pose,
+      getSpaceSize: () => ({ vw: cachedSpace.vw, vh: cachedSpace.vh }),
+      getStripBounds,
+      spawnBubble,
+      onConfigPatch,
+    });
   }
 
   let rafId = 0;
   let disposed = false;
   let isVisibleForRaf = true;
-  let lastTime = performance.now();
-  const startTime = lastTime;
+  let lastTime = performance.now() - minFrameIntervalMs;
+  const startTime = performance.now();
 
   const stopRaf = () => {
     if (rafId) {
@@ -298,17 +285,41 @@ export function mountGhostCanvasRuntime(params: {
   const animate = (now: number) => {
     rafId = 0;
     if (disposed || !isVisibleForRaf) return;
+    if (now - lastTime < minFrameIntervalMs) {
+      scheduleNextFrame();
+      return;
+    }
+    const ctxLost = (ctx as CanvasRenderingContext2D & { isContextLost?: () => boolean }).isContextLost?.();
+    if (ctxLost) {
+      scheduleNextFrame();
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
     const elapsed = (now - startTime) / 1000;
     const cfg = cfgRef.current;
     const studio = cfg.studioConfig;
-    const space = refreshCachedSpace();
-    if (Math.round(space.vw) !== Math.round(lastOverlayVw) || Math.round(space.vh) !== Math.round(lastOverlayVh)) {
+    const viewportChanged =
+      cfg.positioning === 'viewport' &&
+      typeof window !== 'undefined' &&
+      (Math.round(window.innerWidth) !== Math.round(lastOverlayVw) ||
+        Math.round(window.innerHeight) !== Math.round(lastOverlayVh));
+    if (viewportChanged) {
       resizeOverlayCanvases();
       updateHomeAnchor();
     }
-    const stripBounds = getStripBounds();
+    if (metricsDirty || now - lastBoundsSyncMs >= 500) {
+      refreshCachedSpace();
+      cachedStripBounds = getStripBounds();
+      metricsDirty = false;
+      lastBoundsSyncMs = now;
+    }
+    if (now - lastOverlayCheckMs >= 150) {
+      cachedOverlayOpen = isOverlayDialogOpen();
+      lastOverlayCheckMs = now;
+    }
+    const space = cachedSpace;
+    const stripBounds = cachedStripBounds;
 
     const colorLerp = Math.min(1, dt * 8);
     currentRgb[0] = lerp(currentRgb[0], cfg.targetRgb[0], colorLerp);
@@ -320,36 +331,20 @@ export function mountGhostCanvasRuntime(params: {
       if (state.bubbleTimer <= 0) clearBubble();
     }
 
-    const audioSample = sampleAudioAndSubtitles({
+    const voiceStep = stepRuntimeVoiceInput({
       voiceReactive: cfg.voiceReactive,
+      voiceLevel: cfg.voiceLevel,
+      smoothedVoice,
+      isTyping: lipSyncRef.current.isTyping,
+      dt,
       elapsed,
       externalBubble: cfg.externalBubble,
       customAnalyser: audioAnalyserRef?.current,
       analyserBins,
     });
-    analyserBins = audioSample.analyserBins;
-
-    const targetVoice = clamp(
-      Math.max(
-        cfg.voiceLevel,
-        audioSample.ambientEnergy,
-        audioSample.extAnalyserEnergy,
-        audioSample.subtitleSample?.energy ?? 0,
-      ),
-      0,
-      1,
-    );
-    smoothedVoice = lerp(
-      smoothedVoice,
-      targetVoice,
-      Math.min(1, dt * (targetVoice > smoothedVoice ? 6.5 : 3.2)),
-    );
-
-    const isSpeakingAudio =
-      audioSample.formantViseme !== null ||
-      Boolean(audioSample.subtitleSample?.isActive) ||
-      cfg.voiceLevel > 0.08;
-    const isTalkingOrTyping = isSpeakingAudio || lipSyncRef.current.isTyping;
+    analyserBins = voiceStep.analyserBins;
+    smoothedVoice = voiceStep.smoothedVoice;
+    const isTalkingOrTyping = voiceStep.isTalkingOrTyping;
     const lockAnchor = cfg.externalBubble !== undefined && cfg.externalBubble !== null;
 
     const step = stepGhostBehavior({
@@ -362,7 +357,7 @@ export function mountGhostCanvasRuntime(params: {
       decoyEnabled: decoyEnabledRef.current,
       wanderEnabled: cfg.wanderEnabled && studio.autoRoam,
       idleTimeoutMs: cfg.decoyIdleTimeoutMs,
-      overlayOpen: isOverlayDialogOpen(),
+      overlayOpen: cachedOverlayOpen,
       stripBounds,
       voiceEnergy: smoothedVoice,
       studioConfig: studio,
@@ -381,8 +376,8 @@ export function mountGhostCanvasRuntime(params: {
     const { viseme: desiredVisemeKey } = resolveGhostMouthViseme({
       emotion: step.effectiveEmotion,
       manualVowel: cfg.manualVowel,
-      liveSpeechViseme: audioSample.formantViseme,
-      timedSample: audioSample.subtitleSample,
+      liveSpeechViseme: voiceStep.formantViseme,
+      timedSample: voiceStep.subtitleSample,
       typingAgeSec,
       lastTypedChar: lipSyncRef.current.lastTypedChar,
       voiceLevel: smoothedVoice,
@@ -398,7 +393,7 @@ export function mountGhostCanvasRuntime(params: {
     const effectiveBubbleMeta =
       cfg.externalBubble !== undefined ? displayedBubbleRef.current : activeBubbleMetaRef.current;
 
-    eyeGlowHadPixels = renderGhostFramePipeline({
+    const overlayResult = renderGhostFramePipeline({
       ctx,
       imageData,
       data,
@@ -409,6 +404,9 @@ export function mountGhostCanvasRuntime(params: {
       eyeGlowCtx,
       eyeGlowCanvas,
       eyeGlowHadPixels,
+      frontBatsCtx,
+      frontBatsCanvas,
+      frontBatsHadPixels,
       tintCanvas,
       tintCtx,
       blurRing,
@@ -432,6 +430,8 @@ export function mountGhostCanvasRuntime(params: {
       elapsed,
       desiredVisemeKey,
     });
+    eyeGlowHadPixels = overlayResult.eyeGlowHadPixels;
+    frontBatsHadPixels = overlayResult.frontBatsHadPixels;
 
     scheduleNextFrame();
   };
@@ -441,10 +441,11 @@ export function mountGhostCanvasRuntime(params: {
   const stopVisibility = attachGhostVisibilityObservers({
     positioning: cfgRef.current.positioning,
     containerEl: containerRef?.current ?? null,
+    anchorEl: anchorRef.current ?? null,
     onVisibilityChange: (visible) => {
       isVisibleForRaf = visible;
       if (visible) {
-        lastTime = performance.now();
+        lastTime = performance.now() - minFrameIntervalMs;
         scheduleNextFrame();
       } else {
         stopRaf();

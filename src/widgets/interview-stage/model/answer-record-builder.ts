@@ -1,4 +1,5 @@
-import type { ActiveAnswerRecord } from '@/entities/answer';
+import { isPreviouslyAnsweredRecord, type ActiveAnswerRecord } from '@/entities/answer';
+import type { Polarity, Question } from '@/entities/interview';
 import type { CommitAnswerRequest } from '@/features/submit-answer';
 import type { PendingDraft } from './types';
 
@@ -127,4 +128,101 @@ export function buildSkipCommitArtifacts(
   };
 
   return { payload, nextRecord };
+}
+
+export interface StageConfirmOverlayProps {
+  confirmTitle: string | undefined;
+  confirmTranscript: string | null;
+  confirmTranscriptStatus: ActiveAnswerRecord['transcriptStatus'];
+  confirmEmptyTranscriptText: string | undefined;
+  confirmPolarity: Polarity | null;
+  confirmPolarityLabel: string | null;
+  confirmAudioSrc: string | null;
+  confirmAudioDurationMs: number | null;
+}
+
+/** Projects draft or saved-review state onto StageDrawerOverlays confirm props. */
+export function buildStageConfirmOverlayProps(params: {
+  draft: PendingDraft | null;
+  draftAudioSrc: string | null;
+  reviewingSaved: boolean;
+  existingAnswer: ActiveAnswerRecord | null | undefined;
+  savedAudioSrc: string | null;
+  targetQuestion: Extract<Question, { type: 'open' | 'binary' }>;
+  labels: {
+    savedAnswerTitle: string;
+    previouslyAnsweredNote: string;
+    skippedAnswerNote: string;
+  };
+}): {
+  savedPolarityLabel: string | null;
+  confirmProps: StageConfirmOverlayProps;
+} {
+  const {
+    draft,
+    draftAudioSrc,
+    reviewingSaved,
+    existingAnswer,
+    savedAudioSrc,
+    targetQuestion,
+    labels,
+  } = params;
+
+  const savedPolarityLabel =
+    existingAnswer && targetQuestion.type === 'binary' && existingAnswer.polarity
+      ? targetQuestion[existingAnswer.polarity].label
+      : null;
+
+  if (draft) {
+    return {
+      savedPolarityLabel,
+      confirmProps: {
+        confirmTitle: undefined,
+        confirmTranscript: draft.transcript,
+        confirmTranscriptStatus: draft.transcriptStatus,
+        confirmEmptyTranscriptText: undefined,
+        confirmPolarity: draft.polarity,
+        confirmPolarityLabel: null,
+        confirmAudioSrc: draftAudioSrc,
+        confirmAudioDurationMs: draft.durationMs,
+      },
+    };
+  }
+
+  if (reviewingSaved && existingAnswer) {
+    const confirmEmptyTranscriptText =
+      existingAnswer.inputMethod === 'skip'
+        ? isPreviouslyAnsweredRecord(existingAnswer)
+          ? labels.previouslyAnsweredNote
+          : labels.skippedAnswerNote
+        : undefined;
+
+    return {
+      savedPolarityLabel,
+      confirmProps: {
+        confirmTitle: labels.savedAnswerTitle,
+        confirmTranscript: existingAnswer.transcript,
+        confirmTranscriptStatus: existingAnswer.transcriptStatus,
+        confirmEmptyTranscriptText,
+        confirmPolarity: existingAnswer.polarity,
+        confirmPolarityLabel: savedPolarityLabel,
+        confirmAudioSrc: savedAudioSrc,
+        confirmAudioDurationMs: existingAnswer.audioDurationMs ?? null,
+      },
+    };
+  }
+
+  return {
+    savedPolarityLabel,
+    confirmProps: {
+      confirmTitle: undefined,
+      confirmTranscript: null,
+      confirmTranscriptStatus: 'none',
+      confirmEmptyTranscriptText: undefined,
+      confirmPolarity: null,
+      confirmPolarityLabel: null,
+      confirmAudioSrc: null,
+      confirmAudioDurationMs: null,
+    },
+  };
 }

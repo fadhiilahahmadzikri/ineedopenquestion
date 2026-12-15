@@ -1,12 +1,7 @@
 import 'server-only';
-import { and, desc, eq, gte, ilike, inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { interviewSchema, type InterviewDefinition } from '@/entities/interview/@x/session';
-import {
-  ADMIN_SESSIONS_DEFAULT_PAGE_SIZE,
-  ADMIN_SESSIONS_MAX_PAGE_SIZE,
-  RESPONDENT_AGE_LIMITS,
-  type InterviewVisibility,
-} from '@/shared/config';
+import { ADMIN_SESSIONS_MAX_PAGE_SIZE, type InterviewVisibility } from '@/shared/config';
 import { computeSessionPresenceKey } from '@/shared/lib/crypto';
 import {
   answers,
@@ -18,6 +13,11 @@ import {
 } from '@/shared/lib/db';
 import type { StorageProviderId } from '@/shared/api';
 import type { SessionStatus } from '../model/types';
+import {
+  buildAdminSessionWhereClause,
+  parseDefinitionCached,
+  respondentAgeSqlExpr,
+} from './session-query.helpers.server';
 
 export interface SessionWithInterview {
   id: string;
@@ -47,33 +47,6 @@ export interface SessionWithInterview {
   selfieCapturedAt: Date | null;
   metadata: Record<string, unknown>;
   definition: InterviewDefinition;
-}
-
-export interface AdminSessionListItem {
-  id: string;
-  presenceKey: string;
-  tenantId: string;
-  tenantName: string;
-  interviewId: string;
-  interviewTitle: string;
-  interviewSlug: string;
-  status: SessionStatus;
-  locale: string;
-  respondentName: string | null;
-  respondentAge?: number | null;
-  firstAnswerPreview: string | null;
-  startedAt: Date;
-  lastSeenAt: Date;
-  completedAt: Date | null;
-  activeAnswerCount: number;
-}
-
-export interface AdminSessionListResult {
-  items: AdminSessionListItem[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
 }
 
 export async function createSessionRecord(input: {
@@ -217,171 +190,33 @@ export interface ExportableSessionPageResult {
   totalPages: number;
 }
 
-function respondentAgeSqlExpr() {
-  return sql<number | null>`case
-    when (${interviewSessions.metadata}->>'respondentAge') ~ '^[0-9]{1,3}$'
-      and (${interviewSessions.metadata}->>'respondentAge')::int between ${RESPONDENT_AGE_LIMITS.MIN} and ${RESPONDENT_AGE_LIMITS.MAX}
-    then (${interviewSessions.metadata}->>'respondentAge')::int
-    else null
-  end`;
-}
-
-function buildAdminSessionWhereClause(filters: {
-  tenantId?: string;
-  interviewId?: string;
-  sessionId?: string;
-  sessionIds?: string[];
-  status?: SessionStatus;
-  query?: string;
-  dateFrom?: string;
-  dateTo?: string;
-}) {
-  const conditions = [];
-  if (filters.tenantId) {
-    conditions.push(eq(interviews.tenantId, filters.tenantId));
-  }
-  if (filters.interviewId) {
-    conditions.push(eq(interviews.id, filters.interviewId));
-  }
-  if (filters.sessionId) {
-    conditions.push(eq(interviewSessions.id, filters.sessionId));
-  }
-  if (filters.sessionIds && filters.sessionIds.length > 0) {
-    conditions.push(inArray(interviewSessions.id, filters.sessionIds));
-  }
-  if (filters.status) {
-    conditions.push(eq(interviewSessions.status, filters.status));
-  }
-  if (filters.dateFrom && /^\d{4}-\d{2}-\d{2}$/.test(filters.dateFrom)) {
-    conditions.push(gte(interviewSessions.startedAt, new Date(`${filters.dateFrom}T00:00:00.000+07:00`)));
-  }
-  if (filters.dateTo && /^\d{4}-\d{2}-\d{2}$/.test(filters.dateTo)) {
-    conditions.push(lte(interviewSessions.startedAt, new Date(`${filters.dateTo}T23:59:59.999+07:00`)));
-  }
-  const search = filters.query?.trim();
-  if (search) {
-    const pattern = `%${search}%`;
-    conditions.push(
-      or(
-        ilike(interviews.title, pattern),
-        sql`coalesce(${interviewSessions.metadata}->>'respondentName', '') ilike ${pattern}`,
-        sql`exists (
-          select 1 from ${answers} a_search
-          where a_search.session_id = ${interviewSessions.id}
-            and a_search.superseded_at is null
-            and coalesce(a_search.transcript, '') ilike ${pattern}
-        )`,
-      ),
-    );
-  }
-  return conditions.length > 0 ? and(...conditions) : undefined;
-}
-
-export async function listSessionsForAdmin(filters: {
-  tenantId?: string;
-  interviewId?: string;
-  status?: SessionStatus;
-  query?: string;
-  dateFrom?: string;
-  dateTo?: string;
-  page?: number;
-  pageSize?: number | 'all';
-}): Promise<AdminSessionListResult> {
-  const db = getDb();
-  const whereClause = buildAdminSessionWhereClause(filters);
-
-  const [countRow] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(interviewSessions)
-    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-    .where(whereClause);
-
-  const totalCount = countRow?.total ?? 0;
-  const effectivePageSize =
-    filters.pageSize === 'all'
-      ? Math.max(1, totalCount)
-      : Math.min(
-          ADMIN_SESSIONS_MAX_PAGE_SIZE,
-          Math.max(1, filters.pageSize ?? ADMIN_SESSIONS_DEFAULT_PAGE_SIZE),
-        );
-  const totalPages =
-    filters.pageSize === 'all' ? 1 : Math.max(1, Math.ceil(totalCount / effectivePageSize));
-  const safePage =
-    filters.pageSize === 'all' ? 1 : Math.min(totalPages, Math.max(1, filters.page ?? 1));
-  const offset = (safePage - 1) * effectivePageSize;
-
-  const baseQuery = db
-    .select({
-      id: interviewSessions.id,
-      tenantId: interviews.tenantId,
-      tenantName: workspaces.name,
-      interviewId: interviews.id,
-      interviewTitle: interviews.title,
-      interviewSlug: interviews.slug,
-      status: interviewSessions.status,
-      locale: interviewSessions.locale,
-      respondentName: sql<string | null>`nullif(trim(coalesce(${interviewSessions.metadata}->>'respondentName', '')), '')`,
-      respondentAge: respondentAgeSqlExpr(),
-      firstAnswerPreview: sql<string | null>`(
-        select nullif(trim(a_first.transcript), '')
-        from ${answers} a_first
-        where a_first.session_id = ${interviewSessions.id}
-          and a_first.superseded_at is null
-          and a_first.transcript is not null
-          and length(trim(a_first.transcript)) > 0
-        order by a_first.created_at asc
-        limit 1
-      )`,
-      startedAt: interviewSessions.startedAt,
-      lastSeenAt: interviewSessions.lastSeenAt,
-      completedAt: interviewSessions.completedAt,
-      activeAnswerCount: sql<number>`count(${answers.id}) filter (where ${answers.supersededAt} is null)::int`,
-    })
-    .from(interviewSessions)
-    .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-    .innerJoin(workspaces, eq(interviews.tenantId, workspaces.id))
-    .leftJoin(answers, eq(answers.sessionId, interviewSessions.id))
-    .where(whereClause)
-    .groupBy(interviewSessions.id, interviews.id, workspaces.id)
-    .orderBy(desc(interviewSessions.startedAt));
-
-  const items =
-    filters.pageSize === 'all'
-      ? await baseQuery
-      : await baseQuery.limit(effectivePageSize).offset(offset);
-
-  return {
-    items: items.map((item) => ({
-      ...item,
-      presenceKey: computeSessionPresenceKey(item.id),
-    })),
-    totalCount,
-    page: safePage,
-    pageSize: effectivePageSize,
-    totalPages,
-  };
-}
-
 /**
  * Returns `sessionId -> opaque presenceKey` for currently unfinished sessions (`in_progress`)
- * so server purge checks can match against live WebSocket presence keys.
+ * so server purge checks and live avatar lookups can match against live WebSocket presence keys.
  */
 export async function listInProgressSessionPresenceMap(
   tenantId?: string,
+  interviewId?: string,
 ): Promise<Map<string, string>> {
   const db = getDb();
-  const rows = tenantId
-    ? await db
-        .select({ id: interviewSessions.id })
-        .from(interviewSessions)
-        .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
-        .where(
-          and(eq(interviewSessions.status, 'in_progress'), eq(interviews.tenantId, tenantId)),
-        )
-    : await db
-        .select({ id: interviewSessions.id })
-        .from(interviewSessions)
-        .where(eq(interviewSessions.status, 'in_progress'));
+  const conditions = [eq(interviewSessions.status, 'in_progress')];
+  if (tenantId) {
+    conditions.push(eq(interviews.tenantId, tenantId));
+  }
+  if (interviewId) {
+    conditions.push(eq(interviewSessions.interviewId, interviewId));
+  }
+  const rows =
+    tenantId || interviewId
+      ? await db
+          .select({ id: interviewSessions.id })
+          .from(interviewSessions)
+          .innerJoin(interviews, eq(interviewSessions.interviewId, interviews.id))
+          .where(and(...conditions))
+      : await db
+          .select({ id: interviewSessions.id })
+          .from(interviewSessions)
+          .where(and(...conditions));
 
   return new Map(rows.map((r) => [r.id, computeSessionPresenceKey(r.id)]));
 }
@@ -395,18 +230,6 @@ export async function listInProgressTenantIds(): Promise<string[]> {
     .where(eq(interviewSessions.status, 'in_progress'));
 
   return rows.map((r) => r.tenantId);
-}
-
-function parseDefinitionCached(
-  interviewId: string,
-  raw: unknown,
-  cache: Map<string, InterviewDefinition>,
-): InterviewDefinition {
-  const cached = cache.get(interviewId);
-  if (cached) return cached;
-  const parsed = interviewSchema.parse(raw);
-  cache.set(interviewId, parsed);
-  return parsed;
 }
 
 export async function listExportableSessionsPage(filters: {

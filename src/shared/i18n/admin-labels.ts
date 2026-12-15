@@ -4,6 +4,7 @@ import {
   type EmailOutboxStatus,
   type InterviewShareStatus,
   type InterviewVisibility,
+  type SessionQuestionStage,
   type SessionStatus,
 } from '@/shared/config';
 
@@ -200,4 +201,16 @@ export function formatDurationHuman(ms: number | null): string {
   const minutes = Math.floor(totalSeconds / 60);
   const remSeconds = totalSeconds % 60;
   return remSeconds === 0 ? `${minutes} menit` : `${minutes} menit ${remSeconds} detik`;
+}
+
+export function formatSessionQuestionPositionLabel(input: {
+  stage: SessionQuestionStage;
+  questionNumber: number | null;
+}): string {
+  if (input.stage === 'completed') return '-';
+  if (input.stage === 'review') return 'Tahap akhir';
+  if (typeof input.questionNumber === 'number' && input.questionNumber > 0) {
+    return `Pertanyaan ${input.questionNumber}`;
+  }
+  return '-';
 }

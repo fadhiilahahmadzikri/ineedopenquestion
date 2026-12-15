@@ -4,6 +4,12 @@ import { drawOrbitingBats } from './aura-bats-renderer';
 import { clamp, hexToRgb, lerp, type RgbColor } from './palette';
 import type { GhostEmotion, GhostEyeStyle } from './viseme';
 
+/** Local backing dimensions for the wrapper-anchored eye glow layer covering [-32..160] sprite units. */
+export const EYE_FX_BOX_RATIO = 1.5;
+export const EYE_FX_PAD_SPRITE = GRID_SIZE * 0.25;
+export const EYE_FX_CANVAS_PX = 288;
+const EYE_FX_LOCAL_SCALE = EYE_FX_CANVAS_PX / (GRID_SIZE * EYE_FX_BOX_RATIO);
+
 export interface SmoothFaceSnapshot {
   faceCenterX: number;
   faceCenterY: number;
@@ -131,22 +137,14 @@ const TAIL_FIRE_STRANDS = [
   { len: 8.8, lift: 14.0, maxR: 1.45, speed: 17.0, freq: 8.5, phase: 4.2, alpha: 0.28 },
 ] as const;
 
-export function renderEyeGlowAndFrontBats(params: {
+export function renderEyeGlowOverlay(params: {
   eyeGlowCtx: CanvasRenderingContext2D;
   eyeGlowCanvas: HTMLCanvasElement;
   hadPixels: boolean;
   smoothFace: SmoothFaceSnapshot;
   cfg: MascotStudioConfig;
   vanishAmount: number;
-  darkBlend: number;
   elapsed: number;
-  posX: number;
-  posY: number;
-  baseSizePx: number;
-  tiltDeg: number;
-  scaleX: number;
-  scaleY: number;
-  depthScale: number;
   clothMidX: number;
 }): boolean {
   const {
@@ -156,108 +154,98 @@ export function renderEyeGlowAndFrontBats(params: {
     smoothFace: sf,
     cfg,
     vanishAmount,
-    darkBlend,
     elapsed,
-    posX,
-    posY,
-    baseSizePx,
-    tiltDeg,
-    scaleX,
-    scaleY,
-    depthScale,
     clothMidX,
   } = params;
 
   const eyeAlpha = vanishAmount >= 0.68 ? 0 : sf.faceOpacity;
-  const hasFrontBats = darkBlend > 0.015 && vanishAmount < 0.72;
 
-  if (eyeAlpha <= 0.01 && !hasFrontBats) {
+  if (eyeAlpha <= 0.01) {
     if (hadPixels) {
+      eyeGlowCtx.setTransform(1, 0, 0, 1, 0, 0);
       eyeGlowCtx.clearRect(0, 0, eyeGlowCanvas.width, eyeGlowCanvas.height);
     }
     return false;
   }
 
+  eyeGlowCtx.setTransform(1, 0, 0, 1, 0, 0);
   eyeGlowCtx.clearRect(0, 0, eyeGlowCanvas.width, eyeGlowCanvas.height);
   eyeGlowCtx.imageSmoothingEnabled = true;
 
-  if (eyeAlpha > 0.01) {
-    const spriteToPx = baseSizePx / GRID_SIZE;
-    const radRot = (tiltDeg * Math.PI) / 180;
-    const activeStyle: GhostEyeStyle =
-      cfg.eyeStyle && cfg.eyeStyle !== 'auto'
-        ? cfg.eyeStyle
-        : sf.emotion === 'angry' && (cfg.eyeGlowWhite || cfg.eyeTailFire)
-          ? 'sharp'
-          : 'auto';
+  const activeStyle: GhostEyeStyle =
+    cfg.eyeStyle && cfg.eyeStyle !== 'auto'
+      ? cfg.eyeStyle
+      : sf.emotion === 'angry' && (cfg.eyeGlowWhite || cfg.eyeTailFire)
+        ? 'sharp'
+        : 'auto';
 
-    const isGlowOn = Boolean(cfg.eyeGlowWhite);
-    const isTailFireOn = Boolean(cfg.eyeTailFire);
-    const rawEyeColor = cfg.eyeColor;
-    const rawEyeGlowColor = cfg.eyeGlowColor;
-    const eyeScaleMult = clamp(cfg.eyeScale, 0.5, 1.8);
-    const eyeSpacingMult = clamp(cfg.eyeSpacing, 0.6, 1.6);
-    const glowMult = clamp(cfg.glowIntensity, 0, 2.5);
-    const fireLenMult = clamp(cfg.fireLength, 0.2, 2.5);
-    const fireIntMult = clamp(cfg.fireIntensity, 0.1, 2.5);
+  const isGlowOn = Boolean(cfg.eyeGlowWhite);
+  const isTailFireOn = Boolean(cfg.eyeTailFire);
+  const rawEyeColor = cfg.eyeColor;
+  const rawEyeGlowColor = cfg.eyeGlowColor;
+  const eyeScaleMult = clamp(cfg.eyeScale, 0.5, 1.8);
+  const eyeSpacingMult = clamp(cfg.eyeSpacing, 0.6, 1.6);
+  const glowMult = clamp(cfg.glowIntensity, 0, 2.5);
+  const fireLenMult = clamp(cfg.fireLength, 0.2, 2.5);
+  const fireIntMult = clamp(cfg.fireIntensity, 0.1, 2.5);
 
-    let coreRgb: RgbColor = [18, 22, 42];
-    let ambientRgb: RgbColor = [56, 189, 248];
-    let isWhiteCore = false;
+  let coreRgb: RgbColor = [18, 22, 42];
+  let ambientRgb: RgbColor = [56, 189, 248];
+  let isWhiteCore = false;
 
-    if (rawEyeColor && rawEyeColor !== 'auto') {
-      const parsed = hexToRgb(rawEyeColor);
-      const isNearlyWhite = parsed[0] > 235 && parsed[1] > 235 && parsed[2] > 235;
-      if (isNearlyWhite) {
-        isWhiteCore = true;
-        coreRgb = [255, 255, 255];
-      } else if (isGlowOn) {
-        coreRgb = [
-          Math.round(lerp(parsed[0], 255, 0.62)),
-          Math.round(lerp(parsed[1], 255, 0.62)),
-          Math.round(lerp(parsed[2], 255, 0.62)),
-        ];
-      } else {
-        coreRgb = parsed;
-      }
-    } else if (isGlowOn) {
+  if (rawEyeColor && rawEyeColor !== 'auto') {
+    const parsed = hexToRgb(rawEyeColor);
+    const isNearlyWhite = parsed[0] > 235 && parsed[1] > 235 && parsed[2] > 235;
+    if (isNearlyWhite) {
       isWhiteCore = true;
       coreRgb = [255, 255, 255];
-    } else if (sf.emotion === 'dark') {
-      coreRgb =
-        cfg.darkVoidColor && cfg.darkVoidColor !== 'auto'
-          ? hexToRgb(cfg.darkVoidColor)
-          : [6, 8, 16];
+    } else if (isGlowOn) {
+      coreRgb = [
+        Math.round(lerp(parsed[0], 255, 0.62)),
+        Math.round(lerp(parsed[1], 255, 0.62)),
+        Math.round(lerp(parsed[2], 255, 0.62)),
+      ];
+    } else {
+      coreRgb = parsed;
     }
+  } else if (isGlowOn) {
+    isWhiteCore = true;
+    coreRgb = [255, 255, 255];
+  } else if (sf.emotion === 'dark') {
+    coreRgb =
+      cfg.darkVoidColor && cfg.darkVoidColor !== 'auto'
+        ? hexToRgb(cfg.darkVoidColor)
+        : [6, 8, 16];
+  }
 
-    if (rawEyeGlowColor && rawEyeGlowColor !== 'auto') {
-      ambientRgb = hexToRgb(rawEyeGlowColor);
-    } else if (rawEyeColor && rawEyeColor !== 'auto') {
-      const parsed = hexToRgb(rawEyeColor);
-      const isNearlyWhite = parsed[0] > 235 && parsed[1] > 235 && parsed[2] > 235;
-      ambientRgb = isNearlyWhite ? [56, 189, 248] : parsed;
-    }
+  if (rawEyeGlowColor && rawEyeGlowColor !== 'auto') {
+    ambientRgb = hexToRgb(rawEyeGlowColor);
+  } else if (rawEyeColor && rawEyeColor !== 'auto') {
+    const parsed = hexToRgb(rawEyeColor);
+    const isNearlyWhite = parsed[0] > 235 && parsed[1] > 235 && parsed[2] > 235;
+    ambientRgb = isNearlyWhite ? [56, 189, 248] : parsed;
+  }
 
-    const coreCss = `rgb(${coreRgb[0]}, ${coreRgb[1]}, ${coreRgb[2]})`;
-    const eyeSpacing = (activeStyle === 'sharp' ? 6.8 : 5.4) * eyeSpacingMult;
-    const vanishBlurPx = Math.pow(vanishAmount, 0.85) * 5.2;
+  const coreCss = `rgb(${coreRgb[0]}, ${coreRgb[1]}, ${coreRgb[2]})`;
+  const eyeSpacing = (activeStyle === 'sharp' ? 6.8 : 5.4) * eyeSpacingMult;
 
-    eyeGlowCtx.save();
-    eyeGlowCtx.globalAlpha = eyeAlpha;
-    if (vanishBlurPx > 0.08) {
-      eyeGlowCtx.filter = `blur(${vanishBlurPx.toFixed(2)}px)`;
-    }
-    eyeGlowCtx.translate(posX, posY);
-    eyeGlowCtx.rotate(radRot);
-    eyeGlowCtx.scale(scaleX * spriteToPx, scaleY * spriteToPx);
-    eyeGlowCtx.translate(-GRID_SIZE * 0.5, -GRID_SIZE * 0.5);
+  eyeGlowCtx.save();
+  eyeGlowCtx.setTransform(
+    EYE_FX_LOCAL_SCALE,
+    0,
+    0,
+    EYE_FX_LOCAL_SCALE,
+    EYE_FX_PAD_SPRITE * EYE_FX_LOCAL_SCALE,
+    EYE_FX_PAD_SPRITE * EYE_FX_LOCAL_SCALE,
+  );
+  eyeGlowCtx.globalAlpha = eyeAlpha;
 
-    for (let e = 0; e < 2; e++) {
-      const isLeft = e === 0;
-      const dirSign = isLeft ? -1 : 1;
-      const ecx = sf.faceCenterX + dirSign * eyeSpacing;
-      const ecy =
-        activeStyle === 'curious' ? sf.faceCenterY + (isLeft ? 0.9 : -0.7) : sf.faceCenterY;
+  for (let e = 0; e < 2; e++) {
+    const isLeft = e === 0;
+    const dirSign = isLeft ? -1 : 1;
+    const ecx = sf.faceCenterX + dirSign * eyeSpacing;
+    const ecy =
+      activeStyle === 'curious' ? sf.faceCenterY + (isLeft ? 0.9 : -0.7) : sf.faceCenterY;
 
       const isSleepyCurve = activeStyle === 'auto' && sf.emotion === 'sleepy';
       const isWinkCurve = activeStyle === 'auto' && sf.emotion === 'wink' && !isLeft;
@@ -439,22 +427,57 @@ export function renderEyeGlowAndFrontBats(params: {
       }
       eyeGlowCtx.restore();
     }
-    eyeGlowCtx.restore();
+  eyeGlowCtx.restore();
+  return true;
+}
+
+export function renderFrontBatsOverlay(params: {
+  frontBatsCtx: CanvasRenderingContext2D;
+  frontBatsCanvas: HTMLCanvasElement;
+  hadPixels: boolean;
+  darkBlend: number;
+  vanishAmount: number;
+  elapsed: number;
+  posX: number;
+  posY: number;
+  depthScale: number;
+  batCount: number;
+  batSpeed: number;
+}): boolean {
+  const {
+    frontBatsCtx,
+    frontBatsCanvas,
+    hadPixels,
+    darkBlend,
+    vanishAmount,
+    elapsed,
+    posX,
+    posY,
+    depthScale,
+    batCount,
+    batSpeed,
+  } = params;
+
+  const hasFrontBats = darkBlend > 0.015 && vanishAmount < 0.72;
+  if (!hasFrontBats) {
+    if (hadPixels) {
+      frontBatsCtx.clearRect(0, 0, frontBatsCanvas.width, frontBatsCanvas.height);
+    }
+    return false;
   }
 
-  if (hasFrontBats) {
-    drawOrbitingBats(eyeGlowCtx, {
-      elapsed,
-      ghostX: posX,
-      ghostY: posY,
-      depthScale,
-      darkBlend,
-      vanishAmount,
-      batCount: cfg.batCount,
-      batSpeed: cfg.batSpeed,
-      layer: 'front',
-    });
-  }
-
+  frontBatsCtx.clearRect(0, 0, frontBatsCanvas.width, frontBatsCanvas.height);
+  frontBatsCtx.imageSmoothingEnabled = true;
+  drawOrbitingBats(frontBatsCtx, {
+    elapsed,
+    ghostX: posX,
+    ghostY: posY,
+    depthScale,
+    darkBlend,
+    vanishAmount,
+    batCount,
+    batSpeed,
+    layer: 'front',
+  });
   return true;
 }
