@@ -101,9 +101,13 @@ export {
 export {
   acquireWebglContext,
   bindWebglContextLifecycle,
+  compileWebglProgram,
   createQuadWebglProgram,
   disposeQuadWebglProgram,
+  disposeWebglProgram,
   isWebglContextLost,
+  type CompileWebglProgramOptions,
+  type CompiledWebglProgram,
   type CreateQuadWebglProgramOptions,
   type WebglContextId,
   type WebglContextLifecycleHandlers,

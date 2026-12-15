@@ -144,6 +144,14 @@ export function collectAdvancedDetails(
       'builder-adv-review',
     );
   }
+  if (base.intentTransition !== curr.intentTransition) {
+    pushAdv(
+      'adv:intentTransition',
+      'Animasi transisi intent',
+      curr.intentTransition ? 'Diaktifkan di tampilan responden' : 'Dinonaktifkan',
+      'builder-adv-intent-transition',
+    );
+  }
   if (base.skepticismMode !== curr.skepticismMode) {
     pushAdv(
       'adv:skepticismMode',

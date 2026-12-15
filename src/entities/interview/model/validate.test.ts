@@ -193,4 +193,24 @@ describe('validateInterview (V1-V10)', () => {
     };
     expect(validateInterview(badMode).ok).toBe(false);
   });
+
+  it('accepts optional boolean settings.intentTransition and preserves legacy definitions without it', () => {
+    const base = makeBaseInterview();
+    expect(validateInterview(base).ok).toBe(true);
+
+    const enabledRes = validateInterview({
+      ...base,
+      settings: { ...base.settings, intentTransition: true },
+    });
+    expect(enabledRes.ok).toBe(true);
+    if (enabledRes.ok) {
+      expect(enabledRes.value.definition.settings.intentTransition).toBe(true);
+    }
+
+    const invalidRes = validateInterview({
+      ...base,
+      settings: { ...base.settings, intentTransition: 'blue' },
+    });
+    expect(invalidRes.ok).toBe(false);
+  });
 });

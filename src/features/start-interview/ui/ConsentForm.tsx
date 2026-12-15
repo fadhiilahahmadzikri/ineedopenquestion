@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ApiHttpError } from '@/shared/api';
@@ -8,6 +8,10 @@ import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { detectCapabilities } from '@/shared/lib/voice';
 import { createZodValidationPipeline, useZodValidationPipeline } from '@/shared/model';
+import {
+  useOptionalIntentTransition,
+  useSyncIntentTransitionEnabled,
+} from '@/shared/ui/intent-transition';
 import { startSessionClient } from '../api/start.client';
 import { createConsentFormSchema, parseOptionalRespondentAge } from '../model/consent-schema';
 import { RetroGhostMascot } from '@/shared/ui/retro-ghost';
@@ -28,6 +32,7 @@ interface ConsentFormProps {
   };
   collectRespondentName?: boolean;
   collectRespondentAge?: boolean;
+  intentTransitionEnabled?: boolean;
   existingSessionState?: 'none' | 'in_progress' | 'completed';
   isAuthenticated?: boolean;
 }
@@ -41,11 +46,28 @@ export function ConsentForm({
   consent,
   collectRespondentName = false,
   collectRespondentAge = false,
+  intentTransitionEnabled = false,
   existingSessionState = 'none',
   isAuthenticated = false,
 }: ConsentFormProps) {
   const t = useT(locale);
   const router = useRouter();
+  const intentTransition = useOptionalIntentTransition();
+  useSyncIntentTransitionEnabled(intentTransitionEnabled);
+
+  const navigateWithTransition = useCallback(
+    (targetUrl: string) => {
+      router.prefetch?.(targetUrl);
+      if (intentTransition) {
+        intentTransition.startTransition({
+          onMidpoint: () => router.push(targetUrl),
+        });
+        return;
+      }
+      router.push(targetUrl);
+    },
+    [intentTransition, router],
+  );
   const [respondentName, setRespondentName] = useState('');
   const [respondentAge, setRespondentAge] = useState('');
   const [showFreshStart, setShowFreshStart] = useState(existingSessionState === 'none');
@@ -105,7 +127,7 @@ export function ConsentForm({
         void navigator.storage.persist().catch(() => {});
       }
       setConsentOpen(false);
-      router.push(PAGE_ROUTES.INTERVIEW_RUN(slug));
+      navigateWithTransition(PAGE_ROUTES.INTERVIEW_RUN(slug));
     } catch (err) {
       if (err instanceof ApiHttpError) {
         toast.error(t.errors[err.code] ?? err.message);
@@ -154,7 +176,12 @@ export function ConsentForm({
           onRespondentNameBlur={() => validation.touch('respondentName')}
           onRespondentAgeChange={setRespondentAge}
           onRespondentAgeBlur={() => validation.touch('respondentAge')}
-          onResume={() => router.push(PAGE_ROUTES.INTERVIEW_RUN(slug))}
+          onResume={() => navigateWithTransition(PAGE_ROUTES.INTERVIEW_RUN(slug))}
+          onNavigateDone={
+            intentTransitionEnabled
+              ? () => navigateWithTransition(PAGE_ROUTES.INTERVIEW_DONE(slug))
+              : undefined
+          }
           onShowFreshStart={() => setShowFreshStart(true)}
         />
       </form>

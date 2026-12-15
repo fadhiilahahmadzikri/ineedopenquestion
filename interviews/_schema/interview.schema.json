@@ -57,6 +57,14 @@
                 "global",
                 "per_question"
               ]
+            },
+            "openInputMode": {
+              "type": "string",
+              "enum": [
+                "voice_only",
+                "text_only",
+                "per_question"
+              ]
             }
           },
           "required": [
@@ -69,6 +77,9 @@
           "type": "boolean"
         },
         "collectRespondentAge": {
+          "type": "boolean"
+        },
+        "intentTransition": {
           "type": "boolean"
         },
         "opening": {
@@ -98,6 +109,58 @@
             "promptAudioCacheKey": {
               "type": "string",
               "maxLength": 128
+            },
+            "promptAudioSrtSourceUrl": {
+              "type": "string",
+              "maxLength": 1500
+            },
+            "promptAudioSrtAudioSha256": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "promptAudioSrtMeta": {
+              "type": "object",
+              "properties": {
+                "etag": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 256
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastModified": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "contentLength": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "checkedAt": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [
@@ -318,6 +381,58 @@
                 "type": "string",
                 "maxLength": 128
               },
+              "promptAudioSrtSourceUrl": {
+                "type": "string",
+                "maxLength": 1500
+              },
+              "promptAudioSrtAudioSha256": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "promptAudioSrtMeta": {
+                "type": "object",
+                "properties": {
+                  "etag": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastModified": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "contentLength": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "checkedAt": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "additionalProperties": false
+              },
               "disabled": {
                 "type": "boolean"
               },
@@ -332,6 +447,111 @@
                   "diamond",
                   "pill"
                 ]
+              },
+              "promptMedia": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 1500,
+                    "format": "uri"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "video",
+                      "image",
+                      "embed"
+                    ]
+                  },
+                  "orientation": {
+                    "type": "string",
+                    "enum": [
+                      "landscape",
+                      "auto",
+                      "portrait"
+                    ]
+                  },
+                  "autoRotate": {
+                    "type": "boolean"
+                  },
+                  "autoPlayAfterAudio": {
+                    "type": "boolean"
+                  },
+                  "postMediaAudioUrl": {
+                    "type": "string",
+                    "maxLength": 1500,
+                    "format": "uri"
+                  },
+                  "postMediaAudioSrt": {
+                    "type": "string",
+                    "maxLength": 25000
+                  },
+                  "postMediaAudioCacheKey": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "postMediaAudioSrtSourceUrl": {
+                    "type": "string",
+                    "maxLength": 1500
+                  },
+                  "postMediaAudioSrtAudioSha256": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "postMediaAudioSrtMeta": {
+                    "type": "object",
+                    "properties": {
+                      "etag": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "lastModified": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 128
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "contentLength": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "checkedAt": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "revealQuestionAfterMedia": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
               },
               "type": {
                 "type": "string",
@@ -392,6 +612,58 @@
                 "type": "string",
                 "maxLength": 128
               },
+              "promptAudioSrtSourceUrl": {
+                "type": "string",
+                "maxLength": 1500
+              },
+              "promptAudioSrtAudioSha256": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "promptAudioSrtMeta": {
+                "type": "object",
+                "properties": {
+                  "etag": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastModified": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "contentLength": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "checkedAt": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "additionalProperties": false
+              },
               "disabled": {
                 "type": "boolean"
               },
@@ -406,6 +678,111 @@
                   "diamond",
                   "pill"
                 ]
+              },
+              "promptMedia": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 1500,
+                    "format": "uri"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "video",
+                      "image",
+                      "embed"
+                    ]
+                  },
+                  "orientation": {
+                    "type": "string",
+                    "enum": [
+                      "landscape",
+                      "auto",
+                      "portrait"
+                    ]
+                  },
+                  "autoRotate": {
+                    "type": "boolean"
+                  },
+                  "autoPlayAfterAudio": {
+                    "type": "boolean"
+                  },
+                  "postMediaAudioUrl": {
+                    "type": "string",
+                    "maxLength": 1500,
+                    "format": "uri"
+                  },
+                  "postMediaAudioSrt": {
+                    "type": "string",
+                    "maxLength": 25000
+                  },
+                  "postMediaAudioCacheKey": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "postMediaAudioSrtSourceUrl": {
+                    "type": "string",
+                    "maxLength": 1500
+                  },
+                  "postMediaAudioSrtAudioSha256": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "postMediaAudioSrtMeta": {
+                    "type": "object",
+                    "properties": {
+                      "etag": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "lastModified": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 128
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "contentLength": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "checkedAt": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "revealQuestionAfterMedia": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
               },
               "type": {
                 "type": "string",
@@ -495,6 +872,58 @@
               "promptAudioCacheKey": {
                 "type": "string",
                 "maxLength": 128
+              },
+              "promptAudioSrtSourceUrl": {
+                "type": "string",
+                "maxLength": 1500
+              },
+              "promptAudioSrtAudioSha256": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "promptAudioSrtMeta": {
+                "type": "object",
+                "properties": {
+                  "etag": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lastModified": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "contentLength": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "checkedAt": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "additionalProperties": false
               },
               "actionLabel": {
                 "type": "string",

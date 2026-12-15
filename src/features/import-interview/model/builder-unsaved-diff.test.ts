@@ -120,4 +120,31 @@ describe('buildBuilderUnsavedChangesReport & countInterviewBuilderUnsavedChanges
       .join(' ');
     expect(serializedCopy).not.toMatch(/promptAudioCacheKey|maxAnswerSeconds|collectRespondentAge/);
   });
+
+  it('tracks intentTransition toggle under Pengaturan Lanjutan unsaved diff', () => {
+    const baseline = {
+      ...createEmptyBuilderDraft(),
+      title: 'Survei Intent',
+      slug: 'survei-intent',
+    };
+    const current = {
+      ...baseline,
+      intentTransition: false,
+    };
+
+    const report = buildBuilderUnsavedChangesReport({
+      baselineDraft: baseline,
+      currentDraft: current,
+      baselineDestIds: [],
+      currentDestIds: [],
+    });
+
+    expect(report.totalCount).toBe(1);
+    expect(report.groups[0]?.items[0]?.fieldLabel).toBe('Animasi transisi intent');
+    expect(report.groups[0]?.items[0]?.target).toEqual({
+      kind: 'anchor',
+      tab: 'advanced',
+      anchorId: 'builder-adv-intent-transition',
+    });
+  });
 });

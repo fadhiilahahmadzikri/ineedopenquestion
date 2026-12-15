@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  FLOWCHART_SIMULATION_CONFIG,
   OPEN_INPUT_MODE_VALUES,
   PROMPT_MEDIA_KINDS,
   PROMPT_MEDIA_LIMITS,
@@ -8,13 +7,14 @@ import {
   type OpenInputMode,
   type PromptMediaConfig,
 } from '@/shared/config';
+import {
+  QUESTION_NODE_COLOR_REGEX,
+  buildFlowchartSettingsSchema,
+  flowchartNodeShapeSchema,
+} from './schema-flowchart';
 
 export const INTERVIEW_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const INTERVIEW_QID_REGEX = /^[a-z][a-z0-9_]*$/;
-export const QUESTION_NODE_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
-export const FLOWCHART_NODE_SHAPES = ['rectangle', 'diamond', 'pill'] as const;
-export const flowchartNodeShapeSchema = z.enum(FLOWCHART_NODE_SHAPES);
-export type FlowchartNodeShape = z.infer<typeof flowchartNodeShapeSchema>;
 
 /**
  * Canonical DB-aligned + anti-bloat bounds for interview definitions (SSOT).
@@ -289,76 +289,15 @@ export const questionSchema = z.discriminatedUnion('type', [
 export const selfieModeSchema = z.enum(['disabled', 'optional', 'required']);
 export const selfieAspectRatioSchema = z.enum(['1:1', '4:3', '16:9', 'custom']);
 
-export const flowchartEdgeColorsSchema = z.strictObject({
-  start: z
-    .string()
-    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna panah mulai harus format hex #RRGGBB.')
-    .optional(),
-  next: z
-    .string()
-    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna panah lanjut harus format hex #RRGGBB.')
-    .optional(),
-  positiveNext: z
-    .string()
-    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna cabang positif harus format hex #RRGGBB.')
-    .optional(),
-  negativeNext: z
-    .string()
-    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna cabang negatif harus format hex #RRGGBB.')
-    .optional(),
-  disabled: z
-    .string()
-    .regex(QUESTION_NODE_COLOR_REGEX, 'Warna panah nonaktif harus format hex #RRGGBB.')
-    .optional(),
-});
-
-export const FLOWCHART_ORIENTATIONS = ['horizontal', 'vertical'] as const;
-export const FLOWCHART_ARROW_STYLES = ['orthogonal', 'curved', 'straight'] as const;
-export const FLOWCHART_EDGE_PATTERNS = ['dashed', 'solid'] as const;
 export const SKEPTICISM_MODES = ['off', 'global', 'per_question'] as const;
 export const OPEN_ANSWER_INPUT_MODES = OPEN_INPUT_MODE_VALUES;
 
-export const flowchartOrientationSchema = z.enum(FLOWCHART_ORIENTATIONS);
-export const flowchartArrowStyleSchema = z.enum(FLOWCHART_ARROW_STYLES);
-export const flowchartEdgePatternSchema = z.enum(FLOWCHART_EDGE_PATTERNS);
 export const skepticismModeSchema = z.enum(SKEPTICISM_MODES);
 export const openAnswerInputModeSchema = z.enum(OPEN_ANSWER_INPUT_MODES);
+export const flowchartSettingsSchema = buildFlowchartSettingsSchema(INTERVIEW_FIELD_LIMITS.QID_MAX);
 
-export const flowchartNodePointSchema = z.strictObject({
-  x: z.number().finite(),
-  y: z.number().finite(),
-});
-
-export const flowchartSettingsSchema = z.strictObject({
-  edgeColors: flowchartEdgeColorsSchema.optional(),
-  orientation: flowchartOrientationSchema.optional(),
-  arrowStyle: flowchartArrowStyleSchema.optional(),
-  edgePattern: flowchartEdgePatternSchema.optional(),
-  animateEdges: z.boolean().optional(),
-  edgeHighlightWidth: z
-    .number()
-    .min(
-      FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MIN_PX,
-      `Ketebalan highlight minimal ${FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MIN_PX} px.`,
-    )
-    .max(
-      FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MAX_PX,
-      `Ketebalan highlight maksimal ${FLOWCHART_SIMULATION_CONFIG.HIGHLIGHT_WIDTH_MAX_PX} px.`,
-    )
-    .optional(),
-  positions: z
-    .record(z.string().min(1).max(INTERVIEW_FIELD_LIMITS.QID_MAX), flowchartNodePointSchema)
-    .optional(),
-});
-
-export type FlowchartOrientation = z.infer<typeof flowchartOrientationSchema>;
-export type FlowchartArrowStyle = z.infer<typeof flowchartArrowStyleSchema>;
-export type FlowchartEdgePattern = z.infer<typeof flowchartEdgePatternSchema>;
 export type SkepticismMode = z.infer<typeof skepticismModeSchema>;
 export type OpenAnswerInputMode = OpenInputMode;
-export type FlowchartNodePositions = Record<string, { x: number; y: number }>;
-export type FlowchartEdgeColorKey = 'start' | 'next' | 'positiveNext' | 'negativeNext' | 'disabled';
-export type FlowchartEdgeColorsConfig = z.infer<typeof flowchartEdgeColorsSchema>;
 
 export const selfieSettingsSchema = z
   .strictObject({
@@ -437,6 +376,7 @@ export const interviewSchema = z.strictObject({
     }),
     collectRespondentName: z.boolean().optional(),
     collectRespondentAge: z.boolean().optional(),
+    intentTransition: z.boolean().optional(),
     opening: openingGreetingSchema.optional(),
     selfie: selfieSettingsSchema.optional(),
     flowchart: flowchartSettingsSchema.optional(),
@@ -516,4 +456,10 @@ export function resolveOpenInputMode(
   definition: Pick<InterviewDefinition, 'settings'>,
 ): OpenAnswerInputMode {
   return definition.settings.review.openInputMode ?? 'voice_only';
+}
+
+export function resolveIntentTransitionEnabled(
+  definition: Pick<InterviewDefinition, 'settings'>,
+): boolean {
+  return Boolean(definition.settings.intentTransition);
 }

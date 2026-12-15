@@ -230,3 +230,11 @@ export {
   QUESTION_MEDIA_STREAM_LIMITS,
   STT_CONNECTOR_PROVIDERS,
 } from './connectors';
+export {
+  ACTIVE_INTENT_TRANSITION_PALETTE_ID,
+  INTENT_TRANSITION_CONFIG,
+  INTENT_TRANSITION_PALETTES,
+  type IntentTransitionPalette,
+  type IntentTransitionPaletteId,
+  type RgbNormalizedTuple,
+} from './intent-transition';

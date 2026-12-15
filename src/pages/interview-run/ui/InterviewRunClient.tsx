@@ -7,6 +7,7 @@ import {
   computeProgress,
   deriveFlow,
   makePostMediaAudioId,
+  resolveIntentTransitionEnabled,
   resolveSelfieConfig,
   type ActiveAnswer,
   type InterviewDefinition,
@@ -20,17 +21,21 @@ import {
   type PromptAudioDiagnosticEvent,
 } from '@/features/play-question-audio';
 import {
-  fetchSessionSnapshotAnswersClient,
   sendSessionEventsBeacon,
   useOutboxStatus,
 } from '@/features/submit-answer';
-import { OPENING_GREETING_ID, PAGE_ROUTES, REVIEW_POLL_INTERVAL_MS } from '@/shared/config';
+import { OPENING_GREETING_ID, PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import type { TimedSrtWord } from '@/shared/lib/stt';
 import { staggeredToast } from '@/shared/lib/toast';
+import {
+  useOptionalIntentTransition,
+  useSyncIntentTransitionEnabled,
+} from '@/shared/ui/intent-transition';
 import { InterviewHeader, type VisitedQuestionNavItem } from '@/widgets/interview-header';
 import { InterviewStage, type InterviewStageHandle } from '@/widgets/interview-stage';
 import { useOpeningDismissed } from '../model/use-opening-dismissed';
+import { useRunTranscriptSync } from '../model/use-run-transcript-sync';
 import { InterviewPostReviewStage, type PostReviewStage } from './InterviewPostReviewStage';
 import { OpeningGreetingStep } from './OpeningGreetingStep';
 
@@ -61,6 +66,23 @@ export function InterviewRunClient({
 }: InterviewRunClientProps) {
   const t = useT(definition.locale);
   const router = useRouter();
+  const intentTransitionEnabled = useMemo(
+    () => resolveIntentTransitionEnabled(definition),
+    [definition],
+  );
+  const intentTransition = useOptionalIntentTransition();
+  useSyncIntentTransitionEnabled(intentTransitionEnabled);
+
+  const runWithTransition = useCallback(
+    (onMidpoint: () => void) => {
+      if (intentTransition) {
+        intentTransition.startTransition({ onMidpoint });
+        return;
+      }
+      onMidpoint();
+    },
+    [intentTransition],
+  );
   const selfieConfig = useMemo(() => resolveSelfieConfig(definition), [definition]);
   const [answers, setAnswers] = useState<ActiveAnswerRecord[]>(initialAnswers);
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
@@ -170,8 +192,9 @@ export function InterviewRunClient({
 
   const handleDismissOpening = useCallback(() => {
     promptAudio.unlockAudio();
-    opening.dismiss();
-  }, [opening, promptAudio]);
+    router.prefetch?.(PAGE_ROUTES.INTERVIEW_DONE(slug));
+    runWithTransition(() => opening.dismiss());
+  }, [opening, promptAudio, router, runWithTransition, slug]);
 
   useQuestionAudioPrewarm({
     enabled: !isOnReview,
@@ -216,54 +239,12 @@ export function InterviewRunClient({
     t.audioAutoplayBlockedHint,
   ]);
 
-  const pendingTranscriptCount = answers.filter(
-    (a) => a.transcriptStatus === 'pending',
-  ).length;
-  const hasPendingTranscript = outbox.pendingCount === 0 && pendingTranscriptCount > 0;
-
-  useEffect(() => {
-    if (pendingTranscriptCount === 0) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [pendingTranscriptCount]);
-
-  useEffect(() => {
-    if (!hasPendingTranscript) return;
-    let active = true;
-    const timer = window.setInterval(() => {
-      void fetchSessionSnapshotAnswersClient(sessionId)
-        .then((latest) => {
-          if (!active) return;
-          setAnswers((prev) => {
-            const byId = new Map(latest.map((item) => [item.id, item] as const));
-            let changed = false;
-            const next = prev.map((local) => {
-              const server = byId.get(local.id);
-              if (!server) return local;
-              if (
-                server.transcript !== local.transcript ||
-                server.transcriptStatus !== local.transcriptStatus ||
-                server.transcriptError !== local.transcriptError
-              ) {
-                changed = true;
-                return server;
-              }
-              return local;
-            });
-            return changed ? next : prev;
-          });
-        })
-        .catch(() => {});
-    }, REVIEW_POLL_INTERVAL_MS);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [hasPendingTranscript, sessionId]);
+  useRunTranscriptSync({
+    sessionId,
+    outboxPendingCount: outbox.pendingCount,
+    answers,
+    setAnswers,
+  });
 
   const nonEndPathIds = useMemo(
     () =>
@@ -319,36 +300,62 @@ export function InterviewRunClient({
 
   const handleCommitAnswer = useCallback(
     (record: ActiveAnswerRecord, droppedIds: Set<string>) => {
+      promptAudio.unlockAudio();
       const updated = [
         ...answers.filter((a) => a.questionId !== record.questionId && !droppedIds.has(a.questionId)),
         record,
       ];
-      setAnswers(updated);
-      setPostMediaAudioQuestionId(null);
-      setEditingQuestionId(null);
 
-      if (!definition.settings.review.finalReview) {
-        const nextFlow = deriveFlow(
-          definition,
-          updated.map((a) => ({ questionId: a.questionId, polarity: a.polarity })),
-        );
-        if (nextFlow.complete) {
-          if (selfieConfig.mode === 'disabled') {
-            if (!autoCompletingRef.current) {
-              autoCompletingRef.current = true;
-              void completeSessionClient(sessionId)
-                .then(() => router.replace(PAGE_ROUTES.INTERVIEW_DONE(slug)))
-                .catch(() => {
-                  autoCompletingRef.current = false;
-                });
-            }
-          } else {
-            setPostReviewStage(effectiveHasSelfie || skippedSelfie ? 'final_confirm' : 'selfie');
-          }
+      const nextFlow = !definition.settings.review.finalReview
+        ? deriveFlow(
+            definition,
+            updated.map((a) => ({ questionId: a.questionId, polarity: a.polarity })),
+          )
+        : null;
+
+      const applyVisualAdvance = () => {
+        setAnswers(updated);
+        setPostMediaAudioQuestionId(null);
+        setEditingQuestionId(null);
+
+        if (nextFlow?.complete && selfieConfig.mode !== 'disabled') {
+          setPostReviewStage(effectiveHasSelfie || skippedSelfie ? 'final_confirm' : 'selfie');
         }
+      };
+
+      if (nextFlow?.complete && selfieConfig.mode === 'disabled') {
+        const doneUrl = PAGE_ROUTES.INTERVIEW_DONE(slug);
+        router.prefetch?.(doneUrl);
+        if (!autoCompletingRef.current) {
+          autoCompletingRef.current = true;
+          void completeSessionClient(sessionId)
+            .then(() => {
+              runWithTransition(() => {
+                router.replace(doneUrl);
+              });
+            })
+            .catch(() => {
+              autoCompletingRef.current = false;
+              applyVisualAdvance();
+            });
+        }
+        return;
       }
+
+      runWithTransition(applyVisualAdvance);
     },
-    [answers, definition, effectiveHasSelfie, router, selfieConfig.mode, sessionId, skippedSelfie, slug],
+    [
+      answers,
+      definition,
+      effectiveHasSelfie,
+      promptAudio,
+      router,
+      runWithTransition,
+      selfieConfig.mode,
+      sessionId,
+      skippedSelfie,
+      slug,
+    ],
   );
 
   if (isOnReview) {
@@ -372,16 +379,22 @@ export function InterviewRunClient({
         onGoBack={handleGoBack}
         onSelectQuestion={handleSelectQuestion}
         onEditQuestion={(qid) => setEditingQuestionId(qid)}
-        onSetPostReviewStage={setPostReviewStage}
+        onSetPostReviewStage={(nextStage) =>
+          runWithTransition(() => setPostReviewStage(nextStage))
+        }
         onCapturedSelfie={() => {
-          setHasSelfie(true);
-          setSkippedSelfie(false);
-          setSelfieVersion((v) => v + 1);
-          setPostReviewStage('final_confirm');
+          runWithTransition(() => {
+            setHasSelfie(true);
+            setSkippedSelfie(false);
+            setSelfieVersion((v) => v + 1);
+            setPostReviewStage('final_confirm');
+          });
         }}
         onSkipSelfie={() => {
-          setSkippedSelfie(true);
-          setPostReviewStage('final_confirm');
+          runWithTransition(() => {
+            setSkippedSelfie(true);
+            setPostReviewStage('final_confirm');
+          });
         }}
       />
     );

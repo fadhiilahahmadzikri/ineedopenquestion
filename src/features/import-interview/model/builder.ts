@@ -5,6 +5,7 @@ import {
 } from '@/shared/config';
 import {
   estimateInterviewMinutes,
+  resolveIntentTransitionEnabled,
   resolveOpenInputMode,
   resolveSkepticismMode,
   type FlowchartArrowStyle,
@@ -113,6 +114,7 @@ export interface InterviewBuilderDraft {
   retentionDays: number;
   perAnswerConfirm: boolean;
   finalReview: boolean;
+  intentTransition: boolean;
   skepticismMode: SkepticismMode;
   openInputMode: OpenAnswerInputMode;
   selfieMode: SelfieMode;
@@ -176,6 +178,7 @@ export function createEmptyBuilderDraft(): InterviewBuilderDraft {
     retentionDays: DEFAULT_RETENTION_DAYS,
     perAnswerConfirm: true,
     finalReview: true,
+    intentTransition: true,
     skepticismMode: 'global',
     openInputMode: 'voice_only',
     selfieMode: 'disabled',
@@ -252,6 +255,7 @@ export function definitionToBuilderDraft(def: InterviewDefinition): InterviewBui
     retentionDays: def.settings.retentionDays,
     perAnswerConfirm: def.settings.review.perAnswerConfirm,
     finalReview: def.settings.review.finalReview,
+    intentTransition: resolveIntentTransitionEnabled(def),
     skepticismMode: resolveSkepticismMode(def),
     openInputMode: resolveOpenInputMode(def),
     selfieMode: def.settings.selfie?.mode ?? 'disabled',
@@ -366,6 +370,7 @@ export function builderDraftToDefinition(draft: InterviewBuilderDraft): Intervie
       },
       ...(draft.collectRespondentName ? { collectRespondentName: true } : {}),
       ...(draft.collectRespondentAge ? { collectRespondentAge: true } : {}),
+      ...(draft.intentTransition ? { intentTransition: true } : {}),
       ...(hasOpeningData
         ? {
             opening: {

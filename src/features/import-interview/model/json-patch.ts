@@ -64,6 +64,7 @@ const patchInterviewFieldsSchema = z.strictObject({
   locale: z.enum(['id-ID', 'en-US']).optional(),
   collectRespondentName: z.boolean().optional(),
   collectRespondentAge: z.boolean().optional(),
+  intentTransition: z.boolean().optional(),
   openingEnabled: z.boolean().optional(),
   openingTitle: z.string().optional(),
   openingMessage: z.string().optional(),
@@ -240,6 +241,7 @@ export function applyPartialJsonPatchToDraft(
       ...(iv.collectRespondentAge !== undefined
         ? { collectRespondentAge: iv.collectRespondentAge }
         : {}),
+      ...(iv.intentTransition !== undefined ? { intentTransition: iv.intentTransition } : {}),
       ...(iv.openingEnabled !== undefined ? { openingEnabled: iv.openingEnabled } : {}),
       ...(iv.openingTitle !== undefined ? { openingTitle: iv.openingTitle } : {}),
       ...(iv.openingMessage !== undefined ? { openingMessage: iv.openingMessage } : {}),

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { IntentTransitionProvider } from '@/shared/ui/intent-transition';
 import { ConsentForm } from './ConsentForm';
 
 const pushMock = vi.fn();
@@ -264,5 +265,34 @@ describe('ConsentForm', () => {
         metadata: { respondentName: 'Dina', respondentAge: 23 },
       }),
     );
+  });
+
+  it('defers respondent route navigation until transition midpoint when intentTransitionEnabled is true', async () => {
+    vi.useFakeTimers();
+    startSessionMock.mockClear();
+    pushMock.mockClear();
+
+    render(
+      <IntentTransitionProvider>
+        <ConsentForm {...baseProps} existingSessionState="in_progress" intentTransitionEnabled={true} />
+      </IntentTransitionProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjutkan Wawancara' }));
+
+    const curtain = document.querySelector('[data-slot="intent-transition-curtain"]');
+    expect(curtain).toHaveAttribute('data-active', 'true');
+    expect(pushMock).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(850);
+    });
+    expect(pushMock).toHaveBeenCalledWith('/i/riset-uji/run');
+
+    act(() => {
+      vi.advanceTimersByTime(900);
+    });
+    expect(curtain).toHaveAttribute('data-active', 'false');
+    vi.useRealTimers();
   });
 });

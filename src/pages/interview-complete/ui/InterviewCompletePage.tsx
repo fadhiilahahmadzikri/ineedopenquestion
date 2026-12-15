@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { resolveIntentTransitionEnabled } from '@/entities/interview';
 import { InterviewUnavailableState } from '@/entities/interview-share';
 import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
 import { listActiveSocialLinks } from '@/entities/social-link/server';
@@ -60,6 +61,7 @@ export async function InterviewCompletePage({
       actionUrl={endNode?.type === 'end' ? endNode.actionUrl : undefined}
       socialLinks={socialLinks}
       isAuthenticated={Boolean(viewer)}
+      intentTransitionEnabled={resolveIntentTransitionEnabled(published.definition)}
     />
   );
 }

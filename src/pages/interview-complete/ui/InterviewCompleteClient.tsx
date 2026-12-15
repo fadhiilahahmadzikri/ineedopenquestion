@@ -13,6 +13,7 @@ import { parseSrtCues, type TimedSrtWord } from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
 import { AnimatedSuccessCheck } from '@/shared/ui/animated-success-check';
 import { Button, buttonVariants } from '@/shared/ui/button';
+import { useSyncIntentTransitionEnabled } from '@/shared/ui/intent-transition';
 import { RetroGhostMascot, buildGhostExternalBubble } from '@/shared/ui/retro-ghost';
 
 interface InterviewCompleteClientProps {
@@ -26,6 +27,7 @@ interface InterviewCompleteClientProps {
   actionUrl?: string;
   socialLinks?: SocialLinkRecord[];
   isAuthenticated?: boolean;
+  intentTransitionEnabled?: boolean;
 }
 
 type RevealStage = 'checkmark' | 'heading' | 'details';
@@ -61,8 +63,10 @@ export function InterviewCompleteClient({
   actionUrl,
   socialLinks = [],
   isAuthenticated = false,
+  intentTransitionEnabled = false,
 }: InterviewCompleteClientProps) {
   const t = useT(locale);
+  useSyncIntentTransitionEnabled(intentTransitionEnabled);
   const mascotTriggeredRef = useRef(false);
   const closingStageRef = useRef<HTMLDivElement | null>(null);
   const [chimeDone, setChimeDone] = useState(false);

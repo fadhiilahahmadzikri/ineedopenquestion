@@ -150,6 +150,7 @@ describe('interview visual builder model', () => {
       retentionDays: 180,
       perAnswerConfirm: false,
       finalReview: false,
+      intentTransition: true,
       skepticismMode: 'per_question',
       openInputMode: 'per_question',
       selfieMode: 'disabled',
@@ -182,6 +183,7 @@ describe('interview visual builder model', () => {
 
     const roundTrippedDraft = definitionToBuilderDraft(importedDef);
     expect(roundTrippedDraft.skepticismMode).toBe('per_question');
+    expect(roundTrippedDraft.intentTransition).toBe(true);
     const reExportedDef = builderDraftToDefinition(roundTrippedDraft);
     expect(reExportedDef).toEqual(importedDef);
   });

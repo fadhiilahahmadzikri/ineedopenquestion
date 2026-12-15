@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { estimateInterviewMinutes } from '@/entities/interview';
+import { estimateInterviewMinutes, resolveIntentTransitionEnabled } from '@/entities/interview';
 import { InterviewUnavailableState } from '@/entities/interview-share';
 import { resolveRespondentInterviewAccess } from '@/entities/interview-share/server';
 import { readSessionCookieForSlug } from '@/entities/session/server';
@@ -56,6 +56,7 @@ export async function InterviewLandingPage({
         consent={def.settings.consent}
         collectRespondentName={Boolean(def.settings.collectRespondentName)}
         collectRespondentAge={Boolean(def.settings.collectRespondentAge)}
+        intentTransitionEnabled={resolveIntentTransitionEnabled(def)}
         existingSessionState={existingSessionState}
         isAuthenticated={Boolean(viewer)}
       />

@@ -29,6 +29,7 @@ interface OnboardingActionDockProps {
   onRespondentAgeChange: (value: string) => void;
   onRespondentAgeBlur: () => void;
   onResume: () => void;
+  onNavigateDone?: () => void;
   onShowFreshStart: () => void;
 }
 
@@ -50,6 +51,7 @@ export function OnboardingActionDock({
   onRespondentAgeChange,
   onRespondentAgeBlur,
   onResume,
+  onNavigateDone,
   onShowFreshStart,
 }: OnboardingActionDockProps) {
   const t = useT(locale);
@@ -129,7 +131,25 @@ export function OnboardingActionDock({
 
         {existingSessionState === 'completed' && !showFreshStart ? (
           <Button
-            render={<Link href={PAGE_ROUTES.INTERVIEW_DONE(slug)} />}
+            render={
+              <Link
+                href={PAGE_ROUTES.INTERVIEW_DONE(slug)}
+                onClick={(e) => {
+                  if (
+                    !onNavigateDone ||
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    e.altKey ||
+                    e.button !== 0
+                  ) {
+                    return;
+                  }
+                  e.preventDefault();
+                  onNavigateDone();
+                }}
+              />
+            }
             nativeButton={false}
             size="lg"
             className="h-12 w-full rounded-xl shadow-sm"

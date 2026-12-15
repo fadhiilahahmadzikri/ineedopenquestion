@@ -156,6 +156,15 @@ export function InterviewAdvancedSettingsCard({
             onCheckedChange={(checked) => onUpdateDraft({ finalReview: checked })}
           />
 
+          <SettingToggleRow
+            itemProps={buildSearchTargetDomProps('builder-adv-intent-transition', highlightedAnchorId)}
+            title="Animasi transisi intent"
+            description="Aktifkan transisi visual bernuansa biru saat responden berpindah halaman atau pertanyaan."
+            checked={draft.intentTransition}
+            ariaLabel="Animasi transisi intent"
+            onCheckedChange={(checked) => onUpdateDraft({ intentTransition: checked })}
+          />
+
           <TopperSelectRow
             itemProps={buildSearchTargetDomProps('builder-adv-skepticism', highlightedAnchorId)}
             title="Cek jawaban sebelumnya"

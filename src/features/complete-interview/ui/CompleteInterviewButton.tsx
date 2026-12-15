@@ -8,6 +8,7 @@ import { PAGE_ROUTES } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { ConfirmActionDialog } from '@/shared/ui/confirm-action-dialog';
+import { useOptionalIntentTransition } from '@/shared/ui/intent-transition';
 import { Spinner } from '@/shared/ui/spinner';
 import { completeSessionClient } from '../api/complete.client';
 
@@ -28,6 +29,7 @@ export function CompleteInterviewButton({
 }: CompleteInterviewButtonProps) {
   const t = useT(locale);
   const router = useRouter();
+  const intentTransition = useOptionalIntentTransition();
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -44,8 +46,16 @@ export function CompleteInterviewButton({
         }
       }
       await completeSessionClient(sessionId);
+      const doneUrl = PAGE_ROUTES.INTERVIEW_DONE(slug);
+      router.prefetch?.(doneUrl);
       setConfirmOpen(false);
-      router.replace(PAGE_ROUTES.INTERVIEW_DONE(slug));
+      if (intentTransition) {
+        intentTransition.startTransition({
+          onMidpoint: () => router.replace(doneUrl),
+        });
+        return;
+      }
+      router.replace(doneUrl);
     } catch (err) {
       setConfirmOpen(false);
       if (err instanceof ApiHttpError) {
