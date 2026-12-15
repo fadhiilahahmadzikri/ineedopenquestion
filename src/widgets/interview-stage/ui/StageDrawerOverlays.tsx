@@ -30,6 +30,8 @@ interface StageDrawerOverlaysProps {
   hasConfirmContent: boolean;
   hasUnsavedDraft?: boolean;
   showLiveCaption?: boolean;
+  hasPromptAudio?: boolean;
+  onReplayQuestion?: () => void;
   textDraftValue?: string;
   onTextDraftChange?: (value: string) => void;
   onChooseVoiceInput?: () => void;
@@ -73,6 +75,8 @@ export function StageDrawerOverlays({
   hasConfirmContent,
   hasUnsavedDraft = false,
   showLiveCaption,
+  hasPromptAudio = false,
+  onReplayQuestion,
   textDraftValue = '',
   onTextDraftChange,
   onChooseVoiceInput,
@@ -117,6 +121,8 @@ export function StageDrawerOverlays({
         onCancelConfirmed={onCancelRecording}
         hasUnsavedDraft={hasUnsavedDraft}
         showLiveCaption={showLiveCaption}
+        hasPromptAudio={hasPromptAudio}
+        onReplayQuestion={onReplayQuestion}
       >
         {mode === 'skepticism_check' && targetQuestion.type === 'open' ? (
           <div className="flex flex-col gap-3.5 py-3 text-left">

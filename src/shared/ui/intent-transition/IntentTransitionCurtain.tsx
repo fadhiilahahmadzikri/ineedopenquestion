@@ -24,6 +24,7 @@ export function IntentTransitionCurtain({
   mode = 'fixed',
   durationMs = INTENT_TRANSITION_CONFIG.DURATION_MS,
   interactiveFollow = true,
+  soundEnabled = INTENT_TRANSITION_CONFIG.AUDIO_SFX_ENABLED,
   paletteId = ACTIVE_INTENT_TRANSITION_PALETTE_ID,
   onMidpoint,
   onPhaseChange,
@@ -38,6 +39,7 @@ export function IntentTransitionCurtain({
         triggerKey={triggerKey}
         durationMs={durationMs}
         interactiveFollow={interactiveFollow}
+        soundEnabled={soundEnabled}
         palette={palette}
         onMidpoint={onMidpoint}
         onPhaseChange={onPhaseChange}

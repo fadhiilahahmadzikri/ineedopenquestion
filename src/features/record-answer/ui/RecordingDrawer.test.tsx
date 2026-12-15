@@ -210,4 +210,26 @@ describe('RecordingDrawer outside click dismissal', () => {
       'left-[calc(100%-1.75rem)]',
     );
   });
+
+  it('exposes quick-access Ulangi Pertanyaan inside utility drawer without dismissing drawer', async () => {
+    const user = userEvent.setup();
+    const onReplayQuestion = vi.fn();
+    const onCancelConfirmed = vi.fn();
+
+    render(
+      <RecordingDrawer
+        {...baseProps}
+        mode="recording"
+        hasPromptAudio
+        onReplayQuestion={onReplayQuestion}
+        onCancelConfirmed={onCancelConfirmed}
+      />,
+    );
+
+    const replayButton = screen.getByRole('button', { name: 'Ulangi Pertanyaan' });
+    await user.click(replayButton);
+
+    expect(onReplayQuestion).toHaveBeenCalledTimes(1);
+    expect(onCancelConfirmed).not.toHaveBeenCalled();
+  });
 });

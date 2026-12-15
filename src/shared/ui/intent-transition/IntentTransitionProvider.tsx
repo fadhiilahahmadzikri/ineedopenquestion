@@ -10,6 +10,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { INTENT_TRANSITION_CONFIG } from '@/shared/config';
+import { cometPopWoodSfx } from './comet-audio-engine';
 import { IntentTransitionCurtain } from './IntentTransitionCurtain';
 
 export interface RunIntentTransitionOptions {
@@ -84,6 +86,10 @@ export function IntentTransitionProvider({ children }: { children: ReactNode }) 
       return;
     }
 
+    if (INTENT_TRANSITION_CONFIG.AUDIO_SFX_ENABLED) {
+      cometPopWoodSfx.unlock();
+    }
+
     midpointFiredRef.current = false;
     pendingRef.current = options;
     transitioningRef.current = true;
@@ -108,6 +114,7 @@ export function IntentTransitionProvider({ children }: { children: ReactNode }) 
         triggerKey={triggerKey}
         active={isTransitioning}
         mode="fixed"
+        soundEnabled={enabled && INTENT_TRANSITION_CONFIG.AUDIO_SFX_ENABLED}
         onMidpoint={handleMidpoint}
         onComplete={handleComplete}
       />

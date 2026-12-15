@@ -1,4 +1,5 @@
 export { IntentTransitionRootAtom, TransitionBackdropFallbackAtom } from './atoms';
+export { CometPopWoodAudioEngine, cometPopWoodSfx } from './comet-audio-engine';
 export { CometTransitionCanvasMolecule } from './molecules';
 export {
   IntentTransitionCurtain,
@@ -19,6 +20,7 @@ export {
 } from './comet-simulation';
 export type {
   CometFrameRenderParams,
+  CometSfxCueKey,
   CometViewportBounds,
   IntentTransitionCallbacks,
   IntentTransitionCurtainProps,

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   IntentTransitionCurtain,
   IntentTransitionProvider,
+  cometPopWoodSfx,
   useOptionalIntentTransition,
   useSyncIntentTransitionEnabled,
 } from './index';
@@ -97,5 +98,28 @@ describe('IntentTransitionCurtain & IntentTransitionProvider', () => {
       vi.advanceTimersByTime(900);
     });
     expect(curtain).toHaveAttribute('data-active', 'false');
+  });
+
+  it('triggers Pop Wood cues when soundEnabled is true and stays silent when disabled', () => {
+    const beginSpy = vi.spyOn(cometPopWoodSfx, 'beginTransition').mockImplementation(() => {});
+    const cueSpy = vi.spyOn(cometPopWoodSfx, 'playCue').mockImplementation(() => {});
+
+    const { rerender } = render(
+      <IntentTransitionCurtain triggerKey={1} active durationMs={1000} soundEnabled={false} />,
+    );
+    expect(beginSpy).not.toHaveBeenCalled();
+    expect(cueSpy).not.toHaveBeenCalled();
+
+    rerender(<IntentTransitionCurtain triggerKey={2} active durationMs={1000} soundEnabled />);
+    expect(beginSpy).toHaveBeenCalledTimes(1);
+    expect(cueSpy).toHaveBeenCalledWith('launch');
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(cueSpy).toHaveBeenCalledWith('reveal');
+
+    beginSpy.mockRestore();
+    cueSpy.mockRestore();
   });
 });

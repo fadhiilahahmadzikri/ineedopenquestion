@@ -97,4 +97,71 @@ describe('PromptMediaPlayer video autoplay, mute fallback, and embed fallback', 
       'https://youtu.be/dQw4w9WgXcQ',
     );
   });
+
+  it('pre-warms YouTube iframe silently with enablejsapi=1&autoplay=0 and triggers playback on reveal without reloading', () => {
+    const { rerender } = render(
+      <PromptMediaPlayer
+        media={{
+          mode: 'embed',
+          src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1',
+          externalUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        }}
+        title="YouTube Prewarm"
+        prewarm
+        autoPlay={false}
+      />,
+    );
+
+    const iframe = screen.getByTitle('YouTube Prewarm') as HTMLIFrameElement;
+    const initialSrc = iframe.getAttribute('src') ?? '';
+    expect(initialSrc).toContain('enablejsapi=1');
+    expect(initialSrc).toContain('autoplay=0');
+
+    const postMessageSpy = vi.fn();
+    Object.defineProperty(iframe, 'contentWindow', {
+      configurable: true,
+      value: { postMessage: postMessageSpy },
+    });
+
+    fireEvent.load(iframe);
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      expect.stringContaining('"event":"listening"'),
+      'https://www.youtube-nocookie.com',
+    );
+
+    fireEvent(
+      window,
+      new MessageEvent('message', {
+        origin: 'https://www.youtube-nocookie.com',
+        data: JSON.stringify({ event: 'onReady' }),
+      }),
+    );
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      JSON.stringify({ event: 'command', func: 'mute', args: [] }),
+      'https://www.youtube-nocookie.com',
+    );
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
+      'https://www.youtube-nocookie.com',
+    );
+
+    rerender(
+      <PromptMediaPlayer
+        media={{
+          mode: 'embed',
+          src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1',
+          externalUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        }}
+        title="YouTube Prewarm"
+        prewarm
+        autoPlay
+      />,
+    );
+
+    expect(iframe.getAttribute('src')).toBe(initialSrc);
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      JSON.stringify({ event: 'command', func: 'unMute', args: [] }),
+      'https://www.youtube-nocookie.com',
+    );
+  });
 });

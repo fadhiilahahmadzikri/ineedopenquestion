@@ -7,6 +7,7 @@ import {
   type InterviewDefinition,
 } from '@/entities/interview';
 import { QUESTION_AUDIO_CONFIG } from '@/shared/config';
+import { prewarmUpcomingPromptMedia } from './prompt-media-preloader';
 
 interface CachedBlobEntry {
   objectUrl: string;
@@ -203,5 +204,10 @@ export function useQuestionAudioPrewarm(input: {
       includeStartNode,
     });
     prewarmQuestionAudioUrls(urls);
+    prewarmUpcomingPromptMedia({
+      definition,
+      currentQuestionId,
+      includeStartNode,
+    });
   }, [currentQuestionId, definition, enabled, includeStartNode, questionAudioMap]);
 }

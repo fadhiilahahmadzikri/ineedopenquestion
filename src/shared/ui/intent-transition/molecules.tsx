@@ -4,16 +4,27 @@ import { useCallback, useEffect, useRef } from 'react';
 import { INTENT_TRANSITION_CONFIG, type IntentTransitionPalette } from '@/shared/config';
 import { bindWebglContextLifecycle } from '@/shared/lib/utils';
 import { TransitionBackdropFallbackAtom } from './atoms';
+import { cometPopWoodSfx } from './comet-audio-engine';
 import { CometTransitionSimulation } from './comet-simulation';
 import { CometWebglRenderer } from './comet-webgl-renderer';
-import type { IntentTransitionCallbacks } from './types';
+import type { CometSfxCueKey, IntentTransitionCallbacks } from './types';
 
 interface CometTransitionCanvasMoleculeProps extends IntentTransitionCallbacks {
   triggerKey: number;
   durationMs: number;
   interactiveFollow: boolean;
+  soundEnabled: boolean;
   palette: IntentTransitionPalette;
 }
+
+const SFX_CUE_ORDER: readonly CometSfxCueKey[] = [
+  'launch',
+  'hover',
+  'blink',
+  'dip',
+  'boost',
+  'reveal',
+];
 
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -37,6 +48,7 @@ export function CometTransitionCanvasMolecule({
   triggerKey,
   durationMs,
   interactiveFollow,
+  soundEnabled,
   palette,
   onMidpoint,
   onPhaseChange,
@@ -46,13 +58,14 @@ export function CometTransitionCanvasMolecule({
   const fallbackRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<CometWebglRenderer | null>(null);
   const simRef = useRef<CometTransitionSimulation>(new CometTransitionSimulation());
+  const sfxPlayedRef = useRef<Partial<Record<CometSfxCueKey, boolean>>>({});
 
   const callbacksRef = useRef<IntentTransitionCallbacks>({
     onMidpoint,
     onPhaseChange,
     onComplete,
   });
-  const configRef = useRef({ durationMs, interactiveFollow, palette });
+  const configRef = useRef({ durationMs, interactiveFollow, soundEnabled, palette });
 
   const rafIdRef = useRef<number | null>(null);
   const failsafeTimerRef = useRef<number | null>(null);
@@ -64,8 +77,24 @@ export function CometTransitionCanvasMolecule({
 
   useEffect(() => {
     callbacksRef.current = { onMidpoint, onPhaseChange, onComplete };
-    configRef.current = { durationMs, interactiveFollow, palette };
+    configRef.current = { durationMs, interactiveFollow, soundEnabled, palette };
   });
+
+  useEffect(() => {
+    if (!soundEnabled) return undefined;
+    const handleUnlock = () => {
+      if (cometPopWoodSfx.unlock()) {
+        window.removeEventListener('pointerdown', handleUnlock);
+        window.removeEventListener('keydown', handleUnlock);
+      }
+    };
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('keydown', handleUnlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+    };
+  }, [soundEnabled]);
 
   const clearAllTimers = useCallback(() => {
     if (failsafeTimerRef.current !== null) {
@@ -181,6 +210,18 @@ export function CometTransitionCanvasMolecule({
             configRef.current;
           const stepResult = sim.step(dtSec, cfgDur, cfgFollow, renderer.getBounds(), cfgPal);
 
+          if (configRef.current.soundEnabled) {
+            const progress = stepResult.frame.progress;
+            const flags = sfxPlayedRef.current;
+            const thresholds = INTENT_TRANSITION_CONFIG.AUDIO_CUE_THRESHOLDS;
+            for (const cue of SFX_CUE_ORDER) {
+              if (!flags[cue] && progress >= thresholds[cue]) {
+                flags[cue] = true;
+                cometPopWoodSfx.playCue(cue);
+              }
+            }
+          }
+
           if (stepResult.phaseChangedTo !== null) {
             callbacksRef.current.onPhaseChange?.(stepResult.phaseChangedTo);
           }
@@ -285,8 +326,13 @@ export function CometTransitionCanvasMolecule({
     stopRaf();
 
     const reduced = prefersReducedMotion();
-    const { durationMs: cfgDur, palette: cfgPal } = configRef.current;
+    const { durationMs: cfgDur, palette: cfgPal, soundEnabled: cfgSound } = configRef.current;
     const activeDuration = reduced ? INTENT_TRANSITION_CONFIG.REDUCED_MOTION_DURATION_MS : cfgDur;
+
+    sfxPlayedRef.current = {};
+    if (cfgSound) {
+      cometPopWoodSfx.beginTransition();
+    }
 
     const renderer = reduced ? null : ensureRendererReady();
     if (!renderer) {
@@ -299,12 +345,22 @@ export function CometTransitionCanvasMolecule({
       if (fallbackRef.current) {
         fallbackRef.current.dataset.stage = 'covering';
       }
+      if (cfgSound) {
+        if (reduced) {
+          cometPopWoodSfx.playButtonPop();
+        } else {
+          cometPopWoodSfx.playCue('launch');
+        }
+      }
 
       const midDelay = Math.round(activeDuration * 0.48);
       fallbackMidTimerRef.current = window.setTimeout(() => {
         fallbackMidTimerRef.current = null;
         if (fallbackRef.current) {
           fallbackRef.current.dataset.stage = 'revealing';
+        }
+        if (cfgSound && !reduced) {
+          cometPopWoodSfx.playCue('reveal');
         }
         callbacksRef.current.onPhaseChange?.(2);
         if (!sim.midpointFired) {

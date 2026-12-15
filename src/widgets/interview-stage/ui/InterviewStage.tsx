@@ -1,12 +1,6 @@
 'use client';
 
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import {
-  FileTextIcon,
-  KeyboardIcon,
-  MessageSquareTextIcon,
-  PlayCircleIcon,
-} from 'lucide-react';
 import type { ActiveAnswerRecord } from '@/entities/answer';
 import {
   resolveQuestionMediaPresentation,
@@ -15,19 +9,17 @@ import {
   type Question,
 } from '@/entities/interview';
 import { QuestionCard } from '@/entities/question';
-import { MicButton } from '@/features/record-answer';
 import { useT } from '@/shared/i18n';
 import { parseSrtCues, type TimedSrtWord } from '@/shared/lib/stt';
 import { cn } from '@/shared/lib/utils';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Button } from '@/shared/ui/button';
 import { RetroGhostMascot, buildGhostExternalBubble } from '@/shared/ui/retro-ghost';
 import { buildStageConfirmOverlayProps } from '../model/answer-record-builder';
 import { useInterviewStageController } from '../model/use-interview-stage-controller';
 import { useStageMediaGate } from '../model/use-stage-media-gate';
-import { PromptMediaFullscreenModal } from './PromptMediaFullscreenModal';
+import { InlinePromptMedia } from './InlinePromptMedia';
 import { QuestionTextDrawer } from './QuestionTextDrawer';
 import { SavedAnswerPreviewCard } from './SavedAnswerPreviewCard';
+import { StageBottomActions } from './StageBottomActions';
 import { StageDrawerOverlays } from './StageDrawerOverlays';
 import { StagePromptRecoveryControls } from './StagePromptRecoveryControls';
 
@@ -103,6 +95,7 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     const ghostStripRef = useRef<HTMLDivElement | null>(null);
     const [textDrawerOpen, setTextDrawerOpen] = useState(false);
     const [bypassedQuestionId, setBypassedQuestionId] = useState<string | null>(null);
+    const [endedMediaQuestionId, setEndedMediaQuestionId] = useState<string | null>(null);
 
     const ctrl = useInterviewStageController({
       sessionId,
@@ -152,29 +145,31 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     }, [activeAudioBeat, bridgingSrtCues, promptMedia?.postMediaAudioSrt]);
 
     const audioBypassed = bypassedQuestionId === targetQuestion.id;
-    const willAutoPlayMedia = Boolean(
+    const isInlineMediaVisible = Boolean(promptMedia && mediaGate.isInlineMediaOpen);
+    const hasInlineMediaEnded = endedMediaQuestionId === targetQuestion.id;
+    const hasPendingMediaWatch = Boolean(
       promptMedia &&
         !existingAnswer &&
+        !audioBypassed &&
         !mediaGate.hasCompletedMedia &&
-        (resolvedHasBridgingAudio || promptMedia.autoPlayAfterAudio),
+        resolvedHasPostMediaAudio &&
+        (!resolvedHasBridgingAudio || hasPromptAudioFinished),
     );
-    const awaitingMediaCompletion =
-      willAutoPlayMedia && (!resolvedHasBridgingAudio || hasPromptAudioFinished);
     const awaitingPostMediaCompletion = Boolean(
       resolvedHasPostMediaAudio &&
         !existingAnswer &&
         !audioBypassed &&
         !mediaGate.hasCompletedPostMedia &&
-        (willAutoPlayMedia || mediaGate.hasCompletedMedia),
+        (hasPendingMediaWatch || mediaGate.hasCompletedMedia),
     );
 
     const controlsUnlocked =
       audioBypassed ||
       Boolean(existingAnswer) ||
-      (!mediaGate.isMediaModalOpen &&
-        !awaitingMediaCompletion &&
+      (!hasPendingMediaWatch &&
         !awaitingPostMediaCompletion &&
-        (!hasPromptAudio || (!isPromptAudioPlaying && hasPromptAudioFinished)));
+        (!hasPromptAudio ||
+          (hasPromptAudioFinished && (!isPromptAudioPlaying || ctrl.isDrawerOpen))));
 
     const shouldRevealQuestionAfterFlow = Boolean(
       promptMedia &&
@@ -228,31 +223,64 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
     });
 
     const hasSavedPreview = Boolean(existingAnswer && !ctrl.isDrawerOpen);
-    const modalOrDrawerOpen = ctrl.isDrawerOpen || textDrawerOpen || mediaGate.isMediaModalOpen;
+    const modalOrDrawerOpen = ctrl.isDrawerOpen || textDrawerOpen;
 
     return (
       <>
-        <main className="flex flex-1 flex-col items-center justify-center gap-6 px-2">
+        <main
+          className={cn(
+            'flex flex-1 flex-col items-center px-2 transition-all duration-500 ease-out',
+            isInlineMediaVisible ? 'justify-start gap-4 pt-1' : 'justify-center gap-6',
+          )}
+        >
           <div
             ref={ghostStripRef}
             data-slot="question-ghost-strip"
-            className="relative h-48 w-full max-w-md shrink-0 sm:h-56"
+            className={cn(
+              'relative w-full max-w-md shrink-0 transition-[height] duration-500 ease-out',
+              isInlineMediaVisible ? 'h-28 sm:h-32' : 'h-48 sm:h-56',
+            )}
             aria-hidden="true"
           />
 
           <RetroGhostMascot
             confinement="strip"
             anchorRef={ghostStripRef}
-            decoyEnabled={!modalOrDrawerOpen && !isPromptAudioPlaying}
-            wanderEnabled={!modalOrDrawerOpen && !isPromptAudioPlaying}
-            enableBubble={hasActiveAudioSrt && !modalOrDrawerOpen}
+            decoyEnabled={!modalOrDrawerOpen && !isPromptAudioPlaying && !isInlineMediaVisible}
+            wanderEnabled={!modalOrDrawerOpen && !isPromptAudioPlaying && !isInlineMediaVisible}
+            enableBubble={hasActiveAudioSrt && !ctrl.isDrawerOpen && !textDrawerOpen}
             externalBubble={hasActiveAudioSrt ? activeSrtBubble : undefined}
             voiceReactive={isAudiblePlaying}
             voiceLevel={0}
             elevatedOverlay={false}
-            size={{ mobile: 204, desktop: 236 }}
+            size={isInlineMediaVisible ? { mobile: 112, desktop: 128 } : { mobile: 204, desktop: 236 }}
             ariaLabel="Maskot pendamping pertanyaan"
           />
+
+          {promptMedia && (isInlineMediaVisible || mediaGate.shouldPrewarmMedia) ? (
+            <InlinePromptMedia
+              locale={definition.locale}
+              media={promptMedia}
+              visible={isInlineMediaVisible}
+              autoPlay={isInlineMediaVisible && !ctrl.isDrawerOpen && !hasInlineMediaEnded}
+              prewarm={mediaGate.shouldPrewarmMedia}
+              questionPrompt={targetQuestion.prompt}
+              showContinueButton={hasPendingMediaWatch}
+              onContinue={mediaGate.handleCompleteMedia}
+              onClose={
+                mediaGate.hasCompletedMedia || Boolean(existingAnswer)
+                  ? mediaGate.handleHideInlineMedia
+                  : undefined
+              }
+              onMediaEnded={() => {
+                if (hasPendingMediaWatch) {
+                  mediaGate.handleCompleteMedia();
+                  return;
+                }
+                setEndedMediaQuestionId(targetQuestion.id);
+              }}
+            />
+          ) : null}
 
           <div
             className={cn(
@@ -327,108 +355,40 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           ) : null}
         </main>
 
-        <div className="flex flex-col items-center gap-4">
-          {outboxPendingCount > 0 ? (
-            <p className="text-xs text-muted-foreground">{t.saving(outboxPendingCount)}</p>
-          ) : null}
-
-          {outboxFailedCount > 0 ? (
-            <Alert variant="destructive" className="w-full">
-              <AlertDescription className="flex items-center justify-between gap-2">
-                <span className="text-xs">
-                  {outboxFirstFailedCode
-                    ? (t.errors[outboxFirstFailedCode] ?? t.syncFailedHint)
-                    : t.syncFailedHint}
-                </span>
-                <button
-                  type="button"
-                  onClick={onRetryOutbox}
-                  className="shrink-0 text-xs font-medium underline underline-offset-4"
-                >
-                  {t.retrySync}
-                </button>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          {(showQuestionTextButton) || (promptMedia && controlsUnlocked) ? (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {showQuestionTextButton ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="default"
-                  className="min-h-11 gap-2 px-4 text-sm font-medium text-foreground/80 hover:bg-transparent hover:text-foreground"
-                  disabled={ctrl.isDrawerOpen}
-                  onClick={() => setTextDrawerOpen(true)}
-                >
-                  <FileTextIcon className="size-4" aria-hidden="true" />
-                  {t.viewQuestionText}
-                </Button>
-              ) : null}
-              {promptMedia ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="default"
-                  className="min-h-11 gap-2 rounded-xl border-white/15 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/[0.12]"
-                  disabled={ctrl.isDrawerOpen}
-                  onClick={mediaGate.handleReplayMedia}
-                >
-                  <PlayCircleIcon className="size-4" aria-hidden="true" />
-                  {promptMedia.mode === 'image' ? t.promptMediaViewImage : t.promptMediaOpenReplay}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-
-          {!controlsUnlocked ? null : targetQuestion.type === 'binary' ? (
-            <Button
-              type="button"
-              size="lg"
-              className="mb-2 h-12 w-full max-w-xs rounded-xl bg-white text-slate-950 hover:bg-white/90"
-              disabled={ctrl.isDrawerOpen}
-              onClick={() => {
-                onUnlockPromptAudio?.();
-                if (existingAnswer) {
-                  ctrl.openSavedAnswerReview();
-                  return;
-                }
-                ctrl.startBinaryPicker();
-              }}
-            >
-              {existingAnswer ? t.reviewSavedAnswer : t.tapToChoose}
-            </Button>
-          ) : !ctrl.showPrimer && !ctrl.blockedReason ? (
-            <MicButton
-              label={
-                existingAnswer
-                  ? t.reviewSavedAnswer
-                  : ctrl.openInputMode === 'text_only'
-                    ? t.tapToType
-                    : ctrl.openInputMode === 'per_question'
-                      ? t.tapToChooseInput
-                      : t.tapToAnswer
-              }
-              icon={
-                !existingAnswer && ctrl.openInputMode === 'text_only' ? (
-                  <KeyboardIcon className="size-7" aria-hidden="true" />
-                ) : !existingAnswer && ctrl.openInputMode === 'per_question' ? (
-                  <MessageSquareTextIcon className="size-7" aria-hidden="true" />
-                ) : undefined
-              }
-              disabled={ctrl.isDrawerOpen}
-              onClick={() => {
-                onUnlockPromptAudio?.();
-                if (existingAnswer) {
-                  ctrl.openSavedAnswerReview();
-                  return;
-                }
-                ctrl.openOpenAnswerEntry();
-              }}
-            />
-          ) : null}
-        </div>
+        <StageBottomActions
+          locale={definition.locale}
+          questionType={targetQuestion.type}
+          openInputMode={ctrl.openInputMode}
+          hasExistingAnswer={Boolean(existingAnswer)}
+          controlsUnlocked={controlsUnlocked}
+          isDrawerOpen={ctrl.isDrawerOpen}
+          showPrimer={ctrl.showPrimer}
+          hasBlockedReason={Boolean(ctrl.blockedReason)}
+          showQuestionTextButton={showQuestionTextButton}
+          promptMedia={promptMedia}
+          isInlineMediaVisible={isInlineMediaVisible}
+          outboxPendingCount={outboxPendingCount}
+          outboxFailedCount={outboxFailedCount}
+          outboxFirstFailedCode={outboxFirstFailedCode}
+          onRetryOutbox={onRetryOutbox}
+          onOpenQuestionText={() => setTextDrawerOpen(true)}
+          onReplayInlineMedia={() => {
+            setEndedMediaQuestionId(null);
+            mediaGate.handleToggleInlineMedia();
+          }}
+          onPrimaryAction={() => {
+            onUnlockPromptAudio?.();
+            if (existingAnswer) {
+              ctrl.openSavedAnswerReview();
+              return;
+            }
+            if (targetQuestion.type === 'binary') {
+              ctrl.startBinaryPicker();
+              return;
+            }
+            ctrl.openOpenAnswerEntry();
+          }}
+        />
 
         <StageDrawerOverlays
           open={ctrl.isDrawerOpen}
@@ -451,6 +411,8 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
             (ctrl.drawerMode === 'text_input' && ctrl.textDraft.trim().length > 0)
           }
           showLiveCaption={ctrl.liveSttEnabled}
+          hasPromptAudio={hasPromptAudio}
+          onReplayQuestion={onReplayPromptAudio}
           textDraftValue={ctrl.textDraft}
           onTextDraftChange={ctrl.setTextDraft}
           onChooseVoiceInput={ctrl.chooseVoiceInput}
@@ -482,16 +444,6 @@ export const InterviewStage = forwardRef<InterviewStageHandle, InterviewStagePro
           helper={targetQuestion.helper}
           hasPromptAudio={hasPromptAudio}
           onReplayQuestion={onReplayPromptAudio}
-        />
-
-        <PromptMediaFullscreenModal
-          open={mediaGate.isMediaModalOpen}
-          locale={definition.locale}
-          media={promptMedia}
-          questionPrompt={targetQuestion.prompt}
-          hideQuestionTitle={shouldRevealQuestionAfterFlow && !controlsUnlocked}
-          hasFollowUpAudio={resolvedHasPostMediaAudio && !existingAnswer && !mediaGate.hasCompletedPostMedia}
-          onComplete={mediaGate.handleCompleteMedia}
         />
       </>
     );

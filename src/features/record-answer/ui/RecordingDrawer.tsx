@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { RotateCcwIcon } from 'lucide-react';
 import { AUDIO_DEFAULT_MAX_SECONDS, isLiveSttEnabled } from '@/shared/config';
 import { useT } from '@/shared/i18n';
 import { staggeredToast } from '@/shared/lib/toast';
@@ -54,6 +55,8 @@ interface RecordingDrawerProps {
   onCancelConfirmed: () => void;
   hasUnsavedDraft?: boolean;
   showLiveCaption?: boolean;
+  hasPromptAudio?: boolean;
+  onReplayQuestion?: () => void;
   children?: ReactNode;
 }
 
@@ -73,6 +76,8 @@ export function RecordingDrawer({
   onCancelConfirmed,
   hasUnsavedDraft = false,
   showLiveCaption = isLiveSttEnabled(),
+  hasPromptAudio = false,
+  onReplayQuestion,
   children,
 }: RecordingDrawerProps) {
   const t = useT(locale);
@@ -119,6 +124,7 @@ export function RecordingDrawer({
   }, [activeMode, open, silenceHint, t.speakCloser]);
 
   const isLockedMode = activeMode === 'transcribing' || isCompleting;
+  const showQuickReplay = Boolean(hasPromptAudio && onReplayQuestion && !isLockedMode);
   const showCancelDialog = confirmCancelOpen && open && !isLockedMode;
 
   function handleOpenChange(nextOpen: boolean) {
@@ -155,8 +161,25 @@ export function RecordingDrawer({
         disablePointerDismissal={isLockedMode || showCancelDialog}
       >
         <DrawerContent className="mx-auto max-w-md rounded-t-[28px] border border-b-0 border-white/12 bg-[linear-gradient(180deg,#25262D_0%,#1C1D22_40%,#18191E_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_-18px_40px_-14px_rgba(0,0,0,0.8)]">
-          <DrawerHeader className="pb-1 pt-2">
+          <DrawerHeader
+            className={cn(
+              'pt-2',
+              showQuickReplay ? 'flex flex-row items-center justify-end px-4 pb-1.5' : 'pb-1',
+            )}
+          >
             <DrawerTitle className="sr-only">{t.appName}</DrawerTitle>
+            {showQuickReplay ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onReplayQuestion}
+                className="min-h-9 gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-xs font-medium text-white/85 hover:bg-white/[0.12] hover:text-white"
+              >
+                <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+                {t.repeatQuestion}
+              </Button>
+            ) : null}
           </DrawerHeader>
 
           {showRecordingSurface ? (

@@ -71,7 +71,7 @@ describe('InterviewStage 3-beat post-media closing flow', () => {
     tapMicSpy.mockClear();
   });
 
-  it('plays bridging -> image immediate close -> Beat 3 closing audio -> then visibly reveals question & opens answer drawer', async () => {
+  it('pre-warms media silently, lifts mascot above inline media, then plays Beat 3 and reveals question cleanly', async () => {
     const user = userEvent.setup();
     const stageRef = createRef<InterviewStageHandle>();
     const onStartPostMediaAudio = vi.fn();
@@ -112,7 +112,7 @@ describe('InterviewStage 3-beat post-media closing flow', () => {
       onCancelEdit: vi.fn(),
     };
 
-    const { rerender } = render(
+    const { container, rerender } = render(
       <InterviewStage
         ref={stageRef}
         {...baseProps}
@@ -126,6 +126,13 @@ describe('InterviewStage 3-beat post-media closing flow', () => {
 
     expect(screen.getByRole('heading', { name: mediaQuestion.prompt })).toHaveClass('sr-only');
     expect(screen.queryByRole('button', { name: 'Ketuk untuk menjawab' })).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="inline-prompt-media"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(screen.getByRole('img', { name: 'Maskot pendamping pertanyaan' })).toHaveStyle({
+      '--ghost-mobile': '204px',
+    });
 
     rerender(
       <InterviewStage
@@ -141,12 +148,19 @@ describe('InterviewStage 3-beat post-media closing flow', () => {
       stageRef.current?.openAfterPromptAudio();
     });
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Perhatikan Media Berikut' })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Tutup & Dengarkan Penjelasan' }));
-    expect(onStartPostMediaAudio).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Media Pendamping/i)).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="inline-prompt-media"]')).toHaveAttribute(
+      'aria-hidden',
+      'false',
+    );
+    expect(screen.getByRole('img', { name: 'Maskot pendamping pertanyaan' })).toHaveStyle({
+      '--ghost-mobile': '112px',
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Lanjut & Dengarkan Penjelasan' }));
+    expect(onStartPostMediaAudio).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-slot="inline-prompt-media"]')).toBeNull();
     expect(screen.queryByText('Siap merekam jawaban')).not.toBeInTheDocument();
     expect(tapMicSpy).not.toHaveBeenCalled();
 
@@ -184,5 +198,44 @@ describe('InterviewStage 3-beat post-media closing flow', () => {
     expect(screen.getByText('Siap merekam jawaban')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Mulai Bicara' }));
     expect(tapMicSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows inline media and direct answer CTA together when no post-media closing audio exists', () => {
+    const directMediaQuestion = {
+      id: 'q2',
+      type: 'open' as const,
+      prompt: 'Apa komentar Anda mengenai foto produk ini?',
+      promptMedia: {
+        url: 'https://cdn.example.com/product.png',
+        kind: 'image' as const,
+      },
+      next: 'end',
+    };
+
+    const { container } = render(
+      <InterviewStage
+        sessionId="11111111-1111-4111-8111-111111111111"
+        definition={DEFINITION}
+        targetQuestion={directMediaQuestion}
+        activeForFlow={[]}
+        existingAnswer={null}
+        isEditing={false}
+        outboxPendingCount={0}
+        outboxFailedCount={0}
+        outboxFirstFailedCode={null}
+        onStopPromptAudio={vi.fn()}
+        onRetryOutbox={vi.fn()}
+        onCommitAnswer={vi.fn()}
+        onCancelEdit={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelector('[data-slot="inline-prompt-media"]')).toHaveAttribute(
+      'aria-hidden',
+      'false',
+    );
+    expect(screen.getByRole('heading', { name: directMediaQuestion.prompt })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ketuk untuk menjawab' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

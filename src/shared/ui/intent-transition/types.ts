@@ -1,4 +1,8 @@
-import type { IntentTransitionPalette, IntentTransitionPaletteId } from '@/shared/config';
+import {
+  INTENT_TRANSITION_CONFIG,
+  type IntentTransitionPalette,
+  type IntentTransitionPaletteId,
+} from '@/shared/config';
 
 export type IntentTransitionPhase = 0 | 1 | 2 | 3;
 
@@ -8,11 +12,14 @@ export interface IntentTransitionCallbacks {
   onComplete?: () => void;
 }
 
+export type CometSfxCueKey = keyof typeof INTENT_TRANSITION_CONFIG.AUDIO_CUE_THRESHOLDS;
+
 export interface IntentTransitionCurtainProps extends IntentTransitionCallbacks {
   triggerKey: number;
   mode?: 'fixed' | 'contained';
   durationMs?: number;
   interactiveFollow?: boolean;
+  soundEnabled?: boolean;
   paletteId?: IntentTransitionPaletteId;
   className?: string;
 }

@@ -74,9 +74,26 @@ export function InterviewHeader({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
+  const clampedPercent = Math.max(0, Math.min(100, percent));
 
   return (
-    <header className="flex flex-col gap-3">
+    <header className="flex flex-col">
+      <div
+        data-slot="interview-progress-bar"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(clampedPercent)}
+        className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[2.5px] overflow-hidden bg-white/10"
+      >
+        <div
+          className="relative h-full bg-gradient-to-r from-blue-500 via-sky-400 to-blue-300 shadow-[0_0_8px_rgba(56,189,248,0.6)] transition-[width] duration-300 ease-out"
+          style={{ width: `${clampedPercent}%` }}
+        >
+          <span className="absolute top-0 right-0 h-full w-10 bg-gradient-to-r from-transparent to-white/65 blur-[1px]" />
+        </div>
+      </div>
+
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           {previousQuestionId ? (
@@ -209,19 +226,6 @@ export function InterviewHeader({
             <MoreHorizontalIcon className="size-5" aria-hidden="true" />
           </Button>
         </div>
-      </div>
-
-      <div
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.max(0, Math.min(100, Math.round(percent)))}
-        className="h-0.5 w-full overflow-hidden rounded-full bg-white/10"
-      >
-        <div
-          className="h-full bg-blue-400/80 transition-[width] duration-300"
-          style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
-        />
       </div>
 
       <AlertDialog open={exitOpen} onOpenChange={setExitOpen}>
